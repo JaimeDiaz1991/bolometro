@@ -1,45 +1,77 @@
-# Plan BOLO-2: Calendario de conciertos
+# Plan BOLO-16: «Hora por confirmar» y horas de los conciertos
+
+> Nota: este plan se escribió con los nombres en español y se portó a los nombres en inglés tras BOLO-4/BOLO-5 (`hora` -> `time`, `puertas` -> `doors`, `vista.js` -> `view.js`, `mensajes.js` -> catálogos i18n `web/src/locales/{es,en}.json` con las claves `timeTbc` y `doors`, `horaPendiente` -> `timePending`, clase CSS `sin-hora` -> `time-pending`, `conciertos.py`/`conciertos.js` -> `concerts.py`/`concerts.js`, `data/conciertos-itaca-band.json` -> `data/concerts-itaca-band.json`). Los textos «Hora por confirmar» / «Time to be confirmed» y «Puertas {{time}}» / «Doors {{time}}» están en los dos idiomas.
 
 ## Objetivo
-Añadir una vista de calendario mensual (rejilla navegable, días con concierto señalados y seleccionables con su detalle) encima de la lista actual, que se mantiene como vista inferior.
+La web muestra «Hora por confirmar» cuando un concierto no tiene hora, muestra también la hora de puertas si existe, y los datos de `data/` se completan con las horas reales (puertas y comienzo) con su fuente.
 
-## Pasos
-1. `web/src/calendar.js` (puro, sin DOM, sin dependencias): 
-   - `initialMonth(concerts, today)` devuelve `{year, month}` del primer concierto con fecha >= hoy (fecha ISO); si no hay próximos, el del último concierto; si no hay conciertos, el mes actual. Una entrada con `date` inválida se ignora.
-   - `addMonths({year, month}, n)` (cruza de año).
-   - `buildMonthGrid({year, month}, concerts)` devuelve semanas (lunes primero) de celdas `{date, day, inMonth, concerts[]}`; usar solo UTC/ISO, nunca `new Date()` local.
-   - `monthLabel(ym, locale)` y `weekdayLabels(locale)` con Intl (UTC).
-2. `web/src/calendar-render.js` (DOM con `createElement`/`textContent`, nada de `innerHTML`):
-   - Cabecera con botones "mes anterior" / "mes siguiente" (`aria-label` traducido) y título del mes en `aria-live="polite"`.
-   - Rejilla `role="grid"`, cabeceras `columnheader`, celdas `gridcell`. Los días con concierto son `<button>` con `aria-label` ("15 de enero, 1 concierto"), `aria-pressed` si están seleccionados y clase `has-concert`. Los días sin concierto no son interactivos. El día de hoy se marca con `aria-current="date"`.
-   - Panel de detalle (`aria-live="polite"`) con ciudad, sala, hora y enlace de entradas (https, `rel="noopener noreferrer"`) del día seleccionado. Sin selección muestra una indicación traducida.
-   - Teclado: Tab/Enter/Espacio sobre los botones (sin trampas de foco). Flechas opcionales, solo si es barato.
-3. Estado: `app.js` guarda `{month, selectedDate}` en cada contenedor. Cambiar de mes o de idioma repinta sin llamar a la API (reutiliza el mecanismo `refresh`). El mes inicial sale de `initialMonth`. Si el día seleccionado ya no está en el mes mostrado, se deselecciona. Tras elegir un día, el foco se queda en su botón.
-4. `view.js`: añadir `time` y `ticketUrl` crudos al view model (la hora ya está en `when`) para que el detalle no tenga que analizar texto. Sin romper `view.test.js`.
-5. `render.js`/`index.html`: `renderList` pasa a pintar calendario + lista + pie de fuentes en el mismo contenedor `#listing`. No hay `<script>` inline. La lista conserva ids y clases actuales. Con 0 conciertos se muestra solo el mensaje vacío.
-6. `locales/es.json` y `en.json`: claves nuevas con las mismas claves en ambos idiomas (`calendar`, `prevMonth`, `nextMonth`, `selectDay`, `dayWithConcerts_one/other`, `time`, `noConcertsThisMonth`, `listHeading`, etc.).
-7. `styles.css`: rejilla de 7 columnas, resaltado del día con concierto (no solo color: también marca o borde), foco visible, selección y hoy distinguibles, adaptable a móvil (celdas táctiles >= 40px) y compatible con `prefers-reduced-motion`.
+## Decisiones
+- Esquema: campo nuevo opcional `puertas` (HH:MM o null), junto al `hora` existente. `hora` sigue siendo el comienzo del concierto y no se renombra, para no romper Worker, tests ni datos. El Worker ordena por `hora`, así que no cambia el orden.
+- Validación: `puertas` usa `PATRON_HORA`, igual que `hora`. Si falta o es null, queda en None. Un string vacío se trata como null, igual que hoy con `hora`.
+- No se exige `puertas <= hora`: algunas fuentes dan solo puertas, y comparar daría falsos errores. Si hay `puertas` y no hay `hora`, es válido.
+- Visualización (en `vista.js`):
+  - Hay `hora`: «vie, 15 ene 2027 · 21:00».
+  - Hay `puertas` y `hora`: se añade «· Puertas 20:00».
+  - No hay `hora`: «sáb, 16 ene 2027 · Hora por confirmar». Si hay `puertas`, va antes: «… · Puertas 20:00 · Hora por confirmar».
+  - Los textos van en `mensajes.js`, con las claves `horaPorConfirmar: "Hora por confirmar"` y `puertas: "Puertas {hora}"`. `t()` ya sustituye `{param}`.
+- Modelo de vista: `modeloDeVista` construye `cuando` con `t()` y expone además `horaPendiente: boolean`. `render.js` sigue pintando `c.cuando` con `textContent` y pone la clase `sin-hora` en el `<time>` cuando `horaPendiente` es true. `estilos.css` le da un tono atenuado o cursiva. Sin `innerHTML`.
+- `<time datetime>` se queda con `c.fecha`.
+- Worker (`worker/conciertos.js`): `respuestaConciertos` hace whitelist de campos, así que hay que añadir `puertas: c.puertas ?? null`. Si no, la hora de puertas no llega a la web.
 
-## Tests (vitest, `tests-js/`)
-- `calendar.test.js` (puro):
-  - Mes inicial: próximo concierto, solo pasados, vacío y cambio de año.
-  - `addMonths` en diciembre y enero.
-  - Rejilla: semanas empiezan en lunes; febrero bisiesto y no bisiesto; días fuera del mes; conciertos asignados al día correcto; dos conciertos el mismo día.
-- `calendar-render.test.js` (happy-dom):
-  - Los días con concierto son botones y los demás no.
-  - Clic y Enter en un día muestran ciudad, sala, hora y enlace de entradas. `aria-pressed` pasa a true.
-  - Anterior/siguiente cambian de mes y el título, y el límite de año funciona.
-  - Un `<img onerror>` en `city` o `venue` se queda como texto (sin `innerHTML`). Entradas con `http://` no generan enlace.
-  - Cambiar a `en` repinta con textos en inglés.
-- Actualizar `render.test.js`, `view.test.js`, `i18n.test.js` (paridad de claves es/en) y `english-code.test.js` (nuevos archivos y nombres en inglés).
-- Comprobar: `npm test`, `python3 -m pytest -q` y `npm run build` sin errores.
+## Pasos (tests primero, en rojo)
+1. Tests Python (`tests/test_conciertos.py`):
+   - `puertas` válida ("20:00") se carga.
+   - `puertas` ausente o null da None.
+   - `puertas="8pm"` y `puertas="25:00"` lanzan ValueError con "puertas" en el mensaje.
+   - Test sobre `data/conciertos-itaca-band.json` real: todo `puertas` y `hora` informados cumplen el patrón.
+2. Tests JS:
+   - `tests-js/mensajes.test.js`: existen `horaPorConfirmar` y `puertas`, y la sustitución de `{hora}` funciona.
+   - `tests-js/vista.test.js`:
+     - Con hora: «· 21:00» y `horaPendiente` false.
+     - Sin hora: `cuando` contiene «Hora por confirmar» y `horaPendiente` true.
+     - Con puertas y hora: contiene «Puertas 20:00».
+     - Con puertas y sin hora: contiene ambas.
+     - Actualizar el test existente de las líneas 22-24, que afirma «no contiene ·».
+   - `tests-js/render.test.js`:
+     - El `<time>` sin hora tiene el texto «Hora por confirmar» y la clase `sin-hora`.
+     - Con hora no tiene esa clase.
+     - El test del `<img onerror>` sigue pasando (texto, no HTML).
+     - Los fixtures de las líneas 15-17 deben incluir `horaPendiente`.
+   - `tests-js/conciertos.test.js`: línea ~103, la lista exacta de claves de la respuesta pasa a incluir `puertas`. Test nuevo: `puertas` ausente se normaliza a null.
+   - `tests-js/worker.test.js`: la respuesta de `/api/conciertos` incluye `puertas`.
+3. Implementar `src/conciertos.py`: campo `puertas: Optional[str] = None` en el dataclass y validación con un helper `_hora_opcional(registro, campo, posicion)` que sirva a `hora` y a `puertas`.
+4. Implementar `worker/conciertos.js`, `web/src/mensajes.js`, `web/src/vista.js`, `web/src/render.js` y `web/src/estilos.css`.
+5. Investigador: completar horas (ver abajo) en `data/conciertos-itaca-band.json`, añadiendo `puertas` donde haya dato. Actualizar `data/README.md` con el esquema (`hora` = comienzo, `puertas`, ambos HH:MM o null).
+6. Ejecutar `python3 -m pytest -q`, `npm test` y `npm run build`.
 
-## Datos
-No hacen falta datos nuevos: se usa `data/concerts-itaca-band.json` vía `/api/concerts`. No interviene el investigador. El worker no cambia.
+## Datos reales (investigador)
+Tareas:
+- Para cada uno de los 10 conciertos de `data/conciertos-itaca-band.json`, buscar la hora de puertas y la de comienzo (24 h, HH:MM, hora local de España).
+- Hoy solo Zaragoza, Bilbao y Madrid tienen `hora: "21:00"`. Faltan Burgos, Valladolid, Murcia, Mislata, Villarrobledo (Viña Rock) y L'Hospitalet.
+- Verificar que las 21:00 existentes son comienzo y no puertas. Si la fuente dice que son puertas, moverlas a `puertas` y dejar `hora` con el comienzo real o null.
+
+Fuentes, por orden:
+1. La ficha de cada evento en `https://itacaband.com/event/...` (es el campo `fuente` de cada registro).
+2. La página de venta (`url_entradas`): woutick.com y ticketvip.es suelen indicar puertas y comienzo.
+3. Songkick (`https://www.songkick.com/artists/5865089-itaca-band/calendar`), la web de la sala y los perfiles oficiales de la banda.
+
+Reglas:
+- Solo se guarda un dato leído en una fuente. Si no se encuentra, queda en null; nada de estimaciones.
+- Villarrobledo (Viña Rock): el día de actuación sigue sin confirmar. Dejar la hora en null salvo que se publique el cartel por días.
+- Si la hora viene de una fuente distinta a la de `fuente` o `url_entradas`, añadirla a `fuentes[]` (https) y poner esa URL en el campo `fuente` del registro.
+- Actualizar `comprobado_el` y `actualizado_el` con la fecha de la comprobación.
+- Registrar en `notas/investigacion.md` qué horas se encontraron, en qué URL y cuáles no.
+
+## Tests que demuestran que funciona
+- pytest: validación de `puertas` y `hora`, y el JSON real cumple el esquema.
+- vitest: vista, render, mensajes, Worker y API con `puertas`.
+- `npm run build` sin errores.
+
+## Archivos a tocar
+`src/conciertos.py`, `tests/test_conciertos.py`, `worker/conciertos.js`, `web/src/{mensajes,vista,render}.js`, `web/src/estilos.css`, `tests-js/{mensajes,vista,render,conciertos,worker}.test.js`, `data/conciertos-itaca-band.json`, `data/README.md`, `notas/investigacion.md`. No tocar `VERSION`.
 
 ## Riesgos y dudas
-- Hoy (2026-12-03) puede que no haya conciertos próximos. Se cubre con el fallback del mes inicial y con un test.
-- Para el mes inicial, el "hoy" del cliente puede diferir del de Europe/Madrid usado en el servidor. Como el API ya filtra los pasados, basta tomar el primer concierto de la lista y no hace falta calcular "hoy".
-- Patrón ARIA `grid` completo (flechas) añade complejidad. Se propone una tabla con botones, con Tab y Enter, como mínimo aceptable. Decisión del programador.
-- Varios conciertos el mismo día: el detalle los lista todos.
-- Los textos de fechas dependen de la versión de ICU. Los tests no deben fijar cadenas exactas de Intl.
+- Las páginas de woutick, ticketvip e itacaband pueden cargar la hora con JavaScript o no mostrarla. Es probable que varias horas sigan sin encontrarse; la web seguirá mostrando «Hora por confirmar», que es lo esperado.
+- Confundir puertas con comienzo en las fuentes: el investigador debe anotar cuál es cuál.
+- Los tests de vista no deben depender de ICU para las horas: usar `toContain` o `toMatch`.
+- Decisión abierta, no bloqueante: con solo `puertas` y sin `hora`, el plan muestra ambos textos. Cambiarlo es una línea en `vista.js`.

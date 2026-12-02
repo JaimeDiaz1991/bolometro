@@ -1,3 +1,41 @@
+# Investigación BOLO-16: horas de Itaca Band (comprobado el 2026-12-02)
+
+(Portada a los nombres en inglés tras BOLO-4/BOLO-5: `hora` -> `time`, `puertas` -> `doors`, `fuente` -> `source`; las horas no cambian.)
+
+(La investigación anterior, BOLO-1, queda más abajo sin cambios, salvo que sus `time: null` por discrepancia se resuelven aquí.)
+
+## Resultado
+Horas (puertas y comienzo) halladas en 8 de 9 registros. Villarrobledo queda en null.
+
+| Ciudad | Fecha | Puertas | Comienzo | Fuente de la hora |
+|---|---|---|---|---|
+| Burgos | 2027-02-05 | 20:00 | 21:00 | https://woutick.com/es/entradas/itaca-en-burgos-anden-56 |
+| Valladolid | 2027-02-06 | 20:00 | 21:00 | https://woutick.com/es/entradas/itaca-en-valladolid-porta-caeli |
+| Murcia | 2027-03-06 | 21:00 | 21:30 | https://woutick.com/es/entradas/itaca-en-murcia-gbc |
+| Zaragoza | 2027-03-13 | 20:00 | 21:00 | https://woutick.com/es/entradas/itaca-en-zaragoza-sala-lopez |
+| Bilbao | 2027-04-09 | 20:00 | 21:00 | https://woutick.com/es/entradas/itaca-en-bilbao-stage-live |
+| Mislata | 2027-04-17 | 20:30 | 21:30 | https://www.ticketvip.es/evento-entradas-itaca-band-valencia-2027 («Apertura de puertas: 20:30», «Hora del espectáculo: 21:30») |
+| Villarrobledo | 2027-04-29 | null | null | no publicada (día de actuación sin confirmar) |
+| Madrid | 2027-11-05 | 20:00 | 21:00 | https://woutick.com/es/entradas/itaca-en-madrid-mon |
+| L'Hospitalet | 2027-12-10 | 20:00 | 21:00 | https://woutick.com/es/entradas/itaca-en-barcelona-salamandra |
+
+En woutick, «Apertura de puertas» es la etiqueta de puertas y «El dd/mm/aaaa a las HH:MM» de la cabecera es el comienzo.
+Las 21:00 que ya había en Zaragoza, Bilbao y Madrid son comienzo (no se movieron); se añadió puertas 20:00.
+Como la hora viene de `ticket_url`, no se añadió nada a `sources[]` ni se cambió `fuente`.
+
+## Fuentes consultadas
+- Ficha https://itacaband.com/event/itaca-band-en-burgos-anden-56/: solo fecha, sin hora.
+- https://itacaband.com/conciertos/: una hora sin etiquetar por concierto (Barcelona 20:30, Madrid 21:00, Mislata 20:30, Bilbao 21:00, Zaragoza 21:00, Murcia 21:00, Valladolid 20:00; Burgos sin hora). No distingue puertas de comienzo, por eso no se usó como dato. En varias salas coincide con puertas.
+- woutick (6 páginas) y ticketvip (1 página): tabla de arriba.
+- No se consultó Songkick ni la web de las salas: las horas ya salían de la página de venta.
+
+## Dudas
+- L'Hospitalet: itacaband.com/conciertos/ muestra 20:30 y woutick da puertas 20:00 / comienzo 21:00. Se usó woutick (etiquetado). Conviene revisar.
+- Las lecturas se hicieron con extracción automática de texto; las horas pueden cambiar, revisar antes del concierto.
+- Villarrobledo (Viña Rock): sin cartel por días, hora null.
+
+---
+
 # Investigación BOLO-1: próximos conciertos de Itaca Band
 
 Fecha de comprobación: 2026-12-02. Resultado: `data/conciertos-itaca-band.json` con **9 conciertos futuros**

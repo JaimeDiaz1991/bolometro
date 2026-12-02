@@ -4,10 +4,11 @@ import { concertsResponse, isHttps, todayInMadrid, upcoming } from "../worker/co
 
 const TODAY = "2026-12-02";
 
-function concert(date, { time = null, city = "Barcelona", url = null, source = "https://example.org/agenda" } = {}) {
+function concert(date, { time = null, doors, city = "Barcelona", url = null, source = "https://example.org/agenda" } = {}) {
   return {
     date, time, city, venue: "Sala Apolo", ticket_url: url,
     source, checked_on: TODAY,
+    ...(doors === undefined ? {} : { doors }),
   };
 }
 
@@ -31,6 +32,13 @@ describe("upcoming", () => {
     const late = concert("2027-01-15", { time: "21:00" });
     const early = concert("2027-01-15", { time: "18:30" });
     expect(upcoming([noTime, late, early], TODAY)).toEqual([early, late, noTime]);
+  });
+
+  it("doors does not alter the order (same date and time, different doors)", () => {
+    const a = concert("2027-01-15", { time: "21:00", city: "Bilbao", doors: "22:00" });
+    const b = concert("2027-01-15", { time: "21:00", city: "Madrid", doors: "19:00" });
+    expect(upcoming([b, a], TODAY)).toEqual([a, b]);
+    expect(upcoming([a, b], TODAY)).toEqual([a, b]);
   });
 
   it("same date and time: by city", () => {
@@ -108,7 +116,7 @@ describe("concertsResponse", () => {
     expect(r.today).toBe(TODAY);
     expect(r.concerts.map((c) => c.date)).toEqual(["2027-01-15", "2027-01-17", "2027-01-18"]);
     for (const c of r.concerts) {
-      expect(Object.keys(c).sort()).toEqual(["city", "date", "source", "ticket_url", "time", "venue"]);
+      expect(Object.keys(c).sort()).toEqual(["city", "date", "doors", "source", "ticket_url", "time", "venue"]);
     }
   });
 
@@ -136,6 +144,12 @@ describe("concertsResponse", () => {
     const { time, ...noTime } = concert("2027-01-15");
     const r = concertsResponse({ ...data, concerts: [noTime] }, TODAY);
     expect(r.concerts[0].time).toBeNull();
+  });
+
+  it("doors is kept and, if missing, normalized to null", () => {
+    const r = concertsResponse({ ...data, concerts: [
+      concert("2027-01-15", { doors: "20:00" }), concert("2027-01-16")] }, TODAY);
+    expect(r.concerts.map((c) => c.doors)).toEqual(["20:00", null]);
   });
 
   it("does not expose checked_on", () => {

@@ -32,6 +32,15 @@ describe("catalogs", () => {
     }
   });
 
+  it("both catalogs have the time texts, with the {{time}} variable in doors", () => {
+    for (const catalog of [es, en]) {
+      expect(catalog.timeTbc).toBeTruthy();
+      expect(variables(catalog.doors)).toEqual(["time"]);
+    }
+    expect(es.timeTbc).toBe("Hora por confirmar");
+    expect(en.timeTbc).toBe("Time to be confirmed");
+  });
+
   it("SUPPORTED lists es and en", () => {
     expect(SUPPORTED).toEqual(["es", "en"]);
   });
@@ -45,6 +54,11 @@ describe("t()", () => {
     expect(t("retry")).toBe("Reintentar");
     expect(t("loading")).toBe("Cargando conciertos…");
     expect(t("error")).toBe("No se pudieron cargar los conciertos.");
+  });
+
+  it("translates the time texts", () => {
+    expect(t("timeTbc")).toBe("Hora por confirmar");
+    expect(t("doors", { time: "20:00" })).toBe("Puertas 20:00");
   });
 
   it("interpolates parameters", () => {

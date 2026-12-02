@@ -11,7 +11,8 @@
   "concerts": [
     {
       "date": "2027-02-05",
-      "time": null,
+      "time": "21:00",
+      "doors": "20:00",
       "city": "Burgos",
       "venue": "Andén 56",
       "ticket_url": "https://woutick.com/es/entradas/itaca-en-burgos-anden-56",
@@ -20,7 +21,8 @@
     },
     {
       "date": "2027-02-06",
-      "time": null,
+      "time": "21:00",
+      "doors": "20:00",
       "city": "Valladolid",
       "venue": "Porta Caeli",
       "ticket_url": "https://woutick.com/es/entradas/itaca-en-valladolid-porta-caeli",
@@ -29,7 +31,8 @@
     },
     {
       "date": "2027-03-06",
-      "time": null,
+      "time": "21:30",
+      "doors": "21:00",
       "city": "Murcia",
       "venue": "GBC (Garaje Beat Club)",
       "ticket_url": "https://woutick.com/es/entradas/itaca-en-murcia-gbc",
@@ -39,6 +42,7 @@
     {
       "date": "2027-03-13",
       "time": "21:00",
+      "doors": "20:00",
       "city": "Zaragoza",
       "venue": "Sala López",
       "ticket_url": "https://woutick.com/es/entradas/itaca-en-zaragoza-sala-lopez",
@@ -48,6 +52,7 @@
     {
       "date": "2027-04-09",
       "time": "21:00",
+      "doors": "20:00",
       "city": "Bilbao",
       "venue": "Stage Live",
       "ticket_url": "https://woutick.com/es/entradas/itaca-en-bilbao-stage-live",
@@ -56,7 +61,8 @@
     },
     {
       "date": "2027-04-17",
-      "time": null,
+      "time": "21:30",
+      "doors": "20:30",
       "city": "Mislata (Valencia)",
       "venue": "Sala Repvblicca",
       "ticket_url": "https://www.ticketvip.es/evento-entradas-itaca-band-valencia-2027",
@@ -66,6 +72,7 @@
     {
       "date": "2027-04-29",
       "time": null,
+      "doors": null,
       "city": "Villarrobledo (Albacete)",
       "venue": "Festival Viña Rock (29 abr-1 may; día de actuación sin confirmar)",
       "ticket_url": null,
@@ -75,6 +82,7 @@
     {
       "date": "2027-11-05",
       "time": "21:00",
+      "doors": "20:00",
       "city": "Madrid",
       "venue": "Sala Mon",
       "ticket_url": "https://woutick.com/es/entradas/itaca-en-madrid-mon",
@@ -83,7 +91,8 @@
     },
     {
       "date": "2027-12-10",
-      "time": null,
+      "time": "21:00",
+      "doors": "20:00",
       "city": "L'Hospitalet de Llobregat (Barcelona)",
       "venue": "Sala Salamandra",
       "ticket_url": "https://woutick.com/es/entradas/itaca-en-barcelona-salamandra",
