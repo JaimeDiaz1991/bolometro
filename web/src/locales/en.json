@@ -1,0 +1,14 @@
+{
+  "pageTitle": "Upcoming Itaca Band concerts · Bolómetro",
+  "heading": "Upcoming Itaca Band concerts",
+  "language": "Language",
+  "loading": "Loading concerts…",
+  "error": "The concerts could not be loaded.",
+  "retry": "Retry",
+  "noConcerts": "No concerts announced.",
+  "tickets": "Tickets",
+  "sources": "Sources:",
+  "updated": "Last updated: {{date}}",
+  "concertCount_one": "{{count}} concert",
+  "concertCount_other": "{{count}} concerts"
+}

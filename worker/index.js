@@ -1,8 +1,8 @@
-// Entrada del Worker: /api/* lo resuelve aquí; el resto lo sirve env.ASSETS (dist/, salida de Vite).
+// Worker entry point: /api/* is handled here; everything else is served by env.ASSETS (dist/, Vite output).
 import defaultData from "../data/concerts-itaca-band.json";
 import { concertsResponse, todayInMadrid } from "./concerts.js";
 
-// Todas las respuestas JSON llevan nosniff para que el navegador no reinterprete el contenido
+// Every JSON response carries nosniff so the browser does not reinterpret the content
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "x-content-type-options": "nosniff",
@@ -13,7 +13,7 @@ function json(body, status, headers = {}) {
 }
 
 /**
- * Atiende una petición. `options` permite inyectar la hora y los datos en los tests.
+ * Handles a request. `options` lets tests inject the time and the data.
  */
 export async function handle(request, env, { now = new Date(), data = defaultData } = {}) {
   const { pathname } = new URL(request.url);

@@ -1,8 +1,8 @@
-// Formato de fechas con Intl (locale parametrizable para la futura traducción).
+// Date formatting with Intl; the locale is the active UI language.
 
-/** "2027-01-15" -> p. ej. "vie, 15 ene 2027" en "es". El texto exacto depende de la versión de ICU. */
+/** "2027-01-15" -> e.g. "vie, 15 ene 2027" in "es". The exact text depends on the ICU version. */
 export function formatDate(iso, locale = "es") {
-  // La fecha ISO se interpreta y se formatea en UTC para que no se desplace un día por la zona del navegador
+  // The ISO date is parsed and formatted in UTC so the browser time zone cannot shift the day
   return new Intl.DateTimeFormat(locale, {
     weekday: "short",
     day: "numeric",

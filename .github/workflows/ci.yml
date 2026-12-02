@@ -1,6 +1,6 @@
-# CI: tests de Python y JS, build del front y empaquetado del Worker en cada PR y push a main.
-# Despliegue: el job «deploy» publica en Cloudflare en cada push a main si los tests pasan.
-# El job se llama «tests», igual que en agentes-lab, para que el despachador lo trate igual.
+# CI: Python and JS tests, front build and Worker bundling on every PR and push to main.
+# Deploy: the "deploy" job publishes to Cloudflare on every push to main if the tests pass.
+# The job is called "tests", as in agentes-lab, so the dispatcher treats it the same way.
 name: Tests
 
 on:
@@ -35,10 +35,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      # Empaqueta el Worker con los assets sin desplegar (no necesita credenciales)
+      # Bundles the Worker with the assets without deploying (needs no credentials)
       - run: npx wrangler deploy --dry-run --outdir .wrangler/dry-run
 
-  # Despliegue: solo en push a main y tras pasar los tests. Sustituye a scripts/publish.sh (alias scripts/publicar.sh) en el despachador.
+  # Deploy: only on push to main and after the tests pass. Replaces scripts/publish.sh (alias scripts/publicar.sh) in the dispatcher.
   deploy:
     name: deploy
     needs: tests

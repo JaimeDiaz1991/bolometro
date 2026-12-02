@@ -1,15 +1,15 @@
-# Revisión automática de PRs con Claude (claude-code-action).
-# Usa la suscripción Pro de Claude mediante el secreto CLAUDE_CODE_OAUTH_TOKEN (sale de
-# `claude setup-token`): consume el uso del plan, no una API key. Si el secreto no existe, el job
-# se salta sin fallar.
+# Automatic PR review with Claude (claude-code-action).
+# Uses the Claude Pro subscription through the CLAUDE_CODE_OAUTH_TOKEN secret (from
+# `claude setup-token`): it consumes plan usage, not an API key. If the secret is missing, the job
+# is skipped without failing.
 #
-# Qué hace: Claude lee el diff, deja comentarios en línea y devuelve un veredicto estructurado.
-# - APROBADO           → el bot aprueba el PR (requiere permitir a Actions aprobar PRs en el repo).
-# - CAMBIOS NECESARIOS → pide cambios y el check «revision-claude» falla.
-# Es INFORMATIVO: no es check requerido de la ruleset, así que no frena el auto-merge del despachador.
+# What it does: Claude reads the diff, leaves inline comments and returns a structured verdict.
+# - APROBADO           -> the bot approves the PR (Actions must be allowed to approve PRs in the repo).
+# - CAMBIOS NECESARIOS -> requests changes and the "revision-claude" check fails.
+# It is INFORMATIVE: not a required check of the ruleset, so it does not block the dispatcher auto-merge.
 #
-# Seguridad: evento `pull_request` (nunca `pull_request_target`). No corre en PRs de forks ni de
-# Dependabot (no tendrían el secreto). Claude solo puede leer: sin ejecutar código del PR.
+# Security: `pull_request` event (never `pull_request_target`). It does not run on fork or Dependabot
+# PRs (they would not have the secret). Claude is read-only: it never runs PR code.
 name: Revisión Claude
 
 on:
@@ -75,7 +75,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ github.event.pull_request.number }}
-          # Sin fromJSON() aquí: GitHub evalúa el env aunque la salida venga vacía y rompe el job.
+          # No fromJSON() here: GitHub evaluates env even if the output is empty and the job breaks.
           SALIDA: ${{ steps.claude.outputs.structured_output }}
         shell: bash
         run: |

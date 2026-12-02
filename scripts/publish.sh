@@ -1,18 +1,18 @@
 #!/bin/zsh
-# Publica el Bolómetro en Cloudflare Workers (https://bolometro.agentes-lab.workers.dev):
-# el Worker (worker/, con la API /api/concerts) y el front construido con Vite (dist/).
-# Uso: ./scripts/publish.sh   (requiere haber hecho antes: npx wrangler login)
+# Publishes Bolometro to Cloudflare Workers (https://bolometro.agentes-lab.workers.dev):
+# the Worker (worker/, with the /api/concerts API) and the front built with Vite (dist/).
+# Usage: ./scripts/publish.sh   (requires having run first: npx wrangler login)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-# 1. Los tests deben pasar antes de publicar (validación de data/ en Python y Worker/front en JS)
+# 1. Tests must pass before publishing (data/ validation in Python, Worker/front in JS)
 python3 -m pytest -q
 npm ci
 npm test
 
-# 2. Construir el front en dist/
+# 2. Build the front into dist/
 npm run build
 
-# 3. Desplegar Worker + assets con el wrangler del package-lock (configuración en wrangler.jsonc)
+# 3. Deploy Worker + assets with the wrangler from package-lock (config in wrangler.jsonc)
 npx wrangler deploy

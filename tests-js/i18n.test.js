@@ -1,0 +1,139 @@
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  applyStaticTranslations, currentLanguage, detectLanguage, initI18n, setLanguage, STORAGE_KEY, SUPPORTED, t,
+} from "../web/src/i18n.js";
+import es from "../web/src/locales/es.json";
+import en from "../web/src/locales/en.json";
+
+function fakeStorage(initial = {}) {
+  const data = { ...initial };
+  return {
+    data,
+    getItem: (k) => (k in data ? data[k] : null),
+    setItem: (k, v) => { data[k] = String(v); },
+  };
+}
+
+const brokenStorage = {
+  getItem() { throw new Error("denied"); },
+  setItem() { throw new Error("denied"); },
+};
+
+const variables = (text) => [...text.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]).sort();
+
+beforeEach(() => setLanguage("es", { storage: fakeStorage() }));
+
+describe("catalogs", () => {
+  it("es and en have exactly the same keys and the same variables per key", () => {
+    expect(Object.keys(en).sort()).toEqual(Object.keys(es).sort());
+    for (const key of Object.keys(es)) {
+      expect(variables(en[key]), key).toEqual(variables(es[key]));
+    }
+  });
+
+  it("SUPPORTED lists es and en", () => {
+    expect(SUPPORTED).toEqual(["es", "en"]);
+  });
+});
+
+describe("t()", () => {
+  it("returns the Spanish texts by default", () => {
+    expect(t("noConcerts")).toBe("No hay conciertos anunciados.");
+    expect(t("tickets")).toBe("Entradas");
+    expect(t("sources")).toBe("Fuentes:");
+    expect(t("retry")).toBe("Reintentar");
+    expect(t("loading")).toBe("Cargando conciertos…");
+    expect(t("error")).toBe("No se pudieron cargar los conciertos.");
+  });
+
+  it("interpolates parameters", () => {
+    expect(t("updated", { date: "2026-12-02" })).toBe("Última actualización: 2026-12-02");
+  });
+
+  it("does not escape interpolated values (the DOM gets them as text)", () => {
+    expect(t("updated", { date: "<b>&</b>" })).toBe("Última actualización: <b>&</b>");
+  });
+
+  it("an unknown key returns the key itself", () => {
+    expect(t("does-not-exist")).toBe("does-not-exist");
+  });
+
+  it("pluralizes in both languages", () => {
+    expect(t("concertCount", { count: 1 })).toBe("1 concierto");
+    expect(t("concertCount", { count: 3 })).toBe("3 conciertos");
+    setLanguage("en", { storage: fakeStorage() });
+    expect(t("concertCount", { count: 1 })).toBe("1 concert");
+    expect(t("concertCount", { count: 3 })).toBe("3 concerts");
+  });
+
+  it("translates to English after setLanguage", () => {
+    setLanguage("en", { storage: fakeStorage() });
+    expect(t("retry")).toBe("Retry");
+    expect(t("updated", { date: "x" })).toBe("Last updated: x");
+  });
+});
+
+describe("detectLanguage", () => {
+  it("defaults to es", () => {
+    expect(detectLanguage({ storage: fakeStorage(), navigatorLanguage: null })).toBe("es");
+  });
+
+  it("the stored choice wins over the browser language", () => {
+    const storage = fakeStorage({ [STORAGE_KEY]: "es" });
+    expect(detectLanguage({ storage, navigatorLanguage: "en-US" })).toBe("es");
+  });
+
+  it("uses the browser language, reduced to its base (en-GB -> en)", () => {
+    expect(detectLanguage({ storage: fakeStorage(), navigatorLanguage: "en-GB" })).toBe("en");
+    expect(detectLanguage({ storage: fakeStorage(), navigatorLanguage: "es-MX" })).toBe("es");
+  });
+
+  it("an unsupported language falls back to es", () => {
+    expect(detectLanguage({ storage: fakeStorage(), navigatorLanguage: "fr-FR" })).toBe("es");
+    expect(detectLanguage({ storage: fakeStorage({ [STORAGE_KEY]: "fr" }), navigatorLanguage: "en" })).toBe("en");
+  });
+
+  it("an unavailable localStorage does not break detection", () => {
+    expect(detectLanguage({ storage: brokenStorage, navigatorLanguage: "en" })).toBe("en");
+  });
+});
+
+describe("setLanguage / initI18n", () => {
+  it("persists the choice and updates <html lang>", () => {
+    const storage = fakeStorage();
+    setLanguage("en", { storage });
+    expect(storage.data[STORAGE_KEY]).toBe("en");
+    expect(currentLanguage()).toBe("en");
+    expect(document.documentElement.lang).toBe("en");
+  });
+
+  it("ignores unsupported languages", () => {
+    setLanguage("fr", { storage: fakeStorage() });
+    expect(currentLanguage()).toBe("es");
+  });
+
+  it("does not fail if localStorage throws", () => {
+    expect(() => setLanguage("en", { storage: brokenStorage })).not.toThrow();
+    expect(currentLanguage()).toBe("en");
+  });
+
+  it("initI18n applies the detected language", () => {
+    initI18n({ storage: fakeStorage(), navigatorLanguage: "en-US" });
+    expect(currentLanguage()).toBe("en");
+    expect(document.documentElement.lang).toBe("en");
+    initI18n({ storage: fakeStorage({ [STORAGE_KEY]: "es" }), navigatorLanguage: "en-US" });
+    expect(currentLanguage()).toBe("es");
+  });
+});
+
+describe("applyStaticTranslations", () => {
+  it("sets the text of [data-i18n] elements, the page title and never parses HTML", () => {
+    document.body.innerHTML = '<h1 data-i18n="heading">x</h1><button data-i18n="retry">x</button>';
+    setLanguage("en", { storage: fakeStorage() });
+    applyStaticTranslations(document);
+    expect(document.querySelector("h1").textContent).toBe("Upcoming Itaca Band concerts");
+    expect(document.querySelector("button").textContent).toBe("Retry");
+    expect(document.title).toBe("Upcoming Itaca Band concerts · Bolómetro");
+  });
+});

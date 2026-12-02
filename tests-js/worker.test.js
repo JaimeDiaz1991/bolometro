@@ -13,20 +13,20 @@ function fakeEnv() {
 const DATA = {
   artist: "Itaca Band",
   updated_on: "2026-12-02",
-  sources: ["https://ejemplo.org/agenda", "http://insegura.org"],
+  sources: ["https://example.org/agenda", "http://insegura.org"],
   concerts: [
-    { date: "2026-12-01", time: null, city: "Pasada", venue: "R", ticket_url: null,
-      source: "https://ejemplo.org/agenda", checked_on: "2026-12-02" },
-    { date: "2026-12-02", time: "21:00", city: "Hoy", venue: "R", ticket_url: "http://x.org",
-      source: "https://ejemplo.org/agenda", checked_on: "2026-12-02" },
+    { date: "2026-12-01", time: null, city: "Past", venue: "R", ticket_url: null,
+      source: "https://example.org/agenda", checked_on: "2026-12-02" },
+    { date: "2026-12-02", time: "21:00", city: "Today", venue: "R", ticket_url: "http://x.org",
+      source: "https://example.org/agenda", checked_on: "2026-12-02" },
   ],
 };
 
-// 23:30 UTC del 1 de diciembre = 00:30 del 2 en Madrid
+// 23:30 UTC on 1 December = 00:30 on the 2nd in Madrid
 const NOW = new Date("2026-12-01T23:30:00Z");
 
 describe("GET /api/concerts", () => {
-  it("responde 200 con JSON, cabeceras y solo conciertos de hoy (Madrid) en adelante", async () => {
+  it("answers 200 with JSON, headers and only concerts from today (Madrid) on", async () => {
     const env = fakeEnv();
     const res = await handle(new Request(`${BASE}/api/concerts`), env, { now: NOW, data: DATA });
     expect(res.status).toBe(200);
@@ -35,13 +35,13 @@ describe("GET /api/concerts", () => {
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     const body = await res.json();
     expect(body.today).toBe("2026-12-02");
-    expect(body.concerts.map((c) => c.city)).toEqual(["Hoy"]);
+    expect(body.concerts.map((c) => c.city)).toEqual(["Today"]);
     expect(body.concerts[0].ticket_url).toBeNull();
-    expect(body.sources).toEqual(["https://ejemplo.org/agenda"]);
+    expect(body.sources).toEqual(["https://example.org/agenda"]);
     expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   });
 
-  it("contrato: claves exactas de la respuesta y de cada concierto", async () => {
+  it("contract: exact keys of the response and of each concert", async () => {
     const res = await handle(new Request(`${BASE}/api/concerts`), fakeEnv(), { now: NOW, data: DATA });
     const body = await res.json();
     expect(Object.keys(body).sort()).toEqual(["artist", "concerts", "sources", "today", "updated_on"]);
@@ -50,7 +50,7 @@ describe("GET /api/concerts", () => {
     }
   });
 
-  it("con los datos reales responde y todas las URLs son https", async () => {
+  it("with the real data it answers and every URL is https", async () => {
     const res = await worker.fetch(new Request(`${BASE}/api/concerts`), fakeEnv());
     expect(res.status).toBe(200);
     const body = await res.json();
@@ -66,8 +66,8 @@ describe("GET /api/concerts", () => {
     expect(dates).toEqual([...dates].sort());
   });
 
-  it("con los datos reales y una fecha anterior a todos, devuelve todos", async () => {
-    // El día del primer concierto a las 10:00Z (ya es ese día en Madrid): no caduca al cambiar los datos
+  it("with the real data and a date before all of them, returns all of them", async () => {
+    // The day of the first concert at 10:00Z (already that day in Madrid): does not expire when the data changes
     const first = realData.concerts.map((c) => c.date).sort()[0];
     const res = await handle(new Request(`${BASE}/api/concerts`), fakeEnv(),
       { now: new Date(`${first}T10:00:00Z`) });
@@ -75,14 +75,14 @@ describe("GET /api/concerts", () => {
     expect(body.concerts).toHaveLength(realData.concerts.length);
   });
 
-  it("ignora la query string", async () => {
+  it("ignores the query string", async () => {
     const res = await handle(new Request(`${BASE}/api/concerts?x=1`), fakeEnv(), { now: NOW, data: DATA });
     expect(res.status).toBe(200);
   });
 });
 
-describe("otros métodos y rutas de la API", () => {
-  it("HEAD responde 200 sin cuerpo y con las mismas cabeceras", async () => {
+describe("other methods and API routes", () => {
+  it("HEAD answers 200 with no body and the same headers", async () => {
     const res = await handle(new Request(`${BASE}/api/concerts`, { method: "HEAD" }), fakeEnv(),
       { now: NOW, data: DATA });
     expect(res.status).toBe(200);
@@ -91,7 +91,7 @@ describe("otros métodos y rutas de la API", () => {
     expect(await res.text()).toBe("");
   });
 
-  it("POST responde 405 con Allow, nosniff y sin cache-control", async () => {
+  it("POST answers 405 with Allow, nosniff and no cache-control", async () => {
     const env = fakeEnv();
     const res = await handle(new Request(`${BASE}/api/concerts`, { method: "POST", body: "{}" }), env);
     expect(res.status).toBe(405);
@@ -102,9 +102,9 @@ describe("otros métodos y rutas de la API", () => {
     expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   });
 
-  it("otra ruta /api/* responde 404 JSON con nosniff", async () => {
+  it("any other /api/* route answers a JSON 404 with nosniff", async () => {
     const env = fakeEnv();
-    const res = await handle(new Request(`${BASE}/api/otra`), env);
+    const res = await handle(new Request(`${BASE}/api/other`), env);
     expect(res.status).toBe(404);
     expect(res.headers.get("content-type")).toBe(JSON_TYPE);
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
@@ -112,7 +112,7 @@ describe("otros métodos y rutas de la API", () => {
     expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   });
 
-  it("la ruta antigua /api/conciertos responde 404 JSON", async () => {
+  it("the old /api/conciertos route answers a JSON 404", async () => {
     const env = fakeEnv();
     const res = await handle(new Request(`${BASE}/api/conciertos`), env, { now: NOW, data: DATA });
     expect(res.status).toBe(404);
@@ -122,7 +122,7 @@ describe("otros métodos y rutas de la API", () => {
     expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   });
 
-  it.each(["/api/concerts/", "/api/concerts/x"])("%s (barra final o subruta) responde 404 JSON sin ASSETS",
+  it.each(["/api/concerts/", "/api/concerts/x"])("%s (trailing slash or subpath) answers a JSON 404 without ASSETS",
     async (path) => {
       const env = fakeEnv();
       const res = await handle(new Request(`${BASE}${path}`), env, { now: NOW, data: DATA });
@@ -135,7 +135,7 @@ describe("otros métodos y rutas de la API", () => {
 });
 
 describe("assets", () => {
-  it.each(["/", "/assets/x.js", "/apifake"])("%s delega en env.ASSETS.fetch", async (path) => {
+  it.each(["/", "/assets/x.js", "/apifake"])("%s delegates to env.ASSETS.fetch", async (path) => {
     const env = fakeEnv();
     const request = new Request(`${BASE}${path}`);
     const res = await worker.fetch(request, env);
