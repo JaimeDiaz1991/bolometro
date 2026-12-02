@@ -1,4 +1,5 @@
-# Integración continua: tests de Python en cada PR y en cada push a main.
+# Integración continua: tests de Python y JS, build del front y empaquetado del Worker
+# en cada PR y en cada push a main.
 # El job se llama «tests», igual que en agentes-lab, para que el despachador lo trate igual.
 name: Tests
 
@@ -27,3 +28,12 @@ jobs:
           cache-dependency-path: requirements-dev.txt
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pytest -q
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      # Empaqueta el Worker con los assets sin desplegar (no necesita credenciales)
+      - run: npx wrangler deploy --dry-run --outdir .wrangler/dry-run

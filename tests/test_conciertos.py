@@ -1,68 +1,20 @@
-"""Tests del modelo, la carga, el filtrado y el render de conciertos."""
+"""Tests del modelo y la validación de los datos de conciertos (data/*.json)."""
 import json
 from datetime import date
 from pathlib import Path
 
 import pytest
 
-from src.conciertos import (
-    Concierto,
-    cargar_conciertos,
-    fecha_en_espanol,
-    generar_listado_html,
-    proximos,
-)
+from src.conciertos import Concierto, cargar_conciertos
 
 RAIZ = Path(__file__).resolve().parent.parent
-DATOS_REALES = RAIZ / "data" / "conciertos-itaca-band.json"
-HOY = date(2026, 12, 2)
-
-
-def concierto(fecha, hora=None, ciudad="Barcelona", recinto="Sala Apolo", url=None):
-    return Concierto(
-        fecha=fecha,
-        ciudad=ciudad,
-        recinto=recinto,
-        url_entradas=url,
-        fuente="https://ejemplo.org/agenda",
-        comprobado_el=HOY,
-        hora=hora,
-    )
-
+ARCHIVOS_DE_DATOS = sorted((RAIZ / "data").glob("*.json"))
 
 METADATOS = {
     "artista": "Itaca Band",
     "actualizado_el": "2026-12-02",
     "fuentes": ["https://ejemplo.org/agenda"],
 }
-
-
-# --- Filtrado y ordenación ---
-
-def test_proximos_excluye_ayer_e_incluye_hoy_y_manana():
-    ayer = concierto(date(2026, 12, 1))
-    de_hoy = concierto(date(2026, 12, 2))
-    manana = concierto(date(2026, 12, 3))
-    assert proximos([ayer, de_hoy, manana], HOY) == [de_hoy, manana]
-
-
-def test_proximos_ordena_ascendente():
-    a = concierto(date(2027, 3, 1))
-    b = concierto(date(2027, 1, 15))
-    c = concierto(date(2027, 2, 10))
-    assert proximos([a, b, c], HOY) == [b, c, a]
-
-
-def test_misma_fecha_desempata_por_hora_y_none_al_final():
-    sin_hora = concierto(date(2027, 1, 15), hora=None, ciudad="Aaa")
-    tarde = concierto(date(2027, 1, 15), hora="21:00")
-    pronto = concierto(date(2027, 1, 15), hora="18:30")
-    assert proximos([sin_hora, tarde, pronto], HOY) == [pronto, tarde, sin_hora]
-
-
-def test_lista_vacia_y_todos_pasados():
-    assert proximos([], HOY) == []
-    assert proximos([concierto(date(2025, 5, 1))], HOY) == []
 
 
 # --- Carga ---
@@ -134,56 +86,16 @@ def test_carga_sin_lista_de_conciertos(tmp_path):
         cargar_conciertos(ruta)
 
 
-# --- Render ---
-
-def test_fecha_en_espanol():
-    assert fecha_en_espanol(date(2027, 1, 15)) == "vie 15 ene 2027"
-    assert fecha_en_espanol(date(2027, 5, 1)) == "sáb 1 may 2027"
-
-
-def test_render_escapa_texto():
-    malo = concierto(date(2027, 1, 15), ciudad="<script>x</script>", recinto="<b>Sala</b>")
-    html = generar_listado_html(METADATOS, [malo])
-    assert "<script>" not in html
-    assert "<b>" not in html
-    assert "&lt;script&gt;" in html
-
-
-def test_render_enlace_entradas_solo_si_https():
-    con = concierto(date(2027, 1, 15), url="https://entradas.example/x")
-    sin = concierto(date(2027, 1, 16))
-    inseguro = concierto(date(2027, 1, 17), url="http://entradas.example/y")
-    js = concierto(date(2027, 1, 18), url="javascript:alert(1)")
-    html = generar_listado_html(METADATOS, [con, sin, inseguro, js])
-    assert html.count("Entradas") == 1
-    assert 'href="https://entradas.example/x"' in html
-    assert 'rel="noopener noreferrer"' in html
-    assert 'target="_blank"' in html
-    assert "http://entradas.example/y" not in html
-    assert "javascript:" not in html
-
-
-def test_render_fuentes_actualizacion_y_data_fecha():
-    html = generar_listado_html(METADATOS, [concierto(date(2027, 1, 15), hora="21:00")])
-    assert 'href="https://ejemplo.org/agenda"' in html
-    assert "Última actualización: 2026-12-02" in html
-    assert '<li data-fecha="2027-01-15"' in html
-    assert "vie 15 ene 2027" in html
-    assert "21:00" in html
-
-
-def test_render_lista_vacia_muestra_mensaje():
-    html = generar_listado_html(METADATOS, [])
-    assert "No hay conciertos anunciados" in html
-    assert "<li data-fecha" not in html
-
-
 # --- Datos reales ---
 
-def test_datos_reales_cargan():
-    # La lista puede estar vacía si no hay fechas anunciadas, pero el archivo debe existir y ser válido.
-    assert DATOS_REALES.is_file(), f"Falta {DATOS_REALES}"
-    metadatos, conciertos = cargar_conciertos(DATOS_REALES)
+def test_hay_datos_reales():
+    assert ARCHIVOS_DE_DATOS, "data/ debe tener al menos un JSON de conciertos"
+
+
+@pytest.mark.parametrize("ruta", ARCHIVOS_DE_DATOS, ids=lambda r: r.name)
+def test_datos_reales_cargan(ruta):
+    # La lista puede estar vacía si no hay fechas anunciadas, pero el archivo debe ser válido.
+    metadatos, conciertos = cargar_conciertos(ruta)
     assert metadatos.get("fuentes")
     assert metadatos.get("actualizado_el")
     for c in conciertos:
@@ -223,32 +135,34 @@ def test_carga_fecha_imposible(tmp_path):
         cargar_conciertos(escribir_json(tmp_path, [dict(REGISTRO, fecha="2027-02-30")]))
 
 
-# --- Casos límite de ordenación y render ---
+# --- URLs https obligatorias ---
 
-def test_misma_fecha_y_hora_desempata_por_ciudad():
-    valencia = concierto(date(2027, 1, 15), hora="21:00", ciudad="Valencia")
-    bilbao = concierto(date(2027, 1, 15), hora="21:00", ciudad="Bilbao")
-    madrid = concierto(date(2027, 1, 15), hora="21:00", ciudad="Madrid")
-    assert proximos([valencia, bilbao, madrid], HOY) == [bilbao, madrid, valencia]
-
-
-def test_render_escapa_url_entradas_con_comillas_y_ampersand():
-    url = 'https://entradas.example/x?a=1&b="2"'
-    html = generar_listado_html(METADATOS, [concierto(date(2027, 1, 15), url=url)])
-    assert 'href="https://entradas.example/x?a=1&amp;b=&quot;2&quot;"' in html
-    assert 'b="2"' not in html
-    assert '<a class="entradas" href=' in html
+@pytest.mark.parametrize("url", ["http://entradas.example/x", "javascript:alert(1)", "ftp://x.org", 3])
+def test_carga_url_entradas_no_https(tmp_path, url):
+    with pytest.raises(ValueError, match="url_entradas"):
+        cargar_conciertos(escribir_json(tmp_path, [dict(REGISTRO, url_entradas=url)]))
 
 
-def test_render_fuentes_no_https_no_salen_en_el_pie():
-    metadatos = dict(METADATOS, fuentes=["https://buena.org/agenda", "http://insegura.org", "javascript:alert(1)"])
-    html = generar_listado_html(metadatos, [])
-    assert 'href="https://buena.org/agenda"' in html
-    assert "insegura.org" not in html
-    assert "javascript:" not in html
+@pytest.mark.parametrize("url", [None, ""])
+def test_carga_url_entradas_vacia_es_none(tmp_path, url):
+    _, conciertos = cargar_conciertos(escribir_json(tmp_path, [dict(REGISTRO, url_entradas=url)]))
+    assert conciertos[0].url_entradas is None
 
 
-def test_render_sin_fuentes_https_no_pinta_linea_de_fuentes():
-    html = generar_listado_html(dict(METADATOS, fuentes=["http://insegura.org"]), [])
-    assert "Fuentes:" not in html
-    assert "Última actualización" in html
+@pytest.mark.parametrize("url", ["http://ejemplo.org/agenda", "javascript:alert(1)", 3])
+def test_carga_fuente_no_https(tmp_path, url):
+    with pytest.raises(ValueError, match="fuente"):
+        cargar_conciertos(escribir_json(tmp_path, [dict(REGISTRO, fuente=url)]))
+
+
+@pytest.mark.parametrize("fuentes", [["http://insegura.org"], ["https://a.org", "javascript:alert(1)"]])
+def test_carga_fuentes_globales_no_https(tmp_path, fuentes):
+    datos = dict(METADATOS, fuentes=fuentes, conciertos=[REGISTRO])
+    with pytest.raises(ValueError, match="fuentes"):
+        cargar_conciertos(escribir_crudo(tmp_path, datos))
+
+
+@pytest.mark.parametrize("campo,valor", [("ciudad", 3), ("recinto", ["Sala"])])
+def test_carga_texto_no_cadena(tmp_path, campo, valor):
+    with pytest.raises(ValueError, match=campo):
+        cargar_conciertos(escribir_json(tmp_path, [dict(REGISTRO, **{campo: valor})]))

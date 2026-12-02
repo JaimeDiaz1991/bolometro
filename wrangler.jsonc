@@ -1,11 +1,15 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "bolometro",
+  // Worker: sirve /api/* y delega el resto en los assets de dist/ (salida de `npm run build`)
+  "main": "worker/index.js",
   "compatibility_date": "2026-12-02",
   "observability": {
     "enabled": true
   },
   "assets": {
-    "directory": "dist"
+    "directory": "dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
   }
 }

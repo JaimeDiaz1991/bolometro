@@ -15,10 +15,10 @@ Ya estás en un worktree del repo `bolometro` con la rama del ticket creada a pa
    `jira issue comment add {clave} --template notas/plan.md --no-input`
    NO esperes aprobación: continúa.
 2. Si el plan necesita datos reales de internet, delega en `investigador`. Si no encuentra ningún dato fiable, no te lo inventes: bloquea el ticket explicando qué buscó.
-3. Delega en `programador`. La web que se publica es `dist/` = `web/` + lo que genere `scripts/construir.py dist` (si lo creas, debe funcionar solo con la biblioteca estándar de Python).
+3. Delega en `programador`. Lo que se publica es un Cloudflare Worker: la API vive en `worker/` y la web es el front de `web/` construido con Vite (`npm run build` → `dist/`). Python (`src/`) solo valida los datos de `data/`. Si el worktree no tiene `node_modules`, ejecuta antes `npm ci`.
 4. Mueve el ticket a revisión: `jira issue move {clave} "In Review"`. Delega en `revisor`.
 5. Si el revisor pide cambios, vuelve al paso 3 con sus hallazgos (máximo 2 vueltas).
-6. Comprueba que pasa `python3 -m pytest -q`. Comenta en el ticket el veredicto del revisor, el resultado de los tests y las fuentes de los datos.
+6. Comprueba que pasan `python3 -m pytest -q` y `npm test` (y que `npm run build` funciona). Comenta en el ticket el veredicto del revisor, el resultado de los tests y las fuentes de los datos.
 7. Haz commit de TODO (código, tests, `data/` y `notas/`) en la rama actual, con mensajes que empiecen por `{clave}: `. No hagas push, no fusiones, no cambies el archivo VERSION de la raíz, no despliegues y no muevas el ticket a otro estado: eso lo hace el despachador.
 
 Al terminar, escribe SIEMPRE este archivo JSON: {resultado}
