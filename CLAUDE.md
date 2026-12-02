@@ -1,0 +1,53 @@
+# Bolómetro
+
+Rastreador de conciertos: qué artistas tocan, dónde y cuándo. Proyecto del laboratorio de desarrollo agéntico
+(hermano de `~/agentes-lab`, el conversor de temperaturas). Responde siempre en español.
+
+## Jira: la fuente de las demandas
+
+Todo el trabajo sale de un ticket del proyecto Jira `BOLO` (https://jaime-is-a-dev.atlassian.net, proyecto «Bolómetro»).
+Se usa `jira` (jira-cli). Su proyecto por defecto es `CONV`, así que **pasa siempre `-p BOLO`** a los comandos que no llevan clave.
+
+- Si el usuario pide algo sin dar un ticket, crea antes uno y díselo (el tipo se llama `Tarea`, no `Task`):
+  `jira issue create --no-input -p BOLO -tTarea -s "<resumen>" -b "<descripción>"`
+- Leer un ticket: `jira issue view BOLO-N --plain --comments 5`
+- Ver pendientes: `jira issue list -p BOLO --plain -s "To Do"`
+- Comentar: `jira issue comment add BOLO-N "<texto>" --no-input` (para un archivo: `--template notas/plan.md`)
+- Mover: `jira issue move BOLO-N "<transición>"`. Transiciones → estado del tablero:
+  `Por hacer` → Tareas por hacer · `En curso` → En curso · `In Review` → En revisión · `Listo` → Finalizada
+- Si `jira` falla por autenticación: `export JIRA_API_TOKEN="$(security find-generic-password -s jira-cli -w)" && jira ...`
+  Nunca muestres el token ni lo escribas en archivos, comentarios o commits.
+- Solo el orquestador usa `jira`; los subagentes no tocan Jira.
+- El repo es público: no escribas correos ni datos personales en él.
+
+## Modo autónomo (despachador)
+
+El despachador vive en `~/agentes-lab/scripts/despachador.py` y atiende también a `BOLO`: coge el ticket,
+crea un worktree en `../bolometro-worktrees/BOLO-N`, lanza `claude -p` con `scripts/prompt-agente.md`, verifica
+los tests, sube `VERSION`, fusiona el PR, etiqueta la release, publica con `scripts/publicar.sh` y cierra el ticket.
+
+- Si te lanza el despachador, sigue `scripts/prompt-agente.md`: no esperes aprobaciones y no hagas push, merge,
+  despliegue ni cambies `VERSION`.
+
+## Flujo de trabajo (orquestación)
+
+Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
+
+1. Lee el ticket. Muévelo a `En curso`.
+2. Delega en `planificador` → `notas/plan.md`. Comenta el plan en el ticket.
+3. Si el plan necesita datos reales, delega en `investigador` → `data/` y `notas/investigacion.md`.
+4. Delega en `programador` → implementa con tests.
+5. Mueve a `In Review`. Delega en `revisor` (sin contexto de la implementación).
+6. Si dice CAMBIOS NECESARIOS, vuelve al paso 4 con sus hallazgos (máximo 2 vueltas).
+7. Comenta en el ticket el veredicto del revisor, el resultado de los tests y las fuentes de los datos.
+
+## Estructura
+- `src/` código Python (lógica: modelo, filtrado, ordenación)
+- `tests/` tests (pytest)
+- `data/` datos recopilados por el investigador (JSON con fuente y fecha de comprobación)
+- `web/` web estática; `scripts/construir.py` (si existe) la completa con los datos al publicar en `dist/`
+- `notas/` planes y registros de los agentes
+
+## Publicación
+`scripts/publicar.sh`: tests → `dist/` (= `web/` + `scripts/construir.py dist`) → `wrangler deploy`.
+Web: https://bolometro.agentes-lab.workers.dev
