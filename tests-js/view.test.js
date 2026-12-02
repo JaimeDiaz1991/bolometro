@@ -21,7 +21,7 @@ describe("toViewModel", () => {
 
   it("has the agreed keys", () => {
     expect(Object.keys(view).sort()).toEqual(["concerts", "sources", "updated"]);
-    expect(Object.keys(view.concerts[0]).sort()).toEqual(["city", "date", "tickets", "venue", "when"]);
+    expect(Object.keys(view.concerts[0]).sort()).toEqual(["city", "date", "ticketUrl", "time", "venue", "when"]);
     expect(Object.keys(view.sources[0]).sort()).toEqual(["text", "url"]);
   });
 
@@ -34,8 +34,9 @@ describe("toViewModel", () => {
     expect(view.concerts[0]).toMatchObject({ date: "2027-01-15", city: "Bilbao", venue: "Stage Live" });
   });
 
-  it("ticket link only if https", () => {
-    expect(view.concerts.map((c) => c.tickets)).toEqual(["https://entradas.example/x", null, null]);
+  it("exposes time and ticketUrl (only if https)", () => {
+    expect(view.concerts.map((c) => c.time)).toEqual(["21:00", null, null]);
+    expect(view.concerts.map((c) => c.ticketUrl)).toEqual(["https://entradas.example/x", null, null]);
   });
 
   it("sources only https, with text without the https:// prefix", () => {

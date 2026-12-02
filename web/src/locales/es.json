@@ -10,5 +10,14 @@
   "sources": "Fuentes:",
   "updated": "Última actualización: {{date}}",
   "concertCount_one": "{{count}} concierto",
-  "concertCount_other": "{{count}} conciertos"
+  "concertCount_other": "{{count}} conciertos",
+  "calendar": "Calendario de conciertos",
+  "prevMonth": "Mes anterior",
+  "nextMonth": "Mes siguiente",
+  "selectDay": "Elige un día marcado para ver el detalle.",
+  "dayWithConcerts_one": "{{date}}, {{count}} concierto",
+  "dayWithConcerts_other": "{{date}}, {{count}} conciertos",
+  "time": "Hora",
+  "noConcertsThisMonth": "No hay conciertos este mes.",
+  "listHeading": "Todos los conciertos"
 }

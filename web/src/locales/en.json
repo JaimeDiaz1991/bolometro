@@ -10,5 +10,14 @@
   "sources": "Sources:",
   "updated": "Last updated: {{date}}",
   "concertCount_one": "{{count}} concert",
-  "concertCount_other": "{{count}} concerts"
+  "concertCount_other": "{{count}} concerts",
+  "calendar": "Concert calendar",
+  "prevMonth": "Previous month",
+  "nextMonth": "Next month",
+  "selectDay": "Choose a marked day to see the details.",
+  "dayWithConcerts_one": "{{date}}, {{count}} concert",
+  "dayWithConcerts_other": "{{date}}, {{count}} concerts",
+  "time": "Time",
+  "noConcertsThisMonth": "No concerts this month.",
+  "listHeading": "All concerts"
 }

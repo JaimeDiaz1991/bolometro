@@ -14,8 +14,8 @@ function viewModel(changes = {}) {
     sources: [{ url: "https://example.org/agenda", text: "example.org/agenda" }],
     concerts: [
       { date: "2027-01-15", when: "Fri, 15 Jan 2027 · 21:00", city: "Bilbao", venue: "Stage Live",
-        tickets: "https://entradas.example/x" },
-      { date: "2027-01-16", when: "Sat, 16 Jan 2027", city: "Madrid", venue: "Sala Mon", tickets: null },
+        ticketUrl: "https://entradas.example/x" },
+      { date: "2027-01-16", when: "Sat, 16 Jan 2027", city: "Madrid", venue: "Sala Mon", ticketUrl: null },
     ],
     ...changes,
   };
@@ -45,7 +45,7 @@ describe("renderList", () => {
   it("malicious text appears as text, not as elements", () => {
     renderList(container, viewModel({
       concerts: [{ date: "2027-01-15", when: "<img src=x onerror=alert(1)>", city: "<script>x</script>",
-        venue: "<b>Sala</b>", tickets: null }],
+        venue: "<b>Sala</b>", ticketUrl: null }],
     }));
     expect(container.querySelector("script")).toBeNull();
     expect(container.querySelector("b")).toBeNull();
@@ -61,6 +61,26 @@ describe("renderList", () => {
     expect(links[0].getAttribute("href")).toBe("https://entradas.example/x");
     expect(links[0].getAttribute("rel")).toBe("noopener noreferrer");
     expect(links[0].getAttribute("target")).toBe("_blank");
+  });
+
+  it("paints the calendar above the list and keeps the list", () => {
+    renderList(container, viewModel());
+    expect(container.querySelector("section.calendar table.month-grid")).not.toBeNull();
+    expect(container.querySelectorAll("li.concert")).toHaveLength(2);
+    expect(container.firstElementChild.classList.contains("calendar")).toBe(true);
+  });
+
+  it("with no concerts there is no calendar, only the empty message", () => {
+    renderList(container, viewModel({ concerts: [] }));
+    expect(container.querySelector(".calendar")).toBeNull();
+  });
+
+  it("calendar state survives a repaint", () => {
+    const state = {};
+    renderList(container, viewModel(), state);
+    container.querySelector("button.has-concert").click();
+    renderList(container, viewModel(), state);
+    expect(container.querySelector("button[aria-pressed=true]").dataset.date).toBe("2027-01-15");
   });
 
   it("with concerts, the empty message is hidden", () => {
