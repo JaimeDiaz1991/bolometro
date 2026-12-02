@@ -38,7 +38,7 @@ jobs:
       # Empaqueta el Worker con los assets sin desplegar (no necesita credenciales)
       - run: npx wrangler deploy --dry-run --outdir .wrangler/dry-run
 
-  # Despliegue: solo en push a main y tras pasar los tests. Sustituye a scripts/publish.sh en el despachador.
+  # Despliegue: solo en push a main y tras pasar los tests. Sustituye a scripts/publish.sh (alias scripts/publicar.sh) en el despachador.
   deploy:
     name: deploy
     needs: tests
