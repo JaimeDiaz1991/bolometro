@@ -42,12 +42,18 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
 7. Comenta en el ticket el veredicto del revisor, el resultado de los tests y las fuentes de los datos.
 
 ## Estructura
-- `src/` código Python (lógica: modelo, filtrado, ordenación)
-- `tests/` tests (pytest)
+- `src/` código Python: modelo y validación de `data/*.json` (fechas, horas, campos, URLs https)
+- `tests/` tests de Python (pytest)
+- `worker/` Cloudflare Worker: `GET /api/conciertos` (próximos conciertos filtrados y ordenados en el servidor,
+  «hoy» en Europe/Madrid) y delegación del resto en los assets (`env.ASSETS`)
+- `tests-js/` tests de JS (vitest; los del DOM con happy-dom)
 - `data/` datos recopilados por el investigador (JSON con fuente y fecha de comprobación)
-- `web/` web estática; `scripts/construir.py` (si existe) la completa con los datos al publicar en `dist/`
+- `web/` front en ES modules (Vite, `root: web`): `index.html` + `src/` (api, vista, render, mensajes, formato);
+  `npm run build` lo construye en `dist/`. Nada de `innerHTML` con datos ni `<script>` inline.
 - `notas/` planes y registros de los agentes
 
 ## Publicación
-`scripts/publicar.sh`: tests → `dist/` (= `web/` + `scripts/construir.py dist`) → `wrangler deploy`.
+`scripts/publicar.sh`: `python3 -m pytest -q` → `npm ci` → `npm test` → `npm run build` (→ `dist/`) → `npx wrangler deploy`
+(Worker `worker/index.js` + assets de `dist/`, según `wrangler.jsonc`).
+Requisitos: Python 3.12 y Node (versión en `.nvmrc`). En local: `npm ci`, `npm test`, `npm run dev` (build + `wrangler dev`).
 Web: https://bolometro.agentes-lab.workers.dev
