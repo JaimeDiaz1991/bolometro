@@ -7,6 +7,8 @@
   <style>
     :root { color-scheme: light dark; --acento: #c2410c; }
     * { box-sizing: border-box; }
+    /* Sin esto, display:flex de .concierto pisa el atributo hidden que pone el JS */
+    [hidden] { display: none !important; }
     body {
       margin: 0 auto; max-width: 40rem; padding: 1rem;
       font: 1.0625rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;

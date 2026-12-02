@@ -189,3 +189,66 @@ def test_datos_reales_cargan():
     for c in conciertos:
         assert c.fuente
         assert isinstance(c.comprobado_el, date)
+
+
+# --- Validación de estructura ---
+
+def escribir_crudo(tmp_path, datos):
+    ruta = tmp_path / "crudo.json"
+    ruta.write_text(json.dumps(datos), encoding="utf-8")
+    return ruta
+
+
+@pytest.mark.parametrize("datos", [[], "texto", 3, None])
+def test_carga_nivel_superior_no_objeto(tmp_path, datos):
+    with pytest.raises(ValueError, match="objeto"):
+        cargar_conciertos(escribir_crudo(tmp_path, datos))
+
+
+@pytest.mark.parametrize("elemento", ["texto", 3, None, ["2027-01-15"]])
+def test_carga_concierto_no_objeto(tmp_path, elemento):
+    with pytest.raises(ValueError, match="Concierto 1"):
+        cargar_conciertos(escribir_json(tmp_path, [elemento]))
+
+
+@pytest.mark.parametrize("fuentes", ["https://ejemplo.org", [1, 2], ["https://a.org", None], {"a": 1}])
+def test_carga_fuentes_no_lista_de_cadenas(tmp_path, fuentes):
+    datos = dict(METADATOS, fuentes=fuentes, conciertos=[REGISTRO])
+    with pytest.raises(ValueError, match="fuentes"):
+        cargar_conciertos(escribir_crudo(tmp_path, datos))
+
+
+def test_carga_fecha_imposible(tmp_path):
+    with pytest.raises(ValueError, match="fecha"):
+        cargar_conciertos(escribir_json(tmp_path, [dict(REGISTRO, fecha="2027-02-30")]))
+
+
+# --- Casos límite de ordenación y render ---
+
+def test_misma_fecha_y_hora_desempata_por_ciudad():
+    valencia = concierto(date(2027, 1, 15), hora="21:00", ciudad="Valencia")
+    bilbao = concierto(date(2027, 1, 15), hora="21:00", ciudad="Bilbao")
+    madrid = concierto(date(2027, 1, 15), hora="21:00", ciudad="Madrid")
+    assert proximos([valencia, bilbao, madrid], HOY) == [bilbao, madrid, valencia]
+
+
+def test_render_escapa_url_entradas_con_comillas_y_ampersand():
+    url = 'https://entradas.example/x?a=1&b="2"'
+    html = generar_listado_html(METADATOS, [concierto(date(2027, 1, 15), url=url)])
+    assert 'href="https://entradas.example/x?a=1&amp;b=&quot;2&quot;"' in html
+    assert 'b="2"' not in html
+    assert '<a class="entradas" href=' in html
+
+
+def test_render_fuentes_no_https_no_salen_en_el_pie():
+    metadatos = dict(METADATOS, fuentes=["https://buena.org/agenda", "http://insegura.org", "javascript:alert(1)"])
+    html = generar_listado_html(metadatos, [])
+    assert 'href="https://buena.org/agenda"' in html
+    assert "insegura.org" not in html
+    assert "javascript:" not in html
+
+
+def test_render_sin_fuentes_https_no_pinta_linea_de_fuentes():
+    html = generar_listado_html(dict(METADATOS, fuentes=["http://insegura.org"]), [])
+    assert "Fuentes:" not in html
+    assert "Última actualización" in html

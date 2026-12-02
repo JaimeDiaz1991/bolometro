@@ -1,7 +1,8 @@
 # Investigación BOLO-1: próximos conciertos de Itaca Band
 
-Fecha de comprobación: 2026-12-02. Resultado: `data/conciertos-itaca-band.json` con **10 conciertos futuros**
-(8 salas de la gira de presentación del disco «Jaleo» + 2 festivales).
+Fecha de comprobación: 2026-12-02. Resultado: `data/conciertos-itaca-band.json` con **9 conciertos futuros**
+(8 salas de la gira de presentación del disco «Jaleo» + 1 festival). Se encontraron 10; El Gorrino de San Antón
+se retiró por tener una sola fuente (ver «Decisión del orquestador» al final).
 
 ## Identidad del artista
 - Web oficial: https://itacaband.com/ (banner «Bienvenidos al Jaleo. Próximo disco, 13 de noviembre»; enlaza a Instagram `itacaband`).

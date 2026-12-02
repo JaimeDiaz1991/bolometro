@@ -38,6 +38,8 @@ def _fecha_iso(valor, campo, posicion):
 
 
 def _concierto_desde_dict(registro, posicion):
+    if not isinstance(registro, dict):
+        raise ValueError(f"Concierto {posicion}: debe ser un objeto JSON, no {type(registro).__name__}")
     for campo in CAMPOS_OBLIGATORIOS:
         if not registro.get(campo):
             raise ValueError(f"Concierto {posicion}: falta el campo obligatorio '{campo}'")
@@ -60,6 +62,11 @@ def _concierto_desde_dict(registro, posicion):
 def cargar_conciertos(ruta):
     """Lee el JSON de datos. Devuelve (metadatos sin 'conciertos', lista de Concierto)."""
     datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
+    if not isinstance(datos, dict):
+        raise ValueError(f"{ruta}: el JSON de nivel superior debe ser un objeto, no {type(datos).__name__}")
+    fuentes = datos.get("fuentes", [])
+    if not isinstance(fuentes, list) or not all(isinstance(f, str) for f in fuentes):
+        raise ValueError(f"{ruta}: 'fuentes' debe ser una lista de cadenas: {fuentes!r}")
     registros = datos.get("conciertos")
     if not isinstance(registros, list):
         raise ValueError(f"{ruta}: falta la lista 'conciertos'")
@@ -83,8 +90,9 @@ def _es_https(url):
     return isinstance(url, str) and url.startswith("https://")
 
 
-def _enlace(url, texto):
-    return (f'<a href="{escape(url)}" rel="noopener noreferrer" target="_blank">'
+def _enlace(url, texto, clase=None):
+    atributo_clase = f'class="{escape(clase)}" ' if clase else ""
+    return (f'<a {atributo_clase}href="{escape(url)}" rel="noopener noreferrer" target="_blank">'
             f"{escape(texto)}</a>")
 
 
@@ -98,7 +106,7 @@ def _item_html(c):
         f'  <span class="lugar"><strong>{escape(c.ciudad)}</strong> · {escape(c.recinto)}</span>',
     ]
     if _es_https(c.url_entradas):
-        partes.append("  " + _enlace(c.url_entradas, "Entradas").replace("<a ", '<a class="entradas" ', 1))
+        partes.append("  " + _enlace(c.url_entradas, "Entradas", clase="entradas"))
     partes.append("</li>")
     return "\n".join(partes)
 

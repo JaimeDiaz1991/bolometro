@@ -80,3 +80,9 @@ def test_construir_falla_sin_json(tmp_path):
     dist = tmp_path / "dist"
     shutil.copytree(RAIZ / "web", dist)
     assert ejecutar(dist, tmp_path / "no-existe.json").returncode != 0
+
+
+def test_css_hidden_gana_a_display_flex():
+    # .concierto usa display:flex, que pisaría el atributo hidden puesto desde JS.
+    css = (RAIZ / "web" / "index.html").read_text(encoding="utf-8")
+    assert "[hidden] { display: none !important; }" in css
