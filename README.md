@@ -58,3 +58,5 @@ npm run check:worker   # empaqueta el Worker sin desplegar (lo mismo que el CI)
 | `investigador` | Busca datos reales en la web y los guarda con su fuente | `data/` y notas |
 | `programador` | Implementa en Python o JS con tests primero | Sí |
 | `revisor` | Revisa con contexto limpio y da veredicto | No |
+
+El despliegue en Cloudflare se hace desde GitHub Actions al fusionar en `main` (job `deploy` de `.github/workflows/ci.yml`).
