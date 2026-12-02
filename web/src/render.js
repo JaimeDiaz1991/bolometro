@@ -1,58 +1,58 @@
 // Modelo de vista -> nodos DOM. Los datos nunca se interpretan como HTML: todo con createElement/textContent.
-import { t } from "./mensajes.js";
+import { t } from "./messages.js";
 
-function crear(etiqueta, atributos = {}, ...hijos) {
-  const nodo = document.createElement(etiqueta);
-  for (const [nombre, valor] of Object.entries(atributos)) nodo.setAttribute(nombre, valor);
-  nodo.append(...hijos); // las cadenas se insertan como nodos de texto
-  return nodo;
+function el(tag, attributes = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  node.append(...children); // las cadenas se insertan como nodos de texto
+  return node;
 }
 
-function enlaceExterno(url, texto, clase) {
-  const a = crear("a", { href: url, rel: "noopener noreferrer", target: "_blank" }, texto);
-  if (clase) a.className = clase;
+function externalLink(url, text, className) {
+  const a = el("a", { href: url, rel: "noopener noreferrer", target: "_blank" }, text);
+  if (className) a.className = className;
   return a;
 }
 
-function itemConcierto(c) {
-  const li = crear("li", { class: "concierto", "data-fecha": c.fecha },
-    crear("time", { datetime: c.fecha }, c.cuando),
-    crear("span", { class: "lugar" }, crear("strong", {}, c.ciudad), ` · ${c.recinto}`),
+function concertItem(c) {
+  const li = el("li", { class: "concert", "data-date": c.date },
+    el("time", { datetime: c.date }, c.when),
+    el("span", { class: "place" }, el("strong", {}, c.city), ` · ${c.venue}`),
   );
-  if (c.entradas) li.append(enlaceExterno(c.entradas, t("entradas"), "entradas"));
+  if (c.tickets) li.append(externalLink(c.tickets, t("tickets"), "tickets"));
   return li;
 }
 
-function pie(vista) {
-  const footer = crear("footer", { class: "fuentes" });
-  if (vista.fuentes.length > 0) {
-    const p = crear("p", {}, `${t("fuentes")} `);
-    vista.fuentes.forEach((f, i) => {
+function sourcesFooter(view) {
+  const footer = el("footer", { class: "sources" });
+  if (view.sources.length > 0) {
+    const p = el("p", {}, `${t("sources")} `);
+    view.sources.forEach((s, i) => {
       if (i > 0) p.append(", ");
-      p.append(enlaceExterno(f.url, f.texto));
+      p.append(externalLink(s.url, s.text));
     });
     footer.append(p);
   }
-  footer.append(crear("p", {}, t("actualizado", { fecha: vista.actualizado })));
+  footer.append(el("p", {}, t("updated", { date: view.updated })));
   return footer;
 }
 
-export function pintarListado(contenedor, vista) {
-  const vacio = crear("p", { id: "sin-conciertos", class: "vacio" }, t("sinConciertos"));
-  vacio.hidden = vista.conciertos.length > 0;
-  contenedor.replaceChildren(
-    crear("ul", { id: "conciertos", class: "conciertos" }, ...vista.conciertos.map(itemConcierto)),
-    vacio,
-    pie(vista),
+export function renderList(container, view) {
+  const empty = el("p", { id: "no-concerts", class: "empty" }, t("noConcerts"));
+  empty.hidden = view.concerts.length > 0;
+  container.replaceChildren(
+    el("ul", { id: "concerts", class: "concerts" }, ...view.concerts.map(concertItem)),
+    empty,
+    sourcesFooter(view),
   );
 }
 
-export function pintarCargando(contenedor) {
-  contenedor.replaceChildren(crear("p", { class: "estado" }, t("cargando")));
+export function renderLoading(container) {
+  container.replaceChildren(el("p", { class: "status" }, t("loading")));
 }
 
-export function pintarError(contenedor, alPulsar) {
-  const boton = crear("button", { type: "button", class: "reintentar" }, t("reintentar"));
-  boton.addEventListener("click", alPulsar);
-  contenedor.replaceChildren(crear("p", { class: "estado error" }, t("error")), boton);
+export function renderError(container, onRetry) {
+  const button = el("button", { type: "button", class: "retry" }, t("retry"));
+  button.addEventListener("click", onRetry);
+  container.replaceChildren(el("p", { class: "status error" }, t("error")), button);
 }

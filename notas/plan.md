@@ -1,155 +1,299 @@
-# Plan BOLO-3: de web estática a Cloudflare Worker con API + front en módulos JS
+# Plan BOLO-5: Rutas, API y nombres de datos en inglés
+
+> Copiado del comentario del planificador en Jira (el formato se estropeó al pasar por Jira: algunas
+> sub-viñetas de los pasos 2, 11 y 19 aparecen numeradas como pasos 3-8, 12-17 y 20-22).
+
+## Decisiones del usuario (2026-12-02): se aceptan todas las propuestas
+
+- Ruta antigua `/api/conciertos` → **404 JSON** (sin redirección).
+- Campos de fecha → **`updated_on` / `checked_on`**.
+- Mensajes de error de la API → **en inglés ya en BOLO-5** (`"Method not allowed"`, `"Not found"`).
+- Alcance → **sí se renombran los identificadores de código** en BOLO-5 (no comentarios, docstrings ni textos visibles).
+- `scripts/publicar.sh` se mantiene como alias de `scripts/publish.sh`.
 
 ## Objetivo
-Sustituir el HTML generado en el build (Python + script inline) por un Worker de Cloudflare que sirve
-`GET /api/conciertos` (próximos conciertos filtrados en el servidor desde `data/`) y los assets de un front
-en ES modules construido con Vite, que consume la API y pinta el listado, sin perder nada de lo que hay hoy.
 
-## Funcionalidad que hay que conservar (criterios de no regresión)
-- Listado de próximos conciertos (fecha >= hoy), orden (fecha, hora; sin hora al final del día; ciudad).
-- Fecha legible en español + hora si existe; ciudad en negrita · recinto.
-- Botón «Entradas» solo si la URL es `https://`, con `rel="noopener noreferrer"` y `target="_blank"`.
-- Mensaje «No hay conciertos anunciados.» si la lista está vacía.
-- Pie con «Fuentes:» (solo URLs https, texto sin `https://`) y «Última actualización: AAAA-MM-DD».
-- Objetivos táctiles de 44px (`.entradas`, enlaces del pie, y el nuevo botón «Reintentar»), `color-scheme: light dark`,
-  `[hidden] { display: none !important; }`, `<html lang="es">`, viewport móvil.
-- Nada de `innerHTML` con datos: todo se pinta con `createElement`/`textContent` (sustituye al `escape()` de Python).
+Pasar a inglés la ruta de la API, el contrato JSON, data/*.json , los nombres de archivos/scripts y los
+identificadores
 
-## Decisiones de diseño
-1. **Estructura**
-   ```
-   worker/index.js          entrada del Worker: enrutado /api/* y delegación en env.ASSETS
-   worker/conciertos.js     lógica pura: hoyEnMadrid(now), proximos(lista, hoy), esHttps(url), respuestaConciertos(datos, hoy)
-   web/index.html           shell HTML (Vite root); sin script inline; <noscript> con aviso
-   web/src/main.js          arranque: estado «cargando» → fetch → pintar / error
-   web/src/api.js           obtenerConciertos(fetchFn = fetch) → JSON validado mínimamente; lanza Error si !ok
-   web/src/vista.js         datos → modelo de vista (puro, sin DOM): textos de fecha, enlaces https, etc.
-   web/src/render.js        modelo de vista → nodos DOM (lista, vacío, pie, error)
-   web/src/mensajes.js      catálogo de textos de la UI en ES + función t(clave, params)
-   web/src/formato.js       formatearFecha(iso, locale) con Intl.DateTimeFormat (timeZone UTC sobre la fecha ISO)
-   web/src/estilos.css      el CSS actual, sacado del <style> inline
-   tests-js/*.test.js       tests de vitest (Worker y front)
-   ```
-   Separar `vista.js` (puro) de `render.js` (DOM) deja listo BOLO-2: el calendario será otro renderizador sobre el
-   mismo modelo de vista / la misma API. `mensajes.js` + `Intl` con locale parametrizable dejan listo BOLO-4
-   (bastará con añadir `en` al catálogo y elegir locale). No se introduce aún ninguna librería de i18n.
-2. **Datos**: el Worker hace `import datos from "../data/conciertos-itaca-band.json"` (wrangler/esbuild lo empaqueta).
-   Los datos se publican con cada deploy, igual que ahora. Sin KV/D1: no hace falta.
-3. **API** `GET /api/conciertos` (también `HEAD`) → 200, `content-type: application/json; charset=utf-8`,
-   `cache-control: public, max-age=300`. Cuerpo:
-   ```json
-   { "artista": "...", "actualizado_el": "AAAA-MM-DD", "hoy": "AAAA-MM-DD",
-     "fuentes": ["https://..."],
-     "conciertos": [{ "fecha": "AAAA-MM-DD", "hora": "HH:MM"|null, "ciudad": "...", "recinto": "...",
-                      "url_entradas": "https://..."|null, "fuente": "https://..." }] }
-   ```
-   - «Hoy» se calcula en zona `Europe/Madrid` (el Worker corre en UTC; los conciertos son en España).
-     Sustituye al filtrado por fecha local del navegador.
-   - El servidor ya sanea: `url_entradas` no https → `null`; `fuentes` no https → fuera.
-   - Otro método en `/api/conciertos` → 405 con cabecera `Allow: GET, HEAD`. Otra ruta `/api/*` → 404 JSON.
-     Cualquier otra ruta → `env.ASSETS.fetch(request)`.
-   - Nombres de campos en español (coherentes con `data/`); se pasarán a inglés en BOLO-4 junto con el resto del código.
-4. **wrangler.jsonc**: añadir `"main": "worker/index.js"` y en `assets`: `"binding": "ASSETS"`,
-   `"run_worker_first": ["/api/*"]`. Se mantiene `"directory": "dist"` (salida de Vite) y el resto.
-5. **Vite**: `vite.config.js` con `root: "web"`, `build.outDir: "../dist"`, `emptyOutDir: true`. Sin plugins.
-   No se usa `@cloudflare/vite-plugin` (más acoplamiento y otra dependencia; wrangler ya empaqueta el Worker).
-6. **Dependencias (devDependencies, versiones exactas sin `^`, `package-lock.json` versionado)**:
-   `vite`, `vitest`, `happy-dom` (DOM para los tests del front), `wrangler` (v4; sustituye a `npx --yes wrangler@4`).
-   Nada en `dependencies`: el código de producción no usa librerías. El Worker se testea en Node llamando a su
-   `fetch(request, env)` con `Request`/`Response` nativos y un `env.ASSETS` falso; no se usa
-   `@cloudflare/vitest-pool-workers` (pesado y atado a versiones concretas de vitest) salvo que haga falta.
-   `package.json`: `"private": true`, `"type": "module"`, `"engines": {"node": ">=22"}`, scripts
-   `test: vitest run`, `build: vite build`, `dev: vite build && wrangler dev`, `check:worker: wrangler deploy --dry-run --outdir .wrangler/dry-run`.
-   Añadir `.nvmrc` con la LTS usada (22 o 24) y `node_modules/` a `.gitignore`.
-7. **Python: se reduce a validar datos (no se retira del todo)**. Razones: (a) el despachador ejecuta siempre
-   `python3 -m pytest -q` y pytest falla (código 5) si no recoge tests; (b) el `investigador` deja JSON en `data/` y
-   la validación estricta actual (fechas ISO reales, HH:MM, campos obligatorios, tipos) es valiosa y ya está probada;
-   (c) duplicarla en JS no aporta. Por tanto:
-   - Se **borra** `scripts/construir.py` y `tests/test_construir.py` (el HTML ya no se genera en el build).
-   - En `src/conciertos.py` se **quita** lo de render y filtrado (`fecha_en_espanol`, `generar_listado_html`,
-     `_item_html`, `_enlace`, `proximos`, `DIAS`, `MESES`) y se **queda** el modelo + `cargar_conciertos` (validación).
-     Se añade la regla de que `url_entradas`, `fuente` y cada `fuentes[]` sean `https://` (o `null` en `url_entradas`):
-     los datos reales ya cumplen y así el investigador no puede colar URLs inseguras.
-   - El Worker confía en que CI ha validado `data/`, pero sanea URLs igualmente (defensa en profundidad).
+de código de los archivos afectados, sin cambiar ningún texto visible, e incluir las 6 mejoras que dejó el revisor
+de BOLO-3.
 
-## Pasos (tests primero en cada uno)
-1. **Andamiaje npm**: `package.json`, `package-lock.json` (`npm install -D -E vite vitest happy-dom wrangler@4`),
-   `vite.config.js`, `vitest.config.js` (entorno `node` por defecto; los tests del front declaran
-   `// @vitest-environment happy-dom`), `.nvmrc`, `.gitignore` (+`node_modules/`).
-   Verificable: `npm ci && npm test` corre (aunque sea con un test trivial) y `npm run build` genera `dist/index.html`.
-2. **Lógica del Worker** (`tests-js/conciertos.test.js` → `worker/conciertos.js`). Portar los casos de
-   `tests/test_conciertos.py`: excluye ayer, incluye hoy y mañana; orden ascendente; misma fecha → por hora con
-   `null` al final; misma fecha y hora → por ciudad; lista vacía; todos pasados. `hoyEnMadrid`:
-   `2026-12-01T23:30:00Z` → `"2026-12-02"` (UTC+1) y `2027-07-01T22:30:00Z` → `"2027-07-02"` (UTC+2).
-   `respuestaConciertos`: quita `http://` y `javascript:` de `url_entradas` (→ null) y de `fuentes`; no muta la entrada.
-3. **Enrutado del Worker** (`tests-js/worker.test.js` → `worker/index.js`): GET `/api/conciertos` → 200, JSON,
-   cabeceras correctas, `hoy` coherente y sin conciertos pasados (inyectar `now` vía un parámetro/función exportada
-   para no depender del reloj); con los **datos reales** responde y todas las URLs son https; HEAD → 200 sin cuerpo;
-   POST → 405 + `Allow`; `/api/otra` → 404 JSON; `/` y `/assets/x.js` → delega en `env.ASSETS.fetch` (mock).
-4. **Front puro** (`tests-js/vista.test.js`, `tests-js/formato.test.js`, `tests-js/api.test.js`):
-   `formatearFecha("2027-01-15","es")` contiene `15`, `ene` y `2027` y el día de la semana (no comparar la cadena
-   exacta: depende de la versión de ICU); la fecha no se desplaza un día por zona horaria;
-   vista: «· 21:00» solo si hay hora; enlace de entradas solo https; texto de fuente sin `https://`;
-   `obtenerConciertos` con `fetch` falso: OK → datos; 500 o JSON sin `conciertos` → lanza error.
-5. **Render DOM** (`tests-js/render.test.js`, happy-dom → `web/src/render.js`, `mensajes.js`): `<li class="concierto"
-   data-fecha>` con `<time datetime>`; texto malicioso (`<script>`) aparece como texto, no como elemento; un solo
-   «Entradas» con `rel`/`target` correctos; lista vacía → `#sin-conciertos` visible; pie con «Fuentes:» solo si hay
-   https y siempre «Última actualización: …»; estado de error con botón «Reintentar» que vuelve a llamar a la API.
-   Todos los textos salen de `mensajes.js` (test: ninguna cadena de UI literal en `render.js`, comprobando que
-   `t()` devuelve las del catálogo).
-6. **Shell HTML y CSS**: `web/index.html` con `<script type="module" src="/src/main.js">`, `<main>` con el `h1`
-   actual, contenedor `aria-live="polite"` y `aria-busy` mientras carga, `<noscript>`; CSS movido a
-   `web/src/estilos.css` (importado desde `main.js`) conservando 44px, `color-scheme` y la regla `[hidden]`;
-   estilo del botón «Reintentar» con `min-height: 44px`.
-   Tests: `tests/test_proyecto.py` sigue comprobando `web/index.html`; añadir en JS (o pytest) que el CSS contiene
-   `[hidden] { display: none !important; }`, `min-height: 44px` y `color-scheme: light dark`, y que `index.html`
-   no tiene `<!-- CONCIERTOS -->` ni `<script>` inline.
-7. **Python a validador**: actualizar `tests/test_conciertos.py` (quitar tests de render/`proximos`/fecha; añadir
-   tests de https obligatorio en `fuente`, `fuentes[]` y `url_entradas`) y después recortar `src/conciertos.py`.
-   Borrar `scripts/construir.py` y `tests/test_construir.py`. Hacer que `test_datos_reales_cargan` valide **todos**
-   los `data/*.json`.
-8. **wrangler.jsonc** según la decisión 4. Verificable: `npm run build && npx wrangler deploy --dry-run --outdir
-   .wrangler/dry-run` termina sin error; `npm run dev` y `curl localhost:8787/api/conciertos` devuelve el JSON y
-   `/` la página con el listado.
-9. **CI** (`.github/workflows/ci.yml`): mismo job `tests` (no renombrar `name: tests` ni `name: Tests`).
-   Añadir tras los pasos de Python: `actions/setup-node` **fijado por SHA** con comentario de versión (como los
-   actuales; buscar el SHA real del tag, no inventarlo), `node-version-file: .nvmrc`, `cache: npm`; luego
-   `npm ci`, `npm test`, `npm run build`, `npx wrangler deploy --dry-run --outdir .wrangler/dry-run`
-   (no necesita credenciales). Actualizar el comentario de cabecera («tests de Python y JS»).
-10. **publicar.sh**: `python3 -m pytest -q` → `npm ci` → `npm test` → `npm run build` → `npx wrangler deploy`
-    (el wrangler local del lock, no `npx --yes wrangler@4`). Quitar el `cp -R web/. dist/` y `construir.py`.
-11. **Documentación**: README (requisitos Node, `npm ci`, `npm test`, `npm run dev`, `npm run build`, arquitectura
-    Worker + API + front, endpoint); `CLAUDE.md` (Estructura y Publicación); `scripts/prompt-agente.md` punto 3
-    (ya no hay `construir.py`: la web es `web/` construida con Vite y la API vive en `worker/`; tests:
-    `python3 -m pytest -q` **y** `npm test`); `.claude/agents/programador.md` (implementa en Python **o JS**, ejecuta
-    ambos juegos de tests); `.claude/agents/revisor.md` si menciona solo pytest. No tocar `VERSION`.
+## Decisión: ¿identificadores de código ya en BOLO-5? Sí (pero no comentarios ni textos)
 
-## Tests que demostrarán que funciona
-- `python3 -m pytest -q`: validación de datos (incl. https) y datos reales válidos; portada existe.
-- `npm test` (vitest): lógica de próximos/orden/zona horaria, enrutado y cabeceras del Worker (incl. datos reales),
-  saneado de URLs, formato de fecha, cliente de API, render DOM seguro (sin inyección), estados vacío/error, catálogo.
-- `npm run build` y `wrangler deploy --dry-run` en CI: el front y el Worker empaquetan.
+• Renombrar los campos ( fecha → date}}…) obliga a tocar *todas* las líneas que usan datos en {{worker/ , web/src/ ,
+
+src/ y en todos los tests; renombrar archivos obliga a tocar todos los import . Dejar proximos(lista, hoy) filtrando
+
+c.date mezcla idiomas en la misma línea y obliga a BOLO-4 a volver a tocar las mismas líneas y los mismos tests.
+
+• Por eso BOLO-5 traduce: *nombres de archivo, rutas, campos JSON, funciones, variables, constantes, parámetros,
+
+claves del catálogo de mensajes, clases CSS, ids y data-* del DOM, nombres de funciones de test en Python.*
+
+• Se quedan para BOLO-4: *comentarios, docstrings, descripciones de describe/it de vitest, mensajes de error de
+
+validación de Python* (salvo el nombre del campo que contienen, que cambia solo) y **todos los textos visibles**
+
+( MESSAGES.es , index.html , lang="es" , formatDate(..., "es") ).
+
+• Así el diff de BOLO-5 es mecánico (renombrado) y BOLO-4 queda centrado en i18n y prosa.
+
+## Tabla de renombrados
+
+### Rutas y contrato
+
+ **Antes**                                           | **Después**
+-----------------------------------------------------|------------------------------------------------------------
+ GET /api/conciertos                                 | GET /api/concerts (la antigua pasa a 404 , ver Dudas)
+ {"error": "Método no permitido" } / "No encontrado" | "Method not allowed" / "Not found" (es contrato de API, no
+                                                     | UI; ver Dudas)
+
+### Campos JSON (API y data/*.json ; se mantiene snake_case)
+
+ **Antes**                        | **Después**                      | **Dónde**
+----------------------------------|----------------------------------|--------------------------------------------
+ artista                          | artist                           | raíz (data y API)
+ actualizado_el                   | updated_on                       | raíz (data y API)
+ fuentes                          | sources                          | raíz (data y API)
+ conciertos                       | concerts                         | raíz (data y API)
+ hoy                              | today                            | raíz (solo API)
+ fecha                            | date                             | concierto
+ hora                             | time                             | concierto
+ ciudad                           | city                             | concierto
+ recinto                          | venue                            | concierto
+ url_entradas                     | ticket_url                       | concierto
+ fuente                           | source                           | concierto
+ comprobado_el                    | checked_on                       | concierto (solo data; la API no lo expone)
+
+### Archivos y carpetas
+
+ **Antes**                                               | **Después**
+---------------------------------------------------------|--------------------------------------------------------
+ data/conciertos-itaca-band.json                         | data/concerts-itaca-band.json
+ worker/conciertos.js                                    | worker/concerts.js
+ src/conciertos.py                                       | src/concerts.py
+ tests/test_conciertos.py                                | tests/test_concerts.py
+ tests/test_proyecto.py                                  | tests/test_project.py
+ web/src/estilos.css                                     | web/src/styles.css
+ web/src/formato.js                                      | web/src/format.js
+ web/src/mensajes.js                                     | web/src/messages.js
+ web/src/vista.js                                        | web/src/view.js
+ tests-js/conciertos.test.js                             | tests-js/concerts.test.js
+ tests-js/formato.test.js                                | tests-js/format.test.js
+ tests-js/mensajes.test.js                               | tests-js/messages.test.js
+ tests-js/vista.test.js                                  | tests-js/view.test.js
+ scripts/publicar.sh                                     | scripts/publish.sh + scripts/publicar.sh  **se queda
+                                                         | como alias** ( exec "$(dirname "$0")/publish.sh" "$@"
+                                                         | )
+ worker/index.js , web/src/{api,app,main,render}.js ,    | sin cambio de nombre (ya en inglés)
+ tests-js/{api,render,worker}.test.js                    |
+ scripts/prompt-agente.md , notas/ , .claude/agents/*.md | **sin cambio** (los usan el despachador y el flujo de
+ , VERSION , jobs tests / deploy                         | agentes de ambos repos)
+
+### Identificadores
+
+ **Archivo**         | **Antes → Después**
+---------------------|--------------------------------------------------------------------------------------------
+ worker/concerts.js  | esHttps}}→{{isHttps , hoyEnMadrid}}→{{todayInMadrid , proximos}}→{{upcoming ,
+                     | respuestaConciertos}}→{{concertsResponse , comparar}}→{{compare ,
+                     | lista/hoy/datos}}→{{list/today/data
+ worker/index.js     | manejar}}→{{handle , datosPorDefecto}}→{{defaultData , CABECERAS_JSON}}→{{JSON_HEADERS ,
+                     | cuerpo/cabeceras}}→{{body/headers , opciones {ahora, datos }→{{{now, data}}}
+ web/src/api.js      | URL_API}}→{{API_URL , obtenerConciertos}}→{{fetchConcerts , datos}}→{{data
+ web/src/app.js      | cargarYPintar(contenedor, obtener)}}→{{loadAndRender(container, fetcher, options)
+ web/src/render.js   | pintarListado}}→{{renderList , pintarCargando}}→{{renderLoading , pintarError(c,
+                     | alPulsar)}}→{{renderError(c, onRetry) , crear}}→{{el , enlaceExterno}}→{{externalLink ,
+                     | itemConcierto}}→{{concertItem , pie}}→{{sourcesFooter , vacio/boton}}→{{empty/button
+ web/src/view.js     | modeloDeVista}}→{{toViewModel ; modelo: actualizado}}→{{updated ,
+                     | fuentes[{url,texto}]}}→{{sources[{url,text}] ,
+                     | conciertos[{fecha,cuando,ciudad,recinto,entradas}]}}→{{concerts[{date,when,city,venue,tick
+                     | ets}]
+ web/src/format.js   | formatearFecha}}→{{formatDate
+ web/src/messages.js | MENSAJES}}→{{MESSAGES ; claves
+                     | cargando/error/reintentar/sinConciertos/entradas/fuentes/actualizado({fecha})}}→{{loading/
+                     | error/retry/noConcerts/tickets/sources/updated({date}) . **Los textos en español no
+                     | cambian.**
+ CSS / DOM           | --acento}}→{{--accent ; clases .marca .conciertos .concierto .lugar .entradas .vacio
+                     | .estado .reintentar .fuentes}}→{{.brand .concerts .concert .place .tickets .empty .status
+                     | .retry .sources ; ids #listado #conciertos #sin-conciertos}}→{{#listing #concerts #no-
+                     | concerts ; data-fecha}}→{{data-date
+ src/concerts.py     | Concierto}}→{{Concert(date, city, venue, ticket_url, source, checked_on, time=None) ,
+                     | cargar_conciertos}}→{{load_concerts (devuelve (metadata, concerts) ),
+                     | es_https}}→{{is_https , CAMPOS_OBLIGATORIOS}}→{{REQUIRED_FIELDS ,
+                     | PATRON_FECHA/HORA}}→{{DATE_PATTERN/TIME_PATTERN , _fecha_iso}}→{{_iso_date ,
+                     | _concierto_desde_dict}}→{{_concert_from_dict . Usar import datetime as dt para que el
+                     | campo date no se confunda con datetime.date .
+ Tests Python        | funciones test_carga_*}}→{{test_load_* , RAIZ}}→{{ROOT , REGISTRO}}→{{RECORD ,
+                     | METADATOS}}→{{METADATA , etc.
+ ci.yml              | grupo de concurrencia deploy-produccion}}→{{deploy-production (no tocar name: Tests ni los
+                     | jobs)
+
+## Pasos (tests primero; al final de cada bloque, pytest y npm test en verde)
+
+1. **Renombrar archivos** con git mv según la tabla (conserva historial). Crear scripts/publish.sh con el contenido
+
+actual de publicar.sh y convertir publicar.sh en alias de una línea (ejecutable, #!/bin/zsh , comentario
+
+«alias por compatibilidad con el despachador de agentes-lab»). Verificar: test -x de ambos. 2.  **Tests de Python
+primero** ( tests/test_concerts.py , tests/test_project.py ): adaptar a campos/identificadores
+
+ingleses y añadir: 3. las claves de cada data/*.json son exactamente {artist, updated_on, sources, concerts } y las
+de cada concierto
+
+⊆ {date, time, city, venue, ticket_url, source, checked_on } (guarda contra restos en español); 4. no existen las
+rutas antiguas ( data/conciertos-*.json , worker/conciertos.js , src/conciertos.py , {{web/src/estilos.css}}…); 5.
+scripts/publish.sh es ejecutable y contiene pytest, npm test , build y wrangler deploy ; scripts/publicar.sh
+
+es ejecutable y delega en publish.sh ; 6.  main.js importa ./styles.css ; index.html tiene id="listing" con aria-
+live
+/ aria-busy y tabindex="-1" ; 7. objetivos táctiles de 44px con los selectores nuevos ( .tickets , .sources a , .
+retry
+); 8.  **contraste** (mejora 5): parsear styles.css , extraer --accent y el fondo de :root / body y de
+
+@media (prefers-color-scheme: dark) ; calcular la razón WCAG y exigir ≥ 4.5 en ambos modos; el bloque
+
+.sources no tiene opacity .
+
+Verificar: fallan (rojo) por lo esperado. 9.  src/concerts.py : renombrar identificadores y campos. Verificar:
+python3 -m pytest -q (los tests del modelo en verde). 10.  data/concerts-itaca-band.json : renombrar solo las claves
+(valores intactos). Actualizar data/README.md con
+
+el formato nuevo. Verificar: pytest en verde. 11.  **Tests del Worker primero** ( tests-js/concerts.test.js , tests-
+js/worker.test.js ): adaptar y añadir: 12.  /api/concerts responde 200; /api/conciertos responde 404 JSON (o lo que
+se decida en Dudas); 13. (mejora 1) x-content-type-options: nosniff en las respuestas 200, HEAD, 404 y 405; 14.
+(mejora
+2) source de un concierto http://… , javascript:… o ausente → null ; las https se mantienen; 15. (mejora 3)
+/api/concerts/ (barra final) → 404 JSON sin llamar a ASSETS; el 405 **no** lleva cache-control ;
+
+el test «fecha anterior a todos» calcula la fecha mínima de los datos reales ( min(c.date) ) y usa ese día a las
+
+10:00Z en vez de fijar 2026-12-02 (no caduca cuando cambien los datos); 16. (mejora 6) orden por ciudad con
+localeCompare("es") : misma fecha y hora, ["Bilbao", "Ávila", "Zaragoza"] →
+
+["Ávila", "Bilbao", "Zaragoza"] (con comparación de texto plana «Ávila» quedaría la última); 17. claves exactas de
+la respuesta {artist, updated_on, today, sources, concerts } y de cada concierto
+
+{date, time, city, venue, ticket_url, source }. 18.  worker/concerts.js  **+**  worker/index.js : renombrar, ruta
+/api/concerts , JSON_HEADERS con
+
+x-content-type-options: nosniff (así lo llevan todas las respuestas JSON), saneado de source con isHttps ,
+
+a.city.localeCompare(b.city, "es") . Verificar: tests del Worker en verde. 19.  **Tests del front primero** ( api ,
+view , format , messages , render ): adaptar a nombres nuevos ( API_URL
+
+= "/api/concerts" , claves del catálogo, clases/ids nuevos) y añadir (mejora 4): 20. tras pulsar «Reintentar» y
+cargar bien, document.activeElement es el contenedor y tiene tabindex="-1" ; 21. si el reintento vuelve a fallar, el
+foco también queda en el contenedor (no se pierde en body ); 22. en la carga inicial **no** se mueve el foco (no
+robarlo al abrir la página).
+
+Los tests que comprueban textos visibles siguen esperando el español actual. 23.  **Front** : renombrar en api.js ,
+app.js , render.js , view.js , format.js , messages.js , main.js e
+
+index.html (solo id/clase/comentario y tabindex="-1" ; título y textos iguales). Foco: {{loadAndRender(container,
+
+fetcher, { focus })}}; el callback de reintento lo llama con {{{ focus: true }}} y, tras pintar (éxito o error),
+hace
+
+container.focus() (poner tabindex="-1" también desde JS si falta). Verificar: npm test y npm run build . 24.  **CSS
+(mejora 5)** : {{:root { --accent: #c2410c }}} (≈5.2:1 sobre blanco); en @media (prefers-color-scheme: dark)
+
+fijar fondo y texto explícitos (p. ej. {{body { background: #121212; color: #f2f2f2 }}}, para que el contraste no
+
+dependa del navegador) y --accent: #fb923c (≈8:1 sobre #121212); quitar opacity de .sources (si se quiere más
+
+tenue, usar un color que cumpla ≥ 4.5). Opcional: {{#listing:focus:not(:focus-visible) { outline: none }}}.
+
+Verificar: test de contraste del paso 2 en verde. 25.  **Configuración y docs** : wrangler.jsonc (comentario),
+ci.yml (comentario que cita publicar.sh → publish.sh ,
+
+grupo de concurrencia), README.md (API /api/concerts , ejemplo JSON nuevo, ./scripts/publish.sh ), CLAUDE.md
+
+de bolometro (estructura, API, publicación), data/README.md . notas/investigacion.md es histórico: no se toca.
+
+Verificar: grep -rnE "api/conciertos|conciertos-
+itaca|url_entradas|comprobado_el|actualizado_el|estilos\.css|formatearFecha|modeloDeVista|cargarYPintar"
+
+excluyendo node_modules , .git , dist , .wrangler , logs y notas → sin resultados. 26.  **Comprobación final** :
+python3 -m pytest -q , npm test , npm run build , npm run check:worker ; con
+
+npm run dev , curl -i localhost:8787/api/concerts (200 + nosniff) y /api/conciertos (404). No tocar VERSION .
+
+## Tests que demuestran que funciona
+
+• pytest: validación con campos ingleses; guarda de claves en data/*.json ; rutas antiguas inexistentes; alias
+
+publicar.sh → publish.sh ; contraste ≥ 4.5 en claro y oscuro; sin opacity en .sources ; tabindex="-1" en #listing .
+
+• vitest: /api/concerts (200, HEAD, 405, 404, barra final), nosniff en todas, 405 sin cache-control , saneado de
+
+source , orden con localeCompare("es") , fecha mínima calculada de los datos, foco tras «Reintentar» (éxito y fallo)
+
+y no en la carga inicial, contrato de claves de la respuesta y del modelo de vista.
+
+• CI: job tests en verde (pytest sigue teniendo tests) y wrangler deploy --dry-run empaqueta.
 
 ## Criterios de aceptación
-- CI verde en el job `tests` con Python + JS; ningún archivo de VERSION tocado.
-- `GET /api/conciertos` en local devuelve solo conciertos con `fecha >= hoy (Madrid)`, ordenados y con URLs https.
-- La página en local muestra lo mismo que la actual (listado, Entradas, vacío, fuentes, actualización), funciona en
-  claro/oscuro y los objetivos táctiles miden >= 44px.
-- No queda `scripts/construir.py`, ni HTML generado en Python, ni `<script>` inline.
-- `package-lock.json` versionado, devDependencies con versión exacta, ninguna dependencia de producción.
-- Nada de datos personales en el repo.
+
+• GET /api/concerts devuelve {artist, updated_on, today, sources, concerts:[{date, time, city, venue, ticket_url,
+source}] }
+
+con x-content-type-options: nosniff .
+
+• Ningún nombre de archivo, ruta, campo JSON, identificador, clase/id CSS o script del repo queda en español
+
+(excepciones: alias scripts/publicar.sh , scripts/prompt-agente.md , notas/ , .claude/agents/ ); comentarios,
+
+docstrings y textos visibles siguen en español (BOLO-4).
+
+• La web muestra los mismos textos que antes, con el acento legible (≥ 4.5:1) en modo oscuro.
+• Las 6 mejoras del revisor implementadas, cada una con su test.
+• VERSION sin cambios; job tests sin renombrar; scripts/publicar.sh sigue funcionando.
+
+## Dependencia con agentes-lab (NO se cambia en este ticket)
+
+/Users/jdt/agentes-lab/scripts/despachador.py cita scripts/publicar.sh :
+
+• línea 616: sh(str(ruta / "scripts" / "publicar.sh"), cwd=ruta, timeout=900) . **Se ejecuta de verdad** : bolometro
+no
+
+tiene .github/workflows/publicar.yml , así que publica_en_actions() (línea 429) devuelve False y el despachador
+
+despliega desde el Mac con este script **sobre el main recién fusionado** . Si BOLO-5 borrase publicar.sh , fallaría
+
+el cierre del propio BOLO-5 (y de todos los BOLO siguientes).
+
+• líneas 18-21, 67-68, 430, 606, 611 y 655: docstrings, logs y el mensaje de bloqueo.
+
+Propuesta: mantener scripts/publicar.sh como alias en BOLO-5. Después, un ticket CONV hace que el despachador use
+
+scripts/publish.sh si existe y, si no, scripts/publicar.sh (y actualiza los textos). Cuando esté desplegado, un
+ticket
+
+BOLO elimina el alias.
 
 ## Riesgos y dudas abiertas
-- **Despachador (fuera de este repo)**: `verificar()` de `~/agentes-lab/scripts/despachador.py` ejecuta `npm test`
-  si existe `package.json`, pero **no hace `npm ci`**: en un worktree recién creado sin `node_modules` fallará si el
-  agente no lo instaló. Recomendado al orquestador: que `verificar()` haga `npm ci` antes de `npm test` cuando haya
-  `package-lock.json` (cambio en agentes-lab, ticket aparte o CONV). `publicar.sh` ya hará su propio `npm ci`.
-- **Sin JS no hay listado** (antes el HTML venía completo). Mitigación: `<noscript>` con aviso. Si se quiere
-  SSR, sería otro ticket.
-- **Primer pintado depende de la API**: estado «Cargando…» accesible y error con reintento.
-- **Formato de fecha**: pasar de tablas propias a `Intl` cambia ligeramente el texto (p. ej. «vie, 15 ene 2027»).
-  Se acepta porque es lo que necesita BOLO-4; los tests no fijan la cadena exacta.
-- **SHA de `actions/setup-node`** y versiones exactas de vite/vitest/happy-dom/wrangler: el programador debe usar
-  las reales y compatibles entre sí (vitest compatible con la versión de vite elegida).
-- **Un solo artista/archivo de datos** importado estáticamente; si llegan más, habrá que agregarlos (fuera de alcance).
-- **Nombres en español en la API**: se renombrarán en BOLO-4; hacerlo ya mezclaría alcances.
+
+27. **Ruta antigua**  /api/conciertos (decide el usuario): propuesta 404 (no hay consumidores externos conocidos y
+Worker
+
+y front se despliegan juntos). Alternativa: 301 a /api/concerts durante un tiempo. Riesgo menor: un index.html
+
+en caché con el JS viejo fallaría hasta recargar. 28.  **Nombres de los campos de fecha** (decide el usuario):
+updated_on / checked_on (fechas sin hora) o updated_at / checked_at . Propuesta: _on . 29.  **Mensajes de error de
+la API** (decide el usuario): propuesta traducirlos aquí ( "Method not allowed" , "Not found" )
+
+por ser contrato de API y no UI; si no, quedan para BOLO-4. 30.  **Alcance de identificadores** (decisión tomada,
+confirmable): si el usuario prefiere que BOLO-5 sea solo
+
+contrato/archivos, se quita la sección «Identificadores» y la asume BOLO-4, a costa de tocar dos veces lo mismo. 31.
+**Doble despliegue (preexistente, fuera de alcance)** : el job deploy de CI despliega en cada push a main y además
+
+el despachador ejecuta publicar.sh desde el Mac porque no encuentra publicar.yml . El CLAUDE.md de bolometro dice
+
+que el despachador no despliega: es incoherente. Conviene un ticket aparte para dejar un solo camino. 32. El
+investigador escribirá datos futuros con las claves nuevas: data/README.md debe documentarlas (paso 4); la guarda
+
+de claves del paso 2 detectaría claves en español. 33. Diff grande pero mecánico: hacer los git mv en un commit
+aparte de los cambios de contenido facilita la revisión.
+

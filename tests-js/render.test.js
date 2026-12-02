@@ -3,169 +3,205 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pintarCargando, pintarError, pintarListado } from "../web/src/render.js";
-import { cargarYPintar } from "../web/src/app.js";
-import { MENSAJES } from "../web/src/mensajes.js";
+import { renderError, renderList, renderLoading } from "../web/src/render.js";
+import { loadAndRender } from "../web/src/app.js";
+import { MESSAGES } from "../web/src/messages.js";
 
-function vista(cambios = {}) {
+function viewModel(changes = {}) {
   return {
-    actualizado: "2026-12-02",
-    fuentes: [{ url: "https://ejemplo.org/agenda", texto: "ejemplo.org/agenda" }],
-    conciertos: [
-      { fecha: "2027-01-15", cuando: "vie, 15 ene 2027 · 21:00", ciudad: "Bilbao", recinto: "Stage Live",
-        entradas: "https://entradas.example/x" },
-      { fecha: "2027-01-16", cuando: "sáb, 16 ene 2027", ciudad: "Madrid", recinto: "Sala Mon", entradas: null },
+    updated: "2026-12-02",
+    sources: [{ url: "https://ejemplo.org/agenda", text: "ejemplo.org/agenda" }],
+    concerts: [
+      { date: "2027-01-15", when: "vie, 15 ene 2027 · 21:00", city: "Bilbao", venue: "Stage Live",
+        tickets: "https://entradas.example/x" },
+      { date: "2027-01-16", when: "sáb, 16 ene 2027", city: "Madrid", venue: "Sala Mon", tickets: null },
     ],
-    ...cambios,
+    ...changes,
   };
 }
 
-let contenedor;
+let container;
 beforeEach(() => {
   document.body.innerHTML = "";
-  contenedor = document.createElement("div");
-  document.body.append(contenedor);
+  container = document.createElement("div");
+  document.body.append(container);
 });
 
-describe("pintarListado", () => {
-  it("pinta un <li class=concierto data-fecha> con <time datetime> por concierto", () => {
-    pintarListado(contenedor, vista());
-    const items = contenedor.querySelectorAll("ul#conciertos.conciertos > li.concierto");
+describe("renderList", () => {
+  it("pinta un <li class=concert data-date> con <time datetime> por concierto", () => {
+    renderList(container, viewModel());
+    const items = container.querySelectorAll("ul#concerts.concerts > li.concert");
     expect(items).toHaveLength(2);
-    expect(items[0].dataset.fecha).toBe("2027-01-15");
+    expect(items[0].dataset.date).toBe("2027-01-15");
     const time = items[0].querySelector("time");
     expect(time.getAttribute("datetime")).toBe("2027-01-15");
     expect(time.textContent).toBe("vie, 15 ene 2027 · 21:00");
-    expect(items[0].querySelector(".lugar strong").textContent).toBe("Bilbao");
-    expect(items[0].querySelector(".lugar").textContent).toBe("Bilbao · Stage Live");
+    expect(items[0].querySelector(".place strong").textContent).toBe("Bilbao");
+    expect(items[0].querySelector(".place").textContent).toBe("Bilbao · Stage Live");
   });
 
   it("el texto malicioso aparece como texto, no como elementos", () => {
-    pintarListado(contenedor, vista({
-      conciertos: [{ fecha: "2027-01-15", cuando: "<img src=x onerror=alert(1)>", ciudad: "<script>x</script>",
-        recinto: "<b>Sala</b>", entradas: null }],
+    renderList(container, viewModel({
+      concerts: [{ date: "2027-01-15", when: "<img src=x onerror=alert(1)>", city: "<script>x</script>",
+        venue: "<b>Sala</b>", tickets: null }],
     }));
-    expect(contenedor.querySelector("script")).toBeNull();
-    expect(contenedor.querySelector("b")).toBeNull();
-    expect(contenedor.querySelector("img")).toBeNull();
-    expect(contenedor.querySelector(".lugar strong").textContent).toBe("<script>x</script>");
+    expect(container.querySelector("script")).toBeNull();
+    expect(container.querySelector("b")).toBeNull();
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector(".place strong").textContent).toBe("<script>x</script>");
   });
 
   it("un solo enlace «Entradas» con rel y target correctos", () => {
-    pintarListado(contenedor, vista());
-    const enlaces = contenedor.querySelectorAll("a.entradas");
-    expect(enlaces).toHaveLength(1);
-    expect(enlaces[0].textContent).toBe("Entradas");
-    expect(enlaces[0].getAttribute("href")).toBe("https://entradas.example/x");
-    expect(enlaces[0].getAttribute("rel")).toBe("noopener noreferrer");
-    expect(enlaces[0].getAttribute("target")).toBe("_blank");
+    renderList(container, viewModel());
+    const links = container.querySelectorAll("a.tickets");
+    expect(links).toHaveLength(1);
+    expect(links[0].textContent).toBe("Entradas");
+    expect(links[0].getAttribute("href")).toBe("https://entradas.example/x");
+    expect(links[0].getAttribute("rel")).toBe("noopener noreferrer");
+    expect(links[0].getAttribute("target")).toBe("_blank");
   });
 
   it("con conciertos, el mensaje de vacío está oculto", () => {
-    pintarListado(contenedor, vista());
-    expect(contenedor.querySelector("#sin-conciertos").hidden).toBe(true);
+    renderList(container, viewModel());
+    expect(container.querySelector("#no-concerts").hidden).toBe(true);
   });
 
-  it("lista vacía: #sin-conciertos visible y sin items", () => {
-    pintarListado(contenedor, vista({ conciertos: [] }));
-    const vacio = contenedor.querySelector("#sin-conciertos");
-    expect(vacio.hidden).toBe(false);
-    expect(vacio.textContent).toBe("No hay conciertos anunciados.");
-    expect(contenedor.querySelectorAll("li")).toHaveLength(0);
+  it("lista vacía: #no-concerts visible y sin items", () => {
+    renderList(container, viewModel({ concerts: [] }));
+    const empty = container.querySelector("#no-concerts.empty");
+    expect(empty.hidden).toBe(false);
+    expect(empty.textContent).toBe("No hay conciertos anunciados.");
+    expect(container.querySelectorAll("li")).toHaveLength(0);
   });
 
   it("pie con «Fuentes:» y enlaces seguros, y «Última actualización»", () => {
-    pintarListado(contenedor, vista({
-      fuentes: [{ url: "https://a.org/x", texto: "a.org/x" }, { url: "https://b.org", texto: "b.org" }],
+    renderList(container, viewModel({
+      sources: [{ url: "https://a.org/x", text: "a.org/x" }, { url: "https://b.org", text: "b.org" }],
     }));
-    const pie = contenedor.querySelector("footer.fuentes");
-    expect(pie.textContent).toContain("Fuentes: a.org/x, b.org");
-    const enlaces = pie.querySelectorAll("a");
-    expect([...enlaces].map((a) => a.getAttribute("href"))).toEqual(["https://a.org/x", "https://b.org"]);
-    for (const a of enlaces) {
+    const footer = container.querySelector("footer.sources");
+    expect(footer.textContent).toContain("Fuentes: a.org/x, b.org");
+    const links = footer.querySelectorAll("a");
+    expect([...links].map((a) => a.getAttribute("href"))).toEqual(["https://a.org/x", "https://b.org"]);
+    for (const a of links) {
       expect(a.getAttribute("rel")).toBe("noopener noreferrer");
       expect(a.getAttribute("target")).toBe("_blank");
     }
-    expect(pie.textContent).toContain("Última actualización: 2026-12-02");
+    expect(footer.textContent).toContain("Última actualización: 2026-12-02");
   });
 
   it("sin fuentes no pinta la línea de «Fuentes:» pero sí la actualización", () => {
-    pintarListado(contenedor, vista({ fuentes: [] }));
-    const pie = contenedor.querySelector("footer.fuentes");
-    expect(pie.textContent).not.toContain("Fuentes:");
-    expect(pie.textContent).toContain("Última actualización: 2026-12-02");
+    renderList(container, viewModel({ sources: [] }));
+    const footer = container.querySelector("footer.sources");
+    expect(footer.textContent).not.toContain("Fuentes:");
+    expect(footer.textContent).toContain("Última actualización: 2026-12-02");
   });
 
   it("sustituye el contenido anterior del contenedor", () => {
-    pintarCargando(contenedor);
-    pintarListado(contenedor, vista());
-    expect(contenedor.textContent).not.toContain(MENSAJES.es.cargando);
+    renderLoading(container);
+    renderList(container, viewModel());
+    expect(container.textContent).not.toContain(MESSAGES.es.loading);
   });
 });
 
 describe("estados de carga y error", () => {
-  it("pintarCargando muestra el texto del catálogo", () => {
-    pintarCargando(contenedor);
-    expect(contenedor.textContent).toContain(MENSAJES.es.cargando);
+  it("renderLoading muestra el texto del catálogo", () => {
+    renderLoading(container);
+    expect(container.querySelector(".status").textContent).toBe(MESSAGES.es.loading);
   });
 
-  it("pintarError muestra el mensaje y un botón «Reintentar» que llama al callback", () => {
-    const reintentar = vi.fn();
-    pintarError(contenedor, reintentar);
-    expect(contenedor.textContent).toContain(MENSAJES.es.error);
-    const boton = contenedor.querySelector("button.reintentar");
-    expect(boton.textContent).toBe("Reintentar");
-    expect(boton.getAttribute("type")).toBe("button");
-    boton.click();
-    expect(reintentar).toHaveBeenCalledOnce();
+  it("renderError muestra el mensaje y un botón «Reintentar» que llama al callback", () => {
+    const onRetry = vi.fn();
+    renderError(container, onRetry);
+    expect(container.textContent).toContain(MESSAGES.es.error);
+    const button = container.querySelector("button.retry");
+    expect(button.textContent).toBe("Reintentar");
+    expect(button.getAttribute("type")).toBe("button");
+    button.click();
+    expect(onRetry).toHaveBeenCalledOnce();
   });
 });
 
-describe("cargarYPintar", () => {
-  const DATOS = {
-    actualizado_el: "2026-12-02", fuentes: [],
-    conciertos: [{ fecha: "2027-01-15", hora: null, ciudad: "Bilbao", recinto: "R", url_entradas: null,
-      fuente: "https://ejemplo.org" }],
+describe("loadAndRender", () => {
+  const DATA = {
+    updated_on: "2026-12-02", sources: [],
+    concerts: [{ date: "2027-01-15", time: null, city: "Bilbao", venue: "R", ticket_url: null,
+      source: "https://ejemplo.org" }],
   };
 
   it("marca aria-busy mientras carga y pinta el listado al terminar", async () => {
-    let resolver;
-    const obtener = vi.fn(() => new Promise((r) => { resolver = r; }));
-    const promesa = cargarYPintar(contenedor, obtener);
-    expect(contenedor.getAttribute("aria-busy")).toBe("true");
-    expect(contenedor.textContent).toContain(MENSAJES.es.cargando);
-    resolver(DATOS);
-    await promesa;
-    expect(contenedor.getAttribute("aria-busy")).toBe("false");
-    expect(contenedor.querySelectorAll("li.concierto")).toHaveLength(1);
+    let resolve;
+    const fetcher = vi.fn(() => new Promise((r) => { resolve = r; }));
+    const pending = loadAndRender(container, fetcher);
+    expect(container.getAttribute("aria-busy")).toBe("true");
+    expect(container.textContent).toContain(MESSAGES.es.loading);
+    resolve(DATA);
+    await pending;
+    expect(container.getAttribute("aria-busy")).toBe("false");
+    expect(container.querySelectorAll("li.concert")).toHaveLength(1);
   });
 
   it("si falla, muestra error y «Reintentar» vuelve a llamar a la API", async () => {
-    const obtener = vi.fn()
+    const fetcher = vi.fn()
       .mockRejectedValueOnce(new Error("500"))
-      .mockResolvedValueOnce(DATOS);
-    await cargarYPintar(contenedor, obtener);
-    expect(contenedor.getAttribute("aria-busy")).toBe("false");
-    expect(contenedor.textContent).toContain(MENSAJES.es.error);
-    contenedor.querySelector("button.reintentar").click();
-    await vi.waitFor(() => expect(contenedor.querySelectorAll("li.concierto")).toHaveLength(1));
-    expect(obtener).toHaveBeenCalledTimes(2);
+      .mockResolvedValueOnce(DATA);
+    await loadAndRender(container, fetcher);
+    expect(container.getAttribute("aria-busy")).toBe("false");
+    expect(container.textContent).toContain(MESSAGES.es.error);
+    container.querySelector("button.retry").click();
+    await vi.waitFor(() => expect(container.querySelectorAll("li.concert")).toHaveLength(1));
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("tras «Reintentar» con éxito, el foco queda en el contenedor (tabindex=-1)", async () => {
+    const fetcher = vi.fn()
+      .mockRejectedValueOnce(new Error("500"))
+      .mockResolvedValueOnce(DATA);
+    await loadAndRender(container, fetcher);
+    const button = container.querySelector("button.retry");
+    button.focus();
+    button.click();
+    await vi.waitFor(() => expect(container.querySelectorAll("li.concert")).toHaveLength(1));
+    expect(container.getAttribute("tabindex")).toBe("-1");
+    expect(document.activeElement).toBe(container);
+  });
+
+  it("si el reintento vuelve a fallar, el foco también queda en el contenedor", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetcher = vi.fn()
+      .mockRejectedValueOnce(new Error("500"))
+      .mockRejectedValueOnce(new Error("503"));
+    await loadAndRender(container, fetcher);
+    container.querySelector("button.retry").click();
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(container.getAttribute("aria-busy")).toBe("false"));
+    expect(container.querySelector("button.retry")).not.toBeNull();
+    expect(document.activeElement).toBe(container);
+    expect(document.activeElement).not.toBe(document.body);
+    quiet.mockRestore();
+  });
+
+  it("en la carga inicial no mueve el foco", async () => {
+    const other = document.createElement("button");
+    document.body.append(other);
+    other.focus();
+    await loadAndRender(container, vi.fn().mockResolvedValue(DATA));
+    expect(document.activeElement).toBe(other);
   });
 });
 
 describe("render.js", () => {
   // Ruta con node:path: en happy-dom, el URL global es el del DOM
-  const ruta = join(dirname(fileURLToPath(import.meta.url)), "..", "web", "src", "render.js");
-  const fuente = readFileSync(ruta, "utf-8");
+  const path = join(dirname(fileURLToPath(import.meta.url)), "..", "web", "src", "render.js");
+  const source = readFileSync(path, "utf-8");
 
   it("no contiene ninguna cadena de UI literal del catálogo", () => {
-    for (const texto of Object.values(MENSAJES.es)) {
-      const fijo = texto.split("{")[0].trim();
-      expect(fuente, `«${fijo}» debería salir de t()`).not.toContain(fijo);
+    for (const text of Object.values(MESSAGES.es)) {
+      const fixed = text.split("{")[0].trim();
+      expect(source, `«${fixed}» debería salir de t()`).not.toContain(fixed);
     }
   });
 
   it("no usa innerHTML", () => {
-    expect(fuente).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML/);
+    expect(source).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML/);
   });
 });

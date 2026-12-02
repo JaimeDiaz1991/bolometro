@@ -1,46 +1,65 @@
-## Resultado BOLO-3 (programador): Worker con API + front en ES modules
+## Resultado BOLO-5 (programador): rutas, API y nombres de datos en inglés
 
-**Estado:** plan implementado completo (pasos 1-11), tests primero en cada paso. Sin commit, push ni despliegue; `VERSION` sin tocar.
+**Estado:** plan implementado completo (pasos 1-26), tests primero en cada bloque, y rebasado sobre `origin/main`
+(BOLO-6, despliegue desde GitHub Actions). Sin push, merge ni despliegue; `VERSION` sin tocar. Tres commits: los
+`git mv` aparte, el cambio de contenido y la integración con BOLO-6 (vuelta 1 del revisor).
 
 ### Qué se hizo
-- **npm**: `package.json` (`private`, `type: module`, `engines.node >=22.12.0`, scripts `test`, `build`, `dev`, `check:worker`),
-  devDependencies exactas `vite 8.4.1`, `vitest 5.1.2`, `happy-dom 21.0.4`, `wrangler 4.170.0`; ninguna de producción.
-  `package-lock.json` generado por `npm install` (solo registry.npmjs.org). `.nvmrc` = 24. `node_modules/` en `.gitignore`.
-- **Worker** (`worker/conciertos.js`, `worker/index.js`): `GET|HEAD /api/conciertos` con «hoy» en Europe/Madrid, filtrado,
-  orden (fecha, hora con null al final, ciudad) y saneado de URLs no https; 405 + `Allow`; 404 JSON en otras `/api/*`;
-  el resto a `env.ASSETS`. `manejar(request, env, { ahora, datos })` permite inyectar reloj y datos en tests.
-- **Front** (`web/src/`): `api.js`, `vista.js` (puro), `formato.js` (Intl, UTC), `mensajes.js` (catálogo + `t()`),
-  `render.js` (DOM sin innerHTML), `app.js` (cargando → API → listado / error con «Reintentar»), `main.js`, `estilos.css`.
-  `web/index.html` sin `<style>` ni script inline, con `<noscript>` y `#listado` `aria-live="polite"` `aria-busy`.
-- **Python** reducido a validador: `src/conciertos.py` exige https en `fuente`, `fuentes[]` y `url_entradas` (o null), y
-  que `ciudad`/`recinto` sean texto; `test_datos_reales_cargan` valida todos los `data/*.json`.
-  Borrados `scripts/construir.py` y `tests/test_construir.py`.
-- **wrangler.jsonc**: `main`, `assets.binding: ASSETS`, `run_worker_first: ["/api/*"]`.
-- **CI**: `actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0` (SHA obtenido con
-  `gh api repos/actions/setup-node/git/ref/tags/v7.2.0`), `npm ci`, `npm test`, `npm run build`, dry-run. Job `tests` intacto.
-- **publicar.sh**: pytest → npm ci → npm test → build → `npx wrangler deploy` (wrangler del lock).
-- **Docs**: README, CLAUDE.md, `scripts/prompt-agente.md`, agentes programador/revisor/planificador, `data/README.md`.
+
+- **Renombrados (`git mv`)**: `data/concerts-itaca-band.json`, `worker/concerts.js`, `src/concerts.py`,
+  `tests/test_concerts.py`, `tests/test_project.py`, `web/src/{styles.css,format.js,messages.js,view.js}`,
+  `tests-js/{concerts,format,messages,view}.test.js`, `scripts/publicar.sh` → `scripts/publish.sh`.
+- **Alias** `scripts/publicar.sh` (ejecutable, `#!/bin/zsh`): `exec "$(dirname "$0")/publish.sh" "$@"`.
+- **API**: `GET /api/concerts`; `/api/conciertos`, `/api/concerts/` y subrutas → 404 JSON `{"error": "Not found"}`;
+  405 → `{"error": "Method not allowed"}` sin `cache-control`.
+- **Contrato JSON y data/**: `artist, updated_on, today, sources, concerts[{date, time, city, venue, ticket_url,
+  source}]`; en `data/` además `checked_on`. Valores de los datos intactos (comprobado por script).
+- **Identificadores** renombrados según la tabla del plan (Worker, front, Python, tests, CSS/DOM, claves del catálogo).
+  Comentarios, docstrings, descripciones de vitest, mensajes de validación y textos visibles siguen en español.
+- **Mejoras del revisor de BOLO-3**:
+  1. `x-content-type-options: nosniff` en todas las respuestas JSON (`JSON_HEADERS`).
+  2. `source` de cada concierto saneado con `isHttps` (http, `javascript:` o ausente → `null`).
+  3. Barra final → 404 sin ASSETS; 405 sin `cache-control`; el test «fecha anterior a todos» usa la fecha mínima
+     de los datos reales a las 10:00Z.
+  4. Foco: `loadAndRender(container, fetcher, { focus })`; el reintento enfoca el contenedor (con `tabindex="-1"`)
+     tras éxito o fallo; la carga inicial no mueve el foco.
+  5. Contraste: `--accent: #c2410c` (5.18:1 sobre blanco); en oscuro `body { background: #121212; color: #f2f2f2 }`
+     y `--accent: #fb923c` (8.28:1); sin `opacity` en `.sources`; test que calcula la razón WCAG desde el CSS.
+  6. Orden por ciudad con `localeCompare(..., "es")`.
+- **Docs**: `README.md`, `CLAUDE.md`, `data/README.md` (formato nuevo con ejemplo), comentarios de `scripts/publish.sh`.
 
 ### Verificación
-- `python3 -m pytest -q` → 49 passed
-- `npm ci` → 119 paquetes; `npm test` → 7 archivos, 59 tests passed
-- `npm run build` → `dist/index.html` + 1 JS (3.3 kB) + 1 CSS (1.3 kB)
-- `npx wrangler deploy --dry-run --outdir .wrangler/dry-run` → OK, binding `env.ASSETS`
-- `wrangler dev` local: `/api/conciertos` 200 JSON (9 conciertos, `hoy` 2026-12-02, cabeceras correctas), HEAD 200,
-  POST 405 `Allow: GET, HEAD`, `/api/otra` 404 JSON, `/` 200 HTML, asset JS 200. Comprobación e2e con happy-dom
-  usando los módulos del front contra la API local: 9 items, 8 botones «Entradas», pie con fuentes y actualización.
 
-### Desviaciones del plan
-- Nuevo módulo `web/src/app.js` (flujo cargando/error/reintento) para poder testear el reintento sin el arranque de `main.js`.
-- `engines.node` = `>=22.12.0` (no `>=22`): es el mínimo que exigen wrangler 4.170 y vite 8.
-- Validación extra en Python: `ciudad`/`recinto` deben ser texto (antes se convertían con `str()`).
-- Tests de estructura (CSS 44px, `[hidden]`, `color-scheme`, sin script inline, versiones exactas) en `tests/test_proyecto.py`.
-- También se actualizaron `.claude/agents/planificador.md` y `data/README.md`.
+- `python3 -m pytest -q` → 70 passed.
+- `npm test` → 7 archivos, 69 tests passed (también tras el rebase).
+- `npm run build` → OK (`dist/`).
+- `npm run check:worker` → OK (dry-run).
+- `wrangler dev` + curl: `/api/concerts` 200 con `nosniff` y claves nuevas; `/api/conciertos` 404 `{"error":"Not found"}`.
+- Grep del paso 25 (incluye `ci.yml` y `CLAUDE.md`, sin restos): solo quedan coincidencias intencionadas en tests (rutas antiguas que se comprueba que no existen y
+  el test del 404 de `/api/conciertos`).
 
-### Pendiente / avisos
-- `npm audit`: 3 avisos «high» por `ws` dentro de `miniflare` (dependencia de wrangler, solo desarrollo local); no hay
-  arreglo sin bajar a wrangler 3. No afecta al código desplegado.
-- npm 11 avisa de que no ejecuta los scripts de instalación de `esbuild`, `workerd` y `fsevents` (allowScripts);
-  todo funciona igual porque los binarios vienen como dependencias opcionales.
-- Despachador (agentes-lab): `verificar()` debería hacer `npm ci` antes de `npm test` (riesgo ya señalado en el plan).
-- Sin JS no hay listado (solo el aviso de `<noscript>`).
+### Vuelta 1 del revisor (integración con BOLO-6)
+
+- `git rebase origin/main` (5018abc, BOLO-6). Único conflicto: `CLAUDE.md`. Se conserva el texto de BOLO-6 (el
+  despachador ya no despliega; apartado «Publicación» con «Automática» y «Manual (respaldo)») y en el manual solo se
+  cambia `scripts/publicar.sh` por `scripts/publish.sh`, mencionando el alias.
+- `.github/workflows/ci.yml`: grupo de concurrencia `deploy-produccion` → `deploy-production`; el comentario del job
+  `deploy` cita `scripts/publish.sh`. Sin renombrar el job `tests` ni el workflow.
+- `README.md` (BOLO-6 no lo tocaba, pero decía que publica el despachador): ahora indica publicación automática con
+  el job `deploy` y `./scripts/publish.sh` como respaldo manual, con el alias.
+- `tests-js/worker.test.js`: los 404 de `/api/conciertos`, `/api/concerts/` y subrutas comprueban `nosniff` (y el
+  cuerpo `{"error":"Not found"}`); las URLs de los datos reales se comprueban con `toMatch(/^https:\/\//)`.
+- El alias `scripts/publicar.sh` sigue haciendo falta: el despachador de agentes-lab aún lo ejecuta en los repos sin
+  `publicar.yml` (bolometro despliega desde `ci.yml`).
+
+### Fuera del plan / notas
+
+- `wrangler.jsonc`: su comentario ya era genérico (`/api/*`); sin cambios.
+- Orden por ciudad: `String(a.city).localeCompare(String(b.city), "es")` (con `String()` por robustez).
+- CSS: añadido `#listing:focus:not(:focus-visible) { outline: none; }` (opcional del plan).
+- `.claude/agents/investigador.md` no menciona claves concretas; no se toca (el formato está en `data/README.md`).
+
+### Pendiente
+
+- Ticket CONV para que el despachador use `scripts/publish.sh` y, después, ticket BOLO para quitar el alias.
+- BOLO-4: traducir comentarios, docstrings, descripciones de tests, mensajes de validación y textos visibles.
