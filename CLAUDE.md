@@ -24,7 +24,7 @@ Se usa `jira` (jira-cli). Su proyecto por defecto es `CONV`, así que **pasa sie
 
 El despachador vive en `~/agentes-lab/scripts/despachador.py` y atiende también a `BOLO`: coge el ticket,
 crea un worktree en `../bolometro-worktrees/BOLO-N`, lanza `claude -p` con `scripts/prompt-agente.md`, verifica
-los tests, sube `VERSION`, fusiona el PR, etiqueta la release, publica con `scripts/publicar.sh` y cierra el ticket.
+los tests, sube `VERSION`, fusiona el PR, etiqueta la release y cierra el ticket. El despliegue no lo hace él: lo hace GitHub Actions al fusionar en `main`.
 
 - Si te lanza el despachador, sigue `scripts/prompt-agente.md`: no esperes aprobaciones y no hagas push, merge,
   despliegue ni cambies `VERSION`.
@@ -53,7 +53,11 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
 - `notas/` planes y registros de los agentes
 
 ## Publicación
-`scripts/publicar.sh`: `python3 -m pytest -q` → `npm ci` → `npm test` → `npm run build` (→ `dist/`) → `npx wrangler deploy`
+Automática: el job `deploy` de `.github/workflows/ci.yml` corre en cada push a `main`, tras pasar `tests`:
+`npm ci` → `npm run build` → `npx wrangler deploy`. Necesita los secretos del repo `CLOUDFLARE_API_TOKEN` y
+`CLOUDFLARE_ACCOUNT_ID`. En los PR no se despliega.
+
+Manual (respaldo, desde local): `scripts/publicar.sh`: `python3 -m pytest -q` → `npm ci` → `npm test` → `npm run build` (→ `dist/`) → `npx wrangler deploy`
 (Worker `worker/index.js` + assets de `dist/`, según `wrangler.jsonc`).
 Requisitos: Python 3.12 y Node (versión en `.nvmrc`). En local: `npm ci`, `npm test`, `npm run dev` (build + `wrangler dev`).
 Web: https://bolometro.agentes-lab.workers.dev
