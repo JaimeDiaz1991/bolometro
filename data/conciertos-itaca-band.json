@@ -1,0 +1,94 @@
+{
+  "artista": "Itaca Band",
+  "actualizado_el": "2026-12-02",
+  "fuentes": [
+    "https://itacaband.com/conciertos/",
+    "https://woutick.com/es/entradas/itaca-en-burgos-anden-56",
+    "https://www.ticketvip.es/evento-entradas-itaca-band-valencia-2027",
+    "https://www.songkick.com/artists/5865089-itaca-band/calendar",
+    "https://www.laganzua.net/noticias/32866-el-festival-vina-rock-2027-desvela-parte-de-su-cartel-con-hard-gz-dubioza-kolektiv-o-rulo-y-la-contrabanda-a-la-cabeza"
+  ],
+  "conciertos": [
+    {
+      "fecha": "2027-02-05",
+      "hora": null,
+      "ciudad": "Burgos",
+      "recinto": "Andén 56",
+      "url_entradas": "https://woutick.com/es/entradas/itaca-en-burgos-anden-56",
+      "fuente": "https://itacaband.com/event/itaca-band-en-burgos-anden-56/",
+      "comprobado_el": "2026-12-02"
+    },
+    {
+      "fecha": "2027-02-06",
+      "hora": null,
+      "ciudad": "Valladolid",
+      "recinto": "Porta Caeli",
+      "url_entradas": "https://woutick.com/es/entradas/itaca-en-valladolid-porta-caeli",
+      "fuente": "https://itacaband.com/event/itaca-band-en-valladolid-porta-caeli/",
+      "comprobado_el": "2026-12-02"
+    },
+    {
+      "fecha": "2027-03-06",
+      "hora": null,
+      "ciudad": "Murcia",
+      "recinto": "GBC (Garaje Beat Club)",
+      "url_entradas": "https://woutick.com/es/entradas/itaca-en-murcia-gbc",
+      "fuente": "https://itacaband.com/event/itaca-band-en-murcia-gbc/",
+      "comprobado_el": "2026-12-02"
+    },
+    {
+      "fecha": "2027-03-13",
+      "hora": "21:00",
+      "ciudad": "Zaragoza",
+      "recinto": "Sala López",
+      "url_entradas": "https://woutick.com/es/entradas/itaca-en-zaragoza-sala-lopez",
+      "fuente": "https://itacaband.com/event/itaca-band-en-zaragoza-sala-lopez/",
+      "comprobado_el": "2026-12-02"
+    },
+    {
+      "fecha": "2027-04-09",
+      "hora": "21:00",
+      "ciudad": "Bilbao",
+      "recinto": "Stage Live",
+      "url_entradas": "https://woutick.com/es/entradas/itaca-en-bilbao-stage-live",
+      "fuente": "https://itacaband.com/event/itaca-band-en-bilbao-stage-live/",
+      "comprobado_el": "2026-12-02"
+    },
+    {
+      "fecha": "2027-04-17",
+      "hora": null,
+      "ciudad": "Mislata (Valencia)",
+      "recinto": "Sala Repvblicca",
+      "url_entradas": "https://www.ticketvip.es/evento-entradas-itaca-band-valencia-2027",
+      "fuente": "https://itacaband.com/event/itaca-band-en-valencia-mislata-sala-repvblicca/",
+      "comprobado_el": "2026-12-02"
+    },
+    {
+      "fecha": "2027-04-29",
+      "hora": null,
+      "ciudad": "Villarrobledo (Albacete)",
+      "recinto": "Festival Viña Rock (29 abr-1 may; día de actuación sin confirmar)",
+      "url_entradas": null,
+      "fuente": "https://www.laganzua.net/noticias/32866-el-festival-vina-rock-2027-desvela-parte-de-su-cartel-con-hard-gz-dubioza-kolektiv-o-rulo-y-la-contrabanda-a-la-cabeza",
+      "comprobado_el": "2026-12-02"
+    },
+    {
+      "fecha": "2027-11-05",
+      "hora": "21:00",
+      "ciudad": "Madrid",
+      "recinto": "Sala Mon",
+      "url_entradas": "https://woutick.com/es/entradas/itaca-en-madrid-mon",
+      "fuente": "https://itacaband.com/event/itaca-band-en-madrid-sala-mon/",
+      "comprobado_el": "2026-12-02"
+    },
+    {
+      "fecha": "2027-12-10",
+      "hora": null,
+      "ciudad": "L'Hospitalet de Llobregat (Barcelona)",
+      "recinto": "Sala Salamandra",
+      "url_entradas": "https://woutick.com/es/entradas/itaca-en-barcelona-salamandra",
+      "fuente": "https://itacaband.com/event/itaca-band-en-barcelona-salamandra/",
+      "comprobado_el": "2026-12-02"
+    }
+  ]
+}
