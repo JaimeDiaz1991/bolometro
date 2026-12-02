@@ -1,6 +1,8 @@
 // Lógica pura del Worker: filtrado, orden, zona horaria y saneado de URLs.
 import { describe, expect, it } from "vitest";
-import { esHttps, hoyEnMadrid, proximos, respuestaConciertos } from "../worker/conciertos.js";
+import {
+  claveCache, coincideEtag, esHttps, hoyEnMadrid, proximos, respuestaConciertos, segundosHastaMedianoche, sha256Hex,
+} from "../worker/conciertos.js";
 
 const HOY = "2026-12-02";
 
@@ -125,5 +127,73 @@ describe("respuestaConciertos", () => {
   it("tolera fuentes ausentes", () => {
     const { fuentes, ...sinFuentes } = datos;
     expect(respuestaConciertos(sinFuentes, HOY).fuentes).toEqual([]);
+  });
+});
+
+describe("sha256Hex", () => {
+  it("es determinista y devuelve 32 caracteres hex", async () => {
+    const a = await sha256Hex("hola");
+    expect(a).toMatch(/^[0-9a-f]{32}$/);
+    expect(await sha256Hex("hola")).toBe(a);
+    expect(await sha256Hex("adios")).not.toBe(a);
+  });
+});
+
+describe("coincideEtag con valores nulos", () => {
+  it("devuelve false si el etag es null/undefined", () => {
+    expect(coincideEtag('"a"', null)).toBe(false);
+    expect(coincideEtag("*", undefined)).toBe(false);
+  });
+});
+
+describe("coincideEtag", () => {
+  const etag = '"abc"';
+  it.each([
+    ['"abc"', true],
+    ['W/"abc"', true],
+    ['"zzz", "abc"', true],
+    ["*", true],
+    ['"otro"', false],
+    ["", false],
+    [null, false],
+  ])("If-None-Match %s -> %s", (cabecera, esperado) => {
+    expect(coincideEtag(cabecera, etag)).toBe(esperado);
+  });
+});
+
+describe("claveCache", () => {
+  it("cambia con la fecha y con los datos, y es un GET sintético", async () => {
+    const base = await claveCache({ a: 1 }, "2026-12-02");
+    expect(base.method).toBe("GET");
+    expect(base.url).not.toBe((await claveCache({ a: 1 }, "2026-12-03")).url);
+    expect(base.url).not.toBe((await claveCache({ a: 2 }, "2026-12-02")).url);
+    expect(base.url).toBe((await claveCache({ a: 1 }, "2026-12-02")).url);
+  });
+});
+
+describe("segundosHastaMedianoche", () => {
+  it("23:30 en Madrid -> 1800 s", () => {
+    expect(segundosHastaMedianoche(new Date("2026-12-01T22:30:00Z"))).toBe(1800);
+  });
+  it("00:30 en Madrid -> 84600 s", () => {
+    expect(segundosHastaMedianoche(new Date("2026-12-01T23:30:00Z"))).toBe(84600);
+  });
+  it("día de 23 h (marzo): 00:30 -> 81000 s", () => {
+    expect(segundosHastaMedianoche(new Date("2026-03-28T23:30:00Z"))).toBe(81000);
+  });
+  it("día de 25 h (octubre): se limita a 86400 y 23:30 -> 1800 s", () => {
+    expect(segundosHastaMedianoche(new Date("2026-10-24T22:30:00Z"))).toBe(86400);
+    expect(segundosHastaMedianoche(new Date("2026-10-25T22:30:00Z"))).toBe(1800);
+  });
+  it("justo en la medianoche -> 86400; un segundo antes -> 1", () => {
+    expect(segundosHastaMedianoche(new Date("2026-12-01T23:00:00Z"))).toBe(86400);
+    expect(segundosHastaMedianoche(new Date("2026-12-01T22:59:59Z"))).toBe(1);
+  });
+  it("nunca baja de 1 ni supera 86400 en todo un año", () => {
+    for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2027, 0, 1); t += 1800_000) {
+      const s = segundosHastaMedianoche(new Date(t));
+      expect(s).toBeGreaterThanOrEqual(1);
+      expect(s).toBeLessThanOrEqual(86400);
+    }
   });
 });

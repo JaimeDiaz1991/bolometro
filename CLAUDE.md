@@ -45,7 +45,8 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
 - `src/` código Python: modelo y validación de `data/*.json` (fechas, horas, campos, URLs https)
 - `tests/` tests de Python (pytest)
 - `worker/` Cloudflare Worker: `GET /api/conciertos` (próximos conciertos filtrados y ordenados en el servidor,
-  «hoy» en Europe/Madrid) y delegación del resto en los assets (`env.ASSETS`)
+  «hoy» en Europe/Madrid) y delegación del resto en los assets (`env.ASSETS`). Caché de borde (Cache API, clave = hash de datos + hoy)
+  con ETag/304; `s-maxage` llega como mucho a la medianoche de Madrid (en `*.workers.dev` la Cache API no guarda); al cliente `stale-while-revalidate=300`; si la caché falla se recalcula (nunca 500)
 - `tests-js/` tests de JS (vitest; los del DOM con happy-dom)
 - `data/` datos recopilados por el investigador (JSON con fuente y fecha de comprobación)
 - `web/` front en ES modules (Vite, `root: web`): `index.html` + `src/` (api, vista, render, mensajes, formato);

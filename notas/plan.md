@@ -1,155 +1,90 @@
-# Plan BOLO-3: de web estática a Cloudflare Worker con API + front en módulos JS
+# Plan BOLO-15: caché de borde versionada para /api/conciertos
 
 ## Objetivo
-Sustituir el HTML generado en el build (Python + script inline) por un Worker de Cloudflare que sirve
-`GET /api/conciertos` (próximos conciertos filtrados en el servidor desde `data/`) y los assets de un front
-en ES modules construido con Vite, que consume la API y pinta el listado, sin perder nada de lo que hay hoy.
-
-## Funcionalidad que hay que conservar (criterios de no regresión)
-- Listado de próximos conciertos (fecha >= hoy), orden (fecha, hora; sin hora al final del día; ciudad).
-- Fecha legible en español + hora si existe; ciudad en negrita · recinto.
-- Botón «Entradas» solo si la URL es `https://`, con `rel="noopener noreferrer"` y `target="_blank"`.
-- Mensaje «No hay conciertos anunciados.» si la lista está vacía.
-- Pie con «Fuentes:» (solo URLs https, texto sin `https://`) y «Última actualización: AAAA-MM-DD».
-- Objetivos táctiles de 44px (`.entradas`, enlaces del pie, y el nuevo botón «Reintentar»), `color-scheme: light dark`,
-  `[hidden] { display: none !important; }`, `<html lang="es">`, viewport móvil.
-- Nada de `innerHTML` con datos: todo se pinta con `createElement`/`textContent` (sustituye al `escape()` de Python).
+Servir GET/HEAD /api/conciertos desde la Cache API del Worker con clave = hash de los datos + hoy (Madrid), con ETag/304 y
+`Cache-Control: public, max-age=300, s-maxage=86400, stale-while-revalidate=604800`, sin infraestructura nueva.
 
 ## Decisiones de diseño
-1. **Estructura**
-   ```
-   worker/index.js          entrada del Worker: enrutado /api/* y delegación en env.ASSETS
-   worker/conciertos.js     lógica pura: hoyEnMadrid(now), proximos(lista, hoy), esHttps(url), respuestaConciertos(datos, hoy)
-   web/index.html           shell HTML (Vite root); sin script inline; <noscript> con aviso
-   web/src/main.js          arranque: estado «cargando» → fetch → pintar / error
-   web/src/api.js           obtenerConciertos(fetchFn = fetch) → JSON validado mínimamente; lanza Error si !ok
-   web/src/vista.js         datos → modelo de vista (puro, sin DOM): textos de fecha, enlaces https, etc.
-   web/src/render.js        modelo de vista → nodos DOM (lista, vacío, pie, error)
-   web/src/mensajes.js      catálogo de textos de la UI en ES + función t(clave, params)
-   web/src/formato.js       formatearFecha(iso, locale) con Intl.DateTimeFormat (timeZone UTC sobre la fecha ISO)
-   web/src/estilos.css      el CSS actual, sacado del <style> inline
-   tests-js/*.test.js       tests de vitest (Worker y front)
-   ```
-   Separar `vista.js` (puro) de `render.js` (DOM) deja listo BOLO-2: el calendario será otro renderizador sobre el
-   mismo modelo de vista / la misma API. `mensajes.js` + `Intl` con locale parametrizable dejan listo BOLO-4
-   (bastará con añadir `en` al catálogo y elegir locale). No se introduce aún ninguna librería de i18n.
-2. **Datos**: el Worker hace `import datos from "../data/conciertos-itaca-band.json"` (wrangler/esbuild lo empaqueta).
-   Los datos se publican con cada deploy, igual que ahora. Sin KV/D1: no hace falta.
-3. **API** `GET /api/conciertos` (también `HEAD`) → 200, `content-type: application/json; charset=utf-8`,
-   `cache-control: public, max-age=300`. Cuerpo:
-   ```json
-   { "artista": "...", "actualizado_el": "AAAA-MM-DD", "hoy": "AAAA-MM-DD",
-     "fuentes": ["https://..."],
-     "conciertos": [{ "fecha": "AAAA-MM-DD", "hora": "HH:MM"|null, "ciudad": "...", "recinto": "...",
-                      "url_entradas": "https://..."|null, "fuente": "https://..." }] }
-   ```
-   - «Hoy» se calcula en zona `Europe/Madrid` (el Worker corre en UTC; los conciertos son en España).
-     Sustituye al filtrado por fecha local del navegador.
-   - El servidor ya sanea: `url_entradas` no https → `null`; `fuentes` no https → fuera.
-   - Otro método en `/api/conciertos` → 405 con cabecera `Allow: GET, HEAD`. Otra ruta `/api/*` → 404 JSON.
-     Cualquier otra ruta → `env.ASSETS.fetch(request)`.
-   - Nombres de campos en español (coherentes con `data/`); se pasarán a inglés en BOLO-4 junto con el resto del código.
-4. **wrangler.jsonc**: añadir `"main": "worker/index.js"` y en `assets`: `"binding": "ASSETS"`,
-   `"run_worker_first": ["/api/*"]`. Se mantiene `"directory": "dist"` (salida de Vite) y el resto.
-5. **Vite**: `vite.config.js` con `root: "web"`, `build.outDir: "../dist"`, `emptyOutDir: true`. Sin plugins.
-   No se usa `@cloudflare/vite-plugin` (más acoplamiento y otra dependencia; wrangler ya empaqueta el Worker).
-6. **Dependencias (devDependencies, versiones exactas sin `^`, `package-lock.json` versionado)**:
-   `vite`, `vitest`, `happy-dom` (DOM para los tests del front), `wrangler` (v4; sustituye a `npx --yes wrangler@4`).
-   Nada en `dependencies`: el código de producción no usa librerías. El Worker se testea en Node llamando a su
-   `fetch(request, env)` con `Request`/`Response` nativos y un `env.ASSETS` falso; no se usa
-   `@cloudflare/vitest-pool-workers` (pesado y atado a versiones concretas de vitest) salvo que haga falta.
-   `package.json`: `"private": true`, `"type": "module"`, `"engines": {"node": ">=22"}`, scripts
-   `test: vitest run`, `build: vite build`, `dev: vite build && wrangler dev`, `check:worker: wrangler deploy --dry-run --outdir .wrangler/dry-run`.
-   Añadir `.nvmrc` con la LTS usada (22 o 24) y `node_modules/` a `.gitignore`.
-7. **Python: se reduce a validar datos (no se retira del todo)**. Razones: (a) el despachador ejecuta siempre
-   `python3 -m pytest -q` y pytest falla (código 5) si no recoge tests; (b) el `investigador` deja JSON en `data/` y
-   la validación estricta actual (fechas ISO reales, HH:MM, campos obligatorios, tipos) es valiosa y ya está probada;
-   (c) duplicarla en JS no aporta. Por tanto:
-   - Se **borra** `scripts/construir.py` y `tests/test_construir.py` (el HTML ya no se genera en el build).
-   - En `src/conciertos.py` se **quita** lo de render y filtrado (`fecha_en_espanol`, `generar_listado_html`,
-     `_item_html`, `_enlace`, `proximos`, `DIAS`, `MESES`) y se **queda** el modelo + `cargar_conciertos` (validación).
-     Se añade la regla de que `url_entradas`, `fuente` y cada `fuentes[]` sean `https://` (o `null` en `url_entradas`):
-     los datos reales ya cumplen y así el investigador no puede colar URLs inseguras.
-   - El Worker confía en que CI ha validado `data/`, pero sanea URLs igualmente (defensa en profundidad).
+- **Hash**: `crypto.subtle.digest("SHA-256", TextEncoder)` (global en Workers y en Node 20+, sin dependencias), hex truncado
+  a 32 caracteres. Helper `async function sha256Hex(texto)` en `worker/conciertos.js` (puro, testeable).
+- **Dos hashes, ambos del contenido servido**:
+  - `hashDatos = sha256(JSON.stringify(datos))`, memoizado con `WeakMap` por objeto `datos` (en producción se calcula una vez por isolate).
+  - `etag = "\"" + sha256(cuerpo) + "\""`, donde `cuerpo = JSON.stringify(respuestaConciertos(datos, hoy))`. Como el cuerpo incluye
+    `hoy`, el ETag cambia con los datos y con la fecha, y es exactamente el hash del contenido servido (nunca de datos sin filtrar).
+- **ETag fuerte** (`"..."`, sin `W/`): el cuerpo es byte a byte idéntico para la misma clave. Aviso: Cloudflare puede degradarlo a débil al
+  comprimir. Por eso la comparación de `If-None-Match` usa comparación **débil** (RFC 9110 para GET/HEAD): quita `W/`, admite lista
+  separada por comas y `*`.
+- **Clave de caché**: `Request` GET sintético `https://cache.bolometro.invalid/api/conciertos/<hashDatos>/<hoy>`. Siempre GET (aunque la
+  petición sea HEAD), ignora la query string (`?x=1` no fragmenta) y rota sola a medianoche de Madrid. Datos nuevos = despliegue nuevo = hash nuevo; no hay purga.
+- **Inyección para tests**: nueva opción `cache` en el tercer parámetro de `manejar`, `{ ahora, datos, cache = globalThis.caches?.default, ctx }`.
+  Interfaz mínima `{ match(req), put(req, res) }`. Los tests pasan un fake basado en `Map` (en Node no existe `caches`).
+  `export default.fetch(request, env, ctx)` pasa `ctx` y `put` va en `ctx.waitUntil(...)` (si no hay `ctx`, se hace `await`).
+  Sin `cache` disponible, el código calcula y responde igual (degradación limpia).
+- **Flujo** en la rama `/api/conciertos` tras el control de método (405 intacto):
+  1. `hoy = hoyEnMadrid(ahora)`; calcular clave.
+  2. `cache.match(clave)`; si hay copia, usar su cuerpo y su ETag. Si no, calcular cuerpo y ETag, y `put` de la respuesta 200 con las cabeceras.
+  3. Si `If-None-Match` coincide: 304 sin cuerpo, con `ETag` y `Cache-Control`.
+  4. HEAD: 200 con las mismas cabeceras y sin cuerpo. GET: 200 con cuerpo.
+  5. Cabeceras del 200: `content-type`, `cache-control`, `etag`.
+  Refactor: función interna `respuestaCacheada(...)` en `worker/index.js`, para que `manejar` siga corto.
 
-## Pasos (tests primero en cada uno)
-1. **Andamiaje npm**: `package.json`, `package-lock.json` (`npm install -D -E vite vitest happy-dom wrangler@4`),
-   `vite.config.js`, `vitest.config.js` (entorno `node` por defecto; los tests del front declaran
-   `// @vitest-environment happy-dom`), `.nvmrc`, `.gitignore` (+`node_modules/`).
-   Verificable: `npm ci && npm test` corre (aunque sea con un test trivial) y `npm run build` genera `dist/index.html`.
-2. **Lógica del Worker** (`tests-js/conciertos.test.js` → `worker/conciertos.js`). Portar los casos de
-   `tests/test_conciertos.py`: excluye ayer, incluye hoy y mañana; orden ascendente; misma fecha → por hora con
-   `null` al final; misma fecha y hora → por ciudad; lista vacía; todos pasados. `hoyEnMadrid`:
-   `2026-12-01T23:30:00Z` → `"2026-12-02"` (UTC+1) y `2027-07-01T22:30:00Z` → `"2027-07-02"` (UTC+2).
-   `respuestaConciertos`: quita `http://` y `javascript:` de `url_entradas` (→ null) y de `fuentes`; no muta la entrada.
-3. **Enrutado del Worker** (`tests-js/worker.test.js` → `worker/index.js`): GET `/api/conciertos` → 200, JSON,
-   cabeceras correctas, `hoy` coherente y sin conciertos pasados (inyectar `now` vía un parámetro/función exportada
-   para no depender del reloj); con los **datos reales** responde y todas las URLs son https; HEAD → 200 sin cuerpo;
-   POST → 405 + `Allow`; `/api/otra` → 404 JSON; `/` y `/assets/x.js` → delega en `env.ASSETS.fetch` (mock).
-4. **Front puro** (`tests-js/vista.test.js`, `tests-js/formato.test.js`, `tests-js/api.test.js`):
-   `formatearFecha("2027-01-15","es")` contiene `15`, `ene` y `2027` y el día de la semana (no comparar la cadena
-   exacta: depende de la versión de ICU); la fecha no se desplaza un día por zona horaria;
-   vista: «· 21:00» solo si hay hora; enlace de entradas solo https; texto de fuente sin `https://`;
-   `obtenerConciertos` con `fetch` falso: OK → datos; 500 o JSON sin `conciertos` → lanza error.
-5. **Render DOM** (`tests-js/render.test.js`, happy-dom → `web/src/render.js`, `mensajes.js`): `<li class="concierto"
-   data-fecha>` con `<time datetime>`; texto malicioso (`<script>`) aparece como texto, no como elemento; un solo
-   «Entradas» con `rel`/`target` correctos; lista vacía → `#sin-conciertos` visible; pie con «Fuentes:» solo si hay
-   https y siempre «Última actualización: …»; estado de error con botón «Reintentar» que vuelve a llamar a la API.
-   Todos los textos salen de `mensajes.js` (test: ninguna cadena de UI literal en `render.js`, comprobando que
-   `t()` devuelve las del catálogo).
-6. **Shell HTML y CSS**: `web/index.html` con `<script type="module" src="/src/main.js">`, `<main>` con el `h1`
-   actual, contenedor `aria-live="polite"` y `aria-busy` mientras carga, `<noscript>`; CSS movido a
-   `web/src/estilos.css` (importado desde `main.js`) conservando 44px, `color-scheme` y la regla `[hidden]`;
-   estilo del botón «Reintentar» con `min-height: 44px`.
-   Tests: `tests/test_proyecto.py` sigue comprobando `web/index.html`; añadir en JS (o pytest) que el CSS contiene
-   `[hidden] { display: none !important; }`, `min-height: 44px` y `color-scheme: light dark`, y que `index.html`
-   no tiene `<!-- CONCIERTOS -->` ni `<script>` inline.
-7. **Python a validador**: actualizar `tests/test_conciertos.py` (quitar tests de render/`proximos`/fecha; añadir
-   tests de https obligatorio en `fuente`, `fuentes[]` y `url_entradas`) y después recortar `src/conciertos.py`.
-   Borrar `scripts/construir.py` y `tests/test_construir.py`. Hacer que `test_datos_reales_cargan` valide **todos**
-   los `data/*.json`.
-8. **wrangler.jsonc** según la decisión 4. Verificable: `npm run build && npx wrangler deploy --dry-run --outdir
-   .wrangler/dry-run` termina sin error; `npm run dev` y `curl localhost:8787/api/conciertos` devuelve el JSON y
-   `/` la página con el listado.
-9. **CI** (`.github/workflows/ci.yml`): mismo job `tests` (no renombrar `name: tests` ni `name: Tests`).
-   Añadir tras los pasos de Python: `actions/setup-node` **fijado por SHA** con comentario de versión (como los
-   actuales; buscar el SHA real del tag, no inventarlo), `node-version-file: .nvmrc`, `cache: npm`; luego
-   `npm ci`, `npm test`, `npm run build`, `npx wrangler deploy --dry-run --outdir .wrangler/dry-run`
-   (no necesita credenciales). Actualizar el comentario de cabecera («tests de Python y JS»).
-10. **publicar.sh**: `python3 -m pytest -q` → `npm ci` → `npm test` → `npm run build` → `npx wrangler deploy`
-    (el wrangler local del lock, no `npx --yes wrangler@4`). Quitar el `cp -R web/. dist/` y `construir.py`.
-11. **Documentación**: README (requisitos Node, `npm ci`, `npm test`, `npm run dev`, `npm run build`, arquitectura
-    Worker + API + front, endpoint); `CLAUDE.md` (Estructura y Publicación); `scripts/prompt-agente.md` punto 3
-    (ya no hay `construir.py`: la web es `web/` construida con Vite y la API vive en `worker/`; tests:
-    `python3 -m pytest -q` **y** `npm test`); `.claude/agents/programador.md` (implementa en Python **o JS**, ejecuta
-    ambos juegos de tests); `.claude/agents/revisor.md` si menciona solo pytest. No tocar `VERSION`.
+## Pasos (cada uno verificable con `npm test`)
+1. Escribir primero los tests (rojos), empezando por `sha256Hex` y `coincideEtag` en `tests-js/conciertos.test.js`.
+2. Implementar `sha256Hex`, `coincideEtag` y `claveCache` en `worker/conciertos.js`.
+3. Escribir los tests del Worker con un `cacheFalsa()` basado en `Map`.
+4. Implementar el flujo en `worker/index.js` con la cabecera nueva, `ETag`, 304 y la opción `cache`/`ctx`.
+5. Actualizar el test existente que espera `cache-control: public, max-age=300` (el valor nuevo es el largo).
+6. Actualizar `CLAUDE.md` (sección `worker/`, una línea sobre la caché) y ejecutar `npm test` y `python3 -m pytest -q`.
 
-## Tests que demostrarán que funciona
-- `python3 -m pytest -q`: validación de datos (incl. https) y datos reales válidos; portada existe.
-- `npm test` (vitest): lógica de próximos/orden/zona horaria, enrutado y cabeceras del Worker (incl. datos reales),
-  saneado de URLs, formato de fecha, cliente de API, render DOM seguro (sin inyección), estados vacío/error, catálogo.
-- `npm run build` y `wrangler deploy --dry-run` en CI: el front y el Worker empaquetan.
+## Archivos a tocar
+- `worker/conciertos.js`: `sha256Hex`, `coincideEtag`, `claveCache`.
+- `worker/index.js`: flujo con caché, ETag, 304, HEAD, `ctx`.
+- `tests-js/conciertos.test.js` y `tests-js/worker.test.js`.
+- `CLAUDE.md`: una nota. `wrangler.jsonc` no cambia: la Cache API no necesita binding. `VERSION` no se toca (lo sube el despachador).
 
-## Criterios de aceptación
-- CI verde en el job `tests` con Python + JS; ningún archivo de VERSION tocado.
-- `GET /api/conciertos` en local devuelve solo conciertos con `fecha >= hoy (Madrid)`, ordenados y con URLs https.
-- La página en local muestra lo mismo que la actual (listado, Entradas, vacío, fuentes, actualización), funciona en
-  claro/oscuro y los objetivos táctiles miden >= 44px.
-- No queda `scripts/construir.py`, ni HTML generado en Python, ni `<script>` inline.
-- `package-lock.json` versionado, devDependencies con versión exacta, ninguna dependencia de producción.
-- Nada de datos personales en el repo.
+## Tests (escribir antes del código)
+Unitarios:
+- `sha256Hex` es determinista: mismo texto da mismo hash, texto distinto da hash distinto, y devuelve 32 caracteres hex.
+- `coincideEtag`: exacto, `W/"x"`, lista `"a", "x"`, `*`, y no coincidencia.
+- `claveCache`: cambia con la fecha (mismos datos) y cambia con los datos (misma fecha).
+
+Worker, con `cacheFalsa`:
+- 200 trae `cache-control` exacto, `etag` entrecomillado y cuerpo igual que antes.
+- Dos GET seguidos: el segundo sale de la caché y `put` se llama una sola vez. El ETag es idéntico. `?x=1` usa la misma clave.
+- `If-None-Match` con el ETag da 304 sin cuerpo, con `etag` y `cache-control`. Con ETag distinto da 200.
+- HEAD da 200, sin cuerpo, con `etag` y `cache-control` iguales a los del GET. HEAD con `If-None-Match` da 304.
+- POST sigue dando 405 con `allow: GET, HEAD` y sin tocar la caché.
+- Cambio de datos (mismo `ahora`): clave y ETag distintos y no se reutiliza la copia anterior.
+- **Medianoche**: con `datos` que tienen un concierto el 2026-12-01 y `ahora` 2026-12-01T22:30Z (23:30 Madrid) aparece. Con
+  2026-12-01T23:30Z (00:30 del 2 en Madrid) y la **misma caché ya poblada** no aparece, el ETag es otro y `hoy` es "2026-12-02".
+  Un `If-None-Match` con el ETag de ayer da 200, no 304.
+- Sin `cache` (undefined): responde 200 correctamente.
+- Los tests existentes siguen verdes (assets, 404, query string, datos reales).
 
 ## Riesgos y dudas abiertas
-- **Despachador (fuera de este repo)**: `verificar()` de `~/agentes-lab/scripts/despachador.py` ejecuta `npm test`
-  si existe `package.json`, pero **no hace `npm ci`**: en un worktree recién creado sin `node_modules` fallará si el
-  agente no lo instaló. Recomendado al orquestador: que `verificar()` haga `npm ci` antes de `npm test` cuando haya
-  `package-lock.json` (cambio en agentes-lab, ticket aparte o CONV). `publicar.sh` ya hará su propio `npm ci`.
-- **Sin JS no hay listado** (antes el HTML venía completo). Mitigación: `<noscript>` con aviso. Si se quiere
-  SSR, sería otro ticket.
-- **Primer pintado depende de la API**: estado «Cargando…» accesible y error con reintento.
-- **Formato de fecha**: pasar de tablas propias a `Intl` cambia ligeramente el texto (p. ej. «vie, 15 ene 2027»).
-  Se acepta porque es lo que necesita BOLO-4; los tests no fijan la cadena exacta.
-- **SHA de `actions/setup-node`** y versiones exactas de vite/vitest/happy-dom/wrangler: el programador debe usar
-  las reales y compatibles entre sí (vitest compatible con la versión de vite elegida).
-- **Un solo artista/archivo de datos** importado estáticamente; si llegan más, habrá que agregarlos (fuera de alcance).
-- **Nombres en español en la API**: se renombrarán en BOLO-4; hacerlo ya mezclaría alcances.
+1. **Cache API inactiva en `*.workers.dev`**: la web está en `bolometro.agentes-lab.workers.dev`, donde `caches.default` no guarda nada.
+   Allí solo funcionarían ETag/304 y las cabeceras. El código debe degradar sin error. La caché de borde real requiere dominio propio
+   (fuera de alcance). Hay que decirlo en el comentario del ticket.
+2. **Desfase en cachés de terceros**: un caché compartido (CDN, proxy) que respete `s-maxage=86400` y SWR de 7 días puede servir la lista
+   de ayer pasada la medianoche. La clave de la Cache API rota sola, pero la URL pública no cambia. Propuesta, pendiente de visto bueno:
+   `s-maxage = min(86400, segundos hasta la medianoche de Madrid)`, y mantener SWR. El plan por defecto usa los valores literales del ticket
+   y documenta el límite.
+3. ETag fuerte frente a compresión de Cloudflare (ver arriba): se mitiga con comparación débil.
+4. El hash sobre `JSON.stringify(datos)` depende del orden de las claves: es determinista para un mismo despliegue, que es lo que se necesita.
+5. Memoización por isolate: si cambian los datos hay despliegue nuevo, así que no hay invalidación que gestionar.
+
+## Criterios de aceptación
+- `npm test` y `pytest` en verde. Todos los tests de arriba existen y pasan.
+- Cabeceras exactas del ticket en GET y HEAD. `ETag` = hash del contenido servido (datos + hoy). 304 con `If-None-Match`.
+- La clave cambia con la fecha de Madrid y con el hash de los datos. Pasada la medianoche de Madrid no sale un concierto de ayer, aunque la caché esté poblada.
+- 405 intacto para otros métodos. Sin dependencias nuevas ni cambios en `wrangler.jsonc`. Sin `caches` disponible, el Worker sigue funcionando.
+
+## Decisión aprobada (usuario)
+- `s-maxage = min(86400, segundos hasta la próxima medianoche de Europe/Madrid)` (mínimo 1), con `max-age=300` y
+  `stale-while-revalidate=604800` sin cambios. Helper puro `segundosHastaMedianoche(ahora)` en `worker/conciertos.js`,
+  con tests (23:30 → 1800 s; 00:30 → 84600 s; cambio de hora de octubre/marzo sin romper; nunca < 1 ni > 86400).
+  Esto sustituye al valor literal 86400 de los pasos y tests del plan. `max-age` también debe ser min(300, s-maxage).
+- Cambio autorizado por el usuario al pedir autonomía (hallazgo del revisor): `stale-while-revalidate` pasa de 604800 a 300 en el
+  Cache-Control del cliente, para que cachés intermedias no sirvan la lista de ayer más de 5 min. La copia en la Cache API lleva
+  `public, s-maxage=<hasta medianoche>`.
+- Aceptado: en `*.workers.dev` la Cache API no guarda; solo ETag/304 y cabeceras.
