@@ -1,111 +1,142 @@
 // Enrutado y cabeceras del Worker, llamando a su fetch con Request/Response nativos y un ASSETS falso.
 import { describe, expect, it, vi } from "vitest";
-import worker, { manejar } from "../worker/index.js";
-import datosReales from "../data/conciertos-itaca-band.json";
+import worker, { handle } from "../worker/index.js";
+import realData from "../data/concerts-itaca-band.json";
 
 const BASE = "https://bolometro.example";
+const JSON_TYPE = "application/json; charset=utf-8";
 
-function envFalso() {
+function fakeEnv() {
   return { ASSETS: { fetch: vi.fn(async () => new Response("asset", { status: 200 })) } };
 }
 
-const DATOS = {
-  artista: "Itaca Band",
-  actualizado_el: "2026-12-02",
-  fuentes: ["https://ejemplo.org/agenda", "http://insegura.org"],
-  conciertos: [
-    { fecha: "2026-12-01", hora: null, ciudad: "Pasada", recinto: "R", url_entradas: null,
-      fuente: "https://ejemplo.org/agenda", comprobado_el: "2026-12-02" },
-    { fecha: "2026-12-02", hora: "21:00", ciudad: "Hoy", recinto: "R", url_entradas: "http://x.org",
-      fuente: "https://ejemplo.org/agenda", comprobado_el: "2026-12-02" },
+const DATA = {
+  artist: "Itaca Band",
+  updated_on: "2026-12-02",
+  sources: ["https://ejemplo.org/agenda", "http://insegura.org"],
+  concerts: [
+    { date: "2026-12-01", time: null, city: "Pasada", venue: "R", ticket_url: null,
+      source: "https://ejemplo.org/agenda", checked_on: "2026-12-02" },
+    { date: "2026-12-02", time: "21:00", city: "Hoy", venue: "R", ticket_url: "http://x.org",
+      source: "https://ejemplo.org/agenda", checked_on: "2026-12-02" },
   ],
 };
 
 // 23:30 UTC del 1 de diciembre = 00:30 del 2 en Madrid
-const AHORA = new Date("2026-12-01T23:30:00Z");
+const NOW = new Date("2026-12-01T23:30:00Z");
 
-describe("GET /api/conciertos", () => {
+describe("GET /api/concerts", () => {
   it("responde 200 con JSON, cabeceras y solo conciertos de hoy (Madrid) en adelante", async () => {
-    const env = envFalso();
-    const res = await manejar(new Request(`${BASE}/api/conciertos`), env, { ahora: AHORA, datos: DATOS });
+    const env = fakeEnv();
+    const res = await handle(new Request(`${BASE}/api/concerts`), env, { now: NOW, data: DATA });
     expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toBe("application/json; charset=utf-8");
+    expect(res.headers.get("content-type")).toBe(JSON_TYPE);
     expect(res.headers.get("cache-control")).toBe("public, max-age=300");
-    const cuerpo = await res.json();
-    expect(cuerpo.hoy).toBe("2026-12-02");
-    expect(cuerpo.conciertos.map((c) => c.ciudad)).toEqual(["Hoy"]);
-    expect(cuerpo.conciertos[0].url_entradas).toBeNull();
-    expect(cuerpo.fuentes).toEqual(["https://ejemplo.org/agenda"]);
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    const body = await res.json();
+    expect(body.today).toBe("2026-12-02");
+    expect(body.concerts.map((c) => c.city)).toEqual(["Hoy"]);
+    expect(body.concerts[0].ticket_url).toBeNull();
+    expect(body.sources).toEqual(["https://ejemplo.org/agenda"]);
     expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   });
 
-  it("con los datos reales responde y todas las URLs son https", async () => {
-    const res = await worker.fetch(new Request(`${BASE}/api/conciertos`), envFalso());
-    expect(res.status).toBe(200);
-    const cuerpo = await res.json();
-    expect(cuerpo.artista).toBe(datosReales.artista);
-    expect(cuerpo.fuentes.length).toBeGreaterThan(0);
-    for (const f of cuerpo.fuentes) expect(f.startsWith("https://")).toBe(true);
-    for (const c of cuerpo.conciertos) {
-      expect(c.fecha >= cuerpo.hoy).toBe(true);
-      expect(c.fuente.startsWith("https://")).toBe(true);
-      if (c.url_entradas !== null) expect(c.url_entradas.startsWith("https://")).toBe(true);
+  it("contrato: claves exactas de la respuesta y de cada concierto", async () => {
+    const res = await handle(new Request(`${BASE}/api/concerts`), fakeEnv(), { now: NOW, data: DATA });
+    const body = await res.json();
+    expect(Object.keys(body).sort()).toEqual(["artist", "concerts", "sources", "today", "updated_on"]);
+    for (const c of body.concerts) {
+      expect(Object.keys(c).sort()).toEqual(["city", "date", "source", "ticket_url", "time", "venue"]);
     }
-    const fechas = cuerpo.conciertos.map((c) => c.fecha);
-    expect(fechas).toEqual([...fechas].sort());
+  });
+
+  it("con los datos reales responde y todas las URLs son https", async () => {
+    const res = await worker.fetch(new Request(`${BASE}/api/concerts`), fakeEnv());
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.artist).toBe(realData.artist);
+    expect(body.sources.length).toBeGreaterThan(0);
+    for (const s of body.sources) expect(s.startsWith("https://")).toBe(true);
+    for (const c of body.concerts) {
+      expect(c.date >= body.today).toBe(true);
+      expect(c.source.startsWith("https://")).toBe(true);
+      if (c.ticket_url !== null) expect(c.ticket_url.startsWith("https://")).toBe(true);
+    }
+    const dates = body.concerts.map((c) => c.date);
+    expect(dates).toEqual([...dates].sort());
   });
 
   it("con los datos reales y una fecha anterior a todos, devuelve todos", async () => {
-    const res = await manejar(new Request(`${BASE}/api/conciertos`), envFalso(),
-      { ahora: new Date("2026-12-02T10:00:00Z") });
-    const cuerpo = await res.json();
-    expect(cuerpo.conciertos).toHaveLength(datosReales.conciertos.length);
+    // El día del primer concierto a las 10:00Z (ya es ese día en Madrid): no caduca al cambiar los datos
+    const first = realData.concerts.map((c) => c.date).sort()[0];
+    const res = await handle(new Request(`${BASE}/api/concerts`), fakeEnv(),
+      { now: new Date(`${first}T10:00:00Z`) });
+    const body = await res.json();
+    expect(body.concerts).toHaveLength(realData.concerts.length);
   });
 
   it("ignora la query string", async () => {
-    const res = await manejar(new Request(`${BASE}/api/conciertos?x=1`), envFalso(), { ahora: AHORA, datos: DATOS });
+    const res = await handle(new Request(`${BASE}/api/concerts?x=1`), fakeEnv(), { now: NOW, data: DATA });
     expect(res.status).toBe(200);
   });
 });
 
 describe("otros métodos y rutas de la API", () => {
   it("HEAD responde 200 sin cuerpo y con las mismas cabeceras", async () => {
-    const res = await manejar(new Request(`${BASE}/api/conciertos`, { method: "HEAD" }), envFalso(),
-      { ahora: AHORA, datos: DATOS });
+    const res = await handle(new Request(`${BASE}/api/concerts`, { method: "HEAD" }), fakeEnv(),
+      { now: NOW, data: DATA });
     expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toBe("application/json; charset=utf-8");
+    expect(res.headers.get("content-type")).toBe(JSON_TYPE);
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(await res.text()).toBe("");
   });
 
-  it("POST responde 405 con Allow", async () => {
-    const env = envFalso();
-    const res = await manejar(new Request(`${BASE}/api/conciertos`, { method: "POST", body: "{}" }), env);
+  it("POST responde 405 con Allow, nosniff y sin cache-control", async () => {
+    const env = fakeEnv();
+    const res = await handle(new Request(`${BASE}/api/concerts`, { method: "POST", body: "{}" }), env);
     expect(res.status).toBe(405);
     expect(res.headers.get("allow")).toBe("GET, HEAD");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("cache-control")).toBeNull();
+    expect(await res.json()).toEqual({ error: "Method not allowed" });
     expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   });
 
-  it("otra ruta /api/* responde 404 JSON", async () => {
-    const env = envFalso();
-    const res = await manejar(new Request(`${BASE}/api/otra`), env);
+  it("otra ruta /api/* responde 404 JSON con nosniff", async () => {
+    const env = fakeEnv();
+    const res = await handle(new Request(`${BASE}/api/otra`), env);
     expect(res.status).toBe(404);
-    expect(res.headers.get("content-type")).toBe("application/json; charset=utf-8");
-    expect(await res.json()).toHaveProperty("error");
+    expect(res.headers.get("content-type")).toBe(JSON_TYPE);
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(await res.json()).toEqual({ error: "Not found" });
     expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   });
 
-  it("/api/conciertos/ con barra final o subrutas no son el endpoint", async () => {
-    const res = await manejar(new Request(`${BASE}/api/conciertos/x`), envFalso());
+  it("la ruta antigua /api/conciertos responde 404 JSON", async () => {
+    const env = fakeEnv();
+    const res = await handle(new Request(`${BASE}/api/conciertos`), env, { now: NOW, data: DATA });
     expect(res.status).toBe(404);
+    expect(res.headers.get("content-type")).toBe(JSON_TYPE);
+    expect(await res.json()).toEqual({ error: "Not found" });
+    expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   });
+
+  it.each(["/api/concerts/", "/api/concerts/x"])("%s (barra final o subruta) responde 404 JSON sin ASSETS",
+    async (path) => {
+      const env = fakeEnv();
+      const res = await handle(new Request(`${BASE}${path}`), env, { now: NOW, data: DATA });
+      expect(res.status).toBe(404);
+      expect(res.headers.get("content-type")).toBe(JSON_TYPE);
+      expect(env.ASSETS.fetch).not.toHaveBeenCalled();
+    });
 });
 
 describe("assets", () => {
-  it.each(["/", "/assets/x.js", "/apifake"])("%s delega en env.ASSETS.fetch", async (ruta) => {
-    const env = envFalso();
-    const peticion = new Request(`${BASE}${ruta}`);
-    const res = await worker.fetch(peticion, env);
-    expect(env.ASSETS.fetch).toHaveBeenCalledWith(peticion);
+  it.each(["/", "/assets/x.js", "/apifake"])("%s delega en env.ASSETS.fetch", async (path) => {
+    const env = fakeEnv();
+    const request = new Request(`${BASE}${path}`);
+    const res = await worker.fetch(request, env);
+    expect(env.ASSETS.fetch).toHaveBeenCalledWith(request);
     expect(await res.text()).toBe("asset");
   });
 });

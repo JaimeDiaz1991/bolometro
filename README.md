@@ -7,8 +7,9 @@ a partir de los tickets del proyecto Jira `BOLO`. Es el segundo proyecto del lab
 [conversor de temperaturas](https://github.com/JaimeDiaz1991/poc_claude_engineer).
 
 - Web: https://bolometro.agentes-lab.workers.dev
-- API: `GET /api/conciertos`
-- Publicar a mano: `./scripts/publicar.sh` (lo hace el despachador al cerrar cada ticket)
+- API: `GET /api/concerts`
+- Publicar a mano: `./scripts/publish.sh` (lo hace el despachador al cerrar cada ticket; `scripts/publicar.sh` se
+  mantiene como alias porque el despachador de agentes-lab todavía lo llama)
 
 ## Arquitectura
 
@@ -18,22 +19,25 @@ Un [Cloudflare Worker](https://developers.cloudflare.com/workers/) con assets es
   Los datos de `data/` se empaquetan con el Worker en cada despliegue.
 - `web/`: el front, en ES modules sin librerías, construido con [Vite](https://vite.dev/) en `dist/`.
   Pide los conciertos a la API y los pinta con `createElement`/`textContent`.
-  `vista.js` (datos → modelo de vista) está separado de `render.js` (DOM); los textos salen de `mensajes.js`.
+  `view.js` (datos → modelo de vista) está separado de `render.js` (DOM); los textos salen de `messages.js`.
 - `src/` (Python): valida los JSON de `data/` (fechas, horas, campos obligatorios, URLs https).
 
-### `GET /api/conciertos` (también `HEAD`)
+### `GET /api/concerts` (también `HEAD`)
 
 Próximos conciertos (fecha >= hoy en Europe/Madrid), ordenados por fecha, hora (sin hora al final del día) y ciudad.
-Las URLs que no son `https://` se descartan. Responde `200` con `cache-control: public, max-age=300`:
+Las URLs que no son `https://` se descartan (`sources[]`) o pasan a `null` (`ticket_url`, `source`).
+Responde `200` con `cache-control: public, max-age=300`:
 
 ```json
-{ "artista": "Itaca Band", "actualizado_el": "2026-12-02", "hoy": "2026-12-02",
-  "fuentes": ["https://..."],
-  "conciertos": [{ "fecha": "2027-02-05", "hora": null, "ciudad": "Burgos", "recinto": "Andén 56",
-                   "url_entradas": "https://...", "fuente": "https://..." }] }
+{ "artist": "Itaca Band", "updated_on": "2026-12-02", "today": "2026-12-02",
+  "sources": ["https://..."],
+  "concerts": [{ "date": "2027-02-05", "time": null, "city": "Burgos", "venue": "Andén 56",
+                 "ticket_url": "https://...", "source": "https://..." }] }
 ```
 
-Otro método → `405` con `Allow: GET, HEAD`; otra ruta `/api/*` → `404` JSON.
+Otro método → `405` con `Allow: GET, HEAD` (`{"error": "Method not allowed"}`); otra ruta `/api/*` (incluidas
+`/api/concerts/` y la antigua ruta en español) → `404` JSON (`{"error": "Not found"}`).
+Todas las respuestas JSON llevan `x-content-type-options: nosniff`. Formato de `data/*.json`: ver `data/README.md`.
 
 ## Desarrollo
 

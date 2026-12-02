@@ -1,168 +1,186 @@
 """Tests del modelo y la validación de los datos de conciertos (data/*.json)."""
+import datetime as dt
 import json
-from datetime import date
 from pathlib import Path
 
 import pytest
 
-from src.conciertos import Concierto, cargar_conciertos
+from src.concerts import Concert, load_concerts
 
-RAIZ = Path(__file__).resolve().parent.parent
-ARCHIVOS_DE_DATOS = sorted((RAIZ / "data").glob("*.json"))
+ROOT = Path(__file__).resolve().parent.parent
+DATA_FILES = sorted((ROOT / "data").glob("*.json"))
 
-METADATOS = {
-    "artista": "Itaca Band",
-    "actualizado_el": "2026-12-02",
-    "fuentes": ["https://ejemplo.org/agenda"],
+METADATA = {
+    "artist": "Itaca Band",
+    "updated_on": "2026-12-02",
+    "sources": ["https://ejemplo.org/agenda"],
 }
+
+ROOT_KEYS = {"artist", "updated_on", "sources", "concerts"}
+CONCERT_KEYS = {"date", "time", "city", "venue", "ticket_url", "source", "checked_on"}
 
 
 # --- Carga ---
 
-def escribir_json(tmp_path, conciertos):
-    datos = dict(METADATOS, conciertos=conciertos)
-    ruta = tmp_path / "datos.json"
-    ruta.write_text(json.dumps(datos), encoding="utf-8")
-    return ruta
+def write_json(tmp_path, concerts):
+    data = dict(METADATA, concerts=concerts)
+    path = tmp_path / "data.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
 
 
-REGISTRO = {
-    "fecha": "2027-01-15",
-    "hora": "21:00",
-    "ciudad": "Barcelona",
-    "recinto": "Sala Apolo",
-    "url_entradas": "https://entradas.example/apolo",
-    "fuente": "https://ejemplo.org/agenda",
-    "comprobado_el": "2026-12-02",
+RECORD = {
+    "date": "2027-01-15",
+    "time": "21:00",
+    "city": "Barcelona",
+    "venue": "Sala Apolo",
+    "ticket_url": "https://entradas.example/apolo",
+    "source": "https://ejemplo.org/agenda",
+    "checked_on": "2026-12-02",
 }
 
 
-def test_carga_json_de_ejemplo(tmp_path):
-    metadatos, conciertos = cargar_conciertos(escribir_json(tmp_path, [REGISTRO]))
-    assert metadatos["artista"] == "Itaca Band"
-    assert "conciertos" not in metadatos
-    assert conciertos == [
-        Concierto(
-            fecha=date(2027, 1, 15),
-            ciudad="Barcelona",
-            recinto="Sala Apolo",
-            url_entradas="https://entradas.example/apolo",
-            fuente="https://ejemplo.org/agenda",
-            comprobado_el=date(2026, 12, 2),
-            hora="21:00",
+def test_load_sample_json(tmp_path):
+    metadata, concerts = load_concerts(write_json(tmp_path, [RECORD]))
+    assert metadata["artist"] == "Itaca Band"
+    assert "concerts" not in metadata
+    assert concerts == [
+        Concert(
+            date=dt.date(2027, 1, 15),
+            city="Barcelona",
+            venue="Sala Apolo",
+            ticket_url="https://entradas.example/apolo",
+            source="https://ejemplo.org/agenda",
+            checked_on=dt.date(2026, 12, 2),
+            time="21:00",
         )
     ]
 
 
-def test_carga_campos_opcionales_ausentes(tmp_path):
-    registro = {k: v for k, v in REGISTRO.items() if k not in ("hora", "url_entradas")}
-    _, conciertos = cargar_conciertos(escribir_json(tmp_path, [registro]))
-    assert conciertos[0].hora is None
-    assert conciertos[0].url_entradas is None
+def test_load_optional_fields_missing(tmp_path):
+    record = {k: v for k, v in RECORD.items() if k not in ("time", "ticket_url")}
+    _, concerts = load_concerts(write_json(tmp_path, [record]))
+    assert concerts[0].time is None
+    assert concerts[0].ticket_url is None
 
 
-@pytest.mark.parametrize("campo", ["fecha", "recinto", "ciudad", "fuente", "comprobado_el"])
-def test_carga_falta_campo_obligatorio(tmp_path, campo):
-    registro = {k: v for k, v in REGISTRO.items() if k != campo}
-    with pytest.raises(ValueError, match=campo):
-        cargar_conciertos(escribir_json(tmp_path, [registro]))
+@pytest.mark.parametrize("field", ["date", "venue", "city", "source", "checked_on"])
+def test_load_missing_required_field(tmp_path, field):
+    record = {k: v for k, v in RECORD.items() if k != field}
+    with pytest.raises(ValueError, match=field):
+        load_concerts(write_json(tmp_path, [record]))
 
 
-@pytest.mark.parametrize("fecha", ["15/01/2027", "2027-13-01", "mañana"])
-def test_carga_fecha_no_iso(tmp_path, fecha):
-    with pytest.raises(ValueError, match="fecha"):
-        cargar_conciertos(escribir_json(tmp_path, [dict(REGISTRO, fecha=fecha)]))
+@pytest.mark.parametrize("value", ["15/01/2027", "2027-13-01", "mañana"])
+def test_load_non_iso_date(tmp_path, value):
+    with pytest.raises(ValueError, match="date"):
+        load_concerts(write_json(tmp_path, [dict(RECORD, date=value)]))
 
 
-def test_carga_hora_invalida(tmp_path):
-    with pytest.raises(ValueError, match="hora"):
-        cargar_conciertos(escribir_json(tmp_path, [dict(REGISTRO, hora="9pm")]))
+def test_load_invalid_time(tmp_path):
+    with pytest.raises(ValueError, match="time"):
+        load_concerts(write_json(tmp_path, [dict(RECORD, time="9pm")]))
 
 
-def test_carga_sin_lista_de_conciertos(tmp_path):
-    ruta = tmp_path / "datos.json"
-    ruta.write_text(json.dumps(METADATOS), encoding="utf-8")
-    with pytest.raises(ValueError, match="conciertos"):
-        cargar_conciertos(ruta)
+def test_load_without_concert_list(tmp_path):
+    path = tmp_path / "data.json"
+    path.write_text(json.dumps(METADATA), encoding="utf-8")
+    with pytest.raises(ValueError, match="concerts"):
+        load_concerts(path)
 
 
 # --- Datos reales ---
 
-def test_hay_datos_reales():
-    assert ARCHIVOS_DE_DATOS, "data/ debe tener al menos un JSON de conciertos"
+def test_there_is_real_data():
+    assert DATA_FILES, "data/ debe tener al menos un JSON de conciertos"
 
 
-@pytest.mark.parametrize("ruta", ARCHIVOS_DE_DATOS, ids=lambda r: r.name)
-def test_datos_reales_cargan(ruta):
+@pytest.mark.parametrize("path", DATA_FILES, ids=lambda p: p.name)
+def test_real_data_loads(path):
     # La lista puede estar vacía si no hay fechas anunciadas, pero el archivo debe ser válido.
-    metadatos, conciertos = cargar_conciertos(ruta)
-    assert metadatos.get("fuentes")
-    assert metadatos.get("actualizado_el")
-    for c in conciertos:
-        assert c.fuente
-        assert isinstance(c.comprobado_el, date)
+    metadata, concerts = load_concerts(path)
+    assert metadata.get("sources")
+    assert metadata.get("updated_on")
+    for c in concerts:
+        assert c.source
+        assert isinstance(c.checked_on, dt.date)
+
+
+@pytest.mark.parametrize("path", DATA_FILES, ids=lambda p: p.name)
+def test_real_data_uses_english_keys(path):
+    # Guarda contra claves en español (o cualquier otra) que se cuelen en los datos
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert set(data) == ROOT_KEYS
+    for i, concert in enumerate(data["concerts"], start=1):
+        extra = set(concert) - CONCERT_KEYS
+        assert not extra, f"concierto {i}: claves no admitidas {sorted(extra)}"
+
+
+def test_data_files_have_english_names():
+    for path in DATA_FILES:
+        assert path.name.startswith("concerts-"), path.name
 
 
 # --- Validación de estructura ---
 
-def escribir_crudo(tmp_path, datos):
-    ruta = tmp_path / "crudo.json"
-    ruta.write_text(json.dumps(datos), encoding="utf-8")
-    return ruta
+def write_raw(tmp_path, data):
+    path = tmp_path / "raw.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
 
 
-@pytest.mark.parametrize("datos", [[], "texto", 3, None])
-def test_carga_nivel_superior_no_objeto(tmp_path, datos):
+@pytest.mark.parametrize("data", [[], "texto", 3, None])
+def test_load_top_level_not_object(tmp_path, data):
     with pytest.raises(ValueError, match="objeto"):
-        cargar_conciertos(escribir_crudo(tmp_path, datos))
+        load_concerts(write_raw(tmp_path, data))
 
 
-@pytest.mark.parametrize("elemento", ["texto", 3, None, ["2027-01-15"]])
-def test_carga_concierto_no_objeto(tmp_path, elemento):
+@pytest.mark.parametrize("item", ["texto", 3, None, ["2027-01-15"]])
+def test_load_concert_not_object(tmp_path, item):
     with pytest.raises(ValueError, match="Concierto 1"):
-        cargar_conciertos(escribir_json(tmp_path, [elemento]))
+        load_concerts(write_json(tmp_path, [item]))
 
 
-@pytest.mark.parametrize("fuentes", ["https://ejemplo.org", [1, 2], ["https://a.org", None], {"a": 1}])
-def test_carga_fuentes_no_lista_de_cadenas(tmp_path, fuentes):
-    datos = dict(METADATOS, fuentes=fuentes, conciertos=[REGISTRO])
-    with pytest.raises(ValueError, match="fuentes"):
-        cargar_conciertos(escribir_crudo(tmp_path, datos))
+@pytest.mark.parametrize("sources", ["https://ejemplo.org", [1, 2], ["https://a.org", None], {"a": 1}])
+def test_load_sources_not_list_of_strings(tmp_path, sources):
+    data = dict(METADATA, sources=sources, concerts=[RECORD])
+    with pytest.raises(ValueError, match="sources"):
+        load_concerts(write_raw(tmp_path, data))
 
 
-def test_carga_fecha_imposible(tmp_path):
-    with pytest.raises(ValueError, match="fecha"):
-        cargar_conciertos(escribir_json(tmp_path, [dict(REGISTRO, fecha="2027-02-30")]))
+def test_load_impossible_date(tmp_path):
+    with pytest.raises(ValueError, match="date"):
+        load_concerts(write_json(tmp_path, [dict(RECORD, date="2027-02-30")]))
 
 
 # --- URLs https obligatorias ---
 
 @pytest.mark.parametrize("url", ["http://entradas.example/x", "javascript:alert(1)", "ftp://x.org", 3])
-def test_carga_url_entradas_no_https(tmp_path, url):
-    with pytest.raises(ValueError, match="url_entradas"):
-        cargar_conciertos(escribir_json(tmp_path, [dict(REGISTRO, url_entradas=url)]))
+def test_load_ticket_url_not_https(tmp_path, url):
+    with pytest.raises(ValueError, match="ticket_url"):
+        load_concerts(write_json(tmp_path, [dict(RECORD, ticket_url=url)]))
 
 
 @pytest.mark.parametrize("url", [None, ""])
-def test_carga_url_entradas_vacia_es_none(tmp_path, url):
-    _, conciertos = cargar_conciertos(escribir_json(tmp_path, [dict(REGISTRO, url_entradas=url)]))
-    assert conciertos[0].url_entradas is None
+def test_load_empty_ticket_url_is_none(tmp_path, url):
+    _, concerts = load_concerts(write_json(tmp_path, [dict(RECORD, ticket_url=url)]))
+    assert concerts[0].ticket_url is None
 
 
 @pytest.mark.parametrize("url", ["http://ejemplo.org/agenda", "javascript:alert(1)", 3])
-def test_carga_fuente_no_https(tmp_path, url):
-    with pytest.raises(ValueError, match="fuente"):
-        cargar_conciertos(escribir_json(tmp_path, [dict(REGISTRO, fuente=url)]))
+def test_load_source_not_https(tmp_path, url):
+    with pytest.raises(ValueError, match="source"):
+        load_concerts(write_json(tmp_path, [dict(RECORD, source=url)]))
 
 
-@pytest.mark.parametrize("fuentes", [["http://insegura.org"], ["https://a.org", "javascript:alert(1)"]])
-def test_carga_fuentes_globales_no_https(tmp_path, fuentes):
-    datos = dict(METADATOS, fuentes=fuentes, conciertos=[REGISTRO])
-    with pytest.raises(ValueError, match="fuentes"):
-        cargar_conciertos(escribir_crudo(tmp_path, datos))
+@pytest.mark.parametrize("sources", [["http://insegura.org"], ["https://a.org", "javascript:alert(1)"]])
+def test_load_global_sources_not_https(tmp_path, sources):
+    data = dict(METADATA, sources=sources, concerts=[RECORD])
+    with pytest.raises(ValueError, match="sources"):
+        load_concerts(write_raw(tmp_path, data))
 
 
-@pytest.mark.parametrize("campo,valor", [("ciudad", 3), ("recinto", ["Sala"])])
-def test_carga_texto_no_cadena(tmp_path, campo, valor):
-    with pytest.raises(ValueError, match=campo):
-        cargar_conciertos(escribir_json(tmp_path, [dict(REGISTRO, **{campo: valor})]))
+@pytest.mark.parametrize("field,value", [("city", 3), ("venue", ["Sala"])])
+def test_load_text_not_string(tmp_path, field, value):
+    with pytest.raises(ValueError, match=field):
+        load_concerts(write_json(tmp_path, [dict(RECORD, **{field: value})]))

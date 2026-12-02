@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Publica el Bolómetro en Cloudflare Workers (https://bolometro.agentes-lab.workers.dev):
-# el Worker (worker/, con la API /api/conciertos) y el front construido con Vite (dist/).
-# Uso: ./scripts/publicar.sh   (requiere haber hecho antes: npx wrangler login)
+# el Worker (worker/, con la API /api/concerts) y el front construido con Vite (dist/).
+# Uso: ./scripts/publish.sh   (requiere haber hecho antes: npx wrangler login)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

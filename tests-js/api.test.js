@@ -1,34 +1,34 @@
 import { describe, expect, it, vi } from "vitest";
-import { obtenerConciertos, URL_API } from "../web/src/api.js";
+import { API_URL, fetchConcerts } from "../web/src/api.js";
 
-function respuesta(cuerpo, status = 200) {
-  return new Response(typeof cuerpo === "string" ? cuerpo : JSON.stringify(cuerpo), {
+function response(body, status = 200) {
+  return new Response(typeof body === "string" ? body : JSON.stringify(body), {
     status, headers: { "content-type": "application/json" },
   });
 }
 
-describe("obtenerConciertos", () => {
+describe("fetchConcerts", () => {
   it("devuelve los datos si la respuesta es correcta", async () => {
-    const datos = { actualizado_el: "2026-12-02", fuentes: [], conciertos: [] };
-    const fetchFalso = vi.fn(async () => respuesta(datos));
-    await expect(obtenerConciertos(fetchFalso)).resolves.toEqual(datos);
-    expect(fetchFalso).toHaveBeenCalledWith(URL_API, expect.anything());
-    expect(URL_API).toBe("/api/conciertos");
+    const data = { updated_on: "2026-12-02", sources: [], concerts: [] };
+    const fakeFetch = vi.fn(async () => response(data));
+    await expect(fetchConcerts(fakeFetch)).resolves.toEqual(data);
+    expect(fakeFetch).toHaveBeenCalledWith(API_URL, expect.anything());
+    expect(API_URL).toBe("/api/concerts");
   });
 
   it("lanza error si el servidor responde 500", async () => {
-    await expect(obtenerConciertos(async () => respuesta({ error: "x" }, 500))).rejects.toThrow(/500/);
+    await expect(fetchConcerts(async () => response({ error: "x" }, 500))).rejects.toThrow(/500/);
   });
 
   it("lanza error si el JSON no trae la lista de conciertos", async () => {
-    await expect(obtenerConciertos(async () => respuesta({ fuentes: [] }))).rejects.toThrow(/conciertos/);
+    await expect(fetchConcerts(async () => response({ sources: [] }))).rejects.toThrow(/conciertos/);
   });
 
   it("lanza error si el cuerpo no es JSON", async () => {
-    await expect(obtenerConciertos(async () => respuesta("<html>"))).rejects.toThrow();
+    await expect(fetchConcerts(async () => response("<html>"))).rejects.toThrow();
   });
 
   it("propaga el error de red", async () => {
-    await expect(obtenerConciertos(async () => { throw new TypeError("sin red"); })).rejects.toThrow("sin red");
+    await expect(fetchConcerts(async () => { throw new TypeError("sin red"); })).rejects.toThrow("sin red");
   });
 });

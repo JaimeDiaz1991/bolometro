@@ -44,11 +44,11 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
 ## Estructura
 - `src/` código Python: modelo y validación de `data/*.json` (fechas, horas, campos, URLs https)
 - `tests/` tests de Python (pytest)
-- `worker/` Cloudflare Worker: `GET /api/conciertos` (próximos conciertos filtrados y ordenados en el servidor,
+- `worker/` Cloudflare Worker: `GET /api/concerts` (próximos conciertos filtrados y ordenados en el servidor,
   «hoy» en Europe/Madrid) y delegación del resto en los assets (`env.ASSETS`)
 - `tests-js/` tests de JS (vitest; los del DOM con happy-dom)
 - `data/` datos recopilados por el investigador (JSON con fuente y fecha de comprobación)
-- `web/` front en ES modules (Vite, `root: web`): `index.html` + `src/` (api, vista, render, mensajes, formato);
+- `web/` front en ES modules (Vite, `root: web`): `index.html` + `src/` (api, view, render, messages, format);
   `npm run build` lo construye en `dist/`. Nada de `innerHTML` con datos ni `<script>` inline.
 - `notas/` planes y registros de los agentes
 
@@ -57,7 +57,8 @@ Automática: el job `deploy` de `.github/workflows/ci.yml` corre en cada push a 
 `npm ci` → `npm run build` → `npx wrangler deploy`. Necesita los secretos del repo `CLOUDFLARE_API_TOKEN` y
 `CLOUDFLARE_ACCOUNT_ID`. En los PR no se despliega.
 
-Manual (respaldo, desde local): `scripts/publicar.sh`: `python3 -m pytest -q` → `npm ci` → `npm test` → `npm run build` (→ `dist/`) → `npx wrangler deploy`
+Manual (respaldo, desde local): `scripts/publish.sh` (`scripts/publicar.sh` se mantiene como alias por compatibilidad):
+`python3 -m pytest -q` → `npm ci` → `npm test` → `npm run build` (→ `dist/`) → `npx wrangler deploy`
 (Worker `worker/index.js` + assets de `dist/`, según `wrangler.jsonc`).
 Requisitos: Python 3.12 y Node (versión en `.nvmrc`). En local: `npm ci`, `npm test`, `npm run dev` (build + `wrangler dev`).
 Web: https://bolometro.agentes-lab.workers.dev

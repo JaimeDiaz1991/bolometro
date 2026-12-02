@@ -1,20 +1,20 @@
 // Datos de la API -> modelo de vista (puro, sin DOM). Lo pueden reutilizar otros renderizadores.
-import { formatearFecha } from "./formato.js";
+import { formatDate } from "./format.js";
 
-const esHttps = (url) => typeof url === "string" && url.startsWith("https://");
+const isHttps = (url) => typeof url === "string" && url.startsWith("https://");
 
-export function modeloDeVista(datos, locale = "es") {
+export function toViewModel(data, locale = "es") {
   return {
-    actualizado: datos.actualizado_el ?? "",
-    fuentes: (datos.fuentes ?? [])
-      .filter(esHttps)
-      .map((url) => ({ url, texto: url.slice("https://".length) })),
-    conciertos: (datos.conciertos ?? []).map((c) => ({
-      fecha: c.fecha,
-      cuando: formatearFecha(c.fecha, locale) + (c.hora ? ` · ${c.hora}` : ""),
-      ciudad: c.ciudad,
-      recinto: c.recinto,
-      entradas: esHttps(c.url_entradas) ? c.url_entradas : null,
+    updated: data.updated_on ?? "",
+    sources: (data.sources ?? [])
+      .filter(isHttps)
+      .map((url) => ({ url, text: url.slice("https://".length) })),
+    concerts: (data.concerts ?? []).map((c) => ({
+      date: c.date,
+      when: formatDate(c.date, locale) + (c.time ? ` · ${c.time}` : ""),
+      city: c.city,
+      venue: c.venue,
+      tickets: isHttps(c.ticket_url) ? c.ticket_url : null,
     })),
   };
 }

@@ -3,88 +3,89 @@
 El filtrado y la presentación viven en el Worker (worker/) y en el front (web/src/); aquí solo se
 comprueba que los JSON que deja el investigador son válidos, para que el CI lo vigile.
 """
+# `import datetime as dt` para que el campo `date` no se confunda con datetime.date
+import datetime as dt
 import json
 import re
 from dataclasses import dataclass
-from datetime import date
 from pathlib import Path
 from typing import Optional
 
-CAMPOS_OBLIGATORIOS = ("fecha", "ciudad", "recinto", "fuente", "comprobado_el")
+REQUIRED_FIELDS = ("date", "city", "venue", "source", "checked_on")
 
-PATRON_FECHA = re.compile(r"\d{4}-\d{2}-\d{2}")
-PATRON_HORA = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+DATE_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}")
+TIME_PATTERN = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 
 
 @dataclass(frozen=True)
-class Concierto:
-    fecha: date
-    ciudad: str
-    recinto: str
-    url_entradas: Optional[str]
-    fuente: str
-    comprobado_el: date
-    hora: Optional[str] = None
+class Concert:
+    date: dt.date
+    city: str
+    venue: str
+    ticket_url: Optional[str]
+    source: str
+    checked_on: dt.date
+    time: Optional[str] = None
 
 
-def es_https(url):
+def is_https(url):
     return isinstance(url, str) and url.startswith("https://")
 
 
-def _fecha_iso(valor, campo, posicion):
-    if not isinstance(valor, str) or not PATRON_FECHA.fullmatch(valor):
-        raise ValueError(f"Concierto {posicion}: '{campo}' no es una fecha ISO AAAA-MM-DD: {valor!r}")
+def _iso_date(value, field, position):
+    if not isinstance(value, str) or not DATE_PATTERN.fullmatch(value):
+        raise ValueError(f"Concierto {position}: '{field}' no es una fecha ISO AAAA-MM-DD: {value!r}")
     try:
-        return date.fromisoformat(valor)
+        return dt.date.fromisoformat(value)
     except ValueError:
-        raise ValueError(f"Concierto {posicion}: '{campo}' no es una fecha válida: {valor!r}") from None
+        raise ValueError(f"Concierto {position}: '{field}' no es una fecha válida: {value!r}") from None
 
 
-def _concierto_desde_dict(registro, posicion):
-    if not isinstance(registro, dict):
-        raise ValueError(f"Concierto {posicion}: debe ser un objeto JSON, no {type(registro).__name__}")
-    for campo in CAMPOS_OBLIGATORIOS:
-        if not registro.get(campo):
-            raise ValueError(f"Concierto {posicion}: falta el campo obligatorio '{campo}'")
-    for campo in ("ciudad", "recinto"):
-        if not isinstance(registro[campo], str):
-            raise ValueError(f"Concierto {posicion}: '{campo}' debe ser texto: {registro[campo]!r}")
+def _concert_from_dict(record, position):
+    if not isinstance(record, dict):
+        raise ValueError(f"Concierto {position}: debe ser un objeto JSON, no {type(record).__name__}")
+    for field in REQUIRED_FIELDS:
+        if not record.get(field):
+            raise ValueError(f"Concierto {position}: falta el campo obligatorio '{field}'")
+    for field in ("city", "venue"):
+        if not isinstance(record[field], str):
+            raise ValueError(f"Concierto {position}: '{field}' debe ser texto: {record[field]!r}")
 
-    hora = registro.get("hora") or None
-    if hora is not None and not (isinstance(hora, str) and PATRON_HORA.fullmatch(hora)):
-        raise ValueError(f"Concierto {posicion}: 'hora' debe ser HH:MM o null: {hora!r}")
+    time = record.get("time") or None
+    if time is not None and not (isinstance(time, str) and TIME_PATTERN.fullmatch(time)):
+        raise ValueError(f"Concierto {position}: 'time' debe ser HH:MM o null: {time!r}")
 
-    url_entradas = registro.get("url_entradas") or None
-    if url_entradas is not None and not es_https(url_entradas):
-        raise ValueError(f"Concierto {posicion}: 'url_entradas' debe ser https:// o null: {url_entradas!r}")
-    if not es_https(registro["fuente"]):
-        raise ValueError(f"Concierto {posicion}: 'fuente' debe ser una URL https://: {registro['fuente']!r}")
+    ticket_url = record.get("ticket_url") or None
+    if ticket_url is not None and not is_https(ticket_url):
+        raise ValueError(f"Concierto {position}: 'ticket_url' debe ser https:// o null: {ticket_url!r}")
+    if not is_https(record["source"]):
+        raise ValueError(f"Concierto {position}: 'source' debe ser una URL https://: {record['source']!r}")
 
-    return Concierto(
-        fecha=_fecha_iso(registro["fecha"], "fecha", posicion),
-        ciudad=registro["ciudad"],
-        recinto=registro["recinto"],
-        url_entradas=url_entradas,
-        fuente=registro["fuente"],
-        comprobado_el=_fecha_iso(registro["comprobado_el"], "comprobado_el", posicion),
-        hora=hora,
+    return Concert(
+        date=_iso_date(record["date"], "date", position),
+        city=record["city"],
+        venue=record["venue"],
+        ticket_url=ticket_url,
+        source=record["source"],
+        checked_on=_iso_date(record["checked_on"], "checked_on", position),
+        time=time,
     )
 
 
-def cargar_conciertos(ruta):
-    """Lee y valida el JSON de datos. Devuelve (metadatos sin 'conciertos', lista de Concierto)."""
-    datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
-    if not isinstance(datos, dict):
-        raise ValueError(f"{ruta}: el JSON de nivel superior debe ser un objeto, no {type(datos).__name__}")
-    fuentes = datos.get("fuentes", [])
-    if not isinstance(fuentes, list) or not all(isinstance(f, str) for f in fuentes):
-        raise ValueError(f"{ruta}: 'fuentes' debe ser una lista de cadenas: {fuentes!r}")
-    inseguras = [f for f in fuentes if not es_https(f)]
-    if inseguras:
-        raise ValueError(f"{ruta}: todas las 'fuentes' deben ser https://: {inseguras!r}")
-    registros = datos.get("conciertos")
-    if not isinstance(registros, list):
-        raise ValueError(f"{ruta}: falta la lista 'conciertos'")
-    metadatos = {k: v for k, v in datos.items() if k != "conciertos"}
-    conciertos = [_concierto_desde_dict(r, i + 1) for i, r in enumerate(registros)]
-    return metadatos, conciertos
+def load_concerts(path):
+    """Lee y valida el JSON de datos. Devuelve (metadatos sin 'concerts', lista de Concert)."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: el JSON de nivel superior debe ser un objeto, no {type(data).__name__}")
+    sources = data.get("sources", [])
+    if not isinstance(sources, list) or not all(isinstance(s, str) for s in sources):
+        raise ValueError(f"{path}: 'sources' debe ser una lista de cadenas: {sources!r}")
+    insecure = [s for s in sources if not is_https(s)]
+    if insecure:
+        raise ValueError(f"{path}: todas las 'sources' deben ser https://: {insecure!r}")
+    records = data.get("concerts")
+    if not isinstance(records, list):
+        raise ValueError(f"{path}: falta la lista 'concerts'")
+    metadata = {k: v for k, v in data.items() if k != "concerts"}
+    concerts = [_concert_from_dict(r, i + 1) for i, r in enumerate(records)]
+    return metadata, concerts
