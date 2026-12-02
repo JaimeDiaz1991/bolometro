@@ -1,8 +1,8 @@
 ## Resultado BOLO-5 (programador): rutas, API y nombres de datos en inglés
 
-**Estado:** plan implementado completo (pasos 1-26), tests primero en cada bloque. Sin push, merge ni despliegue;
-`VERSION` sin tocar. Un commit solo con los `git mv` (`BOLO-5: Renombrar archivos al inglés (solo git mv)`); el resto
-de cambios queda sin commit para la revisión.
+**Estado:** plan implementado completo (pasos 1-26), tests primero en cada bloque, y rebasado sobre `origin/main`
+(BOLO-6, despliegue desde GitHub Actions). Sin push, merge ni despliegue; `VERSION` sin tocar. Tres commits: los
+`git mv` aparte, el cambio de contenido y la integración con BOLO-6 (vuelta 1 del revisor).
 
 ### Qué se hizo
 
@@ -31,17 +31,29 @@ de cambios queda sin commit para la revisión.
 ### Verificación
 
 - `python3 -m pytest -q` → 70 passed.
-- `npm test` → 7 archivos, 69 tests passed.
+- `npm test` → 7 archivos, 69 tests passed (también tras el rebase).
 - `npm run build` → OK (`dist/`).
 - `npm run check:worker` → OK (dry-run).
 - `wrangler dev` + curl: `/api/concerts` 200 con `nosniff` y claves nuevas; `/api/conciertos` 404 `{"error":"Not found"}`.
-- Grep del paso 25: solo quedan coincidencias intencionadas en tests (rutas antiguas que se comprueba que no existen y
+- Grep del paso 25 (incluye `ci.yml` y `CLAUDE.md`, sin restos): solo quedan coincidencias intencionadas en tests (rutas antiguas que se comprueba que no existen y
   el test del 404 de `/api/conciertos`).
+
+### Vuelta 1 del revisor (integración con BOLO-6)
+
+- `git rebase origin/main` (5018abc, BOLO-6). Único conflicto: `CLAUDE.md`. Se conserva el texto de BOLO-6 (el
+  despachador ya no despliega; apartado «Publicación» con «Automática» y «Manual (respaldo)») y en el manual solo se
+  cambia `scripts/publicar.sh` por `scripts/publish.sh`, mencionando el alias.
+- `.github/workflows/ci.yml`: grupo de concurrencia `deploy-produccion` → `deploy-production`; el comentario del job
+  `deploy` cita `scripts/publish.sh`. Sin renombrar el job `tests` ni el workflow.
+- `README.md` (BOLO-6 no lo tocaba, pero decía que publica el despachador): ahora indica publicación automática con
+  el job `deploy` y `./scripts/publish.sh` como respaldo manual, con el alias.
+- `tests-js/worker.test.js`: los 404 de `/api/conciertos`, `/api/concerts/` y subrutas comprueban `nosniff` (y el
+  cuerpo `{"error":"Not found"}`); las URLs de los datos reales se comprueban con `toMatch(/^https:\/\//)`.
+- El alias `scripts/publicar.sh` sigue haciendo falta: el despachador de agentes-lab aún lo ejecuta en los repos sin
+  `publicar.yml` (bolometro despliega desde `ci.yml`).
 
 ### Fuera del plan / notas
 
-- `ci.yml` de esta rama no tiene job `deploy` ni grupo de concurrencia `deploy-produccion`, ni cita `publicar.sh`:
-  no había nada que cambiar.
 - `wrangler.jsonc`: su comentario ya era genérico (`/api/*`); sin cambios.
 - Orden por ciudad: `String(a.city).localeCompare(String(b.city), "es")` (con `String()` por robustez).
 - CSS: añadido `#listing:focus:not(:focus-visible) { outline: none; }` (opcional del plan).

@@ -56,11 +56,11 @@ describe("GET /api/concerts", () => {
     const body = await res.json();
     expect(body.artist).toBe(realData.artist);
     expect(body.sources.length).toBeGreaterThan(0);
-    for (const s of body.sources) expect(s.startsWith("https://")).toBe(true);
+    for (const s of body.sources) expect(s).toMatch(/^https:\/\//);
     for (const c of body.concerts) {
       expect(c.date >= body.today).toBe(true);
-      expect(c.source.startsWith("https://")).toBe(true);
-      if (c.ticket_url !== null) expect(c.ticket_url.startsWith("https://")).toBe(true);
+      expect(c.source).toMatch(/^https:\/\//);
+      if (c.ticket_url !== null) expect(c.ticket_url).toMatch(/^https:\/\//);
     }
     const dates = body.concerts.map((c) => c.date);
     expect(dates).toEqual([...dates].sort());
@@ -117,6 +117,7 @@ describe("otros métodos y rutas de la API", () => {
     const res = await handle(new Request(`${BASE}/api/conciertos`), env, { now: NOW, data: DATA });
     expect(res.status).toBe(404);
     expect(res.headers.get("content-type")).toBe(JSON_TYPE);
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(await res.json()).toEqual({ error: "Not found" });
     expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   });
@@ -127,6 +128,8 @@ describe("otros métodos y rutas de la API", () => {
       const res = await handle(new Request(`${BASE}${path}`), env, { now: NOW, data: DATA });
       expect(res.status).toBe(404);
       expect(res.headers.get("content-type")).toBe(JSON_TYPE);
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(await res.json()).toEqual({ error: "Not found" });
       expect(env.ASSETS.fetch).not.toHaveBeenCalled();
     });
 });

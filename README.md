@@ -8,8 +8,9 @@ a partir de los tickets del proyecto Jira `BOLO`. Es el segundo proyecto del lab
 
 - Web: https://bolometro.agentes-lab.workers.dev
 - API: `GET /api/concerts`
-- Publicar a mano: `./scripts/publish.sh` (lo hace el despachador al cerrar cada ticket; `scripts/publicar.sh` se
-  mantiene como alias porque el despachador de agentes-lab todavía lo llama)
+- Publicación: automática con el job `deploy` de `.github/workflows/ci.yml` en cada push a `main`.
+  A mano (respaldo): `./scripts/publish.sh` (`scripts/publicar.sh` se mantiene como alias porque el despachador de
+  agentes-lab todavía lo llama)
 
 ## Arquitectura
 
