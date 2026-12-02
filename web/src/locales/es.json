@@ -1,0 +1,14 @@
+{
+  "pageTitle": "Próximos conciertos de Itaca Band · Bolómetro",
+  "heading": "Próximos conciertos de Itaca Band",
+  "language": "Idioma",
+  "loading": "Cargando conciertos…",
+  "error": "No se pudieron cargar los conciertos.",
+  "retry": "Reintentar",
+  "noConcerts": "No hay conciertos anunciados.",
+  "tickets": "Entradas",
+  "sources": "Fuentes:",
+  "updated": "Última actualización: {{date}}",
+  "concertCount_one": "{{count}} concierto",
+  "concertCount_other": "{{count}} conciertos"
+}

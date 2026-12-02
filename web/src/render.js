@@ -1,10 +1,10 @@
-// Modelo de vista -> nodos DOM. Los datos nunca se interpretan como HTML: todo con createElement/textContent.
-import { t } from "./messages.js";
+// View model -> DOM nodes. Data is never parsed as HTML: everything goes through createElement/textContent.
+import { t } from "./i18n.js";
 
 function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
   for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
-  node.append(...children); // las cadenas se insertan como nodos de texto
+  node.append(...children); // strings are inserted as text nodes
   return node;
 }
 
@@ -40,7 +40,10 @@ function sourcesFooter(view) {
 export function renderList(container, view) {
   const empty = el("p", { id: "no-concerts", class: "empty" }, t("noConcerts"));
   empty.hidden = view.concerts.length > 0;
+  const count = el("p", { class: "count" }, t("concertCount", { count: view.concerts.length }));
+  count.hidden = view.concerts.length === 0; // the "no concerts" message already says it
   container.replaceChildren(
+    count,
     el("ul", { id: "concerts", class: "concerts" }, ...view.concerts.map(concertItem)),
     empty,
     sourcesFooter(view),

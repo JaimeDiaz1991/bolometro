@@ -1,21 +1,34 @@
-// Flujo de la página: «cargando» -> API -> listado, o error con reintento.
+// Page flow: "loading" -> API -> listing, or an error with retry.
 import { fetchConcerts } from "./api.js";
+import { currentLanguage } from "./i18n.js";
 import { renderError, renderList, renderLoading } from "./render.js";
 import { toViewModel } from "./view.js";
 
+// Last thing painted in each container, to repaint it in another language without calling the API
+const redraws = new WeakMap();
+
+/** Repaints the container's current state (listing or error) with the active language. */
+export function refresh(container) {
+  redraws.get(container)?.();
+}
+
 /**
- * Pinta el listado en `container`. Con `focus: true` (al reintentar) lleva el foco al contenedor al
- * terminar, para que el lector de pantalla no lo pierda al desaparecer el botón; en la carga inicial no.
+ * Paints the listing in `container`. With `focus: true` (on retry) it moves focus to the container when
+ * done, so screen readers do not lose it when the button disappears; on the initial load it does not.
  */
 export async function loadAndRender(container, fetcher = fetchConcerts, { focus = false } = {}) {
   container.setAttribute("aria-busy", "true");
-  renderLoading(container);
+  redraws.set(container, () => renderLoading(container));
+  refresh(container);
   try {
-    renderList(container, toViewModel(await fetcher()));
+    const data = await fetcher();
+    redraws.set(container, () => renderList(container, toViewModel(data, currentLanguage())));
   } catch (error) {
     console.error(error);
-    renderError(container, () => loadAndRender(container, fetcher, { focus: true }));
+    redraws.set(container, () =>
+      renderError(container, () => loadAndRender(container, fetcher, { focus: true })));
   } finally {
+    refresh(container);
     container.setAttribute("aria-busy", "false");
     if (focus) {
       if (!container.hasAttribute("tabindex")) container.setAttribute("tabindex", "-1");

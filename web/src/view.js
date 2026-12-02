@@ -1,9 +1,9 @@
-// Datos de la API -> modelo de vista (puro, sin DOM). Lo pueden reutilizar otros renderizadores.
+// API data -> view model (pure, no DOM). Other renderers can reuse it.
 import { formatDate } from "./format.js";
 
 const isHttps = (url) => typeof url === "string" && url.startsWith("https://");
 
-export function toViewModel(data, locale = "es") {
+export function toViewModel(data, locale) {
   return {
     updated: data.updated_on ?? "",
     sources: (data.sources ?? [])

@@ -20,8 +20,17 @@ Un [Cloudflare Worker](https://developers.cloudflare.com/workers/) con assets es
   Los datos de `data/` se empaquetan con el Worker en cada despliegue.
 - `web/`: el front, en ES modules sin librerías, construido con [Vite](https://vite.dev/) en `dist/`.
   Pide los conciertos a la API y los pinta con `createElement`/`textContent`.
-  `view.js` (datos → modelo de vista) está separado de `render.js` (DOM); los textos salen de `messages.js`.
+  `view.js` (datos → modelo de vista) está separado de `render.js` (DOM); los textos salen de `i18n.js` (i18next) y `locales/*.json`.
 - `src/` (Python): valida los JSON de `data/` (fechas, horas, campos obligatorios, URLs https).
+
+### Idiomas de la interfaz
+
+El código está en inglés; la interfaz se traduce con [i18next](https://www.i18next.com/): `es` (por defecto) y `en`.
+El idioma sale de la elección guardada (`localStorage`, clave `bolometro.lang`), luego del idioma del navegador y,
+si no está soportado, de `es`. Hay un selector de idioma en la página. Los datos (ciudades, recintos, URLs) no se traducen.
+
+Añadir un idioma: copiar `web/src/locales/es.json` a `<idioma>.json` y traducirlo, añadirlo a `SUPPORTED`
+(`web/src/i18n.js`) y como `<option value="<idioma>" lang="<idioma>">` en el selector de `web/index.html`.
 
 ### `GET /api/concerts` (también `HEAD`)
 

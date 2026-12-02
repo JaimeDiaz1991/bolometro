@@ -1,13 +1,13 @@
-// Lógica pura de la API de conciertos (sin dependencias del runtime de Workers).
+// Pure logic of the concerts API (no dependency on the Workers runtime).
 
-/** true si `url` es una cadena que empieza por "https://". */
+/** true if `url` is a string starting with "https://". */
 export function isHttps(url) {
   return typeof url === "string" && url.startsWith("https://");
 }
 
-/** Fecha de hoy (AAAA-MM-DD) en Europe/Madrid: el Worker corre en UTC y los conciertos son en España. */
+/** Today's date (YYYY-MM-DD) in Europe/Madrid: the Worker runs in UTC and the concerts are in Spain. */
 export function todayInMadrid(now = new Date()) {
-  // en-CA formatea como AAAA-MM-DD
+  // en-CA formats as YYYY-MM-DD
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Madrid",
     year: "numeric",
@@ -16,9 +16,9 @@ export function todayInMadrid(now = new Date()) {
   }).format(now);
 }
 
-/** Conciertos con fecha >= hoy, ordenados por (fecha, hora; sin hora al final del día; ciudad). */
+/** Concerts dated today or later, sorted by (date, time; no time last in the day; city). */
 export function upcoming(list, today) {
-  // Las fechas ISO y las horas HH:MM se comparan bien como texto
+  // ISO dates and HH:MM times compare correctly as text
   const compare = (a, b) =>
     a < b ? -1 : a > b ? 1 : 0;
   return list
@@ -27,11 +27,11 @@ export function upcoming(list, today) {
       compare(a.date, b.date) ||
       (a.time == null) - (b.time == null) ||
       compare(a.time ?? "", b.time ?? "") ||
-      // Las ciudades se ordenan como en español («Ávila» antes que «Bilbao»)
+      // Cities are Spanish, so they sort with Spanish rules (accented "A" before "B")
       String(a.city).localeCompare(String(b.city), "es"));
 }
 
-/** Cuerpo de GET /api/concerts: próximos conciertos con las URLs no https saneadas. */
+/** Body of GET /api/concerts: upcoming concerts with non-https URLs sanitized. */
 export function concertsResponse(data, today) {
   const concerts = upcoming(data.concerts ?? [], today).map((c) => ({
     date: c.date,

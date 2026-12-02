@@ -1,12 +1,12 @@
-/* #c2410c sobre blanco ≈ 5.2:1 (WCAG AA ≥ 4.5) */
+/* #c2410c on white ≈ 5.2:1 (WCAG AA ≥ 4.5) */
 :root { color-scheme: light dark; --accent: #c2410c; }
-/* Fondo y texto explícitos en oscuro para que el contraste no dependa del navegador; #fb923c sobre #121212 ≈ 8:1 */
+/* Explicit background and text in dark mode so contrast does not depend on the browser; #fb923c on #121212 ≈ 8:1 */
 @media (prefers-color-scheme: dark) {
   :root { --accent: #fb923c; }
   body { background: #121212; color: #f2f2f2; }
 }
 * { box-sizing: border-box; }
-/* Sin esto, display:flex de .concert pisa el atributo hidden */
+/* Without this, display:flex on .concert overrides the hidden attribute */
 [hidden] { display: none !important; }
 body {
   margin: 0 auto; max-width: 40rem; padding: 1rem;
@@ -14,7 +14,7 @@ body {
 }
 h1 { font-size: 1.5rem; line-height: 1.2; margin: 0.5rem 0 1rem; }
 .brand { display: block; font-size: 0.875rem; font-weight: normal; opacity: 0.7; }
-/* El foco que se pone desde JS tras «Reintentar» no necesita contorno si no se navega con teclado */
+/* Focus set from JS after "Retry" needs no outline unless navigating with the keyboard */
 #listing:focus:not(:focus-visible) { outline: none; }
 .concerts { list-style: none; margin: 0; padding: 0; }
 .concert {
@@ -39,3 +39,11 @@ a { color: var(--accent); }
 }
 .sources { margin-top: 1.5rem; font-size: 0.875rem; overflow-wrap: anywhere; }
 .sources a { display: inline-block; min-height: 44px; line-height: 44px; }
+.lang { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }
+.lang select {
+  min-height: 44px; min-width: 44px; padding: 0 0.5rem;
+  border: 2px solid var(--accent); border-radius: 0.5rem;
+  background: transparent; color: inherit; font: inherit;
+}
+.lang option { color: initial; }
+.count { font-weight: 600; margin: 0; }

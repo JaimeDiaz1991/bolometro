@@ -8,7 +8,7 @@ function response(body, status = 200) {
 }
 
 describe("fetchConcerts", () => {
-  it("devuelve los datos si la respuesta es correcta", async () => {
+  it("returns the data when the response is ok", async () => {
     const data = { updated_on: "2026-12-02", sources: [], concerts: [] };
     const fakeFetch = vi.fn(async () => response(data));
     await expect(fetchConcerts(fakeFetch)).resolves.toEqual(data);
@@ -16,19 +16,19 @@ describe("fetchConcerts", () => {
     expect(API_URL).toBe("/api/concerts");
   });
 
-  it("lanza error si el servidor responde 500", async () => {
+  it("throws if the server answers 500", async () => {
     await expect(fetchConcerts(async () => response({ error: "x" }, 500))).rejects.toThrow(/500/);
   });
 
-  it("lanza error si el JSON no trae la lista de conciertos", async () => {
-    await expect(fetchConcerts(async () => response({ sources: [] }))).rejects.toThrow(/conciertos/);
+  it("throws if the JSON has no concerts list", async () => {
+    await expect(fetchConcerts(async () => response({ sources: [] }))).rejects.toThrow(/concerts/);
   });
 
-  it("lanza error si el cuerpo no es JSON", async () => {
+  it("throws if the body is not JSON", async () => {
     await expect(fetchConcerts(async () => response("<html>"))).rejects.toThrow();
   });
 
-  it("propaga el error de red", async () => {
-    await expect(fetchConcerts(async () => { throw new TypeError("sin red"); })).rejects.toThrow("sin red");
+  it("propagates the network error", async () => {
+    await expect(fetchConcerts(async () => { throw new TypeError("no network"); })).rejects.toThrow("no network");
   });
 });

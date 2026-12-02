@@ -1,20 +1,21 @@
 // @vitest-environment happy-dom
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderError, renderList, renderLoading } from "../web/src/render.js";
 import { loadAndRender } from "../web/src/app.js";
-import { MESSAGES } from "../web/src/messages.js";
+import { setLanguage } from "../web/src/i18n.js";
+import es from "../web/src/locales/es.json";
 
 function viewModel(changes = {}) {
   return {
     updated: "2026-12-02",
-    sources: [{ url: "https://ejemplo.org/agenda", text: "ejemplo.org/agenda" }],
+    sources: [{ url: "https://example.org/agenda", text: "example.org/agenda" }],
     concerts: [
-      { date: "2027-01-15", when: "vie, 15 ene 2027 · 21:00", city: "Bilbao", venue: "Stage Live",
+      { date: "2027-01-15", when: "Fri, 15 Jan 2027 · 21:00", city: "Bilbao", venue: "Stage Live",
         tickets: "https://entradas.example/x" },
-      { date: "2027-01-16", when: "sáb, 16 ene 2027", city: "Madrid", venue: "Sala Mon", tickets: null },
+      { date: "2027-01-16", when: "Sat, 16 Jan 2027", city: "Madrid", venue: "Sala Mon", tickets: null },
     ],
     ...changes,
   };
@@ -22,25 +23,26 @@ function viewModel(changes = {}) {
 
 let container;
 beforeEach(() => {
+  setLanguage("es", { storage: null });
   document.body.innerHTML = "";
   container = document.createElement("div");
   document.body.append(container);
 });
 
 describe("renderList", () => {
-  it("pinta un <li class=concert data-date> con <time datetime> por concierto", () => {
+  it("renders an <li class=concert data-date> with <time datetime> per concert", () => {
     renderList(container, viewModel());
     const items = container.querySelectorAll("ul#concerts.concerts > li.concert");
     expect(items).toHaveLength(2);
     expect(items[0].dataset.date).toBe("2027-01-15");
     const time = items[0].querySelector("time");
     expect(time.getAttribute("datetime")).toBe("2027-01-15");
-    expect(time.textContent).toBe("vie, 15 ene 2027 · 21:00");
+    expect(time.textContent).toBe("Fri, 15 Jan 2027 · 21:00");
     expect(items[0].querySelector(".place strong").textContent).toBe("Bilbao");
     expect(items[0].querySelector(".place").textContent).toBe("Bilbao · Stage Live");
   });
 
-  it("el texto malicioso aparece como texto, no como elementos", () => {
+  it("malicious text appears as text, not as elements", () => {
     renderList(container, viewModel({
       concerts: [{ date: "2027-01-15", when: "<img src=x onerror=alert(1)>", city: "<script>x</script>",
         venue: "<b>Sala</b>", tickets: null }],
@@ -51,7 +53,7 @@ describe("renderList", () => {
     expect(container.querySelector(".place strong").textContent).toBe("<script>x</script>");
   });
 
-  it("un solo enlace «Entradas» con rel y target correctos", () => {
+  it("a single Tickets link with correct rel and target", () => {
     renderList(container, viewModel());
     const links = container.querySelectorAll("a.tickets");
     expect(links).toHaveLength(1);
@@ -61,12 +63,12 @@ describe("renderList", () => {
     expect(links[0].getAttribute("target")).toBe("_blank");
   });
 
-  it("con conciertos, el mensaje de vacío está oculto", () => {
+  it("with concerts, the empty message is hidden", () => {
     renderList(container, viewModel());
     expect(container.querySelector("#no-concerts").hidden).toBe(true);
   });
 
-  it("lista vacía: #no-concerts visible y sin items", () => {
+  it("empty list: #no-concerts visible and no items", () => {
     renderList(container, viewModel({ concerts: [] }));
     const empty = container.querySelector("#no-concerts.empty");
     expect(empty.hidden).toBe(false);
@@ -74,7 +76,7 @@ describe("renderList", () => {
     expect(container.querySelectorAll("li")).toHaveLength(0);
   });
 
-  it("pie con «Fuentes:» y enlaces seguros, y «Última actualización»", () => {
+  it("footer with Sources and safe links, and the last update", () => {
     renderList(container, viewModel({
       sources: [{ url: "https://a.org/x", text: "a.org/x" }, { url: "https://b.org", text: "b.org" }],
     }));
@@ -86,33 +88,33 @@ describe("renderList", () => {
       expect(a.getAttribute("rel")).toBe("noopener noreferrer");
       expect(a.getAttribute("target")).toBe("_blank");
     }
-    expect(footer.textContent).toContain("Última actualización: 2026-12-02");
+    expect(footer.textContent).toContain("\u00daltima actualizaci\u00f3n: 2026-12-02");
   });
 
-  it("sin fuentes no pinta la línea de «Fuentes:» pero sí la actualización", () => {
+  it("without sources it skips the Sources line but keeps the update", () => {
     renderList(container, viewModel({ sources: [] }));
     const footer = container.querySelector("footer.sources");
     expect(footer.textContent).not.toContain("Fuentes:");
-    expect(footer.textContent).toContain("Última actualización: 2026-12-02");
+    expect(footer.textContent).toContain("\u00daltima actualizaci\u00f3n: 2026-12-02");
   });
 
-  it("sustituye el contenido anterior del contenedor", () => {
+  it("replaces the previous container content", () => {
     renderLoading(container);
     renderList(container, viewModel());
-    expect(container.textContent).not.toContain(MESSAGES.es.loading);
+    expect(container.textContent).not.toContain(es.loading);
   });
 });
 
-describe("estados de carga y error", () => {
-  it("renderLoading muestra el texto del catálogo", () => {
+describe("loading and error states", () => {
+  it("renderLoading shows the catalog text", () => {
     renderLoading(container);
-    expect(container.querySelector(".status").textContent).toBe(MESSAGES.es.loading);
+    expect(container.querySelector(".status").textContent).toBe(es.loading);
   });
 
-  it("renderError muestra el mensaje y un botón «Reintentar» que llama al callback", () => {
+  it("renderError shows the message and a Retry button that calls the callback", () => {
     const onRetry = vi.fn();
     renderError(container, onRetry);
-    expect(container.textContent).toContain(MESSAGES.es.error);
+    expect(container.textContent).toContain(es.error);
     const button = container.querySelector("button.retry");
     expect(button.textContent).toBe("Reintentar");
     expect(button.getAttribute("type")).toBe("button");
@@ -125,34 +127,34 @@ describe("loadAndRender", () => {
   const DATA = {
     updated_on: "2026-12-02", sources: [],
     concerts: [{ date: "2027-01-15", time: null, city: "Bilbao", venue: "R", ticket_url: null,
-      source: "https://ejemplo.org" }],
+      source: "https://example.org" }],
   };
 
-  it("marca aria-busy mientras carga y pinta el listado al terminar", async () => {
+  it("sets aria-busy while loading and paints the listing when done", async () => {
     let resolve;
     const fetcher = vi.fn(() => new Promise((r) => { resolve = r; }));
     const pending = loadAndRender(container, fetcher);
     expect(container.getAttribute("aria-busy")).toBe("true");
-    expect(container.textContent).toContain(MESSAGES.es.loading);
+    expect(container.textContent).toContain(es.loading);
     resolve(DATA);
     await pending;
     expect(container.getAttribute("aria-busy")).toBe("false");
     expect(container.querySelectorAll("li.concert")).toHaveLength(1);
   });
 
-  it("si falla, muestra error y «Reintentar» vuelve a llamar a la API", async () => {
+  it("on failure it shows the error and Retry calls the API again", async () => {
     const fetcher = vi.fn()
       .mockRejectedValueOnce(new Error("500"))
       .mockResolvedValueOnce(DATA);
     await loadAndRender(container, fetcher);
     expect(container.getAttribute("aria-busy")).toBe("false");
-    expect(container.textContent).toContain(MESSAGES.es.error);
+    expect(container.textContent).toContain(es.error);
     container.querySelector("button.retry").click();
     await vi.waitFor(() => expect(container.querySelectorAll("li.concert")).toHaveLength(1));
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
-  it("tras «Reintentar» con éxito, el foco queda en el contenedor (tabindex=-1)", async () => {
+  it("after a successful Retry, focus stays on the container (tabindex=-1)", async () => {
     const fetcher = vi.fn()
       .mockRejectedValueOnce(new Error("500"))
       .mockResolvedValueOnce(DATA);
@@ -165,7 +167,7 @@ describe("loadAndRender", () => {
     expect(document.activeElement).toBe(container);
   });
 
-  it("si el reintento vuelve a fallar, el foco también queda en el contenedor", async () => {
+  it("if the retry fails again, focus also stays on the container", async () => {
     const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
     const fetcher = vi.fn()
       .mockRejectedValueOnce(new Error("500"))
@@ -180,7 +182,7 @@ describe("loadAndRender", () => {
     quiet.mockRestore();
   });
 
-  it("en la carga inicial no mueve el foco", async () => {
+  it("the initial load does not move focus", async () => {
     const other = document.createElement("button");
     document.body.append(other);
     other.focus();
@@ -189,19 +191,25 @@ describe("loadAndRender", () => {
   });
 });
 
-describe("render.js", () => {
-  // Ruta con node:path: en happy-dom, el URL global es el del DOM
-  const path = join(dirname(fileURLToPath(import.meta.url)), "..", "web", "src", "render.js");
-  const source = readFileSync(path, "utf-8");
+describe("web/src modules", () => {
+  // Path built with node:path: in happy-dom the global URL is the DOM one
+  const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "web", "src");
+  const sources = readdirSync(dir)
+    .filter((name) => name.endsWith(".js"))
+    .map((name) => [name, readFileSync(join(dir, name), "utf-8")]);
 
-  it("no contiene ninguna cadena de UI literal del catálogo", () => {
-    for (const text of Object.values(MESSAGES.es)) {
-      const fixed = text.split("{")[0].trim();
-      expect(source, `«${fixed}» debería salir de t()`).not.toContain(fixed);
+  it("there are modules to check", () => {
+    expect(sources.map(([name]) => name)).toContain("render.js");
+  });
+
+  it.each(sources)("%s contains no literal UI string from the catalog", (name, source) => {
+    for (const text of Object.values(es)) {
+      const fixed = text.replace(/\{\{.*?\}\}/g, "").trim();
+      expect(source, `"${fixed}" should come from t()`).not.toContain(fixed);
     }
   });
 
-  it("no usa innerHTML", () => {
+  it.each(sources)("%s does not use innerHTML", (name, source) => {
     expect(source).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML/);
   });
 });

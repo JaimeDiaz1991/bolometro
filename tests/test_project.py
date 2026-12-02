@@ -1,4 +1,4 @@
-"""Comprobaciones básicas del esqueleto del proyecto: portada, CSS, scripts y configuración npm."""
+"""Basic checks of the project skeleton: home page, CSS, scripts, npm config and i18n catalogs."""
 import json
 import os
 import re
@@ -28,9 +28,9 @@ def test_index_without_marker_or_inline_script():
     assert "<!-- CONCIERTOS -->" not in html
     assert "<style" not in html
     scripts = re.findall(r"<script\b([^>]*)>(.*?)</script>", html, flags=re.S)
-    assert scripts, "la portada debe cargar el módulo principal"
+    assert scripts, "the home page must load the main module"
     for attributes, body in scripts:
-        assert "src=" in attributes and body.strip() == "", "no se admite <script> inline"
+        assert "src=" in attributes and body.strip() == "", "inline <script> is not allowed"
     assert '<script type="module" src="/src/main.js"></script>' in html
 
 
@@ -40,22 +40,39 @@ def test_index_accessible_and_mobile():
     assert 'name="viewport"' in html
     assert "<noscript>" in html
     listing = re.search(r'<[^>]+id="listing"[^>]*>', html)
-    assert listing, "falta el contenedor #listing"
+    assert listing, "missing the #listing container"
     for attribute in ('aria-live="polite"', 'aria-busy="true"', 'tabindex="-1"'):
-        assert attribute in listing.group(0), f"#listing debe llevar {attribute}"
-    assert "Próximos conciertos de Itaca Band" in html
+        assert attribute in listing.group(0), f"#listing must have {attribute}"
+    # Static fallback text in Spanish (the default language) before JS translates it
+    assert "Pr\u00f3ximos conciertos de Itaca Band" in html
 
+
+def test_index_has_accessible_language_selector():
+    html = INDEX.read_text(encoding="utf-8")
+    assert re.search(r'<label\b[^>]*for="lang-select"', html), "the selector needs a <label for>"
+    select = re.search(r'<select\b[^>]*id="lang-select"[^>]*>(.*?)</select>', html, flags=re.S)
+    assert select, "missing <select id=lang-select>"
+    assert re.findall(r'<option value="(\w+)" lang="\1"', select.group(1)) == ["es", "en"]
+    assert 'data-i18n="heading"' in html and 'data-i18n="pageTitle"' in html
+
+
+def test_locales_have_same_keys():
+    locales = ROOT / "web" / "src" / "locales"
+    es = json.loads((locales / "es.json").read_text(encoding="utf-8"))
+    en = json.loads((locales / "en.json").read_text(encoding="utf-8"))
+    assert es.keys() == en.keys()
+    assert all(isinstance(v, str) and v for v in (*es.values(), *en.values()))
 
 def test_css_keeps_key_rules():
     css = CSS.read_text(encoding="utf-8")
-    # .concert usa display:flex, que pisaría el atributo hidden
+    # .concert uses display:flex, which would override the hidden attribute
     assert "[hidden] { display: none !important; }" in css
     assert "color-scheme: light dark" in css
     assert "min-height: 44px" in css
 
 
 def css_block(css, selector):
-    """Cuerpo de la primera regla `selector { ... }` de nivel superior (sin llaves anidadas)."""
+    """Body of the first top-level `selector { ... }` rule (no nested braces)."""
     match = re.search(r"(?:^|[}\s])" + re.escape(selector) + r"\s*\{([^}]*)\}", css)
     return match.group(1) if match else None
 
@@ -64,20 +81,20 @@ def test_css_touch_targets_44px():
     css = CSS.read_text(encoding="utf-8")
     for selector in (".tickets", ".sources a", ".retry"):
         block = css_block(css, selector)
-        assert block is not None, f"falta la regla {selector}"
-        assert "min-height: 44px" in block, f"{selector} debe medir al menos 44px"
+        assert block is not None, f"missing rule {selector}"
+        assert "min-height: 44px" in block, f"{selector} must be at least 44px"
 
 
 def test_main_imports_styles():
     assert 'import "./styles.css";' in (ROOT / "web" / "src" / "main.js").read_text(encoding="utf-8")
 
 
-# --- Contraste del color de acento (WCAG) ---
+# --- Accent color contrast (WCAG) ---
 
 def split_dark_media(css):
-    """Devuelve (css sin el bloque oscuro, contenido del bloque @media oscuro)."""
+    """Returns (css without the dark block, content of the dark @media block)."""
     start = css.find(DARK_MEDIA)
-    assert start != -1, "falta el bloque @media (prefers-color-scheme: dark)"
+    assert start != -1, "missing the @media (prefers-color-scheme: dark) block"
     open_brace = css.index("{", start)
     depth = 0
     for i in range(open_brace, len(css)):
@@ -87,7 +104,7 @@ def split_dark_media(css):
             depth -= 1
             if depth == 0:
                 return css[:start] + css[i + 1:], css[open_brace + 1:i]
-    raise AssertionError("bloque @media oscuro sin cerrar")
+    raise AssertionError("unclosed dark @media block")
 
 
 def declaration(block, prop):
@@ -97,7 +114,7 @@ def declaration(block, prop):
 
 def hex_to_rgb(value):
     match = re.fullmatch(r"#([0-9a-fA-F]{6})", value)
-    assert match, f"se esperaba un color #rrggbb: {value!r}"
+    assert match, f"expected a #rrggbb color: {value!r}"
     return tuple(int(match.group(1)[i:i + 2], 16) for i in (0, 2, 4))
 
 
@@ -124,45 +141,45 @@ def accent_and_background(css):
 def test_accent_contrast_light_mode():
     light, _ = split_dark_media(CSS.read_text(encoding="utf-8"))
     accent, background = accent_and_background(light)
-    assert accent, "falta --accent en :root"
-    # Sin fondo explícito, el navegador usa blanco en modo claro
+    assert accent, "missing --accent in :root"
+    # With no explicit background, the browser uses white in light mode
     ratio = contrast(accent, background or "#ffffff")
-    assert ratio >= 4.5, f"contraste del acento en claro {ratio:.2f} < 4.5"
+    assert ratio >= 4.5, f"light accent contrast {ratio:.2f} < 4.5"
 
 
 def test_accent_contrast_dark_mode():
     _, dark = split_dark_media(CSS.read_text(encoding="utf-8"))
     accent, background = accent_and_background(dark)
-    assert accent, "el modo oscuro debe fijar su --accent"
-    assert background, "el modo oscuro debe fijar el fondo del body"
+    assert accent, "dark mode must set its own --accent"
+    assert background, "dark mode must set the body background"
     ratio = contrast(accent, background)
-    assert ratio >= 4.5, f"contraste del acento en oscuro {ratio:.2f} < 4.5"
+    assert ratio >= 4.5, f"dark accent contrast {ratio:.2f} < 4.5"
 
 
 def test_sources_footer_without_opacity():
     block = css_block(CSS.read_text(encoding="utf-8"), ".sources")
-    assert block is not None, "falta la regla .sources"
+    assert block is not None, "missing rule .sources"
     assert "opacity" not in block
 
 
-# --- Scripts de publicación ---
+# --- Publishing scripts ---
 
 def test_publish_script_is_executable_and_complete():
     assert os.access(PUBLISH, os.X_OK)
     script = PUBLISH.read_text(encoding="utf-8")
     for step in ("python3 -m pytest -q", "npm test", "npm run build", "wrangler deploy"):
-        assert step in script, f"publish.sh debe ejecutar {step}"
+        assert step in script, f"publish.sh must run {step}"
 
 
 def test_publicar_alias_delegates_to_publish():
-    # El despachador de agentes-lab sigue llamando a scripts/publicar.sh
+    # The agentes-lab dispatcher still calls scripts/publicar.sh
     assert os.access(PUBLISH_ALIAS, os.X_OK)
     alias = PUBLISH_ALIAS.read_text(encoding="utf-8")
     assert alias.startswith("#!/bin/zsh")
     assert 'exec "$(dirname "$0")/publish.sh" "$@"' in alias
 
 
-# --- Rutas antiguas en español ---
+# --- Old Spanish paths ---
 
 @pytest.mark.parametrize("old", [
     "data/conciertos-itaca-band.json",
@@ -174,6 +191,8 @@ def test_publicar_alias_delegates_to_publish():
     "web/src/formato.js",
     "web/src/mensajes.js",
     "web/src/vista.js",
+    "web/src/messages.js",
+    "tests-js/messages.test.js",
     "tests-js/conciertos.test.js",
     "tests-js/formato.test.js",
     "tests-js/mensajes.test.js",
@@ -187,14 +206,14 @@ def test_no_spanish_data_files():
     assert not list((ROOT / "data").glob("conciertos-*.json"))
 
 
-def test_package_json_without_runtime_dependencies_and_exact_versions():
+def test_package_json_exact_versions_and_only_i18next_at_runtime():
     package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
     assert package.get("private") is True
-    assert not package.get("dependencies")
+    assert set(package.get("dependencies", {})) == {"i18next"}
     dev = package["devDependencies"]
     assert {"vite", "vitest", "happy-dom", "wrangler"} <= dev.keys()
-    for name, version in dev.items():
-        assert re.fullmatch(r"\d+\.\d+\.\d+", version), f"{name} debe ir con versión exacta: {version}"
+    for name, version in {**package["dependencies"], **dev}.items():
+        assert re.fullmatch(r"\d+\.\d+\.\d+", version), f"{name} must have an exact version: {version}"
     assert (ROOT / "package-lock.json").is_file()
 
 
