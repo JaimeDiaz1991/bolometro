@@ -57,7 +57,7 @@ Automática: el job `deploy` de `.github/workflows/ci.yml` corre en cada push a 
 `npm ci` → `npm run build` → `npx wrangler deploy`. Necesita los secretos del repo `CLOUDFLARE_API_TOKEN` y
 `CLOUDFLARE_ACCOUNT_ID`. En los PR no se despliega.
 
-Manual (respaldo, desde local): `scripts/publicar.sh`: `python3 -m pytest -q` → `npm ci` → `npm test` → `npm run build` (→ `dist/`) → `npx wrangler deploy`
+Manual (respaldo, **DEPRECADO**; no usar salvo que Actions falle): `scripts/publicar.sh`: `python3 -m pytest -q` → `npm ci` → `npm test` → `npm run build` (→ `dist/`) → `npx wrangler deploy`
 (Worker `worker/index.js` + assets de `dist/`, según `wrangler.jsonc`).
 Requisitos: Python 3.12 y Node (versión en `.nvmrc`). En local: `npm ci`, `npm test`, `npm run dev` (build + `wrangler dev`).
 Web: https://bolometro.agentes-lab.workers.dev

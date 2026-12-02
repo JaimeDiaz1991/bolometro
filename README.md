@@ -8,7 +8,7 @@ a partir de los tickets del proyecto Jira `BOLO`. Es el segundo proyecto del lab
 
 - Web: https://bolometro.agentes-lab.workers.dev
 - API: `GET /api/conciertos`
-- Publicar a mano: `./scripts/publicar.sh` (lo hace el despachador al cerrar cada ticket)
+- Publicación: automática con GitHub Actions al fusionar en `main` (job `deploy`). `./scripts/publicar.sh` está **deprecado**: solo como respaldo manual
 
 ## Arquitectura
 
