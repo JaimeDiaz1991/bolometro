@@ -1,4 +1,5 @@
 // View model -> DOM nodes. Data is never parsed as HTML: everything goes through createElement/textContent.
+import { renderCalendar } from "./calendar-render.js";
 import { t } from "./i18n.js";
 
 function el(tag, attributes = {}, ...children) {
@@ -19,7 +20,7 @@ function concertItem(c) {
     el("time", { datetime: c.date }, c.when),
     el("span", { class: "place" }, el("strong", {}, c.city), ` · ${c.venue}`),
   );
-  if (c.tickets) li.append(externalLink(c.tickets, t("tickets"), "tickets"));
+  if (c.ticketUrl) li.append(externalLink(c.ticketUrl, t("tickets"), "tickets"));
   return li;
 }
 
@@ -37,17 +38,25 @@ function sourcesFooter(view) {
   return footer;
 }
 
-export function renderList(container, view) {
+/**
+ * Calendar + list + sources in the same container. `calendarState` ({ month, selectedDate }) belongs to the
+ * caller so the calendar survives repaints (for example a language change).
+ */
+export function renderList(container, view, calendarState = {}) {
+  const hasConcerts = view.concerts.length > 0;
   const empty = el("p", { id: "no-concerts", class: "empty" }, t("noConcerts"));
-  empty.hidden = view.concerts.length > 0;
+  empty.hidden = hasConcerts;
   const count = el("p", { class: "count" }, t("concertCount", { count: view.concerts.length }));
-  count.hidden = view.concerts.length === 0; // the "no concerts" message already says it
-  container.replaceChildren(
-    count,
+  count.hidden = !hasConcerts; // the "no concerts" message already says it
+  const heading = el("h2", { class: "list-heading" }, t("listHeading"));
+  heading.hidden = !hasConcerts;
+  const nodes = [];
+  if (hasConcerts) nodes.push(renderCalendar(view.concerts, calendarState, {}));
+  nodes.push(heading, count,
     el("ul", { id: "concerts", class: "concerts" }, ...view.concerts.map(concertItem)),
     empty,
-    sourcesFooter(view),
-  );
+    sourcesFooter(view));
+  container.replaceChildren(...nodes);
 }
 
 export function renderLoading(container) {

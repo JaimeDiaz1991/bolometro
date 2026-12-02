@@ -22,7 +22,9 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
   refresh(container);
   try {
     const data = await fetcher();
-    redraws.set(container, () => renderList(container, toViewModel(data, currentLanguage())));
+    // A new load starts with a fresh calendar (month chosen from the data)
+    const state = {}; // { month, selectedDate }: survives language changes
+    redraws.set(container, () => renderList(container, toViewModel(data, currentLanguage()), state));
   } catch (error) {
     console.error(error);
     redraws.set(container, () =>

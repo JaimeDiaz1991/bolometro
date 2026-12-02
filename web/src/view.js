@@ -12,9 +12,10 @@ export function toViewModel(data, locale) {
     concerts: (data.concerts ?? []).map((c) => ({
       date: c.date,
       when: formatDate(c.date, locale) + (c.time ? ` · ${c.time}` : ""),
+      time: c.time ?? null,
       city: c.city,
       venue: c.venue,
-      tickets: isHttps(c.ticket_url) ? c.ticket_url : null,
+      ticketUrl: isHttps(c.ticket_url) ? c.ticket_url : null,
     })),
   };
 }

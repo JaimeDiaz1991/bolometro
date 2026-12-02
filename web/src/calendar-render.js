@@ -1,0 +1,116 @@
+// Month calendar -> DOM nodes. Data goes through createElement/textContent, never as HTML.
+import { addMonths, buildMonthGrid, dayLabel, initialMonth, isIsoDate, monthLabel, weekdayLabels } from "./calendar.js";
+import { currentLanguage, t } from "./i18n.js";
+
+function el(tag, attributes = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  node.append(...children);
+  return node;
+}
+
+// "Today" in Madrid (the same zone the Worker uses); en-CA formats as YYYY-MM-DD
+const todayIso = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date());
+
+function detailItem(concert) {
+  const li = el("li", { class: "detail-item" },
+    el("strong", {}, concert.city), ` · ${concert.venue}`);
+  if (concert.time) li.append(el("span", { class: "detail-time" }, ` · ${t("time")}: ${concert.time}`));
+  // The view model already filters the URL, but this is checked again: only https links are rendered
+  if (typeof concert.ticketUrl === "string" && concert.ticketUrl.startsWith("https://")) {
+    li.append(" ", el("a", { class: "tickets", href: concert.ticketUrl, rel: "noopener noreferrer", target: "_blank" },
+      t("tickets")));
+  }
+  return li;
+}
+
+function dayCell(cell, state, locale, today, select) {
+  const td = el("td", { "data-date": cell.date, ...(cell.inMonth ? {} : { class: "outside" }) });
+  const current = cell.date === today ? { "aria-current": "date" } : {};
+  // Days of other months are inert: no button and no concerts shown (they are chosen from their own month)
+  if (!cell.inMonth || cell.concerts.length === 0) {
+    td.append(el("span", { class: "day", ...current }, String(cell.day)));
+    return td;
+  }
+  const button = el("button", {
+    type: "button",
+    class: `day has-concert${state.selectedDate === cell.date ? " selected" : ""}`,
+    "aria-label": t("dayWithConcerts", { date: dayLabel(cell.date, locale), count: cell.concerts.length }),
+    "aria-pressed": String(state.selectedDate === cell.date),
+    "data-date": cell.date,
+    ...current,
+  }, String(cell.day));
+  button.addEventListener("click", () => select(cell.date));
+  td.append(button);
+  return td;
+}
+
+// Fixed nodes per host (nav, aria-live title and detail): they are created once and only their content changes
+const parts = new WeakMap();
+
+function buildParts(host) {
+  const ctx = {};
+  const prev = el("button", { type: "button", class: "nav", "data-nav": "prev" }, "‹");
+  const next = el("button", { type: "button", class: "nav", "data-nav": "next" }, "›");
+  const title = el("h2", { class: "month-title", "aria-live": "polite" });
+  const detail = el("div", { class: "day-detail", "aria-live": "polite" });
+  const holder = el("div", { class: "month-table" });
+  const move = (n, which) => {
+    ctx.state.month = addMonths(ctx.state.month, n);
+    ctx.paint();
+    host.querySelector(`button[data-nav="${which}"]`)?.focus();
+  };
+  prev.addEventListener("click", () => move(-1, "prev"));
+  next.addEventListener("click", () => move(1, "next"));
+  host.replaceChildren(el("div", { class: "month-header" }, prev, title, next), holder, detail);
+  Object.assign(ctx, { prev, next, title, detail, holder });
+  return ctx;
+}
+
+/**
+ * Paints the calendar in `host`. `state` ({ month, selectedDate }) is filled in and updated here.
+ * Navigating or selecting repaints only the calendar (no API call).
+ */
+export function mountCalendar(host, concerts, state, { today = todayIso() } = {}) {
+  const ctx = parts.get(host) ?? buildParts(host);
+  parts.set(host, ctx);
+  const locale = currentLanguage();
+  const valid = concerts.filter((c) => isIsoDate(c.date));
+  state.month ??= initialMonth(valid, today);
+  const grid = buildMonthGrid(state.month, valid);
+  // A selected day outside the shown month is dropped
+  const shown = new Set(grid.flat().filter((cell) => cell.inMonth && cell.concerts.length > 0).map((c) => c.date));
+  if (!shown.has(state.selectedDate)) state.selectedDate = null;
+
+  Object.assign(ctx, { state, paint: () => mountCalendar(host, concerts, state, { today }) });
+  const select = (date) => {
+    state.selectedDate = date;
+    ctx.paint();
+    host.querySelector(`button[data-date="${date}"]`)?.focus();
+  };
+
+  ctx.prev.setAttribute("aria-label", t("prevMonth"));
+  ctx.next.setAttribute("aria-label", t("nextMonth"));
+  ctx.title.textContent = monthLabel(state.month, locale);
+
+  const head = el("tr", {}, ...weekdayLabels(locale).map((name) => el("th", { scope: "col" }, name)));
+  const body = grid.map((week) => el("tr", {}, ...week.map((cell) => dayCell(cell, state, locale, today, select))));
+  const table = el("table", { class: "month-grid", "aria-label": t("calendar") },
+    el("thead", {}, head), el("tbody", {}, ...body));
+  ctx.holder.replaceChildren(table);
+
+  const selected = grid.flat().find((cell) => cell.inMonth && cell.date === state.selectedDate);
+  if (selected) {
+    ctx.detail.replaceChildren(el("h3", {}, dayLabel(selected.date, locale)),
+      el("ul", { class: "detail-list" }, ...selected.concerts.map(detailItem)));
+  } else {
+    ctx.detail.replaceChildren(el("p", { class: "hint" }, t(shown.size > 0 ? "selectDay" : "noConcertsThisMonth")));
+  }
+}
+
+/** Creates the calendar section and paints it. */
+export function renderCalendar(concerts, state, options) {
+  const section = el("section", { class: "calendar" });
+  mountCalendar(section, concerts, state, options);
+  return section;
+}
