@@ -1,0 +1,41 @@
+/* #c2410c sobre blanco ≈ 5.2:1 (WCAG AA ≥ 4.5) */
+:root { color-scheme: light dark; --accent: #c2410c; }
+/* Fondo y texto explícitos en oscuro para que el contraste no dependa del navegador; #fb923c sobre #121212 ≈ 8:1 */
+@media (prefers-color-scheme: dark) {
+  :root { --accent: #fb923c; }
+  body { background: #121212; color: #f2f2f2; }
+}
+* { box-sizing: border-box; }
+/* Sin esto, display:flex de .concert pisa el atributo hidden */
+[hidden] { display: none !important; }
+body {
+  margin: 0 auto; max-width: 40rem; padding: 1rem;
+  font: 1.0625rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0.5rem 0 1rem; }
+.brand { display: block; font-size: 0.875rem; font-weight: normal; opacity: 0.7; }
+/* El foco que se pone desde JS tras «Reintentar» no necesita contorno si no se navega con teclado */
+#listing:focus:not(:focus-visible) { outline: none; }
+.concerts { list-style: none; margin: 0; padding: 0; }
+.concert {
+  display: flex; flex-direction: column; gap: 0.25rem;
+  padding: 0.875rem 0; border-bottom: 1px solid rgba(128, 128, 128, 0.35);
+}
+.concert time { font-weight: 600; }
+a { color: var(--accent); }
+.tickets {
+  display: inline-flex; align-items: center; justify-content: center; align-self: flex-start;
+  min-height: 44px; min-width: 44px; padding: 0 1rem; margin-top: 0.25rem;
+  border: 2px solid var(--accent); border-radius: 0.5rem;
+  font-weight: 600; text-decoration: none;
+}
+.empty { font-style: italic; }
+.status { font-style: italic; }
+.retry {
+  min-height: 44px; min-width: 44px; padding: 0 1rem;
+  border: 2px solid var(--accent); border-radius: 0.5rem;
+  background: transparent; color: var(--accent);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.sources { margin-top: 1.5rem; font-size: 0.875rem; overflow-wrap: anywhere; }
+.sources a { display: inline-block; min-height: 44px; line-height: 44px; }

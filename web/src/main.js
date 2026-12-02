@@ -1,5 +1,5 @@
 // Arranque de la página: estilos y carga del listado desde la API.
-import "./estilos.css";
-import { cargarYPintar } from "./app.js";
+import "./styles.css";
+import { loadAndRender } from "./app.js";
 
-cargarYPintar(document.getElementById("listado"));
+loadAndRender(document.getElementById("listing"));

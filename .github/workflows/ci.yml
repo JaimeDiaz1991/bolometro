@@ -1,5 +1,5 @@
-# Integración continua: tests de Python y JS, build del front y empaquetado del Worker
-# en cada PR y en cada push a main.
+# CI: tests de Python y JS, build del front y empaquetado del Worker en cada PR y push a main.
+# Despliegue: el job «deploy» publica en Cloudflare en cada push a main si los tests pasan.
 # El job se llama «tests», igual que en agentes-lab, para que el despachador lo trate igual.
 name: Tests
 
@@ -37,3 +37,28 @@ jobs:
       - run: npm run build
       # Empaqueta el Worker con los assets sin desplegar (no necesita credenciales)
       - run: npx wrangler deploy --dry-run --outdir .wrangler/dry-run
+
+  # Despliegue: solo en push a main y tras pasar los tests. Sustituye a scripts/publish.sh (alias scripts/publicar.sh) en el despachador.
+  deploy:
+    name: deploy
+    needs: tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
