@@ -36,7 +36,7 @@ describe("GET /api/concerts", () => {
     const res = await handle(new Request(`${BASE}/api/concerts`), env, { now: NOW, repository });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe(JSON_TYPE);
-    expect(res.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(res.headers.get("cache-control")).toBe("public, max-age=60, s-maxage=600, stale-while-revalidate=86400");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     const body = await res.json();
     expect(body.today).toBe("2026-12-02");

@@ -71,7 +71,7 @@ describe("/api/concerts filters", () => {
 describe("/api/bands, /api/bands/:slug, /api/styles", () => {
   it("lists bands by name", async () => {
     const res = await get("/api/bands");
-    expect(res.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(res.headers.get("cache-control")).toBe("public, max-age=60, s-maxage=600, stale-while-revalidate=86400");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect((await res.json()).bands).toEqual([
       { slug: "alfa", name: "Alfa", styles: { primary: "jazz" } },
@@ -92,7 +92,7 @@ describe("/api/bands, /api/bands/:slug, /api/styles", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("application/json");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(res.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(res.headers.get("cache-control")).toBe("public, max-age=60, s-maxage=600, stale-while-revalidate=86400");
     expect(await res.json()).toEqual({
       slug: "zeta",
       related: [{ slug: "alfa", name: "Alfa", styles: { primary: "jazz" }, score: 1, reasons: ["same_city:M\u00e1laga"] }],
