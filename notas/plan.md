@@ -1,77 +1,45 @@
-# Plan BOLO-16: «Hora por confirmar» y horas de los conciertos
-
-> Nota: este plan se escribió con los nombres en español y se portó a los nombres en inglés tras BOLO-4/BOLO-5 (`hora` -> `time`, `puertas` -> `doors`, `vista.js` -> `view.js`, `mensajes.js` -> catálogos i18n `web/src/locales/{es,en}.json` con las claves `timeTbc` y `doors`, `horaPendiente` -> `timePending`, clase CSS `sin-hora` -> `time-pending`, `conciertos.py`/`conciertos.js` -> `concerts.py`/`concerts.js`, `data/conciertos-itaca-band.json` -> `data/concerts-itaca-band.json`). Los textos «Hora por confirmar» / «Time to be confirmed» y «Puertas {{time}}» / «Doors {{time}}» están en los dos idiomas.
+# Plan BOLO-7: pie de página con fecha de última actualización y versión desplegada
 
 ## Objetivo
-La web muestra «Hora por confirmar» cuando un concierto no tiene hora, muestra también la hora de puertas si existe, y los datos de `data/` se completan con las horas reales (puertas y comienzo) con su fuente.
+Mostrar en el pie de la web «Última actualización: <fecha>» y «Versión <X.Y.Z>», tomadas del build (archivo `VERSION` y fecha del build) y no escritas a mano, traducidas es/en.
 
-## Decisiones
-- Esquema: campo nuevo opcional `puertas` (HH:MM o null), junto al `hora` existente. `hora` sigue siendo el comienzo del concierto y no se renombra, para no romper Worker, tests ni datos. El Worker ordena por `hora`, así que no cambia el orden.
-- Validación: `puertas` usa `PATRON_HORA`, igual que `hora`. Si falta o es null, queda en None. Un string vacío se trata como null, igual que hoy con `hora`.
-- No se exige `puertas <= hora`: algunas fuentes dan solo puertas, y comparar daría falsos errores. Si hay `puertas` y no hay `hora`, es válido.
-- Visualización (en `vista.js`):
-  - Hay `hora`: «vie, 15 ene 2027 · 21:00».
-  - Hay `puertas` y `hora`: se añade «· Puertas 20:00».
-  - No hay `hora`: «sáb, 16 ene 2027 · Hora por confirmar». Si hay `puertas`, va antes: «… · Puertas 20:00 · Hora por confirmar».
-  - Los textos van en `mensajes.js`, con las claves `horaPorConfirmar: "Hora por confirmar"` y `puertas: "Puertas {hora}"`. `t()` ya sustituye `{param}`.
-- Modelo de vista: `modeloDeVista` construye `cuando` con `t()` y expone además `horaPendiente: boolean`. `render.js` sigue pintando `c.cuando` con `textContent` y pone la clase `sin-hora` en el `<time>` cuando `horaPendiente` es true. `estilos.css` le da un tono atenuado o cursiva. Sin `innerHTML`.
-- `<time datetime>` se queda con `c.fecha`.
-- Worker (`worker/conciertos.js`): `respuestaConciertos` hace whitelist de campos, así que hay que añadir `puertas: c.puertas ?? null`. Si no, la hora de puertas no llega a la web.
+## Situación actual (importante)
+- `web/src/render.js` (`sourcesFooter`) ya pinta `t("updated", {date: view.updated})` = «Última actualización: <updated_on de data/>». Es la fecha de los DATOS, no del despliegue.
+- Para no tener dos «Última actualización» confusas: la fecha de datos pasa a la clave nueva `dataUpdated` («Datos actualizados: {{date}}» / «Data updated: {{date}}») y la clave `updated` (con su texto actual) se reutiliza para la fecha del build. Si el orquestador prefiere otra cosa, avisar (ver riesgos).
 
-## Pasos (tests primero, en rojo)
-1. Tests Python (`tests/test_conciertos.py`):
-   - `puertas` válida ("20:00") se carga.
-   - `puertas` ausente o null da None.
-   - `puertas="8pm"` y `puertas="25:00"` lanzan ValueError con "puertas" en el mensaje.
-   - Test sobre `data/conciertos-itaca-band.json` real: todo `puertas` y `hora` informados cumplen el patrón.
-2. Tests JS:
-   - `tests-js/mensajes.test.js`: existen `horaPorConfirmar` y `puertas`, y la sustitución de `{hora}` funciona.
-   - `tests-js/vista.test.js`:
-     - Con hora: «· 21:00» y `horaPendiente` false.
-     - Sin hora: `cuando` contiene «Hora por confirmar» y `horaPendiente` true.
-     - Con puertas y hora: contiene «Puertas 20:00».
-     - Con puertas y sin hora: contiene ambas.
-     - Actualizar el test existente de las líneas 22-24, que afirma «no contiene ·».
-   - `tests-js/render.test.js`:
-     - El `<time>` sin hora tiene el texto «Hora por confirmar» y la clase `sin-hora`.
-     - Con hora no tiene esa clase.
-     - El test del `<img onerror>` sigue pasando (texto, no HTML).
-     - Los fixtures de las líneas 15-17 deben incluir `horaPendiente`.
-   - `tests-js/conciertos.test.js`: línea ~103, la lista exacta de claves de la respuesta pasa a incluir `puertas`. Test nuevo: `puertas` ausente se normaliza a null.
-   - `tests-js/worker.test.js`: la respuesta de `/api/conciertos` incluye `puertas`.
-3. Implementar `src/conciertos.py`: campo `puertas: Optional[str] = None` en el dataclass y validación con un helper `_hora_opcional(registro, campo, posicion)` que sirva a `hora` y a `puertas`.
-4. Implementar `worker/conciertos.js`, `web/src/mensajes.js`, `web/src/vista.js`, `web/src/render.js` y `web/src/estilos.css`.
-5. Investigador: completar horas (ver abajo) en `data/conciertos-itaca-band.json`, añadiendo `puertas` donde haya dato. Actualizar `data/README.md` con el esquema (`hora` = comienzo, `puertas`, ambos HH:MM o null).
-6. Ejecutar `python3 -m pytest -q`, `npm test` y `npm run build`.
+## Enfoque
+- `vite.config.js`: leer `VERSION` (trim) con `node:fs` y calcular la fecha del build en `YYYY-MM-DD` (UTC, `new Date().toISOString().slice(0,10)`). Exponerlos con `define`:
+  `__APP_VERSION__` y `__BUILD_DATE__` (JSON.stringify). Permitir override por env `BUILD_DATE` (reproducible/testeable) y validar formato (`/^\d+\.\d+\.\d+$/` y fecha ISO); si falla, `throw` en el build.
+- Nuevo `web/src/build-info.js`: exporta `BUILD_INFO = { version, date }` usando `typeof __APP_VERSION__ !== "undefined" ? ... : ""` (así funciona en vitest sin define y en dev). Sin `innerHTML`.
+- Nuevo `web/src/site-footer.js`: `renderSiteFooter(container, info = BUILD_INFO)` que vacía el contenedor y añade `<p>` con `textContent` (`t("updated",{date})` y `t("version",{version})`); si falta un dato, omite esa línea; si faltan ambos, no pinta nada.
+- `web/index.html`: `<footer id="site-footer" class="build-info"></footer>` dentro de `<main>` tras `#listing` (sin script inline; sin JS queda vacío).
+- `web/src/main.js`: llamar a `renderSiteFooter` al arrancar y en el `onChange` del selector de idioma (repintar al cambiar idioma).
+- Locales `es.json`/`en.json`: añadir `version` («Versión {{version}}» / «Version {{version}}») y `dataUpdated`; `updated` se mantiene. Mismas claves en ambos idiomas.
+- `render.js`: `sourcesFooter` usa `t("dataUpdated", ...)`.
+- `web/src/styles.css`: estilo discreto para `.build-info` (texto pequeño, color atenuado, como `footer.sources`).
+- `vitest.config.js`: añadir los mismos `define` (versión de prueba fija) solo si hace falta; preferible no depender de ello y pasar `info` por parámetro en los tests.
+- CI (`.github/workflows/ci.yml`): no requiere cambios, ya hace `npm run build` en `deploy` tras el checkout (el build lee `VERSION` y la fecha del momento del despliegue). No tocar `VERSION`. Comentarios y código en inglés (test `english-code.test.js`).
 
-## Datos reales (investigador)
-Tareas:
-- Para cada uno de los 10 conciertos de `data/conciertos-itaca-band.json`, buscar la hora de puertas y la de comienzo (24 h, HH:MM, hora local de España).
-- Hoy solo Zaragoza, Bilbao y Madrid tienen `hora: "21:00"`. Faltan Burgos, Valladolid, Murcia, Mislata, Villarrobledo (Viña Rock) y L'Hospitalet.
-- Verificar que las 21:00 existentes son comienzo y no puertas. Si la fuente dice que son puertas, moverlas a `puertas` y dejar `hora` con el comienzo real o null.
+## Pasos
+1. Escribir tests (rojos) para `build-info` y `site-footer`; actualizar tests existentes por el cambio `updated` -> `dataUpdated` en el pie de fuentes.
+2. Extraer en `vite.config.js` una función exportada (`buildDefines({ versionFile, env, now })`) para poder testearla.
+3. Implementar `build-info.js` y `site-footer.js`; HTML, main.js, locales, render.js, CSS.
+4. `npm test`, `python3 -m pytest -q`, `npm run build` y comprobar que `dist/assets/*.js` contiene `0.5.0` y la fecha de hoy (grep).
 
-Fuentes, por orden:
-1. La ficha de cada evento en `https://itacaband.com/event/...` (es el campo `fuente` de cada registro).
-2. La página de venta (`url_entradas`): woutick.com y ticketvip.es suelen indicar puertas y comienzo.
-3. Songkick (`https://www.songkick.com/artists/5865089-itaca-band/calendar`), la web de la sala y los perfiles oficiales de la banda.
+## Tests
+- `tests-js/build-config.test.js`: `buildDefines` lee el contenido de un `VERSION` temporal (con salto de línea final), usa `BUILD_DATE` si existe, si no la fecha de `now` en ISO; rechaza versión mal formada y fecha inválida; `JSON.stringify` correcto.
+- `tests-js/site-footer.test.js` (happy-dom): pinta fecha y versión con `info` dado en es y en en (tras `setLanguage`); repinta sin duplicar; con valores tipo `<b>x</b>` no crea elementos (solo texto); omite línea si falta un dato; nada si faltan ambos.
+- `tests-js/build-info.test.js`: sin `define` devuelve cadenas vacías; con `vi.stubGlobal("__APP_VERSION__", "1.2.3")` devuelve el valor (import dinámico tras `vi.resetModules()`).
+- `tests-js/i18n.test.js`: claves `version` y `dataUpdated` en ambos idiomas (ya hay test de paridad de claves; comprobar que cubre).
+- `tests-js/render.test.js` y `language-switcher.test.js`: ajustar el texto esperado a «Datos actualizados» / «Data updated»; en language-switcher comprobar que el pie `#site-footer` cambia de idioma.
+- Verificación manual de build: grep en `dist/` de la versión actual.
 
-Reglas:
-- Solo se guarda un dato leído en una fuente. Si no se encuentra, queda en null; nada de estimaciones.
-- Villarrobledo (Viña Rock): el día de actuación sigue sin confirmar. Dejar la hora en null salvo que se publique el cartel por días.
-- Si la hora viene de una fuente distinta a la de `fuente` o `url_entradas`, añadirla a `fuentes[]` (https) y poner esa URL en el campo `fuente` del registro.
-- Actualizar `comprobado_el` y `actualizado_el` con la fecha de la comprobación.
-- Registrar en `notas/investigacion.md` qué horas se encontraron, en qué URL y cuáles no.
-
-## Tests que demuestran que funciona
-- pytest: validación de `puertas` y `hora`, y el JSON real cumple el esquema.
-- vitest: vista, render, mensajes, Worker y API con `puertas`.
-- `npm run build` sin errores.
-
-## Archivos a tocar
-`src/conciertos.py`, `tests/test_conciertos.py`, `worker/conciertos.js`, `web/src/{mensajes,vista,render}.js`, `web/src/estilos.css`, `tests-js/{mensajes,vista,render,conciertos,worker}.test.js`, `data/conciertos-itaca-band.json`, `data/README.md`, `notas/investigacion.md`. No tocar `VERSION`.
+## Datos de internet
+No hacen falta; no interviene el `investigador`.
 
 ## Riesgos y dudas
-- Las páginas de woutick, ticketvip e itacaband pueden cargar la hora con JavaScript o no mostrarla. Es probable que varias horas sigan sin encontrarse; la web seguirá mostrando «Hora por confirmar», que es lo esperado.
-- Confundir puertas con comienzo en las fuentes: el investigador debe anotar cuál es cuál.
-- Los tests de vista no deben depender de ICU para las horas: usar `toContain` o `toMatch`.
-- Decisión abierta, no bloqueante: con solo `puertas` y sin `hora`, el plan muestra ambos textos. Cambiarlo es una línea en `vista.js`.
+- Semántica de «Última actualización»: se asume fecha del despliegue/build; la de los datos se renombra a «Datos actualizados». Si el ticket quería conservar el texto antiguo para los datos, hay que elegir otro rótulo para uno de los dos.
+- La fecha es la del build en UTC (puede diferir un día de Europe/Madrid cerca de medianoche); aceptable, o formatear en Europe/Madrid con `Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Madrid"})` (preferible, mismo criterio que el Worker).
+- La versión mostrada es la de `VERSION` en el commit construido: el despachador sube `VERSION` antes de fusionar, así que coincide con la release; en un PR/dev mostrará la versión previa.
+- `define` en `vitest` no se aplica: por eso `build-info.js` usa `typeof`.
+- No modificar `VERSION` ni hacer push/merge/despliegue.

@@ -9,6 +9,8 @@
   "tickets": "Tickets",
   "sources": "Sources:",
   "updated": "Last updated: {{date}}",
+  "dataUpdated": "Data updated: {{date}}",
+  "version": "Version {{version}}",
   "concertCount_one": "{{count}} concert",
   "concertCount_other": "{{count}} concerts",
   "calendar": "Concert calendar",

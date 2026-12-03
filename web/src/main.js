@@ -3,10 +3,16 @@ import "./styles.css";
 import { loadAndRender, refresh } from "./app.js";
 import { applyStaticTranslations, initI18n } from "./i18n.js";
 import { mountLanguageSwitcher } from "./language-switcher.js";
+import { renderSiteFooter } from "./site-footer.js";
 
 const listing = document.getElementById("listing");
+const siteFooter = document.getElementById("site-footer");
 
 initI18n();
 applyStaticTranslations();
-mountLanguageSwitcher(document.getElementById("lang-select"), { onChange: () => refresh(listing) });
+renderSiteFooter(siteFooter);
+mountLanguageSwitcher(document.getElementById("lang-select"), { onChange: () => {
+  refresh(listing);
+  renderSiteFooter(siteFooter);
+} });
 loadAndRender(listing);

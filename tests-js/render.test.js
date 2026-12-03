@@ -116,14 +116,14 @@ describe("renderList", () => {
       expect(a.getAttribute("rel")).toBe("noopener noreferrer");
       expect(a.getAttribute("target")).toBe("_blank");
     }
-    expect(footer.textContent).toContain("\u00daltima actualizaci\u00f3n: 2026-12-02");
+    expect(footer.textContent).toContain("Datos actualizados: 2026-12-02");
   });
 
   it("without sources it skips the Sources line but keeps the update", () => {
     renderList(container, viewModel({ sources: [] }));
     const footer = container.querySelector("footer.sources");
     expect(footer.textContent).not.toContain("Fuentes:");
-    expect(footer.textContent).toContain("\u00daltima actualizaci\u00f3n: 2026-12-02");
+    expect(footer.textContent).toContain("Datos actualizados: 2026-12-02");
   });
 
   it("replaces the previous container content", () => {

@@ -34,7 +34,7 @@ function sourcesFooter(view) {
     });
     footer.append(p);
   }
-  footer.append(el("p", {}, t("updated", { date: view.updated })));
+  footer.append(el("p", {}, t("dataUpdated", { date: view.updated })));
   return footer;
 }
 

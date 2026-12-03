@@ -41,6 +41,8 @@ a { color: var(--accent); }
 }
 .sources { margin-top: 1.5rem; font-size: 0.875rem; overflow-wrap: anywhere; }
 .sources a { display: inline-block; min-height: 44px; line-height: 44px; }
+.build-info { margin-top: 1rem; font-size: 0.8125rem; opacity: 0.75; }
+.build-info p { margin: 0.25rem 0; }
 .lang { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }
 .lang select {
   min-height: 44px; min-width: 44px; padding: 0 0.5rem;
