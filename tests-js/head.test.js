@@ -1,0 +1,51 @@
+// @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
+import { beforeEach, describe, expect, it } from "vitest";
+import { setLanguage } from "../web/src/i18n.js";
+import { applyHead, setHeadContext } from "../web/src/head.js";
+
+const metaOf = (sel) => document.head.querySelector(sel)?.getAttribute("content");
+const es = JSON.parse(readFileSync("web/src/locales/es.json", "utf-8"));
+const en = JSON.parse(readFileSync("web/src/locales/en.json", "utf-8"));
+const storage = { getItem: () => null, setItem() {} };
+
+beforeEach(() => {
+  document.head.innerHTML = `<meta name="description" content=""><meta property="og:title" content="">
+    <meta property="og:description" content=""><meta property="og:url" content=""><meta name="twitter:title" content="">
+    <meta name="twitter:description" content=""><link rel="canonical" href="">`;
+  document.body.innerHTML = '<h1><span data-i18n="heading">x</span></h1>';
+  setLanguage("es", { storage });
+});
+
+describe("head per route", () => {
+  it("home is generic", () => {
+    setHeadContext({ route: { name: "home" } });
+    applyHead();
+    expect(document.title).toBe(es.pageTitle);
+    expect(document.querySelector("h1 span").textContent).toBe(es.heading);
+  });
+
+  it("band interpolates the name in es and en and keeps it when switching language", () => {
+    setHeadContext({ route: { name: "band", slug: "otra-banda" }, name: "Otra Banda" });
+    applyHead();
+    expect(document.title).toBe(es.bandTitle.replace("{{band}}", "Otra Banda"));
+    expect(metaOf('meta[name="description"]')).toContain("Otra Banda");
+    expect(metaOf('meta[property="og:title"]')).toBe(document.title);
+    expect(metaOf('meta[name="twitter:title"]')).toBe(document.title);
+    expect(metaOf('meta[property="og:url"]')).toMatch(/\/bands\/otra-banda$/);
+    expect(document.querySelector('link[rel="canonical"]').getAttribute("href")).toMatch(/\/bands\/otra-banda$/);
+    setLanguage("en", { storage });
+    applyHead();
+    expect(document.title).toBe(en.bandTitle.replace("{{band}}", "Otra Banda"));
+    expect(document.querySelector("h1 span").textContent).toBe(en.bandHeading.replace("{{band}}", "Otra Banda"));
+  });
+
+  it("style uses the style name and notfound has its own title", () => {
+    setHeadContext({ route: { name: "style", slug: "punk" }, name: "Punk" });
+    applyHead();
+    expect(document.title).toContain("Punk");
+    setHeadContext({ route: { name: "notfound" } });
+    applyHead();
+    expect(document.title).toBe(es.notFoundTitle);
+  });
+});

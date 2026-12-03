@@ -141,7 +141,7 @@ describe("other methods and API routes", () => {
 });
 
 describe("assets", () => {
-  it.each(["/", "/assets/x.js", "/apifake"])("%s delegates to env.ASSETS.fetch", async (path) => {
+  it.each(["/assets/x.js", "/apifake", "/bands", "/bands/a.b"])("%s delegates to env.ASSETS.fetch", async (path) => {
     const env = fakeEnv();
     const request = new Request(`${BASE}${path}`);
     const res = await worker.fetch(request, env);
@@ -156,5 +156,33 @@ describe("static files", () => {
     const res = await worker.fetch(new Request(BASE + path), env);
     expect(res.status).toBe(200);
     expect(env.ASSETS.fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SPA fallback", () => {
+  function spaEnv() {
+    // Like Cloudflare assets: /index.html redirects (307) to /, which serves the index
+    return { ASSETS: { fetch: vi.fn(async (req) => {
+      const { pathname } = new URL(req.url);
+      if (pathname === "/index.html") return new Response(null, { status: 307, headers: { location: "/" } });
+      return new Response(pathname === "/" ? "INDEX" : "asset");
+    }) } };
+  }
+  it.each(["/", "/bands/cualquier-banda", "/bands/x/", "/styles/y"])("%s serves index.html", async (path) => {
+    const env = spaEnv();
+    const res = await handle(new Request(`${BASE}${path}`), env, { now: NOW, repository });
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("INDEX");
+    expect(new URL(env.ASSETS.fetch.mock.calls[0][0].url).pathname).toBe("/");
+  });
+  it("does not rewrite POST requests", async () => {
+    const env = spaEnv();
+    await handle(new Request(`${BASE}/bands/x`, { method: "POST" }), env, { now: NOW, repository });
+    expect(env.ASSETS.fetch.mock.calls[0][0].url).toBe(`${BASE}/bands/x`);
+  });
+  it("unknown /api keeps giving a JSON 404", async () => {
+    const res = await handle(new Request(`${BASE}/api/desconocido`), spaEnv(), { now: NOW, repository });
+    expect(res.status).toBe(404);
+    expect(res.headers.get("content-type")).toBe(JSON_TYPE);
   });
 });

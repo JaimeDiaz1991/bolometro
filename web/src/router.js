@@ -1,0 +1,46 @@
+// Minimal History API router. The route is the pathname; filters and anchor stay in search and hash.
+
+/** pathname -> { name: "home" } | { name: "band"|"style", slug } | { name: "notfound" } */
+export function parseRoute(pathname) {
+  const path = String(pathname ?? "").replace(/\/+$/, "");
+  if (path === "") return { name: "home" };
+  const match = path.match(/^\/(bands|styles)\/([^/]+)$/);
+  if (!match) return { name: "notfound" };
+  let slug;
+  try {
+    slug = decodeURIComponent(match[2]);
+  } catch {
+    return { name: "notfound" };
+  }
+  return { name: match[1] === "bands" ? "band" : "style", slug };
+}
+
+let listener = null;
+
+/** Goes to `path` (pushState) and notifies the listener. */
+export function navigate(path) {
+  history.pushState(null, "", path);
+  listener?.(parseRoute(location.pathname));
+}
+
+/** Intercepts clicks on a[data-link] of the same origin and listens to popstate. Returns a stop function. */
+export function startRouter(onRoute) {
+  listener = onRoute;
+  const onClick = (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest?.("a[data-link]");
+    if (!link || (link.target && link.target !== "_self")) return;
+    const url = new URL(link.href, location.href);
+    if (url.origin !== location.origin) return;
+    event.preventDefault();
+    navigate(url.pathname + url.search + url.hash);
+  };
+  const onPop = () => onRoute(parseRoute(location.pathname));
+  document.addEventListener("click", onClick);
+  window.addEventListener("popstate", onPop);
+  return () => {
+    document.removeEventListener("click", onClick);
+    window.removeEventListener("popstate", onPop);
+    if (listener === onRoute) listener = null;
+  };
+}

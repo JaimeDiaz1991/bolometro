@@ -208,3 +208,14 @@ describe("toViewModel: price", () => {
     expect(one({ status: "sold_out", price: PRICE }).price).not.toBeNull();
   });
 });
+
+describe("artist per concert", () => {
+  it("uses concert.band.name over the global artist (several bands on home)", () => {
+    const base = { time: null, city: "X", venue: "V", ticket_url: null, source: "https://e.org", checked_on: "2026-12-02" };
+    const vm = toViewModel({ artist: null, concerts: [
+      { ...base, date: "2027-01-01", band: { slug: "a", name: "Band A" } },
+      { ...base, date: "2027-01-02", band: { slug: "b", name: "Band B" } },
+    ] }, "en", "2026-12-03");
+    expect(vm.concerts.map((c) => c.artist)).toEqual(["Band A", "Band B"]);
+  });
+});

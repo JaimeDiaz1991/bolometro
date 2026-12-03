@@ -51,8 +51,9 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
 - `tests-js/` tests de JS (vitest; los del DOM con happy-dom)
 - `data/` datos recopilados por el investigador (JSON con fuente y fecha de comprobación)
 - `web/` front en ES modules (Vite, `root: web`): `index.html`, `public/` (favicon, iconos, manifest y og-image, copiados tal cual a `dist/`) + `src/` (api, view, render, format, i18n con i18next,
-  language-switcher) y `src/locales/{es,en}.json` (textos de la UI; ES por defecto);
-  `npm run build` lo construye en `dist/`. Nada de `innerHTML` con datos ni `<script>` inline.
+  language-switcher, router, head) y `src/locales/{es,en}.json` (textos de la UI; ES por defecto);
+  Rutas del front (History API, `router.js`): `/`, `/bands/:slug`, `/styles/:slug`; el Worker sirve `index.html` en ellas
+  (`run_worker_first` en `wrangler.jsonc`) y `head.js` pone título y metas por ruta. `npm run build` lo construye en `dist/`. Nada de `innerHTML` con datos ni `<script>` inline.
 - `notas/` planes y registros de los agentes
 
 ## Publicación

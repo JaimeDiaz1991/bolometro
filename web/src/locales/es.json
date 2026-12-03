@@ -1,6 +1,6 @@
 {
-  "pageTitle": "Bolómetro · Próximos conciertos de Itaca Band",
-  "heading": "Próximos conciertos de Itaca Band",
+  "pageTitle": "Bolómetro · Próximos conciertos",
+  "heading": "Próximos conciertos",
   "language": "Idioma",
   "loading": "Cargando conciertos…",
   "error": "No se pudieron cargar los conciertos.",
@@ -54,7 +54,7 @@
   "errorServer": "El servidor no responde correctamente. Inténtalo de nuevo en unos minutos.",
   "errorStale": "No se pudo actualizar; se muestran los últimos datos.",
   "skipToContent": "Saltar al contenido",
-  "metaDescription": "Próximos conciertos de Itaca Band: fechas, ciudades, salas y entradas, siempre al día.",
+  "metaDescription": "Próximos conciertos: fechas, ciudades, salas y entradas, siempre al día.",
   "staleDays_one": "Comprobado hace {{count}} día",
   "staleDays_other": "Comprobado hace {{count}} días",
   "staleWeeks_one": "Comprobado hace {{count}} semana",
@@ -71,5 +71,18 @@
   "priceFeesIncluded": "gastos de gestión incluidos",
   "priceFeesExtra": "+ gastos de gestión",
   "priceDoor": "{{amount}} en taquilla",
-  "pricePending": "Precio por confirmar"
+  "pricePending": "Precio por confirmar",
+  "bandTitle": "Bolómetro · Próximos conciertos de {{band}}",
+  "bandHeading": "Próximos conciertos de {{band}}",
+  "bandDescription": "Fechas, ciudades, salas y entradas de los próximos conciertos de {{band}}.",
+  "styleTitle": "Bolómetro · Próximos conciertos de {{style}}",
+  "styleHeading": "Próximos conciertos de {{style}}",
+  "styleDescription": "Fechas, ciudades, salas y entradas de los próximos conciertos de {{style}}.",
+  "notFoundTitle": "Bolómetro · Página no encontrada",
+  "notFoundHeading": "Página no encontrada",
+  "notFoundText": "No existe lo que buscas.",
+  "backHome": "Volver al inicio",
+  "relatedBands": "Grupos relacionados",
+  "stylesHeading": "Estilos",
+  "bandsHeading": "Grupos"
 }

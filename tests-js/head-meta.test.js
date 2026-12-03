@@ -68,6 +68,21 @@ describe("head metadata", () => {
   });
 });
 
+describe("no hardcoded band", () => {
+  it("index.html does not mention any band", () => {
+    expect(readFileSync("web/index.html", "utf-8").toLowerCase()).not.toContain("itaca");
+  });
+  it("nothing in web/ mentions it (outside node_modules and dist)", () => {
+    const walk = (d) => readdirSync(d).flatMap((n) => {
+      const p = join(d, n);
+      return statSync(p).isDirectory() ? walk(p) : [p];
+    });
+    for (const f of walk("web").filter((p) => /\.(js|json|html|css|webmanifest|svg)$/.test(p))) {
+      expect(readFileSync(f, "utf-8").toLowerCase(), f).not.toContain("itaca");
+    }
+  });
+});
+
 describe("source code", () => {
   function files(dir) {
     return readdirSync(dir).flatMap((n) => {

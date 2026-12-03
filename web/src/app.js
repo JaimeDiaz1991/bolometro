@@ -1,7 +1,9 @@
 // Page flow: "loading" -> API -> listing, or an error with retry.
+import * as defaultApi from "./api.js";
 import { fetchConcerts } from "./api.js";
 import { NO_FILTERS, readFilters, writeFilters } from "./filters.js";
-import { currentLanguage } from "./i18n.js";
+import { applyHead, setHeadContext } from "./head.js";
+import { currentLanguage, t } from "./i18n.js";
 import { renderError, renderList, renderLoading, renderStaleNotice } from "./render.js";
 import { highlightFromHash, uniqueAnchors } from "./share.js";
 import { toViewModel } from "./view.js";
@@ -36,7 +38,7 @@ const popstateStates = new WeakMap();
 // Counter of loads per container: only the last launched one may paint
 const loadIds = new WeakMap();
 
-export async function loadAndRender(container, fetcher = fetchConcerts, { focus = false } = {}) {
+export async function loadAndRender(container, fetcher = fetchConcerts, { focus = false, onNotFound } = {}) {
   const id = (loadIds.get(container) ?? 0) + 1;
   loadIds.set(container, id);
   const superseded = () => loadIds.get(container) !== id;
@@ -80,6 +82,11 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
     popstateStates.set(container, state);
   } catch (error) {
     if (superseded()) return;
+    // Unknown page: the caller paints its own view, never an empty listing
+    if (error?.kind === "notfound" && onNotFound) {
+      onNotFound();
+      return;
+    }
     console.error(error);
     const retry = () => loadAndRender(container, fetcher, { focus: true });
     const previous = lastGood.get(container);
@@ -97,4 +104,133 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
       container.focus();
     }
   }
+}
+
+// ---- Routes: each route decides what to ask the API, what to paint and which title to set ----
+
+// Repaint of the extras block (related bands, lists of bands and styles) per container
+const extrasRedraws = new WeakMap();
+// Counter of route renders per listing: only the last one may paint
+const routeIds = new WeakMap();
+// Name of the current band/style per language, to rebuild title and h1 when the language changes
+const headNames = new WeakMap();
+
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+const link = (href, text) => {
+  const a = el("a", { href, textContent: text });
+  a.dataset.link = "";
+  return a;
+};
+const section = (title, links) => {
+  if (!links.length) return null;
+  return el("section", {}, el("h2", { textContent: title }), el("ul", {}, ...links.map((a) => el("li", {}, a))));
+};
+
+const styleName = (style, lang) => style.name?.[lang] ?? style.name?.es ?? style.slug;
+
+function paintExtras(extras, { related = [], bands = [], styles = [] }) {
+  const lang = currentLanguage();
+  extras.replaceChildren(...[
+    section(t("relatedBands"), related.map((b) => link(`/bands/${encodeURIComponent(b.slug)}`, b.name))),
+    section(t("bandsHeading"), bands.map((b) => link(`/bands/${encodeURIComponent(b.slug)}`, b.name))),
+    section(t("stylesHeading"), styles.map((s) => link(`/styles/${encodeURIComponent(s.slug)}`, styleName(s, lang)))),
+  ].filter(Boolean));
+}
+
+function paintNotFound(container) {
+  container.replaceChildren(
+    el("p", { className: "empty", textContent: t("notFoundText") }),
+    link("/", t("backHome")),
+  );
+}
+
+function applyRouteHead(listing, route) {
+  const names = headNames.get(listing);
+  setHeadContext({ route, name: names?.[currentLanguage()] ?? names?.es ?? "" });
+  applyHead();
+}
+
+/** Repaints everything of the current route (listing, extras, title and h1) after a language change. */
+export function refreshRoute(containers) {
+  refresh(containers.listing);
+  extrasRedraws.get(containers.extras)?.();
+  const route = headNames.get(containers.listing)?.route;
+  if (route) applyRouteHead(containers.listing, route);
+}
+
+/**
+ * Paints a route: "home", "band", "style" or "notfound". `api` can be replaced in tests.
+ * With `focus: true` (navigation by link) the focus moves to the <h1>.
+ */
+export async function renderRoute({ listing, extras }, route, api = defaultApi, { focus = false } = {}) {
+  const id = (routeIds.get(listing) ?? 0) + 1;
+  routeIds.set(listing, id);
+  const superseded = () => routeIds.get(listing) !== id;
+  // A new route starts without the previous listing (so a failure does not show data of another page)
+  lastGood.delete(listing);
+  extras.replaceChildren();
+  extrasRedraws.delete(extras);
+
+  const finish = () => {
+    if (focus) {
+      const h1 = document.querySelector("h1");
+      if (h1) {
+        if (!h1.hasAttribute("tabindex")) h1.setAttribute("tabindex", "-1");
+        h1.focus();
+      }
+    }
+  };
+  const showNotFound = () => {
+    headNames.set(listing, { route: { name: "notfound" } });
+    redraws.set(listing, () => paintNotFound(listing));
+    listing.setAttribute("aria-busy", "false");
+    refresh(listing);
+    applyRouteHead(listing, { name: "notfound" });
+    finish();
+  };
+  if (route.name === "notfound") return showNotFound();
+
+  let missing = false;
+  const names = { route };
+  let extrasData = {};
+  const fetcher = async () => {
+    try {
+      if (route.name === "band") {
+        const data = await api.fetchBand(route.slug);
+        names.es = names.en = data.name;
+        extrasData = { related: data.related ?? [] };
+        return data;
+      }
+      if (route.name === "style") {
+        const { styles } = await api.fetchStyles();
+        const style = styles.find((s) => s.slug === route.slug);
+        if (!style) throw Object.assign(new Error("unknown style"), { kind: "notfound" });
+        for (const lang of ["es", "en"]) names[lang] = styleName(style, lang);
+        extrasData = { styles: styles.filter((s) => s.slug !== route.slug) };
+        return await api.fetchConcerts({ style: route.slug });
+      }
+      // Extras are secondary: if they fail, the listing is still shown
+      const [bands, styles] = await Promise.all([api.fetchBands(), api.fetchStyles()].map((p) => p.catch(() => null)));
+      extrasData = { bands: bands?.bands ?? [], styles: styles?.styles ?? [] };
+      return await api.fetchConcerts();
+    } catch (error) {
+      if (error?.kind === "notfound") missing = true;
+      throw error;
+    }
+  };
+  // On notfound, loadAndRender calls showNotFound before painting, so no empty listing flashes
+  await loadAndRender(listing, fetcher, { onNotFound: showNotFound });
+  if (superseded()) return;
+  if (missing) return;
+  if (!lastGood.has(listing)) return; // load failed: the error view with retry stays
+  headNames.set(listing, names);
+  applyRouteHead(listing, route);
+  const redrawExtras = () => paintExtras(extras, extrasData);
+  extrasRedraws.set(extras, redrawExtras);
+  redrawExtras();
+  finish();
 }

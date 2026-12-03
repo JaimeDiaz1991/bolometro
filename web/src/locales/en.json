@@ -1,6 +1,6 @@
 {
-  "pageTitle": "Bolómetro · Upcoming Itaca Band concerts",
-  "heading": "Upcoming Itaca Band concerts",
+  "pageTitle": "Bolómetro · Upcoming concerts",
+  "heading": "Upcoming concerts",
   "language": "Language",
   "loading": "Loading concerts…",
   "error": "The concerts could not be loaded.",
@@ -54,7 +54,7 @@
   "errorServer": "The server is not responding properly. Try again in a few minutes.",
   "errorStale": "Could not refresh; showing the latest data.",
   "skipToContent": "Skip to content",
-  "metaDescription": "Upcoming Itaca Band concerts: dates, cities, venues and tickets, always up to date.",
+  "metaDescription": "Upcoming concerts: dates, cities, venues and tickets, always up to date.",
   "staleDays_one": "Checked {{count}} day ago",
   "staleDays_other": "Checked {{count}} days ago",
   "staleWeeks_one": "Checked {{count}} week ago",
@@ -71,5 +71,18 @@
   "priceFeesIncluded": "booking fees included",
   "priceFeesExtra": "+ booking fees",
   "priceDoor": "{{amount}} at the door",
-  "pricePending": "Price to be confirmed"
+  "pricePending": "Price to be confirmed",
+  "bandTitle": "Bolómetro · Upcoming {{band}} concerts",
+  "bandHeading": "Upcoming {{band}} concerts",
+  "bandDescription": "Dates, cities, venues and tickets for the upcoming {{band}} concerts.",
+  "styleTitle": "Bolómetro · Upcoming {{style}} concerts",
+  "styleHeading": "Upcoming {{style}} concerts",
+  "styleDescription": "Dates, cities, venues and tickets for the upcoming {{style}} concerts.",
+  "notFoundTitle": "Bolómetro · Page not found",
+  "notFoundHeading": "Page not found",
+  "notFoundText": "What you are looking for does not exist.",
+  "backHome": "Back to home",
+  "relatedBands": "Related bands",
+  "stylesHeading": "Styles",
+  "bandsHeading": "Bands"
 }

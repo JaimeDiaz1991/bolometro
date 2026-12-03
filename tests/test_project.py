@@ -44,7 +44,8 @@ def test_index_accessible_and_mobile():
     for attribute in ('aria-live="polite"', 'aria-busy="true"', 'tabindex="-1"'):
         assert attribute in listing.group(0), f"#listing must have {attribute}"
     # Static fallback text in Spanish (the default language) before JS translates it
-    assert "Pr\u00f3ximos conciertos de Itaca Band" in html
+    assert "Pr\u00f3ximos conciertos" in html
+    assert "itaca" not in html.lower()
 
 
 def test_index_has_accessible_language_selector():

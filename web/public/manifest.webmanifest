@@ -1,7 +1,7 @@
 {
-  "name": "Bolómetro · Próximos conciertos de Itaca Band",
+  "name": "Bolómetro · Próximos conciertos",
   "short_name": "Bolómetro",
-  "description": "Próximos conciertos de Itaca Band: fechas, ciudades y entradas.",
+  "description": "Próximos conciertos: fechas, ciudades y entradas.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
