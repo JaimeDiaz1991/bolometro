@@ -45,7 +45,8 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
 - `src/` código Python: modelo y validación de `data/*.json` (fechas, horas, campos, URLs https)
 - `tests/` tests de Python (pytest)
 - `worker/` Cloudflare Worker: `GET /api/concerts` (próximos conciertos filtrados y ordenados en el servidor,
-  «hoy» en Europe/Madrid) y delegación del resto en los assets (`env.ASSETS`)
+  «hoy» en Europe/Madrid) y delegación del resto en los assets (`env.ASSETS`).
+  `/api/concerts` lleva ETag (hash del cuerpo) con 304 por `If-None-Match`, `s-maxage` hasta la medianoche de Madrid y copia en la Cache API (clave = hash de datos + fecha de Madrid); en `*.workers.dev` la Cache API no guarda, solo funcionan ETag/304 y cabeceras
 - `tests-js/` tests de JS (vitest; los del DOM con happy-dom)
 - `data/` datos recopilados por el investigador (JSON con fuente y fecha de comprobación)
 - `web/` front en ES modules (Vite, `root: web`): `index.html`, `public/` (favicon, iconos, manifest y og-image, copiados tal cual a `dist/`) + `src/` (api, view, render, format, i18n con i18next,

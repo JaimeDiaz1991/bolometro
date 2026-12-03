@@ -1,6 +1,8 @@
 // Pure Worker logic: filtering, ordering, time zone and URL sanitizing.
 import { describe, expect, it } from "vitest";
-import { concertsResponse, isHttps, todayInMadrid, upcoming } from "../worker/concerts.js";
+import {
+  cacheKey, concertsResponse, etagMatches, isHttps, secondsUntilMadridMidnight, sha256Hex, todayInMadrid, upcoming,
+} from "../worker/concerts.js";
 
 const TODAY = "2026-12-02";
 
@@ -166,5 +168,70 @@ describe("concertsResponse", () => {
   it("tolerates missing sources", () => {
     const { sources, ...noSources } = data;
     expect(concertsResponse(noSources, TODAY).sources).toEqual([]);
+  });
+});
+
+describe("sha256Hex", () => {
+  it("is deterministic and returns 32 hex characters", async () => {
+    const a = await sha256Hex("hello");
+    expect(a).toMatch(/^[0-9a-f]{32}$/);
+    expect(await sha256Hex("hello")).toBe(a);
+    expect(await sha256Hex("bye")).not.toBe(a);
+  });
+});
+
+describe("etagMatches", () => {
+  const etag = '"abc"';
+  it.each([
+    ['"abc"', true],
+    ['W/"abc"', true],
+    ['"zzz", "abc"', true],
+    ["*", true],
+    ['"other"', false],
+    ["", false],
+    [null, false],
+  ])("If-None-Match %s -> %s", (header, expected) => {
+    expect(etagMatches(header, etag)).toBe(expected);
+  });
+  it("returns false when the etag is null/undefined", () => {
+    expect(etagMatches('"a"', null)).toBe(false);
+    expect(etagMatches("*", undefined)).toBe(false);
+  });
+});
+
+describe("cacheKey", () => {
+  it("changes with the date and with the data, and is a synthetic GET", async () => {
+    const base = await cacheKey({ a: 1 }, "2026-12-02");
+    expect(base.method).toBe("GET");
+    expect(base.url).not.toBe((await cacheKey({ a: 1 }, "2026-12-03")).url);
+    expect(base.url).not.toBe((await cacheKey({ a: 2 }, "2026-12-02")).url);
+    expect(base.url).toBe((await cacheKey({ a: 1 }, "2026-12-02")).url);
+  });
+});
+
+describe("secondsUntilMadridMidnight", () => {
+  it("23:30 in Madrid -> 1800 s", () => {
+    expect(secondsUntilMadridMidnight(new Date("2026-12-01T22:30:00Z"))).toBe(1800);
+  });
+  it("00:30 in Madrid -> 84600 s", () => {
+    expect(secondsUntilMadridMidnight(new Date("2026-12-01T23:30:00Z"))).toBe(84600);
+  });
+  it("23 h day (March): 00:30 -> 81000 s", () => {
+    expect(secondsUntilMadridMidnight(new Date("2026-03-28T23:30:00Z"))).toBe(81000);
+  });
+  it("25 h day (October): capped at 86400, and 23:30 -> 1800 s", () => {
+    expect(secondsUntilMadridMidnight(new Date("2026-10-24T22:30:00Z"))).toBe(86400);
+    expect(secondsUntilMadridMidnight(new Date("2026-10-25T22:30:00Z"))).toBe(1800);
+  });
+  it("right at midnight -> 86400; one second before -> 1", () => {
+    expect(secondsUntilMadridMidnight(new Date("2026-12-01T23:00:00Z"))).toBe(86400);
+    expect(secondsUntilMadridMidnight(new Date("2026-12-01T22:59:59Z"))).toBe(1);
+  });
+  it("never below 1 nor above 86400 over a whole year", () => {
+    for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2027, 0, 1); t += 1800_000) {
+      const s = secondsUntilMadridMidnight(new Date(t));
+      expect(s).toBeGreaterThanOrEqual(1);
+      expect(s).toBeLessThanOrEqual(86400);
+    }
   });
 });

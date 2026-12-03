@@ -50,3 +50,52 @@ export function concertsResponse(data, today) {
     concerts,
   };
 }
+
+/** SHA-256 in hex, truncated to 32 characters (crypto.subtle exists in Workers and Node 20+). */
+export async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+}
+
+/** true if the If-None-Match header matches `etag` (weak comparison, list and `*`); tolerates null. */
+export function etagMatches(header, etag) {
+  if (!header || typeof etag !== "string") return false;
+  const stripWeak = (e) => e.trim().replace(/^W\//, "");
+  if (header.trim() === "*") return true;
+  return header.split(",").some((e) => stripWeak(e) === stripWeak(etag));
+}
+
+// Data hash memoized per object (the data only change with a new deploy).
+const dataHashes = new WeakMap();
+
+/** Cache API key: synthetic GET with the data hash and today's date (Madrid); it rotates by itself at midnight. */
+export async function cacheKey(data, today) {
+  let hash = dataHashes.get(data);
+  if (!hash) {
+    hash = await sha256Hex(JSON.stringify(data));
+    dataHashes.set(data, hash);
+  }
+  return new Request(`https://cache.bolometro.invalid/api/concerts/${hash}/${today}`);
+}
+
+/** Seconds until the next Europe/Madrid midnight, between 1 and 86400 (23/25 h days are capped). */
+export function secondsUntilMadridMidnight(now = new Date()) {
+  const today = todayInMadrid(now);
+  const [y, m, d] = today.split("-").map(Number);
+  const tomorrow = new Date(Date.UTC(y, m - 1, d + 1));
+  const tomorrowDate = tomorrow.toISOString().slice(0, 10);
+  // Madrid midnight is 00:00 UTC minus the offset (1 h in winter, 2 h in summer)
+  for (const offset of [3600_000, 7200_000]) {
+    const t = tomorrow.getTime() - offset;
+    if (todayInMadrid(new Date(t)) === tomorrowDate && todayInMadrid(new Date(t - 1000)) === today) {
+      return Math.min(86400, Math.max(1, Math.ceil((t - now.getTime()) / 1000)));
+    }
+  }
+  return 86400;
+}
+
+/** Cache lifetimes: s-maxage reaches at most Madrid midnight; max-age = min(300, s-maxage). */
+export function cacheTtl(now = new Date()) {
+  const sMaxAge = Math.min(86400, secondsUntilMadridMidnight(now));
+  return { sMaxAge, maxAge: Math.min(300, sMaxAge) };
+}

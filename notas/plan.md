@@ -1,58 +1,66 @@
-# Plan BOLO-14: pulido móvil, accesibilidad y metadatos
+# Plan BOLO-15: caché de borde versionada para GET/HEAD /api/concerts
 
 ## Objetivo
-Que la web sea cómoda y accesible en móvil (Lighthouse a11y >= 95, objetivos táctiles >= 44px), se pueda añadir a la pantalla de inicio y muestre vista previa al compartir el enlace.
+Servir `/api/concerts` con ETag/304, cabeceras `cache-control` ajustadas a la medianoche de Madrid y copia en la Cache API de borde (`caches.default`) cuya clave cambia con los datos y con el día, sin dependencias nuevas.
 
-## Estado actual (relevante)
-- `web/index.html` solo tiene charset, viewport y title. Sin description, OG, favicon, manifest ni theme-color.
-- `styles.css` ya pone `min-height/min-width: 44px` en botones, selects y enlaces de fuentes. Hay que auditar el resto (enlace «Entradas», botones del calendario, `.lang select`).
-- `#listing` ya tiene `tabindex="-1"`, `aria-live` y `:focus-visible` global.
-- El worker delega todo lo no `/api/` en `env.ASSETS`, así que los estáticos de `dist/` se sirven solos.
-- `applyStaticTranslations` traduce `[data-i18n]` con textContent y `document.title`.
+## Estado actual (leído)
+- `worker/concerts.js`: funciones puras `isHttps`, `todayInMadrid(now)`, `upcoming`, `concertsResponse(data, today)`.
+- `worker/index.js`: `handle(request, env, { now, data })`; para GET/HEAD calcula el cuerpo y responde `cache-control: public, max-age=300`; 405 con `allow: GET, HEAD`; otras rutas `/api/*` dan 404; el resto va a `env.ASSETS`. `export default { fetch(request, env) }` no recibe `ctx`.
+- Tests existentes: `tests-js/concerts.test.js` (upcoming, todayInMadrid, isHttps, concertsResponse) y `tests-js/worker.test.js` (usa `handle` con `now` y `data` inyectados; hay un test que espera `cache-control` exactamente `public, max-age=300`, que habrá que actualizar).
+- Nota para el programador: el planificador no pudo ejecutar `git show f18f926` (sin shell). Hay que leer esa implementación de referencia y adaptar sus nombres en español a los actuales en inglés (`concertsResponse`, `todayInMadrid`, `upcoming`, ruta `/api/concerts`, no `/api/conciertos`).
 
 ## Pasos
-1. **Assets estáticos en `web/public/`** (Vite los copia a `dist/` en la raíz):
-   `favicon.svg`, `favicon.ico` o `favicon-32.png`, `apple-touch-icon.png` (180x180), `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `og-image.png` (1200x630, PNG; los crawlers no aceptan SVG) y `manifest.webmanifest`. Usar los colores del tema (`--accent #b93c0a`, `--bg #faf7f2`) y el motivo de la guitarra/«Bolómetro». Se generan una vez con un script puntual (por ejemplo Python/Pillow o sharp) que NO queda en `src/`. Se commitean los binarios resultantes.
-   Verificable: `npm run build` deja los archivos en `dist/`.
-2. **`manifest.webmanifest`**: `name`, `short_name`, `start_url: "/"`, `scope`, `display: "standalone"`, `background_color`, `theme_color`, `lang: "es"`, `icons` (192, 512, maskable). Sin service worker (PWA ligera).
-3. **`<head>` de `web/index.html`** (sin scripts inline):
-   - `meta name="description"` (ES, estático para los crawlers).
-   - `link rel="icon"` (svg y png), `apple-touch-icon`, `link rel="manifest"`.
-   - `meta name="theme-color"` x2 con `media="(prefers-color-scheme: light|dark)"` (#faf7f2 / #14110f).
-   - Open Graph: `og:type=website`, `og:site_name`, `og:title`, `og:description`, `og:url`, `og:image` (URL absoluta `https://bolometro.agentes-lab.workers.dev/og-image.png`), `og:image:width/height/alt`, `og:locale=es_ES`.
-   - Twitter: `twitter:card=summary_large_image`, `twitter:title`, `twitter:description`, `twitter:image`, `twitter:image:alt`.
-   - Las meta tags sociales quedan en español fijo (los crawlers no ejecutan JS). Solo `description` se mantiene sincronizada con el idioma (paso 5).
-4. **Saltar al contenido**: primer hijo de `<body>`: `<a class="skip-link" href="#main" data-i18n="skipToContent">`. `<main id="main" tabindex="-1">`. CSS: oculto fuera de pantalla y visible al recibir foco (arriba, min-height 44px, contraste AA, con el `--focus` existente). Además, `<noscript>` ya existe; revisar que los landmarks sean correctos (`main`, `footer`, `h1` único, `label` del selector de idioma).
-5. **i18n**: añadir a `es.json` y `en.json` (mismas claves y variables) `skipToContent`, `metaDescription`. En `applyStaticTranslations`, actualizar `meta[name=description]` con `t("metaDescription")` (con `setAttribute`, sin innerHTML). Revisar `aria-label`s existentes en render/calendar/share con lector de pantalla (nombres accesibles únicos por concierto, estados `aria-pressed/aria-current`, `aria-live` para el estado de compartir y el estado de carga).
-6. **Táctil y móvil en CSS**: auditar todos los elementos interactivos (`a`, `button`, `select`) para >= 44x44px y separación entre ellos (gap >= 8px); `touch-action: manipulation`; `-webkit-text-size-adjust: 100%`; selects con `font-size >= 16px` (evita zoom en iOS); `padding` con `env(safe-area-inset-*)` (añadir `viewport-fit=cover` solo si se usa el safe-area); `@media (prefers-reduced-motion)` desactivando animaciones/transiciones del esqueleto; sin desbordamiento horizontal a 320px.
-7. **Comprobación manual** (queda anotada en `notas/`, no es un test): Lighthouse móvil sobre `npm run build` + `wrangler dev`/preview. Debe dar accesibilidad >= 95 y PWA instalable sin errores del manifest. Pegar la puntuación en el comentario final del ticket.
-8. Actualizar `CLAUDE.md` (Estructura: mencionar `web/public/`) si procede.
+1. Leer `git show f18f926` y mapear sus nombres a los actuales. Verificable: lista de equivalencias en `notas/resultado.md`.
+2. En `worker/concerts.js` (lógica pura, sin APIs del runtime salvo `crypto.subtle` donde haga falta):
+   - `secondsUntilMadridMidnight(now)`: segundos hasta la próxima medianoche de Madrid. Debe ser correcta en días de 23h y 25h. Calcularla con `Intl` (hora, minuto y segundo locales de Madrid) o localizando el instante de la siguiente medianoche local. No restar de 86400 de forma fija. Mínimo 1 para no emitir 0.
+   - `cacheTtl(now)` devuelve `{ sMaxAge, maxAge }` con `sMaxAge = min(86400, segundosHastaMedianoche)` y `maxAge = min(300, sMaxAge)`.
+   - `sha256Hex32(text)`: SHA-256 con `crypto.subtle.digest`, hex, primeros 32 caracteres.
+3. En `worker/index.js`, ruta GET/HEAD de `/api/concerts`:
+   - `today = todayInMadrid(now)`; clave de caché = `https://<host>/api/concerts?v=<hash32(JSON.stringify(data))>&d=<today>` como `Request` GET (sin la query del cliente, para que no fragmente). El hash se calcula sobre los datos de entrada, no sobre el cuerpo.
+   - Opciones de `handle`: `{ now, data, cache = globalThis.caches?.default, ctx }`. `ctx.waitUntil` opcional (si no hay, `await` directo del put o ignorar).
+   - `export default { fetch(request, env, ctx) { return handle(request, env, { ctx }); } }`.
+   - Flujo: intentar `cache.match(key)` dentro de try/catch. Si hay copia con cabecera `etag`, usarla (cuerpo y etag). Si no hay copia, o falla `match`, o la copia no tiene `etag`, construir el cuerpo con `concertsResponse`, calcular `etag = "<sha256Hex32(cuerpo)>"` entre comillas, y guardar con `put` dentro de try/catch vía `ctx.waitUntil` (la copia lleva `cache-control: public, s-maxage=<sMaxAge>` y `etag`, y no se guarda si el cuerpo es de HEAD).
+   - Cualquier fallo de `match` o `put` (lanzan o rechazan) o copia sin etag: responder 200 con el cuerpo recalculado, sin error.
+   - Respuesta al cliente: `cache-control: public, max-age=<maxAge>, s-maxage=<sMaxAge>, stale-while-revalidate=300`, `etag`, `content-type`, `x-content-type-options: nosniff`.
+   - `If-None-Match`: parsear lista separada por comas, `*`, comparación débil (ignorar prefijo `W/`), tolerar `null`/vacío. Si coincide, 304 sin cuerpo con `etag` y `cache-control` (y nosniff). Para HEAD el 304 aplica igual.
+   - HEAD: 200 con las mismas cabeceras y sin cuerpo (etag calculado del cuerpo igualmente).
+   - 405 y 404 sin cambios (sin cache-control ni etag).
+4. Actualizar el test existente de `cache-control` y añadir los tests de abajo. Verificable: `npm test` en verde.
+5. Documentación: una línea en `CLAUDE.md` (abajo) y una nota en `notas/resultado.md` con la limitación de `*.workers.dev`.
+6. Comprobar que `wrangler.jsonc`, `package.json` (dependencias) y `VERSION` no cambian: `git diff --stat`.
 
-## Tests (vitest, en `tests-js/`)
-Nuevo `tests-js/head-meta.test.js` (happy-dom, parsea `web/index.html` con `DOMParser`/`fs`):
-- Existen description (no vacía, <= 160 caracteres), `theme-color` (claro y oscuro), `link[rel=icon]`, `apple-touch-icon`, `link[rel=manifest]`.
-- OG completo: title, description, type, url, image con URL absoluta `https://`, alt. Twitter card `summary_large_image` con image.
-- No hay `<script>` inline (todos con `src`) y no se usa `innerHTML` en `web/src` (comprobación simple).
-- El primer elemento enfocable del body es el skip link con `href="#main"` y existe `#main`.
+## Tests que demostrarán que funciona
+En `tests-js/concerts.test.js`:
+- `secondsUntilMadridMidnight`: a las 12:00 de Madrid devuelve 43200; a las 23:59:50 devuelve 10; en el día de cambio a horario de verano (2027-03-28, 23h) desde las 00:00 locales devuelve 82800; en el de vuelta a invierno (2026-10-25, 25h) desde las 00:00 locales devuelve 90000 (con `now` en UTC equivalente).
+- `cacheTtl`: `sMaxAge` y `maxAge` cuando faltan 10 s (ambos 10), 200 s (s=200, max=200), y muchas horas (s=min(86400,...), max=300).
+- `sha256Hex32`: longitud 32, solo hex, determinista, distinto para entradas distintas.
 
-Nuevo `tests-js/static-assets.test.js`:
-- Cada ruta referenciada en `index.html` y en el manifest (`/favicon...`, `/icon-*.png`, `/og-image.png`) existe en `web/public/`.
-- El manifest es JSON válido con `name`, `short_name`, `start_url`, `display`, `icons` (192 y 512, `purpose` maskable), `theme_color` y `background_color` en hex.
-- `og-image.png`: cabecera PNG y tamaño 1200x630 leído del IHDR.
-- Build real: `resolveConfig`/`build` de Vite a un `outDir` temporal contiene esos archivos (similar a `build-config.test.js`).
+En `tests-js/worker.test.js`, con una Cache API falsa (`Map` con `match`/`put`) inyectada por `cache` y `ctx = { waitUntil: vi.fn() }`:
+- La clave cambia con la fecha (mismo dato, otro día) y con el hash (mismos días, datos distintos); misma fecha y datos reutilizan clave.
+- Miss: 200, se llama a `put` vía `waitUntil`, la copia guardada lleva `cache-control` que empieza por `public, s-maxage=` y `etag`. Hit: se sirve sin recalcular y con el mismo etag.
+- ETag igual al hash del cuerpo servido (`GET` dos veces igual; cambia si cambian los datos).
+- 304 con `If-None-Match`: etag exacto, `W/"..."`, lista con otros valores, `*`; sin cuerpo y con `etag`. Valor distinto da 200. Cabecera ausente o vacía da 200.
+- HEAD: 200, sin cuerpo, mismo `etag` y `cache-control` que GET; HEAD + `If-None-Match` da 304; HEAD no guarda cuerpo en caché.
+- Cabeceras: `max-age`, `s-maxage` y `stale-while-revalidate=300` correctos con un `now` concreto (p. ej. 12:00 de Madrid da `max-age=300, s-maxage=43200`; 23:59:50 da `max-age=10, s-maxage=10`).
+- Un concierto de ayer no sale pasada la medianoche de Madrid: a las 23:30Z (invierno) del día D ya es D+1 y el concierto de D no aparece; y con una copia cacheada del día D, la clave del día D+1 no la reutiliza.
+- Cambios de hora: 23h y 25h como arriba, comprobadas también en la cabecera `s-maxage` de la respuesta.
+- Caché que falla: `match` lanza, `put` lanza o rechaza, con `ctx.waitUntil` real: responde 200 con el cuerpo correcto y sin excepción no controlada.
+- Copia sin `etag`: responde 200 con etag calculado a partir del cuerpo.
+- Sin `cache` ni `caches` (entorno de test): sigue funcionando.
+- 405 intacto (POST/PUT/DELETE: `allow`, sin `cache-control`, sin `etag`); 404 intacto.
 
-Ampliar `tests-js/i18n.test.js`: `skipToContent` y `metaDescription` existen en ambos idiomas, y `applyStaticTranslations` actualiza `meta[name=description]` al cambiar el idioma.
-Ampliar `tests-js/worker.test.js`: `/manifest.webmanifest`, `/og-image.png` y `/favicon.svg` se delegan en `env.ASSETS` (sin pasar por `/api`).
-Opcional: test sobre `styles.css` (regex) que exija `.skip-link:focus` visible y `min-height: 44px` en la regla del skip link; ampliar `theme-contrast.test.js` con el skip link si usa colores nuevos.
+## Datos de internet
+No hacen falta. No interviene el `investigador`.
 
-Hay que mantener en verde los tests actuales (`english-code.test.js` exige código en inglés) y `python3 -m pytest -q`.
+## Línea para CLAUDE.md (en «Estructura», viñeta de `worker/`)
+Añadir a la descripción de `worker/`: «`/api/concerts` lleva ETag (hash del cuerpo) con 304 por `If-None-Match`, `s-maxage` hasta la medianoche de Madrid y copia en la Cache API con clave = hash de datos + fecha de Madrid; en `*.workers.dev` la Cache API no guarda, solo funcionan ETag/304 y cabeceras».
 
-## Datos externos
-No hacen falta; no interviene el investigador.
-
-## Riesgos y dudas
-- No hay herramienta fiable de generación de imágenes: el programador debe crear los PNG con Pillow, sharp o similar. Si no hay ninguna disponible, generarlos desde SVG con un script puntual. Si falla, dejar el fallo explícito en lugar de poner binarios falsos.
-- `og:image` necesita URL absoluta y el dominio está fijado (`bolometro.agentes-lab.workers.dev`); si cambia el dominio habrá que actualizarlo. Las vistas previas no se pueden verificar sin publicar; se valida con los tests y se revisa tras el despliegue (cache de los crawlers).
-- Lighthouse no corre en CI: la cifra >= 95 es una verificación manual. Los tests cubren solo las causas habituales (nombres accesibles, landmarks, contraste existente, tamaño táctil).
-- Meta tags sociales en solo español: aceptable porque los crawlers no ejecutan JS; solo `description` se sincroniza con el idioma.
-- Sin service worker: «añadir a la pantalla de inicio» funciona, pero no hay modo sin conexión (fuera de alcance).
+## Riesgos y dudas abiertas
+- En `*.workers.dev` `caches.default` no guarda nada (`put` es un no-op); solo se aprovechan ETag/304 y cabeceras. Documentar; el efecto de la caché de borde solo se verá en un dominio propio. No se puede probar en local.
+- `crypto.subtle` existe en Workers y en Node 20+ y vitest, pero comprobar la versión de `.nvmrc`.
+- Cálculo de segundos hasta la medianoche con cambios de hora: probar contra los dos días especiales; evitar sumar 86400 a ciegas.
+- `max-age` de hasta 300 s en el cliente puede mostrar datos con retraso respecto al cambio de día de hasta `max-age`; se acepta porque `max-age <= segundos hasta medianoche`.
+- La clave incluye el host de la petición; sin query del cliente para evitar fragmentar la caché.
+- El `ETag` de la copia en caché debe coincidir con el recalculado; si no hay etag en la copia se recalcula (no se confía).
+- `If-None-Match` con `*` devuelve 304 siempre (el recurso existe).
+- No se ha podido leer el commit de referencia desde este agente; el programador debe contrastarlo y respetar su comportamiento aprobado.
