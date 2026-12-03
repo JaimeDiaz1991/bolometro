@@ -75,3 +75,11 @@ Planteamiento: el almacenamiento es funcional estricto, iniciado por el usuario.
 - Cuándo implementar `?bands=` y el uso de cubos de nº de favoritos.
 
 Diseño visual: `docs/favoritos-diseno.md`.
+
+## Persistencia local (BOLO-42)
+
+- Módulo `web/src/favorites-store.js` (`favoritesStore`: getAll, isFavorite, add, remove, toggle, subscribe, status, prune). `web/src/favorites.js` es un adaptador por slugs sobre él.
+- Formato v2: `{ "version": 2, "bands": [{ "id": "<slug>", "addedAt": "<ISO>" }] }`, con la misma clave `bolometro.favorites.v1` (el formato se detecta por su forma).
+- Migración: `{ "v": 1, "slugs": [...] }` pasa a v2 al leer (orden conservado) y se reescribe. `addedAt` de los migrados es la fecha de migración (no hay dato real).
+- Datos corruptos o de versión desconocida: lista vacía, sin excepción.
+- `status()` es `"error"` si `localStorage` no está disponible o `setItem` falla; los datos siguen en memoria durante la sesión.

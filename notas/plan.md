@@ -1,34 +1,49 @@
-# Plan BOLO-41: diseño del componente de favorito y pantalla "Mis favoritos"
+# Plan BOLO-42: capa de persistencia local de favoritos
 
 ## Objetivo
-Entregar una especificación de diseño (`docs/favoritos-diseno.md`, sin Figma en modo autónomo), auditar el código de BOLO-39 frente a ella y aplicar los ajustes mínimos de CSS/JS con tests.
+Crear `web/src/favorites-store.js` (`favoritesStore`: getAll, isFavorite, add, remove, toggle, subscribe) con formato versionado `{ version: 2, bands: [{ id, addedAt }] }`, migración desde `{ v:1, slugs }`, fallback en memoria y sync entre pestañas, sin romper a los consumidores actuales.
 
-## Auditoría previa (código actual)
-- OK: `.fav` 44x44, `aria-pressed` + `aria-label` dinámico, glifo distinto por estado (♥/♡), `:focus-visible` 3px, toast `role=status`/`alert` con Deshacer, pausa al hover/foco, nota de almacenamiento, aviso de error en la vista, tokens claro/oscuro.
-- Huecos: (1) no hay estilo `:hover` en `.fav`; (2) sin microanimación ni `prefers-reduced-motion` para `.fav` y el toast; (3) sin estado visual de error en el botón (al fallar solo sale toast); (4) la lista `/favorites` no muestra el próximo concierto por grupo ni el estado de «quitar» con deshacer visible; (5) texto `noConcertsFavorites` es «Tus favoritos no tienen conciertos próximos.» y el ticket pide «Tus grupos favoritos no tienen conciertos próximos» (es y en); (6) contraste sin documentar (verificar `--accent` #b93c0a sobre #fff y `--on-accent` sobre acento en claro y oscuro, `--text-muted`, borde `--border` >=3:1); (7) el toast no tiene `aria-atomic` ni margen seguro en móvil (`env(safe-area-inset-bottom)`).
+## Decisión
+Crear módulo nuevo y convertir `web/src/favorites.js` en un adaptador fino sobre él. Así `app.js`, `main.js`, `render.js`, `favorite-button.js` y `favorites-view.js` no cambian. Conservan `list/has/add/remove/toggle/status/subscribe/prune` y los exports `createFavorites`, `favorites`, `KEY`, `MAX_FAVORITES` y `parseStored`. `id` = slug (mismo patrón `^[a-z0-9-]+$`, tope 200).
+
+Clave de almacenamiento: se mantiene `bolometro.favorites.v1`. El formato se detecta por forma, no por la clave. Con la misma clave los eventos `storage` y la migración no se duplican, y una pestaña antigua abierta no pierde datos al leer. Si la pestaña antigua escribe `{v:1}` encima, la nueva lo migra al leerlo.
 
 ## Pasos
-1. Escribir `docs/favoritos-diseno.md`: tokens usados (colores, radios, sombras, 44px), tabla de estados del botón (inactivo, activo, hover, focus, pressed, error, deshabilitado no aplica) con glifo, colores y contraste calculado; microanimación (scale 1 -> 1.2 -> 1, 200 ms, solo con `no-preference`); ubicaciones (ficha, tarjeta de concierto, directorio/resultados, lista de favoritos) con wireframes ASCII móvil y escritorio; toast con Deshacer (5 s, 10 s en error, pausa en hover/foco, posición); pantalla Mis favoritos (lista con próximo concierto, enlace a ficha, quitar); estado vacío con grupos populares; filtro «Solo favoritos» y su vacío; mensajes (nota de dispositivo, error de guardado); especificación a11y (etiquetas, orden de foco, contraste, área táctil, anuncios); tabla de textos es/en; sección «Validación»: revisión por el equipo (no hay 5 usuarios en modo autónomo), checklist y lo pendiente.
-2. CSS en `web/src/styles.css`: `.fav:hover` (fondo `--surface-next`, borde acento); `.fav-on:hover`; `.fav.fav-error` (borde 2px acento + `aria-invalid` no, solo clase); animación `fav-pop` y transición del toast dentro de `@media (prefers-reduced-motion: no-preference)`; con `reduce` sin animaciones; `padding-bottom: env(safe-area-inset-bottom)` en `.toast`.
-3. JS `web/src/favorite-button.js`: en fallo de `toggle`, añadir clase `fav-error` al botón (se quita en el siguiente click o tras 3 s) además del toast; añadir clase `fav-pop` al activar (se retira en `animationend`). Sin `innerHTML`.
-4. `web/src/toast.js`: `aria-atomic="true"` en el contenedor.
-5. `web/src/favorites-view.js`: mostrar bajo cada grupo el próximo concierto (fecha, ciudad) a partir de `data.concerts` (ya cargado; texto con clave nueva `favoritesNext` / `favoritesNoNext`); mantener enlace a ficha y botón de quitar.
-6. Locales `es.json`/`en.json`: `noConcertsFavorites` -> «Tus grupos favoritos no tienen conciertos próximos.» / «Your favorite bands have no upcoming concerts.»; claves nuevas del paso 5. Comprobar paridad es/en.
-7. Actualizar `CLAUDE.md` (una línea: `docs/favoritos-diseno.md`) y enlazar desde `docs/favoritos-decisiones.md`.
+1. Crear `web/src/favorites-store.js` con `createFavoritesStore({ storage, target, now })` y la instancia compartida `favoritesStore`.
+   - Constantes: `STORAGE_KEY`, `CURRENT_VERSION = 2`, `MAX_FAVORITES`.
+   - `parseStored(text)` devuelve `{ bands, migrated }`.
+     - Valida `id` (patrón), `addedAt` (ISO o número; si es inválido usa `now`), y descarta duplicados y entradas basura.
+     - Corrupto o de versión futura desconocida: lista vacía, sin lanzar excepción.
+   - Migración v1 `{v:1, slugs}` a v2, con `addedAt = now`. Tras migrar se reescribe en v2 (best effort). Hay una tabla `migrations[version]` para versiones futuras.
+   - `getAll()` devuelve copia `[{id, addedAt}]`. `isFavorite(id)`, `add(id)`, `remove(id)` y `toggle(id)` devuelven `{ ok, favorite }`. `add` es idempotente.
+   - `subscribe(fn)` devuelve la función de baja.
+   - `status()` devuelve `"ok"` o `"error"`. `error` indica que `localStorage` no está disponible o que `setItem` ha fallado (cuota o modo privado). En ese caso los datos siguen en memoria.
+   - Listener `storage` (key === KEY o null): recarga y notifica.
+   - `prune(knownIds)`: elimina IDs huérfanos. Una lista vacía o undefined no borra nada.
+2. Reescribir `web/src/favorites.js` como adaptador: `createFavorites` envuelve `createFavoritesStore` y mapea `list()` a `getAll().map(b => b.id)`, y `has` a `isFavorite`. Se mantiene `parseStored(text)` devolviendo un array de slugs, por compatibilidad. Reexporta `favoritesStore`.
+3. Revisar que `app.js` y `main.js` siguen llamando a `prune` con los slugs de `/api/bands` solo cuando la respuesta es correcta y no está vacía. Solo se toca si hace falta.
+4. Tests:
+   - Nuevo `tests-js/favorites-store.test.js`.
+   - Actualizar `tests-js/favorites.test.js`: el test «versioned key and format» pasa a esperar `{version:2, bands:[{id, addedAt}]}`. El resto debe pasar sin cambios.
+5. Documentar en `docs/favoritos-decisiones.md` (sección breve): formato v2, migración y `status`. Actualizar la línea de Favoritos en `CLAUDE.md` con `favorites-store.js`.
+6. Verificación: `npm test`, `npm run build` y `python3 -m pytest -q`.
 
-## Tests (vitest, `tests-js/`, happy-dom)
-- `favorite-button.test.js`: fallo de guardado -> botón con `fav-error` y toast `role=alert`; al activar queda `fav-pop` y se retira con `animationend`; `aria-pressed`/`aria-label` siguen correctos.
-- Nuevo `favorites-design.test.js`: lee `styles.css` y comprueba `.fav` con `min-width/min-height: 44px`, `:hover`, `:focus-visible`, que toda `animation`/`transition` de `.fav` y `.toast` está bajo `prefers-reduced-motion: no-preference`; calcula ratios de contraste con los tokens (texto >=4.5:1, borde/foco >=3:1, claro y oscuro).
-- `favorites-view` (existente o nuevo): próximo concierto por grupo, vacío con sugerencias, quitar desde la lista y deshacer; filtro `?fav=1` sin conciertos muestra el texto nuevo.
-- Test de paridad de claves es/en (si no existe ya).
-- Final: `npm test` y `python3 -m pytest -q`.
+## Tests que lo demuestran (`favorites-store.test.js`)
+- Añadir: aparece en `getAll`, con `addedAt` válido y persistido en formato v2.
+- Quitar: desaparece, y `remove` de un ID inexistente es no-op.
+- Duplicados: `add` doble y entradas duplicadas en el almacenamiento leen una sola vez.
+- Corrupto: `{broken`, `null`, `[]`, `bands` no array, versión desconocida y entradas inválidas. Dan lista vacía o limpia, sin excepción.
+- Almacenamiento no disponible: `storage=null`, `getItem` que lanza y `setItem` que lanza (cuota). `status()` es `"error"`, el estado se conserva en memoria y `ok:false`.
+- Migración: `{v:1, slugs}` pasa a v2 conservando el orden y reescribe. Una v2 válida no se toca.
+- Sync entre pestañas: evento `storage` con key propia o null recarga y notifica; con otra key se ignora.
+- `subscribe`/baja, `toggle`, tope de 200, `prune` (huérfanos fuera, lista vacía no borra).
+- Regresión: se mantienen `favorite-button`, `favorites-view` y `app-routes` tests.
 
-## Datos de internet
-No hacen falta. No interviene el `investigador`.
+## Datos reales
+No hacen falta; no interviene el investigador.
 
 ## Riesgos y dudas
-- Criterio «validado con 5 usuarios» no es posible en autónomo: se documenta como revisión por el equipo y se deja la prueba con usuarios como pendiente explícito.
-- Cambiar el texto de `noConcertsFavorites` puede romper tests existentes: actualizarlos.
-- El próximo concierto depende de que `/api/concerts` traiga todos los favoritos; si falla, mostrar solo el nombre (sin romper).
-- Los ratios de contraste se calculan, no se miden en navegador; recomendar revisión visual.
-- Sin push, merge, despliegue ni cambio de `VERSION` (lo hace el despachador).
+- Una pestaña con código antiguo (v1) que escriba sobre datos v2 los degrada a `{v:1}`. Se mitiga migrándolos al leer. No se pierde información, salvo `addedAt`.
+- `addedAt` de los migrados es la fecha de migración (no hay dato real). Se documenta.
+- Los datos v2 leídos por un build antiguo (v1) se verían como corruptos y se reiniciarían. Es aceptable, ya que el despliegue es único.
+- Mantener `status` y `prune` en el store (más allá de la API pedida) es deliberado: los consumidores los usan.
