@@ -1,0 +1,68 @@
+// Heart button to mark a band as favorite. State is always read from the store, never cached.
+import { track } from "./analytics.js";
+import { favorites } from "./favorites.js";
+import { t } from "./i18n.js";
+import { showError, showToast } from "./toast.js";
+
+// Different glyph per state, so the state is not conveyed by colour alone
+const GLYPH = { on: "♥", off: "♡" };
+let noteShown = false;
+
+function paint(button) {
+  const on = favorites.has(button.dataset.slug);
+  const name = button.dataset.name;
+  const label = t(on ? "favoriteRemove" : "favoriteAdd", { name });
+  button.setAttribute("aria-pressed", String(on));
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.classList.toggle("fav-on", on);
+  button.firstChild.textContent = on ? GLYPH.on : GLYPH.off;
+}
+
+/** Repaints every heart on the page (same band in several places, language change, other tab). */
+export function updateFavoriteButtons(root = document) {
+  root.querySelectorAll("button.fav[data-slug]").forEach(paint);
+}
+
+// One global listener instead of one subscription per button: nothing to clean up when nodes go away
+favorites.subscribe(() => updateFavoriteButtons());
+
+function onClick(button, source) {
+  const { slug, name } = button.dataset;
+  const result = favorites.toggle(slug);
+  if (!result.ok) {
+    showError();
+    return;
+  }
+  const added = result.favorite;
+  track(added ? "favorite_add" : "favorite_remove", { source });
+  let message = t(added ? "favoriteAdded" : "favoriteRemoved", { name });
+  if (added && !noteShown) {
+    noteShown = true;
+    message += ` ${t("favoritesStorageNote")}`;
+  }
+  showToast({
+    message,
+    actionLabel: t("undo"),
+    onAction: () => {
+      if (added) favorites.remove(slug);
+      else favorites.add(slug);
+      track("favorite_undo", { source });
+    },
+  });
+}
+
+/** `source`: "band" | "concert" | "directory" | "favorites" (for local analytics). */
+export function renderFavoriteButton({ slug, name, source }) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "fav";
+  button.dataset.slug = slug;
+  button.dataset.name = name;
+  const glyph = document.createElement("span");
+  glyph.setAttribute("aria-hidden", "true");
+  button.append(glyph);
+  paint(button);
+  button.addEventListener("click", () => onClick(button, source));
+  return button;
+}

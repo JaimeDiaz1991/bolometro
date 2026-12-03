@@ -108,3 +108,11 @@ describe("band route", () => {
     expect(document.querySelector(".band-card")).toBeNull();
   });
 });
+
+describe("band card heart", () => {
+  it("has a favorite button for the band", () => {
+    const card = renderBandCard(band, STYLES);
+    const heart = card.querySelector("button.fav");
+    expect(heart.dataset.slug).toBe("los-uno");
+  });
+});

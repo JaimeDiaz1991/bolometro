@@ -2,7 +2,11 @@
 import * as defaultApi from "./api.js";
 import { fetchConcerts } from "./api.js";
 import { bandsWithStyle, NO_FILTERS, readFilters, writeFilters } from "./filters.js";
+import { track } from "./analytics.js";
+import { favorites } from "./favorites.js";
+import { paintFavorites } from "./favorites-view.js";
 import { applyHead, setHeadContext } from "./head.js";
+import { renderFavoriteButton } from "./favorite-button.js";
 import { currentLanguage, t } from "./i18n.js";
 import { renderBandCard, renderDirectory, renderError, renderList, renderLoading, renderStaleNotice } from "./render.js";
 import { highlightFromHash, uniqueAnchors } from "./share.js";
@@ -118,6 +122,8 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
 const extrasRedraws = new WeakMap();
 // Counter of route renders per listing: only the last one may paint
 const routeIds = new WeakMap();
+// Stops repainting the favorites page when the route changes
+let stopFavorites = null;
 // Name of the current band/style per language, to rebuild title and h1 when the language changes
 const headNames = new WeakMap();
 
@@ -144,7 +150,7 @@ const styleSlugs = (st) => (Array.isArray(st) ? st : [st?.primary, ...(st?.secon
 function relatedSection(related, styles, lang) {
   if (!related.length) return null;
   const items = related.map((b) => {
-    const li = el("li", {}, link(`/bands/${encodeURIComponent(b.slug)}`, b.name));
+    const li = el("li", {}, link(`/bands/${encodeURIComponent(b.slug)}`, b.name), renderFavoriteButton({ slug: b.slug, name: b.name, source: "directory" }));
     const slugs = styleSlugs(b.styles);
     if (slugs.length) {
       const names = slugs.map((slug) => link(`/styles/${encodeURIComponent(slug)}`, styleName(styles.find((s) => s.slug === slug) ?? { slug }, lang)));
@@ -214,6 +220,8 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   const superseded = () => routeIds.get(listing) !== id;
   // A new route starts without the previous listing (so a failure does not show data of another page)
   lastGood.delete(listing);
+  stopFavorites?.();
+  stopFavorites = null;
   extras.replaceChildren();
   extrasRedraws.delete(extras);
 
@@ -235,6 +243,38 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
     finish();
   };
   if (route.name === "notfound") return showNotFound();
+  if (route.name === "favorites") return renderFavoritesRoute();
+
+  // Favorites page: bands (to prune and name them) and concerts are fetched once; the page repaints when the store changes
+  async function renderFavoritesRoute() {
+    listing.setAttribute("aria-busy", "true");
+    redraws.set(listing, () => renderLoading(listing));
+    refresh(listing);
+    const [bandsResult, concertsResult] = await Promise.allSettled([api.fetchBands(), api.fetchConcerts()]);
+    if (superseded()) return;
+    if (concertsResult.status === "rejected") {
+      console.error(concertsResult.reason);
+      redraws.set(listing, () => renderError(listing, () => renderRoute({ listing, extras }, route, api, { focus: true }), concertsResult.reason?.kind));
+    } else {
+      const bands = bandsResult.status === "fulfilled" ? bandsResult.value.bands ?? [] : null;
+      // Only drop orphans when the list of bands really loaded
+      if (bands?.length) favorites.prune(bands.map((b) => b.slug));
+      const state = { filters: { ...NO_FILTERS } };
+      const paint = () => paintFavorites(listing, { bands, data: concertsResult.value, state });
+      redraws.set(listing, paint);
+      stopFavorites = favorites.subscribe(() => {
+        paint();
+        listing.querySelector("#favorites-heading, #favorites-empty")?.setAttribute("tabindex", "-1");
+        listing.querySelector("#favorites-heading, #favorites-empty")?.focus();
+      });
+      track("favorites_view");
+    }
+    headNames.set(listing, { route });
+    refresh(listing);
+    applyRouteHead(listing, route);
+    listing.setAttribute("aria-busy", "false");
+    finish();
+  }
 
   let missing = false;
   const names = { route };

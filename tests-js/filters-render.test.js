@@ -199,3 +199,13 @@ describe("style select", () => {
     expect(container.querySelector("li a[data-link]")).toBeNull();
   });
 });
+
+describe("hearts in the list", () => {
+  it("concert cards get a heart only when bands are linked", () => {
+    const withSlug = { ...view(), concerts: [concert("2027-03-05", "Burgos", { artist: "Los Uno", bandSlug: "los-uno" })] };
+    renderList(container, withSlug, {}, { linkBands: true });
+    expect(container.querySelectorAll("ul#concerts button.fav")).toHaveLength(1);
+    renderList(container, withSlug, {}, { linkBands: false });
+    expect(container.querySelectorAll("ul#concerts button.fav")).toHaveLength(0);
+  });
+});
