@@ -17,7 +17,7 @@
       "doors": null,
       "city": "Madrid",
       "venue": "La Riviera",
-      "ticket_url": null,
+      "ticket_url": "https://tickets.hfmncrew.com/web/?menu=1162&pagina=entradas&item=58981&siteID=hfmncrew",
       "source": "https://www.laganzua.net/conciertos/talco-madrid-1017179",
       "confirmed_by": ["https://www.songkick.com/concerts/43211481-talco-at-la-riviera"],
       "checked_on": "2026-12-03"
@@ -28,7 +28,7 @@
       "doors": null,
       "city": "Santiago de Compostela",
       "venue": "Sala Capitol",
-      "ticket_url": null,
+      "ticket_url": "https://tickets.hfmncrew.com/web/?menu=1162&pagina=entradas&item=61330&siteID=hfmncrew",
       "source": "https://www.laganzua.net/conciertos/talco-santiago-de-compostela-1017178",
       "confirmed_by": ["https://www.songkick.com/es/concerts/43211484-talco-at-sala-capitol"],
       "checked_on": "2026-12-03"
@@ -39,7 +39,7 @@
       "doors": null,
       "city": "Zaragoza",
       "venue": "Teatro de las Esquinas",
-      "ticket_url": null,
+      "ticket_url": "https://tickets.hfmncrew.com/web/?menu=1162&pagina=entradas&item=61334&siteID=hfmncrew",
       "source": "https://www.laganzua.net/conciertos/talco-zaragoza-1017181",
       "confirmed_by": ["https://detour.songkick.com/concerts/43211490-talco-at-teatro-de-las-esquinas"],
       "checked_on": "2026-12-03"
@@ -50,7 +50,7 @@
       "doors": null,
       "city": "Barcelona",
       "venue": "Sala Razzmatazz 1",
-      "ticket_url": null,
+      "ticket_url": "https://tickets.hfmncrew.com/web/?menu=1162&pagina=entradas&item=61332&siteID=hfmncrew",
       "source": "https://www.laganzua.net/conciertos/talco-barcelona-1017182",
       "confirmed_by": ["https://songkick.com/concerts/43211494-talco-at-razzmatazz"],
       "checked_on": "2026-12-03"

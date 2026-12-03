@@ -86,3 +86,36 @@ Homónimos: no se detectó ninguno; se comprueba por el contexto (punk, gira eur
 - Precios no rellenados (Talco desde 25-30 €; reventa de 135 € no fiable).
 - Lagwagon sin `styles.secondary` (lista vacía). No se propone ningún estilo nuevo.
 - Relacionados: Talco (punk + ska) relaciona con Ginebras y Lagwagon (primary punk) y con Itaca Band (ska secundario). Ska-P y Biznaga podrían reintentarse si anuncian fechas.
+
+# Investigación BOLO-38: ticket_url y price en ginebras, lagwagon y talco (comprobado el 2026-12-03)
+
+## Resultado
+Se añadieron 8 `ticket_url` (4 Lagwagon, 4 Talco), todos de la ticketera del promotor (tickets.hfmncrew.com, fichas por concierto, resueltas desde los enlaces bit.ly de la web de la gira). No se ha añadido ningún `price`: ninguna página de venta legible muestra el precio anticipado. Ginebras: sin cambios.
+
+## Fuentes consultadas
+- Universe (6 fichas de Ginebras: Pamplona, Bilbao, Zaragoza, Madrid x2, Murcia): app de una sola página, el contenido leído solo trae el título genérico «Sell Tickets… Universe». No se pudo leer el precio. Los `ticket_url` ya existían (los enlaces salen de ticketmaster.es/artist/ginebras-tickets/1404404, con `?ref=ticketmaster`, parámetro que no se guarda).
+- ticketmaster.es artista Ginebras: lista 6 fechas, sin precios.
+- taquilla.com/entradas/ginebras: «desde» Barcelona 25 € (DiceFM), Sevilla 22 €, Málaga 22 €, La Zubia 22 € (Enterticket). Los botones de compra no exponen la URL del evento; solo páginas de sala. No se usa como `price` porque no hay `ticket_url` de esos conciertos y es un agregador, no la página de venta.
+- laganzua.net (entradas-ginebras, entradas-talco): precios 27,50 (Pamplona, Bilbao, Zaragoza, Murcia), 33 (Madrid), 0.00 en las demás de Ginebras; Talco 30 Madrid y 25 resto. La Ganzúa no vende entradas y su precio no es de la página de venta: no se usa.
+- hfmncrew.cat/es/agenda/lagwagon/ y talco-punkchanka.com: enlaces de compra por fecha (bit.ly a tickets.hfmncrew.com). Las fichas de Talco x4 y Lagwagon x4 (Gasteiz, Santiago, Madrid, Barcelona) no muestran precios ni gastos antes de pulsar «Comprar entradas».
+- songkick Talco Madrid: «desde 30,00 €», sin vendedor ni URL de compra.
+- conciertos.club (Lagwagon Madrid): sin precio ni enlace de compra.
+- tomaticket.es (403), búsquedas de Dice/Enterticket: sin ficha por concierto.
+
+## Tabla
+| Concierto | ticket_url | price | Notas |
+|---|---|---|---|
+| Lagwagon Vitoria 2027-02-16 | hfmncrew item=62957 | null | ficha sin precio |
+| Lagwagon Santiago 2027-02-17 | hfmncrew item=62958 | null | ficha sin precio |
+| Lagwagon Madrid 2027-02-20 | hfmncrew item=62959 | null | ficha sin precio |
+| Lagwagon Barcelona 2027-02-21 | hfmncrew item=62960 | null | ficha sin precio |
+| Talco Madrid 2027-02-27 | hfmncrew item=58981 | null | la ficha muestra «precio taquilla 30 €» (puede ser el precio de venta; sin precio anticipado ni gastos) y coincide con Songkick/La Ganzúa «30»; no se pone `price` por no ser claro que sea el anticipado |
+| Talco Santiago 2027-03-12 | hfmncrew item=61330 | null | ficha sin precio; puertas 20:00 y inicio 21:00 (no volcado, `time`/`doors` intactos) |
+| Talco Zaragoza 2027-04-22 | hfmncrew item=61334 | null | ficha sin precio |
+| Talco Barcelona 2027-04-23 | hfmncrew item=61332 | null | ficha sin precio |
+| Ginebras (11) | sin cambios (6 de Universe ya estaban; Santiago, Barcelona, Sevilla, Málaga y Granada siguen null) | null | Barcelona vende vía DICE; Sevilla, Málaga y Granada vía Enterticket; sin URL de ficha localizada |
+
+## Dudas
+- Los enlaces a tickets.hfmncrew.com son del mismo host entre sí; no cuentan como segunda fuente (las 2 fuentes siguen siendo `source` + `confirmed_by`).
+- Pendiente para quien pueda ejecutar JS: leer el precio tras «Comprar entradas» en hfmncrew y en Universe, y localizar las fichas de DICE y Enterticket.
+- Horas disponibles sin volcar (no se tocan otros campos): Talco Santiago 20:00/21:00, Ginebras Murcia 21:00 y Pamplona 21:00 (Ticketmaster), etc.
