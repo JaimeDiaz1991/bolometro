@@ -264,3 +264,21 @@ def test_agent_prompt_is_still_formattable():
     values = {k: "x" for k in ("clave", "tipo", "resumen", "descripcion", "comentarios", "resultado")}
     rendered = prompt.format(**values)
     assert '{"resultado": "ok"' in rendered
+
+
+# --- Documentation stays in sync with the multi-band model ---
+
+def test_docs_describe_the_multi_band_api_and_routes():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    claude = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    for route in ("/api/concerts", "/api/bands", "/api/bands/:slug/related", "/api/styles", "/sitemap.xml", "/styles/:slug"):
+        assert route in readme, f"README.md does not mention {route}"
+    for route in ("/api/bands", "/api/styles", "/api/bands/:slug/related"):
+        assert route in claude, f"CLAUDE.md does not mention {route}"
+    assert "plantilla-alta-grupo.md" in readme
+
+
+def test_data_readme_documents_every_band_field():
+    text = (ROOT / "data" / "README.md").read_text(encoding="utf-8")
+    for field in ("styles.json", "bands/<slug>.json", "confirmed_by", "price", "status", "checked_on"):
+        assert field in text, f"data/README.md does not mention {field}"

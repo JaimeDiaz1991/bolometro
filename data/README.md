@@ -48,7 +48,7 @@ Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier
   sin duplicados, existentes y sin repetir el principal), `updated_on` (AAAA-MM-DD), `sources` (lista de URLs `https://`) y `concerts`.
 - Raíz, opcionales: `website` (URL `https://`), `social` (objeto nombre corto a URL `https://`, p. ej. `instagram`) y `description` (texto).
   Solo se rellenan con datos leídos en una fuente; sin datos personales ni correos.
-- La API `GET /api/concerts` mantiene su contrato y expone `name` como `artist`.
+- El Worker lee estos ficheros a través de `worker/data-index.generated.js` (`npm run build:data`); un grupo nuevo aparece en `/api/bands`, `/api/concerts`, el sitemap y la web sin tocar código.
 - Concierto: `date` (AAAA-MM-DD), `time` (HH:MM o `null`), `doors` (HH:MM o `null`, opcional), `city`, `venue`, `ticket_url` (o `null`), `source`
   (URL de donde sale el dato) y `checked_on` (AAAA-MM-DD, fecha en que se comprobó).
 
