@@ -116,7 +116,10 @@
   "favoritesConcerts": "Próximos conciertos de tus favoritos",
   "onlyFavorites": "Solo favoritos",
   "noFavoritesFilter": "Aún no tienes favoritos.",
-  "noConcertsFavorites": "Tus favoritos no tienen conciertos próximos.",
+  "noConcertsFavorites": "Tus grupos favoritos no tienen conciertos próximos.",
   "favoritesCount_one": "{{count}} favorito",
-  "favoritesCount_other": "{{count}} favoritos"
+  "favoritesCount_other": "{{count}} favoritos",
+  "favoritesNext": "Próximo: {{date}} · {{city}}",
+  "favoritesNextNoCity": "Próximo: {{date}}",
+  "favoritesNoNext": "Sin conciertos próximos."
 }

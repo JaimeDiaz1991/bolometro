@@ -1,6 +1,7 @@
 // /favorites page: favorite bands, their upcoming concerts, or an empty state with suggestions.
 import { favorites } from "./favorites.js";
 import { renderFavoriteButton } from "./favorite-button.js";
+import { formatDate } from "./format.js";
 import { currentLanguage, t } from "./i18n.js";
 import { renderDirectory, renderList } from "./render.js";
 import { toViewModel } from "./view.js";
@@ -36,10 +37,22 @@ export function paintFavorites(container, { bands, data, state }) {
   }
 
   const nameOf = (slug) => bands?.find((b) => b.slug === slug)?.name ?? slug;
+  // Next upcoming concert per band (dates are ISO, so string comparison works); no data: just the name
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" });
+  const nextOf = (slug) => (data?.concerts ?? [])
+    .filter((c) => c.band?.slug === slug && c.date >= today && !/cancel|postpon|aplaz/i.test(c.status ?? ""))
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  const nextText = (slug) => {
+    if (!data?.concerts) return null;
+    const c = nextOf(slug);
+    return c ? t(c.city ? "favoritesNext" : "favoritesNextNoCity", { date: formatDate(c.date, currentLanguage()), city: c.city }) : t("favoritesNoNext");
+  };
   const items = slugs.map((slug) => {
     const a = el("a", { href: `/bands/${encodeURIComponent(slug)}` }, nameOf(slug));
     a.dataset.link = "";
-    return el("li", {}, a, renderFavoriteButton({ slug, name: nameOf(slug), source: "favorites" }));
+    const next = nextText(slug);
+    const info = el("div", { className: "favorite-info" }, a, ...(next ? [el("span", { className: "favorite-next" }, next)] : []));
+    return el("li", {}, info, renderFavoriteButton({ slug, name: nameOf(slug), source: "favorites" }));
   });
   nodes.push(el("section", { className: "favorite-bands" },
     el("h2", { id: "favorites-heading", tabIndex: -1 }, t("favoritesBands")),

@@ -73,3 +73,5 @@ Planteamiento: el almacenamiento es funcional estricto, iniciado por el usuario.
 - Mantener los nombres divergentes con el ticket (clave, estructura, eventos): recomendado sí, para no migrar datos de usuarios reales.
 - Política de alias de slugs.
 - Cuándo implementar `?bands=` y el uso de cubos de nº de favoritos.
+
+Diseño visual: `docs/favoritos-diseno.md`.

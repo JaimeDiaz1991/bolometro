@@ -7,6 +7,7 @@ import { showError, showToast } from "./toast.js";
 // Different glyph per state, so the state is not conveyed by colour alone
 const GLYPH = { on: "♥", off: "♡" };
 let noteShown = false;
+const errorTimers = new WeakMap();
 
 function paint(button) {
   const on = favorites.has(button.dataset.slug);
@@ -29,12 +30,18 @@ favorites.subscribe(() => updateFavoriteButtons());
 
 function onClick(button, source) {
   const { slug, name } = button.dataset;
+  clearTimeout(errorTimers.get(button));
+  button.classList.remove("fav-error");
   const result = favorites.toggle(slug);
   if (!result.ok) {
+    // Visible error state on the button too, not only the toast
+    button.classList.add("fav-error");
+    errorTimers.set(button, setTimeout(() => button.classList.remove("fav-error"), 3000));
     showError();
     return;
   }
   const added = result.favorite;
+  if (added) button.classList.add("fav-pop");
   track(added ? "favorite_add" : "favorite_remove", { source });
   let message = t(added ? "favoriteAdded" : "favoriteRemoved", { name });
   if (added && !noteShown) {
@@ -63,6 +70,7 @@ export function renderFavoriteButton({ slug, name, source }) {
   glyph.setAttribute("aria-hidden", "true");
   button.append(glyph);
   paint(button);
+  button.addEventListener("animationend", () => button.classList.remove("fav-pop"));
   button.addEventListener("click", () => onClick(button, source));
   return button;
 }

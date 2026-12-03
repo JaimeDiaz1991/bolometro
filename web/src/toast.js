@@ -13,6 +13,7 @@ function ensure() {
     container.id = "toast";
     container.className = "toast";
     container.setAttribute("role", "status");
+    container.setAttribute("aria-atomic", "true");
     container.hidden = true;
     document.body.append(container);
   }

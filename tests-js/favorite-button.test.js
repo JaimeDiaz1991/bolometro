@@ -73,4 +73,24 @@ describe("favorite button", () => {
     expect(b.querySelector("img")).toBeNull();
     expect(b.getAttribute("aria-label")).toContain("<img");
   });
+
+  it("marks the button with fav-error when the save fails", () => {
+    const spy = vi.spyOn(localStorage, "setItem").mockImplementation(() => { throw new Error("quota"); });
+    const b = make();
+    b.click();
+    spy.mockRestore();
+    expect(b.classList.contains("fav-error")).toBe(true);
+    expect(document.getElementById("toast").getAttribute("role")).toBe("alert");
+    b.click();
+    expect(b.classList.contains("fav-error")).toBe(false);
+  });
+
+  it("adds fav-pop when activated and removes it on animationend", () => {
+    const b = make();
+    b.click();
+    expect(b.classList.contains("fav-pop")).toBe(true);
+    b.dispatchEvent(new Event("animationend"));
+    expect(b.classList.contains("fav-pop")).toBe(false);
+    expect(b.getAttribute("aria-pressed")).toBe("true");
+  });
 });
