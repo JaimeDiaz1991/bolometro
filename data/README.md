@@ -37,3 +37,5 @@ Cada registro debe llevar su fuente (URL) y la fecha en que se comprobó. Todas 
 - Solo se guarda lo leído en una fuente; si no aparece, `null`. No se exige `doors <= time` (lo comprueba un test sobre los datos reales, no el validador).
 - Si la hora procede de una URL distinta de `source` y `ticket_url`, se añade a `sources[]` y se pone en `source`.
   Si procede de `ticket_url` (woutick, ticketvip), basta con ella.
+
+`checked_on` se publica en `GET /api/concerts` y alimenta el aviso «Comprobado hace N semanas» de la web cuando supera `STALE_AFTER_DAYS` (14 días, en `web/src/staleness.js`).

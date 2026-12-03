@@ -192,3 +192,6 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
   .skeleton { animation: skeleton-pulse 1.4s ease-in-out infinite; }
   @keyframes skeleton-pulse { 50% { opacity: 0.5; } }
 }
+
+/* Data age notice ("Checked N weeks ago"): discreet, muted colour keeps AA contrast */
+.data-age { font-size: 0.8125rem; color: var(--text-muted); }

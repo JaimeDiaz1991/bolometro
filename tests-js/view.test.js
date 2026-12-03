@@ -21,7 +21,7 @@ describe("toViewModel", () => {
 
   it("has the agreed keys", () => {
     expect(Object.keys(view).sort()).toEqual(["artist", "concerts", "sources", "updated"]);
-    expect(Object.keys(view.concerts[0]).sort()).toEqual(["artist", "city", "date", "dateParts", "daysLeft", "doors", "fullDate", "isNext", "ticketUrl", "time", "timeInfo", "timePending", "venue", "when"]);
+    expect(Object.keys(view.concerts[0]).sort()).toEqual(["artist", "city", "date", "dateParts", "daysLeft", "doors", "fullDate", "isNext", "staleness", "ticketUrl", "time", "timeInfo", "timePending", "venue", "when"]);
     expect(Object.keys(view.sources[0]).sort()).toEqual(["text", "url"]);
   });
 
@@ -104,6 +104,15 @@ describe("next concert", () => {
     const v = toViewModel(at("2027-01-01"), "es", "2027-02-01");
     expect(v.concerts[0].isNext).toBe(false);
     expect(v.concerts[0].daysLeft).toBeNull();
+  });
+
+  it("staleness follows the injected today", () => {
+    const data = { ...at("2027-03-01"), concerts: [
+      { ...at("2027-03-01").concerts[0], checked_on: "2027-01-01" },
+      { ...at("2027-03-01").concerts[0], checked_on: "2027-02-01" },
+      { ...at("2027-03-01").concerts[0] }] };
+    const v = toViewModel(data, "es", "2027-02-10");
+    expect(v.concerts.map((c) => c.staleness)).toEqual([{ unit: "week", count: 5 }, null, null]);
   });
 
   it("daysLeft: 0 today, 29 present, 30 and more null", () => {

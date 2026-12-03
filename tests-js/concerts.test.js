@@ -116,7 +116,7 @@ describe("concertsResponse", () => {
     expect(r.today).toBe(TODAY);
     expect(r.concerts.map((c) => c.date)).toEqual(["2027-01-15", "2027-01-17", "2027-01-18"]);
     for (const c of r.concerts) {
-      expect(Object.keys(c).sort()).toEqual(["city", "date", "doors", "source", "ticket_url", "time", "venue"]);
+      expect(Object.keys(c).sort()).toEqual(["checked_on", "city", "date", "doors", "source", "ticket_url", "time", "venue"]);
     }
   });
 
@@ -152,9 +152,10 @@ describe("concertsResponse", () => {
     expect(r.concerts.map((c) => c.doors)).toEqual(["20:00", null]);
   });
 
-  it("does not expose checked_on", () => {
-    const r = concertsResponse(data, TODAY);
-    expect(r.concerts[0]).not.toHaveProperty("checked_on");
+  it("exposes checked_on, and null if missing", () => {
+    const { checked_on, ...noChecked } = concert("2027-01-15");
+    const r = concertsResponse({ ...data, concerts: [concert("2027-01-15"), noChecked] }, TODAY);
+    expect(r.concerts.map((c) => c.checked_on)).toEqual([TODAY, null]);
   });
 
   it("does not mutate the input data", () => {

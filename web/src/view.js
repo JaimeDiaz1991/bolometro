@@ -1,6 +1,7 @@
 // API data -> view model (pure, no DOM). Other renderers can reuse it.
 import { daysUntil, formatDate, formatDateParts, todayMadrid } from "./format.js";
 import { t } from "./i18n.js";
+import { staleness } from "./staleness.js";
 
 const isHttps = (url) => typeof url === "string" && url.startsWith("https://");
 
@@ -58,6 +59,7 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       city: c.city,
       venue: c.venue,
       ticketUrl: isHttps(c.ticket_url) ? c.ticket_url : null,
+      staleness: staleness(c.checked_on, today),
       };
     }),
   };

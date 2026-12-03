@@ -93,6 +93,11 @@ function concertItem(c, anchor, status) {
     el("span", { class: "place" }, el("strong", {}, c.city), ` · ${c.venue}`),
     timeInfo,
   );
+  if (c.staleness) {
+    const { unit, count } = c.staleness;
+    const key = `stale${unit[0].toUpperCase()}${unit.slice(1)}s`; // staleDays / staleWeeks / staleMonths
+    details.append(el("span", { class: "data-age" }, t(key, { count })));
+  }
   if (c.isNext) {
     const labels = el("span", { class: "labels" }, el("span", { class: "badge" }, t("next")));
     if (c.daysLeft !== null && c.daysLeft !== undefined) {

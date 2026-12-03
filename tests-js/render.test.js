@@ -423,4 +423,28 @@ describe("web/src modules", () => {
   it.each(sources)("%s does not use innerHTML", (name, source) => {
     expect(source).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML/);
   });
+
+  describe("data age notice", () => {
+    const aged = (staleness) => viewModel({ concerts: [{ ...viewModel().concerts[1], staleness }] });
+    const notice = () => container.querySelector(".data-age")?.textContent;
+
+    it("shows the text in es and en, with plural", async () => {
+      renderList(container, aged({ unit: "week", count: 3 }));
+      expect(notice()).toBe("Comprobado hace 3 semanas");
+      renderList(container, aged({ unit: "week", count: 1 }));
+      expect(notice()).toBe("Comprobado hace 1 semana");
+      await setLanguage("en", { storage: null });
+      renderList(container, aged({ unit: "month", count: 2 }));
+      expect(notice()).toBe("Checked 2 months ago");
+      renderList(container, aged({ unit: "day", count: 1 }));
+      expect(notice()).toBe("Checked 1 day ago");
+    });
+
+    it("no notice without staleness", () => {
+      renderList(container, aged(null));
+      expect(container.querySelector(".data-age")).toBeNull();
+      renderList(container, viewModel());
+      expect(container.querySelector(".data-age")).toBeNull();
+    });
+  });
 });
