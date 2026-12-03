@@ -1,36 +1,49 @@
-# Plan BOLO-23: modelo de datos multi-grupo (slug, estilos, migración de Itaca Band)
+# Plan BOLO-25: índice de datos en build y capa repository
 
 ## Objetivo
-Pasar de un único `data/concerts-itaca-band.json` a un catálogo `data/styles.json` más un fichero por grupo `data/bands/<slug>.json`, migrando Itaca Band sin perder datos y sin cambiar el contrato de `GET /api/concerts`.
+Que el Worker lea los grupos desde `worker/repository.js` (listBands, getBand, listConcerts, listStyles, related) alimentado por un índice generado en build, de modo que `worker/index.js` no mencione ningún grupo y la capa quede lista para sustituirse por D1.
 
-## Decisiones de diseño
-- `data/styles.json`: `{"updated_on": "AAAA-MM-DD", "styles": [{"slug": "reggae", "name": {"es": "Reggae", "en": "Reggae"}, "parent": "..." (opcional)}]}`.
-  Catálogo cerrado. Slugs kebab-case únicos. `parent` debe existir en el catálogo, no puede ser el propio slug y no puede haber ciclos.
-  Estilos iniciales (con parent donde proceda): rock, pop, punk (parent rock), metal (rock), indie (rock), reggae, ska, cumbia, folk, hip-hop, electronica, jazz, blues, funk, flamenco, latin (padre de cumbia). Ajustar parents con criterio simple y documentarlo.
-- `data/bands/<slug>.json`: `slug`, `name`, `styles {primary, secondary[]}`, `updated_on`, `sources`, `concerts`; opcionales `website` (https), `social` (objeto de claves cortas a URL https, p. ej. instagram), `description` (texto). Sin datos personales ni correos.
-- Itaca: `slug: "itaca-band"`, `name: "Itaca Band"` (antes `artist`), primary `reggae`, secondary `["ska","cumbia"]`. Los conciertos se copian tal cual (`git mv` + edición de la raíz), sin tocar ningún campo de concierto.
-- API sin cambios de contrato: `worker/concerts.js` `concertsResponse` sigue devolviendo `artist` (= `data.name`), `updated_on`, `today`, `sources`, `concerts`. El worker importa `../data/bands/itaca-band.json`. (Selección multi-grupo y endpoints nuevos quedan fuera de este ticket.)
+## Estado actual (revisado)
+- `worker/index.js` hace `import defaultData from "../data/bands/itaca-band.json"` (el acoplamiento a eliminar). `handle(request, env, { now, data })` permite inyectar datos.
+- `worker/concerts.js` tiene la lógica pura (`concertsResponse(data, today)`, `upcoming`, sanitizado). Se reutiliza tal cual.
+- `data/styles.json` (slug, name{es,en}, parent opcional) y `data/bands/<slug>.json` (slug, name, styles{primary,secondary}, concerts...) ya existen (BOLO-23/24).
+- `wrangler.jsonc`: `main: worker/index.js`; wrangler empaqueta con esbuild, que NO soporta `import.meta.glob` (es solo de Vite; funcionaría en vitest pero no en `wrangler deploy`). Por tanto el índice se genera con un script Node, no con glob.
+- `package.json`: scripts `test` (vitest), `build` (vite build), `dev`, `check:worker`. CI: `npm ci` -> `npm run build` -> `npx wrangler deploy`.
+- `tests-js/worker.test.js` importa `../data/bands/itaca-band.json` directamente y usa `data` inyectado; el contrato de `/api/concerts` no debe cambiar.
+
+## Decisión de diseño
+- Script `scripts/build-data-index.mjs` (función exportada `buildIndex(dataDir)` + CLI) que lee `data/styles.json` y `data/bands/*.json` en orden alfabético y escribe `worker/data-index.generated.js` (`export const bands = [...]; export const styles = [...]`, JSON incrustado). Falla si el slug no coincide con el nombre del fichero o hay slugs duplicados.
+- `worker/data-index.generated.js` va en `.gitignore` (artefacto); se regenera en `build`, `dev`, `check:worker` y antes de `test` (scripts `pretest`/`prebuild` o encadenado en `build`). Alternativa si se prefiere versionarlo: commitearlo y añadir un test que compruebe que está al día. Elegir la primera salvo que CI no lo permita.
+- `worker/repository.js`: `createRepository({ bands, styles })` (síncrono internamente pero API **async** para poder migrar a D1 sin tocar a quien llama) y `defaultRepository` construido con el índice generado. Métodos:
+  - `listBands()` -> resumen por grupo (slug, name, styles) ordenado por nombre.
+  - `getBand(slug)` -> grupo completo o `null`.
+  - `listConcerts({ from, band, style })` -> conciertos próximos de todos los grupos (cada uno con `band` slug/name), ordenados con `upcoming`; filtros opcionales.
+  - `listStyles()` -> catálogo de estilos.
+  - `related(slug)` -> otros grupos que comparten estilo principal/secundario o padre (ordenados por afinidad y luego nombre), sin incluir el propio.
+- `worker/index.js`: sin imports de datos concretos; usa `env`/opción `repository` (por defecto `defaultRepository`). `GET /api/concerts` mantiene EXACTAMENTE su contrato actual. Mientras solo haya un grupo, como el endpoint no tiene parámetro de grupo, se resuelve sin nombrar ninguno: `listBands()` y, si hay uno, responder con ese; con varios, combinar conciertos de todos manteniendo las claves (`artist` pasa a ser el nombre si es uno solo; decisión mínima documentada: concatenar nombres con ", " no, mejor usar el único grupo y dejar abierto el multi-grupo a BOLO siguiente). Ver riesgos.
 
 ## Pasos
-1. Crear `data/styles.json` con el catálogo inicial. Verificable: carga con JSON válido y todos los parent existen.
-2. `git mv data/concerts-itaca-band.json data/bands/itaca-band.json`; sustituir `artist` por `slug`, `name` y `styles`. Verificable: `git diff -M` solo toca la cabecera; mismos concerts (mismo número y contenido).
-3. `src/concerts.py`: añadir `load_styles(path)` (valida catálogo: slug kebab-case, únicos, nombres es/en no vacíos, parent existente, sin ciclos) y `load_band(path, styles=None)` que valide la raíz: slug kebab-case `^[a-z0-9]+(-[a-z0-9]+)*$` e igual al nombre de archivo sin `.json`, `name` texto no vacío, `styles.primary` existente, `secondary` lista sin duplicados, existentes y sin repetir el primary, `website` https, `social` dict con URLs https, `description` texto, `updated_on` ISO, `sources` https. Reutilizar `_concert_from_dict` y las reglas actuales. Mantener `load_concerts` si sigue siendo útil para los tests existentes (o ser el núcleo de `load_band`); que `load_band` devuelva (metadata, concerts) como hoy.
-4. `tests/test_concerts.py`: `DATA_FILES = sorted((ROOT/"data"/"bands").glob("*.json"))`; `METADATA` con `slug`, `name`, `styles`; `ROOT_KEYS` obligatorias `{slug,name,styles,updated_on,sources,concerts}` y opcionales `{website,social,description}` (clave desconocida rechazada); `test_data_files_have_english_names` -> comprobar slug == nombre de archivo. Tests nuevos (tmp_path) para cada regla del paso 3: slug mal formado, slug distinto del archivo, estilo inexistente, secondary duplicado, primary repetido en secondary, parent inexistente, ciclo, website/social no https, y tests de `styles.json` real. Test de migración: itaca-band tiene primary reggae, secondary ska y cumbia, y mantiene las mismas fechas de conciertos que `git show main:data/concerts-itaca-band.json` (o número fijo y fechas conocidas, para no depender de git).
-5. `tests/test_project.py`: añadir `data/concerts-itaca-band.json` a la lista de rutas antiguas que no deben existir; revisar `test_no_spanish_data_files` (que no haya `data/conciertos-*.json` ni `data/concerts-*.json` sueltos); comprobar que existen `data/styles.json` y `data/bands/itaca-band.json`.
-6. `worker/index.js`: cambiar el import a `../data/bands/itaca-band.json`. `worker/concerts.js`: `artist: data.name`. `tests-js/worker.test.js`: importar de la ruta nueva, `DATA` con `name` en lugar de `artist`, y `expect(body.artist).toBe(realData.name)`. Verificable: el test de contrato de claves de la respuesta sigue igual (`artist, concerts, sources, today, updated_on`).
-7. `data/README.md`: documentar la estructura (`styles.json`, `bands/<slug>.json`), todos los campos de la raíz con obligatorios/opcionales, reglas de validación, ejemplo y la nota de que la API expone `name` como `artist`. Actualizar la mención «uno por artista: concerts-<artista>.json». Revisar si `CLAUDE.md`/otros docs mencionan la ruta antigua (el `grep` mostró solo `notas/resultado.md`, histórico: no tocar).
-8. Ejecutar `python3 -m pytest -q`, `npm test`, `npm run build`. Buscar con grep que no quede ninguna referencia a `concerts-itaca-band`.
+1. Crear `scripts/build-data-index.mjs` con `buildIndex` y CLI; generar `worker/data-index.generated.js`. Verificable: ejecutar y comprobar que contiene `itaca-band` y 16 estilos.
+2. Añadir script npm `build:data` y encadenarlo: `pretest`, `prebuild`, `dev`, `check:worker` (`npm run build:data && ...`). Añadir el fichero generado a `.gitignore`. Verificable: `npm test` y `npm run build` desde un clon limpio.
+3. Crear `worker/repository.js` con la API descrita (+ `createRepository` inyectable).
+4. Refactorizar `worker/index.js`: quitar el import de Itaca, usar el repository (inyectable por opciones en `handle`). Mantener cabeceras, 405, 404 y delegación en ASSETS.
+5. Adaptar `tests-js/worker.test.js` para inyectar `repository` creado con `createRepository` (datos de prueba) y usar el índice real solo en los tests "real data" (leyendo `data/bands/*.json` con `import.meta.glob` o fs en el test, no un grupo fijo).
+6. Tests nuevos (abajo). 
+7. Actualizar `CLAUDE.md`/`data/README.md` (estructura: índice generado, repository) con una nota breve.
+8. Ejecutar `python3 -m pytest -q`, `npm test`, `npm run build` y `npm run check:worker` (el bundle de wrangler debe resolver el índice generado).
 
-## Tests que lo demuestran
-- pytest: validación de styles y bands (casos válidos e inválidos del paso 4), datos reales cargan, Itaca migrada, rutas antiguas ausentes.
-- vitest: `tests-js/worker.test.js` (API con datos reales de la ruta nueva y contrato de claves intacto); el resto de tests-js no deben cambiar.
+## Tests que demuestran que funciona
+- `tests-js/build-data-index.test.js`: `buildIndex` sobre un directorio temporal (ordena, incluye estilos, rechaza slug != nombre de fichero, rechaza duplicados, JSON inválido); y el generado real contiene todos los `data/bands/*.json`.
+- `tests-js/repository.test.js` con fixtures de 3 grupos: `listBands` ordenado, `getBand` existente/inexistente (`null`), `listConcerts` (filtra pasados, ordena, filtro por `band` y `style` incluyendo hijos de un estilo padre), `listStyles`, `related` (comparte estilo, excluye el propio, slug desconocido -> `[]`), y que los métodos devuelven promesas.
+- `tests-js/worker.test.js` actualizado: mismo contrato de `/api/concerts` que hoy (claves exactas, HEAD, 405, 404, assets).
+- Test de arquitectura: `worker/index.js` no contiene `itaca` (regex, insensible a mayúsculas) ni imports de `../data/`.
+- `python3 -m pytest -q` sigue verde (datos sin cambios).
 
 ## Datos de internet
-No hacen falta; no interviene el investigador. Es una migración de datos existentes. `website`/`social`/`description` de Itaca solo se añaden si ya constan en el repositorio (p. ej. la URL de `sources`); si no, se omiten (no inventar).
+No hacen falta; `investigador` no interviene. Para probar multi-grupo se usan fixtures en los tests, sin añadir grupos reales a `data/`.
 
-## Riesgos y dudas
-- Cualquier otro consumidor de la clave `artist` en JSON (web, scripts, workflows de CI) puede romperse: grep de `artist` y de `data/` en `.github/`, `scripts/`, `web/`, `wrangler.jsonc` antes de dar por cerrado.
-- Vite/wrangler importan JSON en el bundle: comprobar que `data/bands/` se resuelve bien en `npm run build`.
-- `data/styles.json` queda en `data/` (no en `data/bands/`) para que el glob de bandas no lo trate como grupo.
-- Definir la jerarquía de padres es subjetivo (p. ej. cumbia bajo `latin`); es solo un catálogo inicial ampliable.
-- Validación cruzada de estilos requiere que `load_band` reciba el catálogo; acordar que por defecto lee `data/styles.json`.
+## Riesgos o dudas abiertas
+- `import.meta.glob` no funciona bajo wrangler/esbuild: por eso se usa script generador. Si se quisiera glob, habría que pasar el Worker por Vite (fuera de alcance).
+- Qué devuelve `/api/concerts` con varios grupos: el contrato actual es de un solo `artist`. Se mantiene para un grupo; el comportamiento multi-grupo (parámetro `?band=`/endpoints nuevos) queda para un ticket posterior. Confirmar con el orquestador si se prefiere añadir ya `GET /api/bands` (no pedido; no se añade).
+- El fichero generado en `.gitignore` obliga a ejecutar `build:data` antes de tests y de `wrangler deploy`/CI; CI ya pasa por `npm run build` y `npm test`, pero hay que verificar que el job `deploy` ejecute `build` antes de `wrangler deploy` (lo hace hoy).
+- La migración a D1 se prepara con API async y sin que el Worker conozca el formato de ficheros; el esquema D1 queda fuera de alcance.

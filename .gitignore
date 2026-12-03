@@ -18,3 +18,6 @@ logs/
 
 # npm
 node_modules/
+
+# índice de datos generado en build
+worker/data-index.generated.js
