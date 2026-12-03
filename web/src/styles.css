@@ -124,3 +124,21 @@ button.has-concert.selected { background: var(--accent); color: #fff; }
   font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
 }
 .add-to-calendar:focus-visible, .google-calendar:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Share */
+.concert-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.25rem; }
+.share {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; min-width: 44px; padding: 0 1rem;
+  border: 2px solid var(--accent); border-radius: 0.5rem;
+  background: transparent; color: var(--accent);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.share:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.share-status { min-height: 1.5rem; margin: 0.5rem 0; font-weight: 600; }
+.concert { scroll-margin-top: 1rem; }
+.concert.highlight { outline: 3px solid var(--accent); outline-offset: 2px; background: rgba(128, 128, 128, 0.18); }
+@media (prefers-reduced-motion: no-preference) {
+  .concert.highlight { animation: highlight-pulse 1.2s ease-out 1; }
+}
+@keyframes highlight-pulse { from { outline-offset: 10px; } to { outline-offset: 2px; } }

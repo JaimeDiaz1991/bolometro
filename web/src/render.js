@@ -4,6 +4,7 @@ import { monthLabel } from "./calendar.js";
 import { filterConcerts, filterOptions, hasFilters, NO_FILTERS, sanitizeFilters } from "./filters.js";
 import { buildIcs, googleCalendarUrl, icsFilename } from "./ics.js";
 import { currentLanguage, t } from "./i18n.js";
+import { shareConcert, shareUrl, uniqueAnchors } from "./share.js";
 
 function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -30,6 +31,35 @@ export const fileDownloader = {
   },
 };
 
+/** Shares a concert (Web Share API or copy link). Exported so tests can replace it. */
+export const sharer = {
+  share: (payload) => shareConcert(payload),
+};
+
+const STATUS_CLEAR_MS = 4000;
+
+// Share button; the result is announced in the list's live region (`status`)
+function shareButton(c, anchor, status) {
+  const date = c.fullDate ?? c.date;
+  const button = el("button", { type: "button", class: "share", "aria-label": t("shareFor", { city: c.city, date }) }, t("share"));
+  let timer;
+  button.addEventListener("click", async () => {
+    const artist = c.artist ?? "";
+    const payload = {
+      title: [artist, c.city].filter(Boolean).join(" - "),
+      text: t("shareText", { artist, city: c.city, venue: c.venue, date }),
+      url: shareUrl(anchor),
+    };
+    const result = await sharer.share(payload);
+    const message = result === "copied" ? t("linkCopied") : result === "failed" ? t("shareFailed") : "";
+    if (!message) return;
+    status.textContent = message;
+    clearTimeout(timer);
+    timer = setTimeout(() => { status.textContent = ""; }, STATUS_CLEAR_MS);
+  });
+  return button;
+}
+
 // "Add to calendar" button (.ics) + Google link; null if the concert date/time is not valid
 function calendarActions(c) {
   const options = { artist: c.artist ?? "", doorsLabel: t("doorsLabel") };
@@ -50,7 +80,7 @@ function calendarActions(c) {
   return el("div", { class: "calendar-actions" }, button, google);
 }
 
-function concertItem(c) {
+function concertItem(c, anchor, status) {
   const parts = c.dateParts ?? { day: "", month: "", weekday: "" };
   // The visual block is split in three; aria-label gives screen readers the full date
   const dateBlock = el("time", { class: "date-block", datetime: c.date, "aria-label": c.fullDate ?? c.date },
@@ -71,10 +101,11 @@ function concertItem(c) {
     }
     details.prepend(labels);
   }
-  const li = el("li", { class: c.isNext ? "concert next" : "concert", "data-date": c.date }, dateBlock, details);
+  const li = el("li", { id: anchor, tabindex: "-1", class: c.isNext ? "concert next" : "concert", "data-date": c.date }, dateBlock, details);
   if (c.ticketUrl) details.append(externalLink(c.ticketUrl, t("tickets"), "tickets"));
   const actions = calendarActions(c);
   if (actions) details.append(actions);
+  details.append(el("div", { class: "concert-actions" }, shareButton(c, anchor, status)));
   return li;
 }
 
@@ -155,11 +186,16 @@ export function renderList(container, view, state = {}, { onFilters } = {}) {
     renderList(container, view, state, { onFilters });
     container.querySelector(`#${focusId}`)?.focus(); // the repaint replaced the DOM
   };
+  // Anchors are computed over all the concerts so they do not change with the filters
+  const anchors = new Map(view.concerts.map((c, i) => [c, uniqueAnchors(view.concerts)[i]]));
+  // Live region: it must exist before its text changes
+  const shareStatus = el("p", { class: "share-status", role: "status", "aria-live": "polite" });
   const nodes = [];
   if (view.concerts.length >= 2) nodes.push(renderFilters(options, state.filters, update));
   if (hasConcerts) nodes.push(renderCalendar(filtered, state, {}));
   nodes.push(count, heading,
-    el("ul", { id: "concerts", class: "concerts" }, ...filtered.map(concertItem)),
+    el("ul", { id: "concerts", class: "concerts" }, ...filtered.map((c) => concertItem(c, anchors.get(c), shareStatus))),
+    shareStatus,
     empty,
     sourcesFooter(view));
   container.replaceChildren(...nodes);
