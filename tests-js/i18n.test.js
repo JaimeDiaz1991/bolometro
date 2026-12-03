@@ -209,3 +209,20 @@ describe("status keys", () => {
     }
   });
 });
+
+describe("price keys", () => {
+  it("exist in es and en", () => {
+    const expected = {
+      priceFrom: ["desde {{amount}}", "from {{amount}}"],
+      priceRange: ["{{min}} \u2013 {{max}}", "{{min}} \u2013 {{max}}"],
+      priceFeesIncluded: ["gastos de gesti\u00f3n incluidos", "booking fees included"],
+      priceFeesExtra: ["+ gastos de gesti\u00f3n", "+ booking fees"],
+      priceDoor: ["{{amount}} en taquilla", "{{amount}} at the door"],
+      pricePending: ["Precio por confirmar", "Price to be confirmed"],
+    };
+    for (const [key, [esText, enText]] of Object.entries(expected)) {
+      expect(es[key]).toBe(esText);
+      expect(en[key]).toBe(enText);
+    }
+  });
+});

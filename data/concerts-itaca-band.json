@@ -17,7 +17,16 @@
       "venue": "Andén 56",
       "ticket_url": "https://woutick.com/es/entradas/itaca-en-burgos-anden-56",
       "source": "https://itacaband.com/event/itaca-band-en-burgos-anden-56/",
-      "checked_on": "2026-12-02"
+      "checked_on": "2026-12-02",
+      "price": {
+        "min": 19.8,
+        "max": null,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "source": "https://woutick.com/es/entradas/itaca-en-burgos-anden-56",
+        "checked_on": "2026-12-03"
+      }
     },
     {
       "date": "2027-02-06",
@@ -27,7 +36,16 @@
       "venue": "Porta Caeli",
       "ticket_url": "https://woutick.com/es/entradas/itaca-en-valladolid-porta-caeli",
       "source": "https://itacaband.com/event/itaca-band-en-valladolid-porta-caeli/",
-      "checked_on": "2026-12-02"
+      "checked_on": "2026-12-02",
+      "price": {
+        "min": 19.8,
+        "max": null,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "source": "https://woutick.com/es/entradas/itaca-en-valladolid-porta-caeli",
+        "checked_on": "2026-12-03"
+      }
     },
     {
       "date": "2027-03-06",
@@ -37,7 +55,16 @@
       "venue": "GBC (Garaje Beat Club)",
       "ticket_url": "https://woutick.com/es/entradas/itaca-en-murcia-gbc",
       "source": "https://itacaband.com/event/itaca-band-en-murcia-gbc/",
-      "checked_on": "2026-12-02"
+      "checked_on": "2026-12-02",
+      "price": {
+        "min": 19.8,
+        "max": null,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "source": "https://woutick.com/es/entradas/itaca-en-murcia-gbc",
+        "checked_on": "2026-12-03"
+      }
     },
     {
       "date": "2027-03-13",
@@ -47,7 +74,16 @@
       "venue": "Sala López",
       "ticket_url": "https://woutick.com/es/entradas/itaca-en-zaragoza-sala-lopez",
       "source": "https://itacaband.com/event/itaca-band-en-zaragoza-sala-lopez/",
-      "checked_on": "2026-12-02"
+      "checked_on": "2026-12-02",
+      "price": {
+        "min": 19.8,
+        "max": null,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "source": "https://woutick.com/es/entradas/itaca-en-zaragoza-sala-lopez",
+        "checked_on": "2026-12-03"
+      }
     },
     {
       "date": "2027-04-09",
@@ -57,7 +93,16 @@
       "venue": "Stage Live",
       "ticket_url": "https://woutick.com/es/entradas/itaca-en-bilbao-stage-live",
       "source": "https://itacaband.com/event/itaca-band-en-bilbao-stage-live/",
-      "checked_on": "2026-12-02"
+      "checked_on": "2026-12-02",
+      "price": {
+        "min": 19.8,
+        "max": null,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "source": "https://woutick.com/es/entradas/itaca-en-bilbao-stage-live",
+        "checked_on": "2026-12-03"
+      }
     },
     {
       "date": "2027-04-17",
@@ -67,7 +112,16 @@
       "venue": "Sala Repvblicca",
       "ticket_url": "https://www.ticketvip.es/evento-entradas-itaca-band-valencia-2027",
       "source": "https://itacaband.com/event/itaca-band-en-valencia-mislata-sala-repvblicca/",
-      "checked_on": "2026-12-02"
+      "checked_on": "2026-12-02",
+      "price": {
+        "min": 15,
+        "max": 15,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "source": "https://www.ticketvip.es/evento-entradas-itaca-band-valencia-2027",
+        "checked_on": "2026-12-03"
+      }
     },
     {
       "date": "2027-04-29",
@@ -87,7 +141,16 @@
       "venue": "Sala Mon",
       "ticket_url": "https://woutick.com/es/entradas/itaca-en-madrid-mon",
       "source": "https://itacaband.com/event/itaca-band-en-madrid-sala-mon/",
-      "checked_on": "2026-12-02"
+      "checked_on": "2026-12-02",
+      "price": {
+        "min": 19.8,
+        "max": null,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "source": "https://woutick.com/es/entradas/itaca-en-madrid-mon",
+        "checked_on": "2026-12-03"
+      }
     },
     {
       "date": "2027-12-10",
@@ -97,7 +160,16 @@
       "venue": "Sala Salamandra",
       "ticket_url": "https://woutick.com/es/entradas/itaca-en-barcelona-salamandra",
       "source": "https://itacaband.com/event/itaca-band-en-barcelona-salamandra/",
-      "checked_on": "2026-12-02"
+      "checked_on": "2026-12-02",
+      "price": {
+        "min": 19.8,
+        "max": null,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "source": "https://woutick.com/es/entradas/itaca-en-barcelona-salamandra",
+        "checked_on": "2026-12-03"
+      }
     }
   ]
 }

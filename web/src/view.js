@@ -1,5 +1,5 @@
 // API data -> view model (pure, no DOM). Other renderers can reuse it.
-import { daysUntil, formatDate, formatDateParts, todayMadrid } from "./format.js";
+import { daysUntil, formatDate, formatDateParts, formatPrice, todayMadrid } from "./format.js";
 import { t } from "./i18n.js";
 import { staleness } from "./staleness.js";
 
@@ -83,6 +83,8 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       venue: c.venue,
       ticketUrl: isHttps(c.ticket_url) ? c.ticket_url : null,
       status,
+      // Free, cancelled and postponed concerts show no price
+      price: status === "free" || isOff(status) ? null : formatPrice(c.price, locale),
       statusLabel: status ? t(STATUS_KEYS[status], { lng: locale }) : null,
       staleness: staleness(c.checked_on, today),
       };

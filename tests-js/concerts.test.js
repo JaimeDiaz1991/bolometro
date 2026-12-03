@@ -1,6 +1,6 @@
 // Pure Worker logic: filtering, ordering, time zone and URL sanitizing.
 import { describe, expect, it } from "vitest";
-import { concertsResponse, isHttps, normalizeStatus, STATUSES, todayInMadrid, upcoming } from "../worker/concerts.js";
+import { concertsResponse, isHttps, normalizePrice, normalizeStatus, STATUSES, todayInMadrid, upcoming } from "../worker/concerts.js";
 
 const TODAY = "2026-12-02";
 
@@ -18,6 +18,41 @@ describe("normalizeStatus", () => {
     expect(normalizeStatus("SOLD_OUT")).toBeNull();
     expect(normalizeStatus(undefined)).toBeNull();
     expect(normalizeStatus(["free"])).toBeNull();
+  });
+});
+
+const PRICE = {
+  min: 18, max: 25, currency: "EUR", fees_included: false, door_min: 22,
+  source: "https://tickets.example/x", checked_on: "2026-12-03",
+};
+
+describe("normalizePrice", () => {
+  it("keeps a valid price with only the known keys", () => {
+    expect(normalizePrice({ ...PRICE, extra: "x" })).toEqual(PRICE);
+  });
+
+  it("fills in the optional keys with null and EUR", () => {
+    const minimal = { min: 10, source: "https://tickets.example/x", checked_on: "2026-12-03" };
+    expect(normalizePrice(minimal)).toEqual({
+      min: 10, max: null, currency: "EUR", fees_included: null, door_min: null,
+      source: "https://tickets.example/x", checked_on: "2026-12-03",
+    });
+  });
+
+  it("accepts a single price (max equal to min) and zero", () => {
+    expect(normalizePrice({ ...PRICE, min: 0, max: 0 }).max).toBe(0);
+  });
+
+  it("turns anything invalid into null", () => {
+    const bad = [
+      undefined, null, "18", 18, [18],
+      { ...PRICE, min: "18" }, { ...PRICE, min: true }, { ...PRICE, min: -1 }, { ...PRICE, min: NaN },
+      { ...PRICE, max: 10 }, { ...PRICE, max: "25" }, { ...PRICE, door_min: -2 },
+      { ...PRICE, currency: "USD" }, { ...PRICE, fees_included: "yes" },
+      { ...PRICE, source: "http://tickets.example/x" }, { ...PRICE, source: null },
+      { ...PRICE, checked_on: "03/12/2026" }, { ...PRICE, min: undefined },
+    ];
+    for (const value of bad) expect(normalizePrice(value)).toBeNull();
   });
 });
 
@@ -125,7 +160,7 @@ describe("concertsResponse", () => {
     expect(r.today).toBe(TODAY);
     expect(r.concerts.map((c) => c.date)).toEqual(["2027-01-15", "2027-01-17", "2027-01-18"]);
     for (const c of r.concerts) {
-      expect(Object.keys(c).sort()).toEqual(["checked_on", "city", "date", "doors", "source", "status", "ticket_url", "time", "venue"]);
+      expect(Object.keys(c).sort()).toEqual(["checked_on", "city", "date", "doors", "price", "source", "status", "ticket_url", "time", "venue"]);
     }
   });
 
@@ -133,6 +168,7 @@ describe("concertsResponse", () => {
     const r = concertsResponse(data, TODAY);
     expect(r.sources).toEqual(["https://good.org/agenda"]);
     expect(r.concerts.map((c) => c.ticket_url)).toEqual(["https://tickets.example/x", null, null]);
+    expect(r.concerts.every((c) => c.price === null)).toBe(true);
   });
 
   it("each concert source is sanitized: http, javascript: or missing become null", () => {
@@ -191,5 +227,17 @@ describe("concertsResponse", () => {
   it("tolerates missing sources", () => {
     const { sources, ...noSources } = data;
     expect(concertsResponse(noSources, TODAY).sources).toEqual([]);
+  });
+});
+
+describe("price in concertsResponse", () => {
+  it("is exposed sanitized, and null when missing or garbage", () => {
+    const data = { concerts: [
+      { ...concert("2026-12-10"), price: { ...PRICE, extra: 1 } },
+      concert("2026-12-11"),
+      { ...concert("2026-12-12"), price: { ...PRICE, source: "http://x.org" } },
+      { ...concert("2026-12-13"), price: "gratis" },
+    ] };
+    expect(concertsResponse(data, TODAY).concerts.map((c) => c.price)).toEqual([PRICE, null, null, null]);
   });
 });

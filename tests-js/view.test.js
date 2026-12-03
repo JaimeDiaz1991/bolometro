@@ -23,7 +23,7 @@ describe("toViewModel", () => {
 
   it("has the agreed keys", () => {
     expect(Object.keys(view).sort()).toEqual(["artist", "concerts", "sources", "updated"]);
-    expect(Object.keys(view.concerts[0]).sort()).toEqual(["artist", "city", "date", "dateParts", "daysLeft", "doors", "fullDate", "isNext", "staleness", "status", "statusLabel", "ticketUrl", "time", "timeInfo", "timePending", "venue", "when"]);
+    expect(Object.keys(view.concerts[0]).sort()).toEqual(["artist", "city", "date", "dateParts", "daysLeft", "doors", "fullDate", "isNext", "price", "staleness", "status", "statusLabel", "ticketUrl", "time", "timeInfo", "timePending", "venue", "when"]);
     expect(Object.keys(view.sources[0]).sort()).toEqual(["text", "url"]);
   });
 
@@ -181,5 +181,30 @@ describe("ticketAction", () => {
     expect(ticketAction({ status: "postponed", ticketUrl: url })).toBeNull();
     expect(ticketAction({ status: "sold_out", ticketUrl: null })).toBeNull();
     expect(ticketAction({ status: null, ticketUrl: "http://x" })).toBeNull();
+  });
+});
+
+describe("toViewModel: price", () => {
+  const PRICE = { min: 18, max: 25, currency: "EUR", fees_included: false, door_min: null,
+    source: "https://entradas.example/x", checked_on: "2026-12-03" };
+  const one = (extra) => toViewModel({ artist: "A", concerts: [
+    { date: "2027-01-15", time: "21:00", city: "Bilbao", venue: "S", ticket_url: null, ...extra },
+  ] }, "en", "2026-12-03").concerts[0];
+
+  it("is localized in the view model", () => {
+    setLanguage("en", { storage: null });
+    const { price } = one({ price: PRICE });
+    expect(price.text.replace(/\s/g, " ")).toBe("\u20ac18 \u2013 \u20ac25");
+    expect(price.feesText).toBe("+ booking fees");
+  });
+
+  it("is null without price or with an invalid one", () => {
+    expect(one({}).price).toBeNull();
+    expect(one({ price: null }).price).toBeNull();
+  });
+
+  it("is omitted for free, cancelled and postponed concerts", () => {
+    for (const status of ["free", "cancelled", "postponed"]) expect(one({ status, price: PRICE }).price).toBeNull();
+    expect(one({ status: "sold_out", price: PRICE }).price).not.toBeNull();
   });
 });
