@@ -44,8 +44,8 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
 ## Estructura
 - `src/` código Python: modelo y validación de `data/*.json` (fechas, horas, campos, URLs https)
 - `tests/` tests de Python (pytest)
-- `worker/` Cloudflare Worker: `GET /api/concerts` (próximos conciertos filtrados y ordenados en el servidor,
-  «hoy» en Europe/Madrid) y delegación del resto en los assets (`env.ASSETS`)
+- `worker/` Cloudflare Worker: `GET /api/concerts?band=&style=&city=&from=&to=`, `/api/bands`, `/api/bands/:slug`, `/api/bands/:slug/related`, `/api/styles`
+  (próximos conciertos filtrados y ordenados en el servidor, «hoy» en Europe/Madrid; `related.js` calcula los grupos relacionados) y delegación del resto en los assets (`env.ASSETS`)
   Las respuestas 200 de `/api/*` llevan `ETag` (SHA-256 del cuerpo), responden 304 a `If-None-Match` y usan `s-maxage` + `stale-while-revalidate`; los errores no se cachean.
   El Worker no conoce ningún grupo: lee de `worker/repository.js` (listBands, getBand, listConcerts, listStyles, related; async),
   alimentado por `worker/data-index.generated.js`, que genera `scripts/build-data-index.mjs` (`npm run build:data`, ignorado por git; corre solo antes de `test`, `build` y `check:worker`).

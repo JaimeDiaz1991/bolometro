@@ -7,7 +7,7 @@ a partir de los tickets del proyecto Jira `BOLO`. Es el segundo proyecto del lab
 [conversor de temperaturas](https://github.com/JaimeDiaz1991/poc_claude_engineer).
 
 - Web: https://bolometro.agentes-lab.workers.dev
-- API: `GET /api/concerts`
+- API: `GET /api/concerts`, `/api/bands`, `/api/bands/:slug`, `/api/bands/:slug/related`, `/api/styles` (ver más abajo)
 - Publicación: automática con el job `deploy` de `.github/workflows/ci.yml` en cada push a `main`.
   A mano (respaldo): `./scripts/publish.sh` (`scripts/publicar.sh` se mantiene como alias porque el despachador de
   agentes-lab todavía lo llama)
@@ -16,10 +16,13 @@ a partir de los tickets del proyecto Jira `BOLO`. Es el segundo proyecto del lab
 
 Un [Cloudflare Worker](https://developers.cloudflare.com/workers/) con assets estáticos:
 
-- `worker/`: el Worker. Atiende `/api/*` y delega el resto en los assets (`env.ASSETS`).
-  Los datos de `data/` se empaquetan con el Worker en cada despliegue.
-- `web/`: el front, en ES modules sin librerías, construido con [Vite](https://vite.dev/) en `dist/`.
-  Pide los conciertos a la API y los pinta con `createElement`/`textContent`.
+- `worker/`: el Worker. Atiende `/api/*`, `/sitemap.xml` y `/robots.txt`, inyecta el SEO por ruta en el HTML de
+  `/bands/:slug` y `/styles/:slug`, y delega el resto en los assets (`env.ASSETS`). No conoce ningún grupo: lee de
+  `worker/repository.js`, alimentado por `worker/data-index.generated.js` (lo genera `npm run build:data` a partir de
+  `data/`, no se versiona; corre solo antes de `test`, `build` y `check:worker`).
+- `web/`: el front, en ES modules (solo i18next en runtime), construido con [Vite](https://vite.dev/) en `dist/`.
+  Rutas con History API: `/` (próximos conciertos con filtros), `/bands/:slug` (ficha del grupo y grupos relacionados)
+  y `/styles/:slug` (grupos y conciertos de un estilo). Pide los datos a la API y los pinta con `createElement`/`textContent`.
   `view.js` (datos → modelo de vista) está separado de `render.js` (DOM); los textos salen de `i18n.js` (i18next) y `locales/*.json`.
 - `src/` (Python): valida los JSON de `data/` (fechas, horas, campos obligatorios, URLs https).
 
@@ -32,22 +35,30 @@ si no está soportado, de `es`. Hay un selector de idioma en la página. Los dat
 Añadir un idioma: copiar `web/src/locales/es.json` a `<idioma>.json` y traducirlo, añadirlo a `SUPPORTED`
 (`web/src/i18n.js`) y como `<option value="<idioma>" lang="<idioma>">` en el selector de `web/index.html`.
 
-### `GET /api/concerts` (también `HEAD`)
+### API (`GET`/`HEAD`, JSON)
 
-Próximos conciertos (fecha >= hoy en Europe/Madrid), ordenados por fecha, hora (sin hora al final del día) y ciudad.
-Las URLs que no son `https://` se descartan (`sources[]`) o pasan a `null` (`ticket_url`, `source`).
-Responde `200` con `cache-control: public, max-age=300`:
+| Ruta | Contenido |
+|---|---|
+| `/api/concerts?band=&style=&city=&from=&to=` | Próximos conciertos de todos los grupos (fecha >= hoy en Europe/Madrid), ordenados por fecha, hora (sin hora al final del día) y ciudad; cada uno con `band: {slug, name}`. `style` incluye sus descendientes, `city` ignora mayúsculas y acentos, `to` es inclusivo y `from` nunca es anterior a hoy; `artist`, `updated_on` y `sources` solo se rellenan si la consulta es de un único grupo; fechas inválidas → `400`. |
+| `/api/bands` | Lista de grupos `{slug, name, styles}`. |
+| `/api/bands/:slug` | Un grupo con sus próximos conciertos y grupos relacionados; slug desconocido → `404`. |
+| `/api/bands/:slug/related` | Hasta 5 grupos relacionados con `score` y `reasons` (mismo estilo principal, estilos compartidos, misma ciudad en 90 días). |
+| `/api/styles` | Catálogo de estilos. |
 
-```json
-{ "artist": "Itaca Band", "updated_on": "2026-12-02", "today": "2026-12-02",
-  "sources": ["https://..."],
-  "concerts": [{ "date": "2027-02-05", "time": null, "city": "Burgos", "venue": "Andén 56",
-                 "ticket_url": "https://...", "source": "https://..." }] }
-```
-
-Otro método → `405` con `Allow: GET, HEAD` (`{"error": "Method not allowed"}`); otra ruta `/api/*` (incluidas
-`/api/concerts/` y la antigua ruta en español) → `404` JSON (`{"error": "Not found"}`).
+Las URLs que no son `https://` se descartan o pasan a `null`. Cada `200` lleva `ETag` (SHA-256 del cuerpo) y responde `304`
+a `If-None-Match`; `cache-control: public, max-age=60, s-maxage=600, stale-while-revalidate=86400`. Los errores no se cachean.
+Otro método → `405` con `Allow: GET, HEAD`; otra ruta `/api/*` → `404` JSON (`{"error": "Not found"}`).
 Todas las respuestas JSON llevan `x-content-type-options: nosniff`. Formato de `data/*.json`: ver `data/README.md`.
+
+### SEO
+
+`/bands/:slug` y `/styles/:slug` salen con `title`, `description`, `canonical` y `og:*`/`twitter:*` propios (slug desconocido:
+`200` + `noindex`, el front pinta el 404). `/sitemap.xml` y `/robots.txt` se generan desde los datos. El origen vive en `web/src/site.js`.
+
+### Añadir un grupo
+
+Con la plantilla [`docs/plantilla-alta-grupo.md`](docs/plantilla-alta-grupo.md): se crea `data/bands/<slug>.json` y,
+al desplegar, aparece solo en la API, el sitemap y la web (no hay que tocar código).
 
 ## Desarrollo
 
@@ -57,7 +68,7 @@ Requisitos: Python 3.12 y Node (versión en `.nvmrc`).
 python3 -m pip install -r requirements-dev.txt
 npm ci
 
-python3 -m pytest -q   # validación de data/
+python3 -m pytest -q   # validación de data/ y del esqueleto del proyecto
 npm test               # Worker y front (vitest)
 npm run build          # front en dist/
 npm run dev            # build + wrangler dev en http://localhost:8787
