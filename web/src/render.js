@@ -17,7 +17,7 @@ function externalLink(url, text, className) {
 
 function concertItem(c) {
   const li = el("li", { class: "concert", "data-date": c.date },
-    el("time", { datetime: c.date }, c.when),
+    el("time", { datetime: c.date, ...(c.timePending && { class: "time-pending" }) }, c.when),
     el("span", { class: "place" }, el("strong", {}, c.city), ` · ${c.venue}`),
   );
   if (c.ticketUrl) li.append(externalLink(c.ticketUrl, t("tickets"), "tickets"));

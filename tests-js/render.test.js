@@ -13,9 +13,9 @@ function viewModel(changes = {}) {
     updated: "2026-12-02",
     sources: [{ url: "https://example.org/agenda", text: "example.org/agenda" }],
     concerts: [
-      { date: "2027-01-15", when: "Fri, 15 Jan 2027 · 21:00", city: "Bilbao", venue: "Stage Live",
+      { date: "2027-01-15", when: "Fri, 15 Jan 2027 · 21:00", timePending: false, city: "Bilbao", venue: "Stage Live",
         ticketUrl: "https://entradas.example/x" },
-      { date: "2027-01-16", when: "Sat, 16 Jan 2027", city: "Madrid", venue: "Sala Mon", ticketUrl: null },
+      { date: "2027-01-16", when: "Sat, 16 Jan 2027 · Hora por confirmar", timePending: true, city: "Madrid", venue: "Sala Mon", ticketUrl: null },
     ],
     ...changes,
   };
@@ -40,6 +40,14 @@ describe("renderList", () => {
     expect(time.textContent).toBe("Fri, 15 Jan 2027 · 21:00");
     expect(items[0].querySelector(".place strong").textContent).toBe("Bilbao");
     expect(items[0].querySelector(".place").textContent).toBe("Bilbao · Stage Live");
+  });
+
+  it("without time the <time> has the time-pending class; with time, it does not", () => {
+    renderList(container, viewModel());
+    const times = container.querySelectorAll("time");
+    expect(times[0].classList.contains("time-pending")).toBe(false);
+    expect(times[1].classList.contains("time-pending")).toBe(true);
+    expect(times[1].textContent).toContain("Hora por confirmar");
   });
 
   it("malicious text appears as text, not as elements", () => {

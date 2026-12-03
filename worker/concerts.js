@@ -36,6 +36,7 @@ export function concertsResponse(data, today) {
   const concerts = upcoming(data.concerts ?? [], today).map((c) => ({
     date: c.date,
     time: c.time ?? null,
+    doors: c.doors ?? null,
     city: c.city,
     venue: c.venue,
     ticket_url: isHttps(c.ticket_url) ? c.ticket_url : null,

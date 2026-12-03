@@ -1,6 +1,7 @@
 """Tests for the model and validation of the concert data (data/*.json)."""
 import datetime as dt
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -17,7 +18,7 @@ METADATA = {
 }
 
 ROOT_KEYS = {"artist", "updated_on", "sources", "concerts"}
-CONCERT_KEYS = {"date", "time", "city", "venue", "ticket_url", "source", "checked_on"}
+CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on"}
 
 
 # --- Loading ---
@@ -184,3 +185,43 @@ def test_load_global_sources_not_https(tmp_path, sources):
 def test_load_text_not_string(tmp_path, field, value):
     with pytest.raises(ValueError, match=field):
         load_concerts(write_json(tmp_path, [dict(RECORD, **{field: value})]))
+
+
+# --- Doors time ---
+
+def test_load_valid_doors(tmp_path):
+    _, concerts = load_concerts(write_json(tmp_path, [dict(RECORD, doors="20:00")]))
+    assert concerts[0].doors == "20:00"
+
+
+@pytest.mark.parametrize("extra", [{}, {"doors": None}, {"doors": ""}])
+def test_load_missing_or_null_doors_is_none(tmp_path, extra):
+    _, concerts = load_concerts(write_json(tmp_path, [dict(RECORD, **extra)]))
+    assert concerts[0].doors is None
+
+
+@pytest.mark.parametrize("value", ["8pm", "25:00", 20])
+def test_load_invalid_doors(tmp_path, value):
+    with pytest.raises(ValueError, match="doors"):
+        load_concerts(write_json(tmp_path, [dict(RECORD, doors=value)]))
+
+
+def test_doors_without_time_is_valid(tmp_path):
+    _, concerts = load_concerts(write_json(tmp_path, [dict(RECORD, doors="20:00", time=None)]))
+    assert (concerts[0].doors, concerts[0].time) == ("20:00", None)
+
+
+def test_real_data_times_have_format():
+    for path in DATA_FILES:
+        for c in json.loads(path.read_text(encoding="utf-8"))["concerts"]:
+            for field in ("time", "doors"):
+                if c.get(field):
+                    assert re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", c[field]), (c["date"], field)
+
+
+def test_real_data_doors_not_after_start():
+    # Only checked here; the validator does not require it (see data/README.md).
+    for path in DATA_FILES:
+        for c in json.loads(path.read_text(encoding="utf-8"))["concerts"]:
+            if c.get("doors") and c.get("time"):
+                assert c["doors"] <= c["time"], c["date"]

@@ -19,5 +19,7 @@
   "dayWithConcerts_other": "{{date}}, {{count}} concerts",
   "time": "Time",
   "noConcertsThisMonth": "No concerts this month.",
-  "listHeading": "All concerts"
+  "listHeading": "All concerts",
+  "timeTbc": "Time to be confirmed",
+  "doors": "Doors {{time}}"
 }

@@ -25,7 +25,8 @@ class Concert:
     ticket_url: Optional[str]
     source: str
     checked_on: dt.date
-    time: Optional[str] = None
+    time: Optional[str] = None  # start of the concert
+    doors: Optional[str] = None  # doors opening
 
 
 def is_https(url):
@@ -41,6 +42,14 @@ def _iso_date(value, field, position):
         raise ValueError(f"Concert {position}: '{field}' is not a valid date: {value!r}") from None
 
 
+def _optional_time(record, field, position):
+    """HH:MM or None (missing, null or empty string)."""
+    value = record.get(field) or None
+    if value is not None and not (isinstance(value, str) and TIME_PATTERN.fullmatch(value)):
+        raise ValueError(f"Concert {position}: '{field}' must be HH:MM or null: {value!r}")
+    return value
+
+
 def _concert_from_dict(record, position):
     if not isinstance(record, dict):
         raise ValueError(f"Concert {position}: must be a JSON object, not {type(record).__name__}")
@@ -51,9 +60,8 @@ def _concert_from_dict(record, position):
         if not isinstance(record[field], str):
             raise ValueError(f"Concert {position}: '{field}' must be text: {record[field]!r}")
 
-    time = record.get("time") or None
-    if time is not None and not (isinstance(time, str) and TIME_PATTERN.fullmatch(time)):
-        raise ValueError(f"Concert {position}: 'time' must be HH:MM or null: {time!r}")
+    time = _optional_time(record, "time", position)
+    doors = _optional_time(record, "doors", position)
 
     ticket_url = record.get("ticket_url") or None
     if ticket_url is not None and not is_https(ticket_url):
@@ -69,6 +77,7 @@ def _concert_from_dict(record, position):
         source=record["source"],
         checked_on=_iso_date(record["checked_on"], "checked_on", position),
         time=time,
+        doors=doors,
     )
 
 
