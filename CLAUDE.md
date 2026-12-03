@@ -46,6 +46,8 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
 - `tests/` tests de Python (pytest)
 - `worker/` Cloudflare Worker: `GET /api/concerts` (próximos conciertos filtrados y ordenados en el servidor,
   «hoy» en Europe/Madrid) y delegación del resto en los assets (`env.ASSETS`)
+  El Worker no conoce ningún grupo: lee de `worker/repository.js` (listBands, getBand, listConcerts, listStyles, related; async),
+  alimentado por `worker/data-index.generated.js`, que genera `scripts/build-data-index.mjs` (`npm run build:data`, ignorado por git; corre solo antes de `test`, `build` y `check:worker`).
 - `tests-js/` tests de JS (vitest; los del DOM con happy-dom)
 - `data/` datos recopilados por el investigador (JSON con fuente y fecha de comprobación)
 - `web/` front en ES modules (Vite, `root: web`): `index.html`, `public/` (favicon, iconos, manifest y og-image, copiados tal cual a `dist/`) + `src/` (api, view, render, format, i18n con i18next,

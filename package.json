@@ -7,9 +7,13 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "build:data": "node scripts/build-data-index.mjs",
+    "pretest": "npm run build:data",
     "test": "vitest run",
+    "prebuild": "npm run build:data",
     "build": "vite build",
-    "dev": "vite build && wrangler dev",
+    "dev": "npm run build && wrangler dev",
+    "precheck:worker": "npm run build:data",
     "check:worker": "wrangler deploy --dry-run --outdir .wrangler/dry-run"
   },
   "devDependencies": {

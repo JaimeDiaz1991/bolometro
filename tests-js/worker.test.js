@@ -1,7 +1,10 @@
 // Enrutado y cabeceras del Worker, llamando a su fetch con Request/Response nativos y un ASSETS falso.
 import { describe, expect, it, vi } from "vitest";
 import worker, { handle } from "../worker/index.js";
-import realData from "../data/bands/itaca-band.json";
+import { createRepository } from "../worker/repository.js";
+import { bands as realBands } from "../worker/data-index.generated.js";
+
+const realData = realBands[0];
 
 const BASE = "https://bolometro.example";
 const JSON_TYPE = "application/json; charset=utf-8";
@@ -23,12 +26,13 @@ const DATA = {
 };
 
 // 23:30 UTC on 1 December = 00:30 on the 2nd in Madrid
+const repository = createRepository({ bands: [{ slug: "test-band", ...DATA }], styles: [] });
 const NOW = new Date("2026-12-01T23:30:00Z");
 
 describe("GET /api/concerts", () => {
   it("answers 200 with JSON, headers and only concerts from today (Madrid) on", async () => {
     const env = fakeEnv();
-    const res = await handle(new Request(`${BASE}/api/concerts`), env, { now: NOW, data: DATA });
+    const res = await handle(new Request(`${BASE}/api/concerts`), env, { now: NOW, repository });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe(JSON_TYPE);
     expect(res.headers.get("cache-control")).toBe("public, max-age=300");
@@ -44,7 +48,7 @@ describe("GET /api/concerts", () => {
   });
 
   it("contract: exact keys of the response and of each concert", async () => {
-    const res = await handle(new Request(`${BASE}/api/concerts`), fakeEnv(), { now: NOW, data: DATA });
+    const res = await handle(new Request(`${BASE}/api/concerts`), fakeEnv(), { now: NOW, repository });
     const body = await res.json();
     expect(Object.keys(body).sort()).toEqual(["artist", "concerts", "sources", "today", "updated_on"]);
     for (const c of body.concerts) {
@@ -78,7 +82,7 @@ describe("GET /api/concerts", () => {
   });
 
   it("ignores the query string", async () => {
-    const res = await handle(new Request(`${BASE}/api/concerts?x=1`), fakeEnv(), { now: NOW, data: DATA });
+    const res = await handle(new Request(`${BASE}/api/concerts?x=1`), fakeEnv(), { now: NOW, repository });
     expect(res.status).toBe(200);
   });
 });
@@ -86,7 +90,7 @@ describe("GET /api/concerts", () => {
 describe("other methods and API routes", () => {
   it("HEAD answers 200 with no body and the same headers", async () => {
     const res = await handle(new Request(`${BASE}/api/concerts`, { method: "HEAD" }), fakeEnv(),
-      { now: NOW, data: DATA });
+      { now: NOW, repository });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe(JSON_TYPE);
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
@@ -116,7 +120,7 @@ describe("other methods and API routes", () => {
 
   it("the old /api/conciertos route answers a JSON 404", async () => {
     const env = fakeEnv();
-    const res = await handle(new Request(`${BASE}/api/conciertos`), env, { now: NOW, data: DATA });
+    const res = await handle(new Request(`${BASE}/api/conciertos`), env, { now: NOW, repository });
     expect(res.status).toBe(404);
     expect(res.headers.get("content-type")).toBe(JSON_TYPE);
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
@@ -127,7 +131,7 @@ describe("other methods and API routes", () => {
   it.each(["/api/concerts/", "/api/concerts/x"])("%s (trailing slash or subpath) answers a JSON 404 without ASSETS",
     async (path) => {
       const env = fakeEnv();
-      const res = await handle(new Request(`${BASE}${path}`), env, { now: NOW, data: DATA });
+      const res = await handle(new Request(`${BASE}${path}`), env, { now: NOW, repository });
       expect(res.status).toBe(404);
       expect(res.headers.get("content-type")).toBe(JSON_TYPE);
       expect(res.headers.get("x-content-type-options")).toBe("nosniff");
