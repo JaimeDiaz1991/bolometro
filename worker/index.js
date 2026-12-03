@@ -1,5 +1,5 @@
 // Worker entry point: /api/* is handled here; everything else is served by env.ASSETS (dist/, Vite output).
-import defaultData from "../data/concerts-itaca-band.json";
+import defaultData from "../data/bands/itaca-band.json";
 import { concertsResponse, todayInMadrid } from "./concerts.js";
 
 // Every JSON response carries nosniff so the browser does not reinterpret the content

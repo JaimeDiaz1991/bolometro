@@ -1,5 +1,10 @@
 {
-  "artist": "Itaca Band",
+  "slug": "itaca-band",
+  "name": "Itaca Band",
+  "styles": {
+    "primary": "reggae",
+    "secondary": ["ska", "cumbia"]
+  },
   "updated_on": "2026-12-02",
   "sources": [
     "https://itacaband.com/conciertos/",

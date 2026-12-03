@@ -141,7 +141,7 @@ describe("isHttps", () => {
 
 describe("concertsResponse", () => {
   const data = {
-    artist: "Itaca Band",
+    name: "Itaca Band",
     updated_on: "2026-12-02",
     sources: ["https://good.org/agenda", "http://insecure.org", "javascript:alert(1)"],
     concerts: [

@@ -1,31 +1,36 @@
-# Plan BOLO-21: identidad visual (título, iconos, logo)
+# Plan BOLO-23: modelo de datos multi-grupo (slug, estilos, migración de Itaca Band)
 
 ## Objetivo
-Dar a la web una identidad más cuidada: título con mejor formato, logo SVG propio en la cabecera (en lugar del emoji 🎸) y favicon/iconos regenerados con el mismo diseño, usando la paleta actual (acento #b93c0a, fondo #faf7f2, oscuro #14110f / #ff9a52).
+Pasar de un único `data/concerts-itaca-band.json` a un catálogo `data/styles.json` más un fichero por grupo `data/bands/<slug>.json`, migrando Itaca Band sin perder datos y sin cambiar el contrato de `GET /api/concerts`.
 
-## Estado actual
-- `web/index.html`: `<h1><span class="brand"><span class="brand-logo" aria-hidden="true">🎸</span>Bolómetro</span><span data-i18n="heading">…</span></h1>`; título `Próximos conciertos de Itaca Band · Bolómetro` (i18n `pageTitle` en `web/src/locales/{es,en}.json`, aplicado en `i18n.js:76`).
-- `web/public/`: favicon.svg (medidor semicircular sobre rect rojo), favicon-32, apple-touch-icon (180), icon-192/512, icon-maskable-512, og-image (1200x630), manifest.
-- CSS `.brand` / `.brand-logo` en `web/src/styles.css` (líneas 44-47).
-- Tests que tocan esto: `tests-js/header.test.js` (exige el emoji, hay que actualizarlo), `head-meta.test.js`, `static-assets.test.js` (tamaños PNG y archivos referenciados), `i18n.test.js`, `language-switcher.test.js`.
+## Decisiones de diseño
+- `data/styles.json`: `{"updated_on": "AAAA-MM-DD", "styles": [{"slug": "reggae", "name": {"es": "Reggae", "en": "Reggae"}, "parent": "..." (opcional)}]}`.
+  Catálogo cerrado. Slugs kebab-case únicos. `parent` debe existir en el catálogo, no puede ser el propio slug y no puede haber ciclos.
+  Estilos iniciales (con parent donde proceda): rock, pop, punk (parent rock), metal (rock), indie (rock), reggae, ska, cumbia, folk, hip-hop, electronica, jazz, blues, funk, flamenco, latin (padre de cumbia). Ajustar parents con criterio simple y documentarlo.
+- `data/bands/<slug>.json`: `slug`, `name`, `styles {primary, secondary[]}`, `updated_on`, `sources`, `concerts`; opcionales `website` (https), `social` (objeto de claves cortas a URL https, p. ej. instagram), `description` (texto). Sin datos personales ni correos.
+- Itaca: `slug: "itaca-band"`, `name: "Itaca Band"` (antes `artist`), primary `reggae`, secondary `["ska","cumbia"]`. Los conciertos se copian tal cual (`git mv` + edición de la raíz), sin tocar ningún campo de concierto.
+- API sin cambios de contrato: `worker/concerts.js` `concertsResponse` sigue devolviendo `artist` (= `data.name`), `updated_on`, `today`, `sources`, `concerts`. El worker importa `../data/bands/itaca-band.json`. (Selección multi-grupo y endpoints nuevos quedan fuera de este ticket.)
 
 ## Pasos
-1. Diseñar el logo como SVG propio y único (`web/public/logo.svg`): medidor/bolómetro (arco + aguja) con barras de concierto/ecualizador, colores de la paleta. Que funcione en claro y oscuro (usar `currentColor` o variables solo si va inline; el archivo suelto usa colores fijos).
-2. Cabecera: sustituir el emoji por el logo. Opción preferida: `<img class="brand-logo" src="/logo.svg" alt="" width="40" height="40">` (sin script inline, decorativo con `alt=""`). Reestructurar `.brand` como `inline-flex` con logo + nombre «Bolómetro» (más grande, `font-display`, peso 800), y el `h1` con el subtítulo traducido debajo, con jerarquía visual clara. Mantener un único `h1`, `class="brand"` y `data-i18n="heading"`. Sin `innerHTML`.
-3. Regenerar `favicon.svg` con el nuevo diseño (legible a 16-32 px: formas gruesas y pocos detalles) y los PNG `favicon-32`, `apple-touch-icon` (180, sin transparencia, fondo sólido), `icon-192`, `icon-512`, `icon-maskable-512` (contenido dentro de la zona segura del 80%) y `og-image` (1200x630). Generarlos desde el SVG con una herramienta local (p. ej. `sharp` o `@resvg/resvg-js` en un script puntual en `scripts/`, o rsvg-convert/sips si existen). Mantener nombres y tamaños exactos. Si se añade una devDependency, actualizar `package.json` y el lockfile con `npm install`.
-4. Título: mejorar formato manteniendo ES/EN en `es.json`/`en.json` (`pageTitle`), p. ej. `Bolómetro · Próximos conciertos de Itaca Band` (marca primero) y mismo orden en `og:title`/`twitter:title` de `index.html`, y en el `<title>` estático. Actualizar `name` del manifest de forma coherente. Revisar tests que comparen el título.
-5. Añadir `<link rel="mask-icon">` no es necesario; sí confirmar `theme-color` y manifest `theme_color` coherentes (no cambiar los valores de `head-meta.test.js`: #faf7f2 / #14110f).
-6. Tests: actualizar `header.test.js` (ya no emoji: comprobar `.brand-logo` con `src="/logo.svg"`, `alt=""`, `width`/`height`, y que existe el archivo); `static-assets.test.js`: añadir `logo.svg` a los archivos copiados a `dist`; `head-meta.test.js`: comprobar que el título de `index.html` empieza por «Bolómetro» y coincide con `es.json`; test en `i18n.test.js` o similar para que `pageTitle` ES/EN empiecen por la marca; CSS: `.brand-logo` con tamaño definido (evita salto de layout).
-7. Verificar: `npm test`, `python3 -m pytest -q`, `npm run build` (comprobar `dist/logo.svg` y iconos), revisar a ojo los PNG generados y la cabecera en claro/oscuro y a 320 px de ancho (sin desbordes).
+1. Crear `data/styles.json` con el catálogo inicial. Verificable: carga con JSON válido y todos los parent existen.
+2. `git mv data/concerts-itaca-band.json data/bands/itaca-band.json`; sustituir `artist` por `slug`, `name` y `styles`. Verificable: `git diff -M` solo toca la cabecera; mismos concerts (mismo número y contenido).
+3. `src/concerts.py`: añadir `load_styles(path)` (valida catálogo: slug kebab-case, únicos, nombres es/en no vacíos, parent existente, sin ciclos) y `load_band(path, styles=None)` que valide la raíz: slug kebab-case `^[a-z0-9]+(-[a-z0-9]+)*$` e igual al nombre de archivo sin `.json`, `name` texto no vacío, `styles.primary` existente, `secondary` lista sin duplicados, existentes y sin repetir el primary, `website` https, `social` dict con URLs https, `description` texto, `updated_on` ISO, `sources` https. Reutilizar `_concert_from_dict` y las reglas actuales. Mantener `load_concerts` si sigue siendo útil para los tests existentes (o ser el núcleo de `load_band`); que `load_band` devuelva (metadata, concerts) como hoy.
+4. `tests/test_concerts.py`: `DATA_FILES = sorted((ROOT/"data"/"bands").glob("*.json"))`; `METADATA` con `slug`, `name`, `styles`; `ROOT_KEYS` obligatorias `{slug,name,styles,updated_on,sources,concerts}` y opcionales `{website,social,description}` (clave desconocida rechazada); `test_data_files_have_english_names` -> comprobar slug == nombre de archivo. Tests nuevos (tmp_path) para cada regla del paso 3: slug mal formado, slug distinto del archivo, estilo inexistente, secondary duplicado, primary repetido en secondary, parent inexistente, ciclo, website/social no https, y tests de `styles.json` real. Test de migración: itaca-band tiene primary reggae, secondary ska y cumbia, y mantiene las mismas fechas de conciertos que `git show main:data/concerts-itaca-band.json` (o número fijo y fechas conocidas, para no depender de git).
+5. `tests/test_project.py`: añadir `data/concerts-itaca-band.json` a la lista de rutas antiguas que no deben existir; revisar `test_no_spanish_data_files` (que no haya `data/conciertos-*.json` ni `data/concerts-*.json` sueltos); comprobar que existen `data/styles.json` y `data/bands/itaca-band.json`.
+6. `worker/index.js`: cambiar el import a `../data/bands/itaca-band.json`. `worker/concerts.js`: `artist: data.name`. `tests-js/worker.test.js`: importar de la ruta nueva, `DATA` con `name` en lugar de `artist`, y `expect(body.artist).toBe(realData.name)`. Verificable: el test de contrato de claves de la respuesta sigue igual (`artist, concerts, sources, today, updated_on`).
+7. `data/README.md`: documentar la estructura (`styles.json`, `bands/<slug>.json`), todos los campos de la raíz con obligatorios/opcionales, reglas de validación, ejemplo y la nota de que la API expone `name` como `artist`. Actualizar la mención «uno por artista: concerts-<artista>.json». Revisar si `CLAUDE.md`/otros docs mencionan la ruta antigua (el `grep` mostró solo `notas/resultado.md`, histórico: no tocar).
+8. Ejecutar `python3 -m pytest -q`, `npm test`, `npm run build`. Buscar con grep que no quede ninguna referencia a `concerts-itaca-band`.
 
-## Tests que demuestran que funciona
-`npm test` (vitest) completo en verde, con header/head-meta/static-assets actualizados; `python3 -m pytest -q` en verde; `npm run build` OK.
+## Tests que lo demuestran
+- pytest: validación de styles y bands (casos válidos e inválidos del paso 4), datos reales cargan, Itaca migrada, rutas antiguas ausentes.
+- vitest: `tests-js/worker.test.js` (API con datos reales de la ruta nueva y contrato de claves intacto); el resto de tests-js no deben cambiar.
 
-## Datos externos
-No hacen falta; no interviene el investigador.
+## Datos de internet
+No hacen falta; no interviene el investigador. Es una migración de datos existentes. `website`/`social`/`description` de Itaca solo se añaden si ya constan en el repositorio (p. ej. la URL de `sources`); si no, se omiten (no inventar).
 
-## Riesgos / dudas
-- Generar PNG sin dependencias nuevas: comprobar herramientas disponibles antes de añadir una devDependency; el CI usa `npm ci`, así que el lockfile debe quedar sincronizado.
-- El logo como `<img>` no hereda el color del tema; usar colores que funcionen en ambos temas (fondo propio redondeado del icono, como el favicon actual).
-- El cambio de orden del título afecta a tests existentes y a las previsualizaciones sociales (cachés de crawlers).
-- Mantener contraste AA (`theme-contrast.test.js`) y el límite de 160 caracteres en la descripción.
+## Riesgos y dudas
+- Cualquier otro consumidor de la clave `artist` en JSON (web, scripts, workflows de CI) puede romperse: grep de `artist` y de `data/` en `.github/`, `scripts/`, `web/`, `wrangler.jsonc` antes de dar por cerrado.
+- Vite/wrangler importan JSON en el bundle: comprobar que `data/bands/` se resuelve bien en `npm run build`.
+- `data/styles.json` queda en `data/` (no en `data/bands/`) para que el glob de bandas no lo trate como grupo.
+- Definir la jerarquía de padres es subjetivo (p. ej. cumbia bajo `latin`); es solo un catálogo inicial ampliable.
+- Validación cruzada de estilos requiere que `load_band` reciba el catálogo; acordar que por defecto lee `data/styles.json`.
