@@ -1,29 +1,34 @@
-# Plan BOLO-37: spike D1 detrás de repository
+# Plan BOLO-38: precios y enlaces de compra solo en Itaca Band
 
 ## Objetivo
-Entregar un informe con recomendación (docs/spike-d1.md) sobre migrar los datos a Cloudflare D1, más un esquema SQL ilustrativo, sin cambiar el comportamiento del Worker.
+Que todos los conciertos futuros con entradas a la venta (ginebras, lagwagon, talco, itaca-band) tengan `price` y `ticket_url` cuando la página de venta los muestre, y que haya tests que demuestren que la API y el render los muestran para grupos distintos de Itaca Band.
+
+## Diagnóstico (ya hecho)
+- El código (`src/concerts.py`, `worker/concerts.js`, `web/src/view.js`, `render.js`, `format.js`) es genérico: no hay filtros ni IDs de grupo fijados. No es un fallo de front ni de backend.
+- Causa: DATOS. `itaca-band.json` tiene 8/9 `price` y `ticket_url`. `ginebras.json` tiene 11 conciertos, 6 `ticket_url` y 0 `price`. `lagwagon.json` (4) y `talco.json` (4) tienen 0 en ambos.
+- `data/README.md`: `price` no se inventa ni se estima. Solo se pone si la página de venta lo muestra, con `price.source` y `checked_on`.
 
 ## Pasos
-1. Medir el volumen actual: nº de grupos (4), conciertos, estilos, bytes de `data/` y de `worker/data-index.generated.js` (`wc -c`, `jq`). Verificable: cifras en el informe §1.
-2. Proyectar volumen: supuestos explícitos (p. ej. 50 / 500 / 5.000 grupos, ~8 conciertos por grupo, ~1 KB por grupo con conciertos). Calcular tamaño del bundle y filas. Verificable: tabla en §1.
-3. Redactar límites y precios de D1 free tier (filas leídas/escritas por día, almacenamiento total, tamaño de bundle del Worker, 1 MB por fila). Sin internet: citar de memoria con la fecha y marcar «verificar en developers.cloudflare.com/d1/platform/pricing y /workers/platform/limits antes de decidir».
-4. Escribir `worker/d1/schema.sql` (no usado en runtime). Tablas: `styles(slug PK, parent, name_es, name_en)`, `bands(slug PK, name, updated_on)`, `band_styles(band_slug, style_slug, is_primary)`, `band_sources(band_slug, url)`, `concerts(id PK, band_slug, date, time, doors, city, venue, ticket_url, source, checked_on)`, `concert_confirmations(concert_id, url)`. Índices en `concerts(date)`, `concerts(band_slug, date)`, `band_styles(style_slug)`. Comentario de cabecera: «ilustrativo, no se ejecuta».
-5. Test mínimo `tests-js/d1-schema.test.js`: lee el SQL, comprueba con regex que contiene los `CREATE TABLE` esperados y los índices, que cada `CREATE TABLE` cierra paréntesis (balance) y que no hay `DROP`. No debe importar nada de `worker/index.js` ni del runtime. Comprobar `tests-js/worker-architecture.test.js` y `english-code.test.js` por si restringen archivos nuevos o idioma (comentarios y código en inglés; el informe en español).
-6. Redactar `docs/spike-d1.md` (español) con: contexto, volumen actual y proyectado, límites y precios, pros/contras (D1: consultas SQL, escritura sin redeploy, más grupos; contras: latencia y cuota de lecturas, complejidad, perder el bundle estático sin I/O, ETag/caché, tests con D1 local/miniflare, orden de despliegue de migraciones, pipeline de datos JSON en git como fuente de verdad), esquema (enlace a schema.sql), estrategia de migración, recomendación y umbral.
-7. Estrategia de migración (en el informe): mantener `data/*.json` como fuente de verdad en git; script que genera SQL de seed (análogo a `build-data-index.mjs`); `createRepository` ya es async, así que se añade `createD1Repository(env.DB)` con el mismo contrato (listBands, getBand, listConcerts, listStyles, related); despliegue en fases: (a) doble implementación tras flag, (b) tests de contrato compartidos que corren sobre ambas, (c) cambio de `defaultRepository` y retirada del bundle. Nota: `related.js` y `hasStyle` operan en memoria; en D1 conviene cargar bands+styles de una vez o reescribir en SQL. `seo.js`/sitemap también usan repository.
-8. Recomendación con umbral claro (propuesta a validar con las cifras del paso 2): NO migrar ahora. Migrar cuando se cumpla alguna: más de ~200 grupos o bundle de datos > ~1 MB comprimido, o necesidad de edición de datos sin redeploy, o más de ~30 s de build/deploy atribuibles a datos. Hasta entonces, el bundle es más rápido, más barato y más simple.
-9. Ejecutar `npm test` y `python3 -m pytest -q` para comprobar que nada se rompe.
+1. (investigador) Para cada concierto con fecha >= 2026-12-03 de ginebras, lagwagon y talco (y el concierto sin datos de itaca-band), buscar en la página oficial de venta o ticketera (Ticketmaster, Wegow, Dice, Entradas.com, web de la sala, etc.):
+   - `ticket_url` (https, a la ficha del concierto, no a la home).
+   - `price` solo si la página lo muestra, con `price.source` (URL) y `checked_on` (2026-12-03). Formato idéntico al de `data/bands/itaca-band.json`.
+   - Si no hay dato fiable, dejar `null` y anotar el motivo en `notas/investigacion.md`.
+   - Respetar la regla de 2 fuentes por concierto de `docs/plantilla-alta-grupo.md` y no modificar otros campos.
+   - Verificable: `python3 -m pytest -q tests` sigue validando los JSON.
+2. (programador) Tests pytest en `tests/`: para cada `data/bands/*.json`, todo `ticket_url` no nulo es https. Todo `price` no nulo cumple el esquema y trae `source` https y `checked_on`. Todo concierto con `price` tiene `ticket_url`. Opcional: un test que fije un mínimo de cobertura por grupo (que ginebras, lagwagon y talco tengan al menos un concierto futuro con `ticket_url`), solo si el investigador encuentra datos.
+3. (programador) Test JS (vitest) en `tests-js/`, primero comprobando si ya existe uno equivalente en `worker-api.test.js`, `render.test.js` o `band-card.test.js`:
+   - `/api/concerts?band=<otro grupo>` devuelve `price` y `ticket_url` de ese grupo.
+   - `render` pinta precio y enlace (`<a href>` con `rel` seguro) para un concierto de un grupo distinto de itaca-band, y no los pinta si son `null`.
+   - Usa datos reales del `data-index` generado o un fixture con otro grupo.
+4. No tocar `VERSION`, no hacer push ni merge.
+5. Verificación final: `python3 -m pytest -q`, `npm test`, `npm run build`.
 
-## Tests
-- Nuevo: `tests-js/d1-schema.test.js` (tablas e índices esperados, sin DROP).
-- Existentes sin cambios: `repository.test.js`, `worker-*.test.js`, `build-data-index.test.js`, `english-code.test.js`, `worker-architecture.test.js` deben seguir en verde.
-
-## Datos de internet
-No hacen falta; el investigador no interviene. Los límites de D1 se citan de memoria con aviso de verificación.
+## Datos del investigador
+- Salida: edición directa de `data/bands/{ginebras,lagwagon,talco,itaca-band}.json` más `notas/investigacion.md` (tabla concierto | ticket_url | price | fuente | comprobado | notas).
+- Moneda y formato de `price`: los mismos que en itaca-band.json (copiar su estructura).
 
 ## Riesgos y dudas
-- Cifras de precios y límites de D1 pueden haber cambiado: marcarlas como a verificar.
-- `english-code.test.js` puede exigir código/comentarios en inglés también en `.sql` y `.js` nuevos; el informe en `docs/` va en español.
-- `worker-architecture.test.js` puede prohibir archivos nuevos en `worker/`; comprobar antes de crear `worker/d1/`. Si falla, mover el esquema a `docs/` o ajustar el test.
-- No añadir binding `d1_databases` a `wrangler.jsonc`: cambiaría el despliegue.
-- Las proyecciones son supuestos, no medidas.
+- Puede que algunas ticketeras no muestren precio sin JS, o que los conciertos sean de entrada libre o sin venta anticipada. En ese caso queda `null` y se documenta. Así que "todos" puede ser inalcanzable: el criterio de aceptación es "todos los que tengan dato verificable".
+- Los enlaces de ticketeras pueden caducar o llevar parámetros de tracking: limpiarlos.
+- Hay que tener cuidado con homónimos y fechas de conciertos ya pasados (hoy 2026-12-03).
+- Un test que exija cobertura mínima de datos puede romperse si el concierto pasa a ser pasado. Usar condiciones sobre estructura, no sobre fechas.

@@ -17,7 +17,7 @@
       "doors": null,
       "city": "Vitoria-Gasteiz",
       "venue": "Sala Jimmy Jazz",
-      "ticket_url": null,
+      "ticket_url": "https://tickets.hfmncrew.com/web/?menu=1162&pagina=entradas&item=62957&siteID=hfmncrew",
       "source": "https://www.dodmagazine.es/conciertos-lagwagon/",
       "confirmed_by": ["https://conciertos.club/alava-vitoria-gasteiz/conciertos/127627-lagwagon"],
       "checked_on": "2026-12-03"
@@ -28,7 +28,7 @@
       "doors": null,
       "city": "Santiago de Compostela",
       "venue": "Sala Capitol",
-      "ticket_url": null,
+      "ticket_url": "https://tickets.hfmncrew.com/web/?menu=1162&pagina=entradas&item=62958&siteID=hfmncrew",
       "source": "https://www.dodmagazine.es/conciertos-lagwagon/",
       "confirmed_by": ["https://conciertos.club/a-coruna/conciertos/127626-lagwagon"],
       "checked_on": "2026-12-03"
@@ -39,7 +39,7 @@
       "doors": null,
       "city": "Madrid",
       "venue": "Sala LAB",
-      "ticket_url": null,
+      "ticket_url": "https://tickets.hfmncrew.com/web/?menu=1162&pagina=entradas&item=62959&siteID=hfmncrew",
       "source": "https://www.dodmagazine.es/conciertos-lagwagon/",
       "confirmed_by": ["https://conciertos.club/madrid/conciertos/127625-lagwagon"],
       "checked_on": "2026-12-03"
@@ -50,7 +50,7 @@
       "doors": null,
       "city": "Barcelona",
       "venue": "Sala Paral·lel 62",
-      "ticket_url": null,
+      "ticket_url": "https://tickets.hfmncrew.com/web/?menu=1162&pagina=entradas&item=62960&siteID=hfmncrew",
       "source": "https://www.dodmagazine.es/conciertos-lagwagon/",
       "confirmed_by": ["https://conciertos.club/barcelona/conciertos/127624-lagwagon"],
       "checked_on": "2026-12-03"

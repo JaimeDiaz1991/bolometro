@@ -560,3 +560,33 @@ def test_every_real_band_has_a_future_concert():
     for slug, (metadata, concerts) in all_real_concerts().items():
         checked = dt.date.fromisoformat(metadata["updated_on"])
         assert any(c.date > checked for c in concerts), f"{slug}: no concert after {checked}"
+
+
+# --- BOLO-38: enlaces de compra y precios en todos los grupos ---
+
+def _all_band_concerts():
+    for path in DATA_FILES:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for c in data["concerts"]:
+            yield path.stem, c
+
+
+def test_every_ticket_url_is_https():
+    for slug, c in _all_band_concerts():
+        if c.get("ticket_url") is not None:
+            assert c["ticket_url"].startswith("https://"), (slug, c["date"])
+
+
+def test_future_concerts_with_price_have_ticket_url():
+    today = dt.date.today().isoformat()
+    for slug, c in _all_band_concerts():
+        if c["date"] >= today and c.get("price") is not None:
+            assert c.get("ticket_url"), (slug, c["date"])
+
+
+@pytest.mark.parametrize("slug", ["lagwagon", "talco"])
+def test_band_has_ticket_url_in_every_concert(slug):
+    data = json.loads((ROOT / "data" / "bands" / f"{slug}.json").read_text(encoding="utf-8"))
+    assert data["concerts"]
+    for c in data["concerts"]:
+        assert c.get("ticket_url"), (slug, c["date"])
