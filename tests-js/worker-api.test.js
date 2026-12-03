@@ -84,7 +84,32 @@ describe("/api/bands, /api/bands/:slug, /api/styles", () => {
     expect(body.sources).toEqual(["https://z.org"]);
     expect(body.concerts.map((x) => x.city)).toEqual(["Sevilla", "M\u00e1laga"]);
     expect(body.concerts[0].ticket_url).toBeNull();
-    expect(body.related).toEqual([]);
+    // both play Malaga the same day: city bonus
+    expect(body.related).toEqual([{ slug: "alfa", name: "Alfa", styles: { primary: "jazz" } }]);
+  });
+  it("related: forma, cabeceras y orden", async () => {
+    const res = await get("/api/bands/zeta/related");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(await res.json()).toEqual({
+      slug: "zeta",
+      related: [{ slug: "alfa", name: "Alfa", styles: { primary: "jazz" }, score: 1, reasons: ["same_city:M\u00e1laga"] }],
+    });
+  });
+  it("related: HEAD sin cuerpo, POST 405, subruta 404, desconocido 404", async () => {
+    const head = await get("/api/bands/zeta/related", { method: "HEAD" });
+    expect(head.status).toBe(200);
+    expect(await head.text()).toBe("");
+    const post = await get("/api/bands/zeta/related", { method: "POST", body: "{}" });
+    expect(post.status).toBe(405);
+    expect(post.headers.get("allow")).toBe("GET, HEAD");
+    for (const p of ["/api/bands/zeta/related/x", "/api/bands/nope/related", "/api/bands/%E0%A4%A/related"]) {
+      const res = await get(p);
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: "Not found" });
+    }
   });
   it("styles", async () => {
     expect((await (await get("/api/styles")).json()).styles).toEqual(styles);

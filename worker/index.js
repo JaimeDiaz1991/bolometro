@@ -6,6 +6,9 @@
 //        today (Madrid); to is inclusive; invalid dates => 400. artist/sources only when it is about one band.
 //   /api/bands          list of bands {slug,name,styles}
 //   /api/bands/:slug    one band with its upcoming concerts and related bands
+//   /api/bands/:slug/related  top 5 related bands {slug,name,styles,score,reasons}; 404 if unknown.
+//        score = 3 same primary style + 2 per primary found in the other's secondary + 1 per shared
+//        secondary + 1 if both play the same city within 90 days (future concerts); ties: shared styles, name, slug
 //   /api/styles         list of styles
 import { defaultRepository } from "./repository.js";
 import { filterConcerts, isHttps, isValidDate, sanitizeConcert, todayInMadrid } from "./concerts.js";
@@ -69,7 +72,7 @@ async function bandDetail(request, slug, repository, today) {
     updated_on: band.updated_on ?? null,
     sources: (band.sources ?? []).filter(isHttps),
     concerts: upcomingList.map(sanitizeConcert),
-    related: await repository.related(slug),
+    related: (await repository.related(slug, { today })).map(({ slug, name, styles }) => ({ slug, name, styles })),
   });
 }
 
@@ -83,7 +86,8 @@ export async function handle(request, env, { now = new Date(), repository = defa
   if (!pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
 
   const bandMatch = pathname.match(/^\/api\/bands\/([^/]+)$/);
-  const known = ["/api/concerts", "/api/bands", "/api/styles"].includes(pathname) || bandMatch;
+  const relatedMatch = pathname.match(/^\/api\/bands\/([^/]+)\/related$/);
+  const known = ["/api/concerts", "/api/bands", "/api/styles"].includes(pathname) || bandMatch || relatedMatch;
   if (!known) return notFound();
 
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -97,9 +101,13 @@ export async function handle(request, env, { now = new Date(), repository = defa
 
   let slug;
   try {
-    slug = decodeURIComponent(bandMatch[1]);
+    slug = decodeURIComponent((relatedMatch ?? bandMatch)[1]);
   } catch {
     return notFound();
+  }
+  if (relatedMatch) {
+    const related = await repository.related(slug, { today });
+    return related ? ok(request, { slug, related }) : notFound();
   }
   return bandDetail(request, slug, repository, today);
 }
