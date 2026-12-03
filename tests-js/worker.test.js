@@ -144,3 +144,12 @@ describe("assets", () => {
     expect(await res.text()).toBe("asset");
   });
 });
+
+describe("static files", () => {
+  it.each(["/manifest.webmanifest", "/og-image.png", "/favicon.svg"])("%s is delegated to ASSETS", async (path) => {
+    const env = fakeEnv();
+    const res = await worker.fetch(new Request(BASE + path), env);
+    expect(res.status).toBe(200);
+    expect(env.ASSETS.fetch).toHaveBeenCalledTimes(1);
+  });
+});

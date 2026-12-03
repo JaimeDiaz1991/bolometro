@@ -19,10 +19,24 @@
   }
 }
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+a, button, select { touch-action: manipulation; }
+select { font-size: 1rem; }
+/* Skip link: off-screen until it receives keyboard focus */
+.skip-link {
+  position: absolute; left: 0.5rem; top: -4rem; z-index: 10;
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem;
+  background: var(--accent); color: var(--on-accent); font-weight: 700; border-radius: var(--radius-sm);
+}
+.skip-link:focus { top: max(0.5rem, env(safe-area-inset-top)); }
+main:focus { outline: none; }
 /* Without this, display:flex on .concert overrides the hidden attribute */
 [hidden] { display: none !important; }
 body {
   margin: 0 auto; max-width: 40rem; padding: 1rem;
+  padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
   background: var(--bg); color: var(--text);
   font: 1.0625rem/1.5 var(--font-body);
 }

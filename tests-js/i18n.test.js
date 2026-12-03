@@ -166,3 +166,22 @@ describe("applyStaticTranslations", () => {
     expect(document.title).toBe("Upcoming Itaca Band concerts · Bolómetro");
   });
 });
+
+describe("skip link and meta description", () => {
+  it("has both keys in both languages", () => {
+    for (const cat of [es, en]) {
+      expect(cat.skipToContent).toBeTruthy();
+      expect(cat.metaDescription).toBeTruthy();
+    }
+  });
+
+  it("applyStaticTranslations updates meta[name=description]", () => {
+    document.head.innerHTML = '<meta name="description" content="x">';
+    applyStaticTranslations();
+    const content = () => document.head.querySelector('meta[name="description"]').getAttribute("content");
+    expect(content()).toBe(es.metaDescription);
+    setLanguage("en", { storage: null });
+    applyStaticTranslations();
+    expect(content()).toBe(en.metaDescription);
+  });
+});
