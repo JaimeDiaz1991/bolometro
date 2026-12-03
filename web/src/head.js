@@ -1,7 +1,6 @@
 // Title and <meta> tags per route and language. The context is kept to repaint when the language changes.
 import { t } from "./i18n.js";
-
-const ORIGIN = "https://bolometro.agentes-lab.workers.dev";
+import { SITE_ORIGIN } from "./site.js";
 let context = { route: { name: "home" }, name: "" };
 
 /** `name`: band or style name already in the right language (the style one is resolved by the caller). */
@@ -24,7 +23,7 @@ const setContent = (selector, value) => document.head.querySelector(selector)?.s
 /** Applies the current context to document.title, metas, canonical and the h1 text. */
 export function applyHead() {
   const { title, heading, description } = texts(context);
-  const url = ORIGIN + pathOf(context.route);
+  const url = SITE_ORIGIN + pathOf(context.route);
   document.title = title;
   setContent('meta[name="description"]', description);
   setContent('meta[property="og:title"]', title);
