@@ -58,5 +58,10 @@
   "staleWeeks_one": "Comprobado hace {{count}} semana",
   "staleWeeks_other": "Comprobado hace {{count}} semanas",
   "staleMonths_one": "Comprobado hace {{count}} mes",
-  "staleMonths_other": "Comprobado hace {{count}} meses"
+  "staleMonths_other": "Comprobado hace {{count}} meses",
+  "statusSoldOut": "Agotado",
+  "statusCancelled": "Cancelado",
+  "statusPostponed": "Aplazado",
+  "statusFree": "Gratis",
+  "ticketsSoldOut": "Entradas agotadas"
 }

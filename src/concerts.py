@@ -13,6 +13,8 @@ from typing import Optional
 
 REQUIRED_FIELDS = ("date", "city", "venue", "source", "checked_on")
 
+STATUSES = ("sold_out", "cancelled", "postponed", "free")
+
 DATE_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}")
 TIME_PATTERN = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 
@@ -27,6 +29,7 @@ class Concert:
     checked_on: dt.date
     time: Optional[str] = None  # start of the concert
     doors: Optional[str] = None  # doors opening
+    status: Optional[str] = None  # one of STATUSES, or None (normal)
 
 
 def is_https(url):
@@ -47,6 +50,16 @@ def _optional_time(record, field, position):
     value = record.get(field) or None
     if value is not None and not (isinstance(value, str) and TIME_PATTERN.fullmatch(value)):
         raise ValueError(f"Concert {position}: '{field}' must be HH:MM or null: {value!r}")
+    return value
+
+
+def _optional_status(record, position):
+    """One of STATUSES or None (missing, null or empty string)."""
+    value = record.get("status")
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str) or value not in STATUSES:
+        raise ValueError(f"Concert {position}: 'status' must be one of {', '.join(STATUSES)} or null: {value!r}")
     return value
 
 
@@ -78,6 +91,7 @@ def _concert_from_dict(record, position):
         checked_on=_iso_date(record["checked_on"], "checked_on", position),
         time=time,
         doors=doors,
+        status=_optional_status(record, position),
     )
 
 

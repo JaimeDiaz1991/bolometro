@@ -5,6 +5,14 @@ export function isHttps(url) {
   return typeof url === "string" && url.startsWith("https://");
 }
 
+/** Closed list of concert statuses (same as STATUSES in src/concerts.py). */
+export const STATUSES = ["sold_out", "cancelled", "postponed", "free"];
+
+/** The status if it is one of STATUSES, otherwise null (no garbage is propagated). */
+export function normalizeStatus(value) {
+  return STATUSES.includes(value) ? value : null;
+}
+
 /** Today's date (YYYY-MM-DD) in Europe/Madrid: the Worker runs in UTC and the concerts are in Spain. */
 export function todayInMadrid(now = new Date()) {
   // en-CA formats as YYYY-MM-DD
@@ -42,6 +50,7 @@ export function concertsResponse(data, today) {
     ticket_url: isHttps(c.ticket_url) ? c.ticket_url : null,
     source: isHttps(c.source) ? c.source : null,
     checked_on: c.checked_on ?? null,
+    status: normalizeStatus(c.status),
   }));
   return {
     artist: data.artist,

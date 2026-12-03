@@ -17,7 +17,7 @@ const DATA = {
   concerts: [
     { date: "2026-12-01", time: null, city: "Past", venue: "R", ticket_url: null,
       source: "https://example.org/agenda", checked_on: "2026-12-02" },
-    { date: "2026-12-02", time: "21:00", doors: "20:00", city: "Today", venue: "R", ticket_url: "http://x.org",
+    { date: "2026-12-02", time: "21:00", doors: "20:00", status: "sold_out", city: "Today", venue: "R", ticket_url: "http://x.org",
       source: "https://example.org/agenda", checked_on: "2026-12-02" },
   ],
 };
@@ -38,6 +38,7 @@ describe("GET /api/concerts", () => {
     expect(body.concerts.map((c) => c.city)).toEqual(["Today"]);
     expect(body.concerts[0].ticket_url).toBeNull();
     expect(body.concerts[0].doors).toBe("20:00");
+    expect(body.concerts[0].status).toBe("sold_out");
     expect(body.sources).toEqual(["https://example.org/agenda"]);
     expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   });
@@ -47,7 +48,7 @@ describe("GET /api/concerts", () => {
     const body = await res.json();
     expect(Object.keys(body).sort()).toEqual(["artist", "concerts", "sources", "today", "updated_on"]);
     for (const c of body.concerts) {
-      expect(Object.keys(c).sort()).toEqual(["checked_on", "city", "date", "doors", "source", "ticket_url", "time", "venue"]);
+      expect(Object.keys(c).sort()).toEqual(["checked_on", "city", "date", "doors", "source", "status", "ticket_url", "time", "venue"]);
     }
   });
 

@@ -448,3 +448,54 @@ describe("web/src modules", () => {
     });
   });
 });
+
+describe("concert states", () => {
+  const one = (changes) => {
+    renderList(container, viewModel({ concerts: [{ ...viewModel().concerts[0], isNext: false, daysLeft: null, ...changes }] }));
+    return container.querySelector("li.concert");
+  };
+
+  it("without status: no label, normal tickets button (regression)", () => {
+    const li = one({});
+    expect(li.querySelector(".status")).toBeNull();
+    expect(li.querySelector("a.tickets:not(.secondary)").textContent).toBe("Entradas");
+    expect(li.classList.contains("concert--off")).toBe(false);
+  });
+
+  it.each([["sold_out", "Agotado"], ["cancelled", "Cancelado"], ["postponed", "Aplazado"], ["free", "Gratis"]])(
+    "%s shows a visible text label", (status, text) => {
+      const li = one({ status });
+      const label = li.querySelector(`.status.status-${status}`);
+      expect(label.textContent).toBe(text);
+    });
+
+  it.each(["cancelled", "postponed"])("%s: no tickets link, dimmed, no add-to-calendar, share stays", (status) => {
+    const li = one({ status });
+    expect(li.querySelector("a.tickets")).toBeNull();
+    expect(li.classList.contains("concert--off")).toBe(true);
+    expect(li.querySelector(".add-to-calendar, .google-calendar")).toBeNull();
+    expect(li.querySelector("button.share")).not.toBeNull();
+  });
+
+  it("sold_out: secondary link with sold-out text, still pointing to the url; no link without url", () => {
+    const a = one({ status: "sold_out" }).querySelector("a.tickets.secondary");
+    expect(a.textContent).toBe("Entradas agotadas");
+    expect(a.getAttribute("href")).toBe("https://entradas.example/x");
+    expect(one({ status: "sold_out", ticketUrl: null }).querySelector("a.tickets")).toBeNull();
+  });
+
+  it("free keeps the tickets button and the calendar actions", () => {
+    const li = one({ status: "free" });
+    expect(li.querySelector("a.tickets:not(.secondary)")).not.toBeNull();
+    expect(li.querySelector(".add-to-calendar")).not.toBeNull();
+  });
+
+  it("an unknown status renders no label", () => {
+    expect(one({ status: "raro" }).querySelector(".status")).toBeNull();
+  });
+
+  it("labels are English in en", () => {
+    setLanguage("en", { storage: null });
+    expect(one({ status: "sold_out" }).querySelector(".status").textContent).toBe("Sold out");
+  });
+});

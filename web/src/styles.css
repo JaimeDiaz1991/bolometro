@@ -86,6 +86,17 @@ a { color: var(--link); }
 }
 .empty { font-style: italic; }
 .status { font-style: italic; }
+/* Concert state label: bordered pill with text (meaning does not depend on color); dashed border for off states */
+.concert .status, .detail-item .status {
+  display: inline-block; padding: 0.125rem 0.625rem; border: 2px solid var(--text); border-radius: var(--radius-pill);
+  font-style: normal; font-size: 0.8125rem; font-weight: 700; text-transform: uppercase;
+}
+.status-cancelled, .status-postponed { border-style: dashed !important; }
+.concert--off { opacity: 0.85; }
+.concert--off .date-block { border-style: dashed; }
+.concert--off .place strong { text-decoration: line-through; }
+.concert--off.concert--off .place { text-decoration-thickness: 2px; }
+.tickets.secondary { border-style: dotted; border-color: var(--text-muted); color: var(--text-muted); font-weight: 400; }
 .retry {
   min-height: 44px; min-width: 44px; padding: 0 1rem;
   border: 2px solid var(--accent); border-radius: var(--radius-sm);
