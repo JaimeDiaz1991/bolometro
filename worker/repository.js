@@ -1,5 +1,6 @@
 // Data access layer. Async API so it can be swapped for D1 without touching callers.
-import { upcoming } from "./concerts.js";
+import { todayInMadrid, upcoming } from "./concerts.js";
+import { rankRelated } from "./related.js";
 import { bands as indexBands, styles as indexStyles } from "./data-index.generated.js";
 
 const summary = ({ slug, name, styles }) => ({ slug, name, styles });
@@ -32,22 +33,11 @@ export function createRepository({ bands, styles }) {
     async listStyles() {
       return styles;
     },
-    async related(slug) {
+    // Top 5 de grupos relacionados, o null si el slug no existe
+    async related(slug, { today = todayInMadrid() } = {}) {
       const base = bands.find((b) => b.slug === slug);
-      if (!base) return [];
-      const direct = new Set(own(base));
-      const indirect = new Set([...direct].flatMap(ancestors));
-      const score = (b) => {
-        const s = own(b);
-        return 2 * s.filter((x) => direct.has(x)).length +
-          s.flatMap((x) => [x, ...ancestors(x)]).filter((x) => indirect.has(x)).length;
-      };
-      return bands
-        .filter((b) => b.slug !== slug)
-        .map((b) => ({ b, n: score(b) }))
-        .filter((x) => x.n > 0)
-        .sort((x, y) => y.n - x.n || byName(x.b, y.b))
-        .map((x) => summary(x.b));
+      if (!base) return null;
+      return rankRelated(base, bands, { today }).map(({ band, score, reasons }) => ({ ...summary(band), score, reasons }));
     },
   };
 }

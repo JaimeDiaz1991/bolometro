@@ -56,14 +56,19 @@ describe("repository", () => {
     expect(await repo.listStyles()).toEqual(styles);
   });
 
-  it("related: shares a style, excludes itself, by affinity", async () => {
-    const rel = await repo.related("beta");
-    expect(rel.map((b) => b.slug)).toEqual(["zeta", "alfa"]); // direct reggae > only parent rock
-    expect(rel.some((b) => b.slug === "beta")).toBe(false);
-    expect(rel[0]).toEqual({ slug: "zeta", name: "Zeta", styles: bands[0].styles });
+  it("related: score, excludes itself, top 5", async () => {
+    const rel = await repo.related("beta", { today: "2026-12-02" });
+    // zeta: su principal (reggae) esta en los secundarios de beta = 2; alfa no comparte nada
+    expect(rel).toEqual([{ slug: "zeta", name: "Zeta", styles: bands[0].styles, score: 2, reasons: ["primary_in_secondary"] }]);
   });
 
-  it("related of an unknown slug is []", async () => {
-    expect(await repo.related("nope")).toEqual([]);
+  it("related of an unknown slug is null", async () => {
+    expect(await repo.related("nope")).toBeNull();
+  });
+
+  it("related is limited to 5", async () => {
+    const many = Array.from({ length: 8 }, (_, i) => ({ slug: `g${i}`, name: `G${i}`, styles: { primary: "rock" } }));
+    const r = createRepository({ bands: many, styles });
+    expect(await r.related("g0", { today: "2026-12-02" })).toHaveLength(5);
   });
 });
