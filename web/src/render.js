@@ -201,12 +201,35 @@ export function renderList(container, view, state = {}, { onFilters } = {}) {
   container.replaceChildren(...nodes);
 }
 
+/** Skeleton with the shape of the list; hidden from assistive tech, with a single status text. */
 export function renderLoading(container) {
-  container.replaceChildren(el("p", { class: "status" }, t("loading")));
+  const items = [0, 1, 2].map(() =>
+    el("li", { class: "concert skeleton", "aria-hidden": "true" },
+      el("span", { class: "skeleton-date" }),
+      el("span", { class: "skeleton-lines" }, el("span", { class: "skeleton-line" }), el("span", { class: "skeleton-line short" }))));
+  container.replaceChildren(
+    el("p", { class: "status", role: "status" }, t("loading")),
+    el("ul", { class: "concerts", "aria-hidden": "true" }, ...items));
 }
 
-export function renderError(container, onRetry) {
+function errorText(kind) {
+  if (kind === "offline") return t("errorOffline");
+  if (kind === "server") return t("errorServer");
+  return t("error");
+}
+
+function retryButton(onRetry) {
   const button = el("button", { type: "button", class: "retry" }, t("retry"));
   button.addEventListener("click", onRetry);
-  container.replaceChildren(el("p", { class: "status error" }, t("error")), button);
+  return button;
+}
+
+export function renderError(container, onRetry, kind) {
+  container.replaceChildren(
+    el("div", { role: "alert" }, el("p", { class: "status error" }, errorText(kind)), retryButton(onRetry)));
+}
+
+/** Notice placed before the previous listing when a reload fails. No role="alert": the container is already aria-live. */
+export function renderStaleNotice(container, onRetry) {
+  container.prepend(el("div", { class: "stale" }, el("p", { class: "status error" }, t("errorStale")), retryButton(onRetry)));
 }

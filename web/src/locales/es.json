@@ -46,5 +46,9 @@
   "shareFor": "Compartir concierto: {{city}}, {{date}}",
   "shareText": "{{artist}} en {{city}} ({{venue}}), {{date}}",
   "linkCopied": "Enlace copiado",
-  "shareFailed": "No se pudo compartir el enlace"
+  "shareFailed": "No se pudo compartir el enlace",
+  "loadingLabel": "Cargando conciertos…",
+  "errorOffline": "Sin conexión. Comprueba tu red e inténtalo de nuevo.",
+  "errorServer": "El servidor no responde correctamente. Inténtalo de nuevo en unos minutos.",
+  "errorStale": "No se pudo actualizar; se muestran los últimos datos."
 }
