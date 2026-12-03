@@ -21,7 +21,7 @@ describe("toViewModel", () => {
 
   it("has the agreed keys", () => {
     expect(Object.keys(view).sort()).toEqual(["concerts", "sources", "updated"]);
-    expect(Object.keys(view.concerts[0]).sort()).toEqual(["city", "date", "ticketUrl", "time", "timePending", "venue", "when"]);
+    expect(Object.keys(view.concerts[0]).sort()).toEqual(["city", "date", "dateParts", "daysLeft", "fullDate", "isNext", "ticketUrl", "time", "timeInfo", "timePending", "venue", "when"]);
     expect(Object.keys(view.sources[0]).sort()).toEqual(["text", "url"]);
   });
 
@@ -84,5 +84,47 @@ describe("toViewModel", () => {
     const v = toViewModel({ updated_on: "2026-12-02", concerts: [] });
     expect(v.sources).toEqual([]);
     expect(v.concerts).toEqual([]);
+  });
+});
+
+describe("next concert", () => {
+  const at = (...dates) => ({ concerts: dates.map((date) => ({ date, city: "X", venue: "Y", time: "21:00" })) });
+
+  it("only the first future concert is isNext; past ones are not", () => {
+    const v = toViewModel(at("2027-01-01", "2027-02-10", "2027-03-01"), "es", "2027-02-01");
+    expect(v.concerts.map((c) => c.isNext)).toEqual([false, true, false]);
+  });
+
+  it("picks the minimum future date even if the list is unsorted", () => {
+    const v = toViewModel(at("2027-03-01", "2027-02-10"), "es", "2027-02-01");
+    expect(v.concerts.map((c) => c.isNext)).toEqual([false, true]);
+  });
+
+  it("no future concerts -> none is next", () => {
+    const v = toViewModel(at("2027-01-01"), "es", "2027-02-01");
+    expect(v.concerts[0].isNext).toBe(false);
+    expect(v.concerts[0].daysLeft).toBeNull();
+  });
+
+  it("daysLeft: 0 today, 29 present, 30 and more null", () => {
+    expect(toViewModel(at("2027-02-01"), "es", "2027-02-01").concerts[0].daysLeft).toBe(0);
+    expect(toViewModel(at("2027-03-02"), "es", "2027-02-01").concerts[0].daysLeft).toBe(29);
+    expect(toViewModel(at("2027-03-03"), "es", "2027-02-01").concerts[0].daysLeft).toBeNull();
+    expect(toViewModel(at("2027-06-03"), "es", "2027-02-01").concerts[0].daysLeft).toBeNull();
+  });
+
+  it("daysLeft is null for concerts that are not next", () => {
+    const v = toViewModel(at("2027-02-02", "2027-02-03"), "es", "2027-02-01");
+    expect(v.concerts[1].daysLeft).toBeNull();
+  });
+
+  it("dateParts and timeInfo follow the locale", () => {
+    const c = { date: "2027-01-15", time: null, doors: "20:00", city: "X", venue: "Y" };
+    const es = toViewModel({ concerts: [c] }, "es", "2027-01-01").concerts[0];
+    const en = toViewModel({ concerts: [c] }, "en", "2027-01-01").concerts[0];
+    expect(es.dateParts.month).toBe("ene");
+    expect(en.dateParts.month).toBe("Jan");
+    expect(es.timeInfo).toBe("Puertas 20:00 · Hora por confirmar");
+    expect(en.timeInfo).toBe("Doors 20:00 · Time to be confirmed");
   });
 });

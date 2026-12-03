@@ -65,7 +65,7 @@ describe("language switcher", () => {
     await loadAndRender(listing, fetcher);
     expect(listing.querySelector("a.tickets").textContent).toBe("Entradas");
     expect(listing.querySelector(".count").textContent).toBe("1 concierto");
-    const esDate = listing.querySelector("time").textContent;
+    const esDate = listing.querySelector("time").getAttribute("aria-label");
 
     mountLanguageSwitcher(select, { storage, onChange: () => refresh(listing) });
     change("en");
@@ -74,10 +74,26 @@ describe("language switcher", () => {
     expect(listing.querySelector("a.tickets").textContent).toBe("Tickets");
     expect(listing.querySelector(".count").textContent).toBe("1 concert");
     expect(listing.textContent).toContain("Data updated: 2026-12-02");
-    const enDate = listing.querySelector("time").textContent;
+    const enDate = listing.querySelector("time").getAttribute("aria-label");
     expect(enDate).not.toBe(esDate);
     expect(enDate).toContain("Jan");
     expect(enDate).toContain("2027");
+  });
+
+  it("translates the Next badge and the countdown when switching language", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-05T12:00:00Z"));
+    try {
+      await loadAndRender(listing, vi.fn().mockResolvedValue(DATA));
+      expect(listing.querySelector(".badge").textContent).toBe("Próximo");
+      expect(listing.querySelector(".countdown").textContent).toBe("Faltan 10 días");
+      mountLanguageSwitcher(select, { storage, onChange: () => refresh(listing) });
+      change("en");
+      expect(listing.querySelector(".badge").textContent).toBe("Next");
+      expect(listing.querySelector(".countdown").textContent).toBe("10 days left");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("repaints the site footer in the new language", () => {

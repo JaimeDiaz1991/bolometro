@@ -49,6 +49,13 @@ describe("catalogs", () => {
     expect(en.timeTbc).toBe("Time to be confirmed");
   });
 
+  it("both catalogs have the next-concert texts", () => {
+    expect(es.next).toBe("Próximo");
+    expect(en.next).toBe("Next");
+    expect(es.daysLeft_other).toBe("Faltan {{count}} días");
+    expect(en.daysLeft_other).toBe("{{count}} days left");
+  });
+
   it("SUPPORTED lists es and en", () => {
     expect(SUPPORTED).toEqual(["es", "en"]);
   });
