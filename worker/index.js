@@ -10,6 +10,8 @@
 //        score = 3 same primary style + 2 per primary found in the other's secondary + 1 per shared
 //        secondary + 1 if both play the same city within 90 days (future concerts); ties: shared styles, name, slug
 //   /api/styles         list of styles
+// Every 200 carries a strong ETag (SHA-256 of the body) and answers 304 to If-None-Match;
+// Cache-Control: max-age for the browser, s-maxage for the edge, stale-while-revalidate. Errors are never cached.
 import { defaultRepository } from "./repository.js";
 import { filterConcerts, isHttps, isValidDate, sanitizeConcert, todayInMadrid } from "./concerts.js";
 
@@ -25,12 +27,29 @@ function json(body, status, headers = {}) {
 
 const notFound = () => json({ error: "Not found" }, 404);
 
-// 200 response (no body for HEAD) with cache
-function ok(request, body) {
-  return new Response(request.method === "HEAD" ? null : JSON.stringify(body), {
-    status: 200,
-    headers: { ...JSON_HEADERS, "cache-control": "public, max-age=300" },
-  });
+// Browser 1 min, edge 10 min (the body changes at Madrid midnight), serve stale for a day while revalidating
+export const CACHE_CONTROL = "public, max-age=60, s-maxage=600, stale-while-revalidate=86400";
+
+// Strong ETag: first 16 hex chars of SHA-256 of the JSON text
+export async function etagOf(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  const hex = [...new Uint8Array(digest).slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `"${hex}"`;
+}
+
+// If-None-Match check: list, "*" and weak prefix W/ (weak comparison, RFC 9110)
+export function matchesEtag(header, etag) {
+  if (!header) return false;
+  return header.split(",").map((t) => t.trim().replace(/^W\//, "")).some((t) => t === "*" || t === etag);
+}
+
+// 200 (or 304) response with ETag and cache headers; no body for HEAD
+async function ok(request, body) {
+  const text = JSON.stringify(body);
+  const etag = await etagOf(text);
+  const headers = { ...JSON_HEADERS, etag, "cache-control": CACHE_CONTROL };
+  if (matchesEtag(request.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers });
+  return new Response(request.method === "HEAD" ? null : text, { status: 200, headers });
 }
 
 async function concerts(request, url, repository, today) {
@@ -103,8 +122,8 @@ export async function handle(request, env, { now = new Date(), repository = defa
 
   const today = todayInMadrid(now);
   if (pathname === "/api/concerts") return concerts(request, url, repository, today);
-  if (pathname === "/api/bands") return ok(request, { bands: await repository.listBands() });
-  if (pathname === "/api/styles") return ok(request, { styles: await repository.listStyles() });
+  if (pathname === "/api/bands") return await ok(request, { bands: await repository.listBands() });
+  if (pathname === "/api/styles") return await ok(request, { styles: await repository.listStyles() });
 
   let slug;
   try {
@@ -114,7 +133,7 @@ export async function handle(request, env, { now = new Date(), repository = defa
   }
   if (relatedMatch) {
     const related = await repository.related(slug, { today });
-    return related ? ok(request, { slug, related }) : notFound();
+    return related ? await ok(request, { slug, related }) : notFound();
   }
   return bandDetail(request, slug, repository, today);
 }

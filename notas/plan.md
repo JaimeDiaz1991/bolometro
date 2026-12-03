@@ -1,42 +1,58 @@
-# Plan BOLO-33: Alta de 2-3 grupos reales de estilos afines
+# Plan BOLO-34: Caché de borde versionada para el modelo multi-grupo (retoma BOLO-15)
 
 ## Objetivo
-Dar de alta 2 grupos reales (total 4) con conciertos futuros en España y 2 fuentes de hosts distintos por concierto, de modo que directorio, filtros y «relacionados» tengan datos reales que mostrar.
+Que todas las respuestas 200 de `/api/*` lleven un `ETag` derivado de su cuerpo, respondan 304 a `If-None-Match` y se puedan cachear en el borde con `s-maxage` y `stale-while-revalidate`, sin tocar el modelo de datos ni el front.
 
-## Candidatos (a confirmar por el investigador; no verificados)
-Hoy 2026-12-03: solo valen conciertos con fecha > 2026-12-03.
-1. **Ska-P** (slug `ska-p`): primary `ska`, secondary `punk`. Madrid, activos desde 1994, Vallecas. Relaciona con Itaca Band (mismo primary: 3 pts) y con Ginebras (primary de Ginebras `punk` está en secondary: 2 pts). Es el puente entre los dos grupos existentes.
-2. **Biznaga** (slug `biznaga`): primary `punk`, secondary `pop`. Madrid, punk. Relaciona con Ginebras (primary + secondary compartido: 4 pts) y con Ska-P (+3 si se da de alta).
-Reservas si alguno no tiene concierto futuro con 2 fuentes: Melenas (indie/pop, Pamplona), Zoo (ska/reggae, Mallorca... comprobar), Bongo Botrako (ska/reggae, Madrid).
-Homónimos: comprobar que «Ska-P» y «Biznaga» no se confunden con otros artistas homónimos (ciudad de origen, discográfica, años).
-Tercer grupo opcional solo si hay tiempo; criterio mínimo: ≥3 grupos en total (ya se cumple con 1 nuevo; objetivo 2).
+## Estado actual
+- `worker/index.js`: la función `ok(request, body)` es el único punto que emite 200 (concerts, bands, bands/:slug, related, styles) con `cache-control: public, max-age=300`. No hay ETag ni 304.
+- Errores (404, 400, 405) usan `json()` y no llevan `cache-control`. Debe seguir así (`tests-js/worker.test.js` línea 107 exige `cache-control` nulo en el 405).
+- Tests que fijan el valor actual de la cabecera: `tests-js/worker.test.js` línea 39 y `tests-js/worker-api.test.js` líneas 74 y 95 (`"public, max-age=300"`). Hay que actualizarlos.
+- Regla del repo: el código del Worker va en inglés (`tests-js/english-code.test.js`), sin caracteres no ASCII en código y comentarios.
+- El cuerpo depende de «hoy» en Madrid (`today`, concierto pasado/futuro) y de los datos generados (`data-index.generated.js`). Un ETag calculado sobre el cuerpo cubre ambos casos: «versionada» = cambia cuando cambian datos o día.
 
-## Pasos del investigador (agente `investigador`, sigue `docs/plantilla-alta-grupo.md`)
-1. Para cada candidato: web/redes oficiales (https), agenda oficial, y al menos otra agenda independiente (Songkick, Ticketmaster, Taquilla, La Ganzúa, etc.).
-2. Listar solo conciertos con fecha > 2026-12-03 en España. Cada concierto: 2 fuentes de hosts distintos (`source` + `ticket_url` o `confirmed_by`). Si no hay 2 fuentes, se descarta ese concierto; no inventar.
-3. Escribir `data/bands/<slug>.json` con el formato de `data/bands/ginebras.json` (slug, name, styles.primary/secondary de `data/styles.json`, updated_on 2026-12-03, sources, concerts con date, time, doors, city, venue, ticket_url, source, confirmed_by, checked_on). Fechas ISO, hora HH:MM o null, URLs https.
-4. Registrar fuentes, homónimos descartados y candidatos rechazados en `notas/investigacion.md`.
-5. Si un candidato queda sin conciertos válidos, pasar a una reserva.
+## Diseño
+1. `ok()` pasa a ser `async` y recibe `request`, `body`. Serializa una vez el JSON, calcula el ETag y decide 200/304/HEAD.
+2. ETag: `"<hex>"` fuerte, los primeros 16 hex (64 bits) de SHA-256 del texto JSON, con `crypto.subtle.digest` (disponible en Workers y en Node 20+, versión en `.nvmrc`). Valor: `"` + hex + `"`.
+3. Cabecera de caché (constante exportable `CACHE_CONTROL`): `public, max-age=60, s-maxage=600, stale-while-revalidate=86400`.
+   - `max-age=60` para el navegador (antes 300): tras un alta o un cambio de día se ve pronto, y con ETag la revalidación es barata.
+   - `s-maxage=600` para el borde; SWR de un día para servir viejo mientras se refresca.
+   - Se justifica el `s-maxage` corto por el cambio de «hoy» a medianoche de Madrid: el cuerpo cambia y el ETag con él.
+4. Comparación `If-None-Match`: separar por comas, recortar espacios, aceptar `*`, y comparar tolerando prefijo débil `W/` (comparación débil, RFC 9110). Si coincide: `304`, sin cuerpo, con `etag`, `cache-control`, `x-content-type-options` y sin `content-type` obligatorio (se puede mantener).
+5. Siempre en 200 y 304: `etag`, `cache-control`, `vary: Accept-Encoding` no hace falta (lo gestiona Cloudflare), no añadir `vary` extra. HEAD: 200 o 304 con las mismas cabeceras y sin cuerpo.
+6. Rutas `/api/*` no encontradas, 400, 404 y 405: sin ETag ni `cache-control` (no cachear errores en el borde).
+7. Assets y SPA (`env.ASSETS`): no se tocan; Cloudflare ya les pone ETag.
+8. Documentar en el comentario de cabecera de `worker/index.js` y en la sección Estructura de `CLAUDE.md` (una línea: ETag/304, `s-maxage`, SWR).
 
-## Pasos del programador
-1. No tocar `src/` ni `worker/` salvo fallo detectado: el Worker lee `data/bands/*.json` por `scripts/build-data-index.mjs` (`npm run build:data`), así que los grupos nuevos entran solos.
-2. Ejecutar `python3 -m pytest -q`. Los tests de `tests/test_concerts.py` ya validan datos reales: `test_every_real_concert_has_two_source_hosts`, `test_real_bands_are_several_and_distinct`, `test_every_real_band_has_a_future_concert`.
-3. Subir el umbral de `test_real_bands_are_several_and_distinct` de `>= 2` a `>= 3` (criterio del ticket).
-4. Añadir un test (Python o vitest) que, con los datos reales, compruebe que cada grupo nuevo tiene al menos un relacionado (`related` de `worker/repository.js`, o `rankRelated` de `worker/related.js`) y que `ska-p` relaciona con `itaca-band` y `ginebras` (solo si ese es el alta final).
-5. Ejecutar `npm test` (regenera el índice) y `npm run build`.
-6. Tests que dependen de datos reales y hay que vigilar (los demás usan fixtures):
-   - `tests-js/worker.test.js` (usa `realBands`; compara `realConcerts.length`, línea 82; debería seguir cumpliéndose).
-   - `tests-js/worker-api.test.js` líneas 134-137 (Itaca listado) y línea 59 (`toHaveLength(4)` ciudades; comprobar si usa fixtures o datos reales).
-   - `tests-js/build-data-index.test.js` línea 48 (compara con `data/bands`).
-   - `tests-js/head-meta.test.js` y `tests/test_project.py`: prohíben «itaca» en `web/index.html`, locales y assets; los nuevos nombres no deben aparecer ahí tampoco (no hardcodear grupos).
-   - `scripts/generar-iconos.mjs` línea 34 menciona «Itaca Band» (og-image); fuera de alcance, no se cambia.
-7. Revisar `web/src` por conteos o nombres fijos: la búsqueda no encontró grupos concretos en `web/src` ni en `web/index.html`; solo hay que verificar a mano en el navegador (`npm run dev`) que el directorio muestra 4 grupos, los filtros por estilo `punk`/`ska` listan los esperados y la página de grupo muestra «relacionados».
+## Pasos (cada uno verificable)
+1. Añadir en `worker/index.js` el helper `etagOf(text)` y `matchesEtag(header, etag)` (puros; exportar para test) y la constante `CACHE_CONTROL`. Verificar con tests unitarios del paso 4.
+2. Reescribir `ok()` como async y hacer `await ok(...)` en todas sus llamadas (`concerts`, `bandDetail`, `/api/bands`, `/api/styles`, `related`). `concerts` y `bandDetail` ya son async: devolver `ok(...)` directamente es válido.
+3. Actualizar los 3 asserts del valor antiguo de `cache-control` en `tests-js/worker.test.js` y `tests-js/worker-api.test.js`.
+4. Crear `tests-js/worker-cache.test.js` (ver casos).
+5. `npm test` y `python3 -m pytest -q` en verde; `npm run build`.
+6. Comprobar a mano con `npm run dev` (`curl -i` y luego `curl -i -H 'If-None-Match: <etag>'`): 200 con etag y 304 después.
+7. Actualizar `CLAUDE.md` (una línea en `worker/`).
 
-## Riesgos y dudas
-- Los candidatos no están verificados: pueden no tener fechas futuras en España con 2 fuentes. Hay reservas.
-- Estilos: `ska` y `punk` existen; no hay `ska-punk`. No inventar estilos; proponerlo en `notas/investigacion.md` si hace falta.
-- Ciudades con grafía distinta (p. ej. «La Zubia (Granada)») afectan al criterio de misma ciudad en `related`; usar grafías simples.
-- Posibles cambios de fecha o cancelaciones: reflejar `checked_on` real.
+## Tests (vitest, `tests-js/worker-cache.test.js`; usan `handle` con `now` y repositorio inyectados, `createRepository` con fixtures)
+- Cada endpoint 200 (`/api/concerts`, `/api/bands`, `/api/bands/:slug`, `/api/bands/:slug/related`, `/api/styles`) lleva `etag` con formato `"[0-9a-f]{16}"` y `cache-control` exacto con `s-maxage` y `stale-while-revalidate`.
+- Determinismo: dos peticiones iguales con el mismo `now` dan el mismo ETag.
+- Cambia con los datos: otro repositorio con un concierto más (o un grupo más) da otro ETag en `/api/concerts`.
+- Cambia con el día: mismo repositorio, `now` en otro día de Madrid, donde el cuerpo difiere (un concierto pasa a pasado) => ETag distinto. Mismo día, hora distinta (p. ej. 08:00 y 20:00 Madrid) => ETag igual.
+- Distinto por URL: `?band=a` y `?band=b` dan ETag distinto; `/api/bands` y `/api/styles` distinto.
+- 304: `If-None-Match` igual al ETag devuelve 304, cuerpo vacío, con `etag` y `cache-control` iguales.
+- 200 si no coincide: `If-None-Match: "otro"` devuelve 200 con cuerpo.
+- Variantes: `W/"..."` coincide; lista `"x", "<etag>"` coincide; `*` coincide.
+- HEAD: 200 sin cuerpo con etag; HEAD con `If-None-Match` correcto da 304.
+- Errores sin caché: 404 de `/api/bands/desconocido`, 404 de `/api/nada`, 400 de fecha inválida y 405 de POST no llevan `etag` ni `cache-control`; POST con `If-None-Match` sigue dando 405.
+- Unitarios de `matchesEtag` (null, vacío, mal formado) y `etagOf` (estable, 16 hex).
+- Los tests existentes (`worker.test.js`, `worker-api.test.js`, `worker-architecture.test.js`, `english-code.test.js`) siguen verdes con el nuevo valor.
 
-## Nota final (orquestador)
-Los candidatos Ska-P, Biznaga, Melenas, Bongo Botrako y Zoo no tenían conciertos futuros en España; el alta final fue Talco (punk/ska) y Lagwagon (punk). Ver notas/investigacion.md.
+## Datos externos
+No hacen falta; el investigador no interviene.
+
+## Riesgos y dudas abiertas
+- Staleness en el borde: hasta 10 min (s-maxage) más SWR de 1 día tras un despliegue con datos nuevos. Si es inaceptable, bajar el SWR a 3600 o purgar en el despliegue (fuera de alcance). Decisión del orquestador/usuario.
+- Cloudflare recomprime y puede convertir un ETag fuerte en débil; por eso la comparación tolera `W/`.
+- La caché del borde de Cloudflare solo actúa con rutas del Worker si se usa `caches.default` o una Cache Rule; este plan solo emite cabeceras correctas y validadores. Usar `caches.default` queda como mejora posterior (no se pide en los criterios).
+- Cambiar `max-age` de 300 a 60 es un cambio de comportamiento; si se prefiere conservar 300, solo hay que ajustar la constante y los tests.
+- Calcular SHA-256 en cada petición es barato (cuerpos pequeños); sin riesgo de CPU apreciable.
+- BOLO-15 (PR #11) no se reutiliza: se parte del código actual; no se recupera su rama.
