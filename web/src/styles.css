@@ -225,3 +225,30 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 .band-card-label { margin: 0.25rem 0; }
 .band-card-styles { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .band-card-styles a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* Favorites: heart button (44x44, glyph changes with the state, not only the colour) */
+.fav { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.5rem; line-height: 1;
+  background: transparent; color: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-pill); cursor: pointer; }
+.fav:focus-visible, .filter-fav:focus-visible, .toast button:focus-visible, .site-nav a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.fav-on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.band-card-head { display: flex; align-items: center; gap: 0.5rem; justify-content: space-between; }
+.directory li, .favorite-bands li { position: relative; }
+.favorite-bands ul { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
+.favorite-bands li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.25rem 0.75rem; border: 1px solid var(--accent); border-radius: var(--radius-sm); }
+.concert .band { display: inline-flex; align-items: center; gap: 0.5rem; }
+.filter-fav { min-height: 44px; }
+.filter-fav[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.favorites-note { font-size: 0.875rem; color: var(--text-muted); }
+
+/* Header link to the favorites page */
+.site-nav { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }
+.site-nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.site-nav a[aria-current="page"] { font-weight: bold; text-decoration: none; }
+
+/* Toast: fixed at the bottom, outside the listing so it is not announced twice */
+.toast { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 10; max-width: min(32rem, calc(100vw - 2rem));
+  display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; background: var(--text); color: var(--bg);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-md); }
+.toast[hidden] { display: none; }
+.toast.error { border: 2px solid var(--accent); }
+.toast button { min-height: 44px; min-width: 44px; padding: 0 0.75rem; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: var(--radius-sm); cursor: pointer; }

@@ -1,8 +1,11 @@
 // View model -> DOM nodes. Data is never parsed as HTML: everything goes through createElement/textContent.
 import { renderCalendar } from "./calendar-render.js";
 import { monthLabel } from "./calendar.js";
+import { favorites } from "./favorites.js";
+import { renderFavoriteButton } from "./favorite-button.js";
 import { filterConcerts, filterOptions, hasFilters, NO_FILTERS, sanitizeFilters } from "./filters.js";
 import { buildIcs, googleCalendarUrl, icsFilename } from "./ics.js";
+import { track } from "./analytics.js";
 import { currentLanguage, t } from "./i18n.js";
 import { mapsUrl } from "./map.js";
 import { STATUS_KEYS, ticketAction } from "./view.js";
@@ -104,7 +107,7 @@ function concertItem(c, anchor, status, linkBands) {
   const details = el("div", { class: "details" });
   if (linkBands && c.bandSlug && c.artist) {
     const a = el("a", { href: `/bands/${encodeURIComponent(c.bandSlug)}`, "data-link": "" }, c.artist);
-    details.append(el("span", { class: "band" }, a));
+    details.append(el("span", { class: "band" }, a, renderFavoriteButton({ slug: c.bandSlug, name: c.artist, source: "concert" })));
   }
   details.append(
     el("span", { class: "place" }, el("strong", {}, c.city), ` · ${c.venue}`),
@@ -176,8 +179,24 @@ function selectField(id, labelText, allText, values, selected, labelOf, onChange
 
 const monthText = (value) => monthLabel({ year: Number(value.slice(0, 4)), month: Number(value.slice(5, 7)) }, currentLanguage());
 
+// "Only favorites" toggle; disabled (but still usable to switch off) when there are no favorites
+function favoritesFilterButton(filters, update) {
+  const active = Boolean(filters.onlyFavorites);
+  const button = el("button", { type: "button", id: "filter-fav", class: "filter-fav", "aria-pressed": String(active) }, t("onlyFavorites"));
+  const none = favorites.list().length === 0;
+  button.disabled = none && !active;
+  if (none) button.title = t("noFavoritesFilter");
+  button.addEventListener("click", () => {
+    const next = { ...filters, onlyFavorites: !active };
+    if (!next.onlyFavorites) delete next.onlyFavorites;
+    track("favorites_filter_toggle");
+    update(next, "filter-fav");
+  });
+  return button;
+}
+
 // Search form with the city and month selects and the "clear filters" button
-function renderFilters(options, filters, update, styles, styleName) {
+function renderFilters(options, filters, update, styles, styleName, withFavorites) {
   const clear = el("button", { type: "button", class: "clear-filters" }, t("clearFilters"));
   clear.disabled = !hasFilters(filters);
   clear.addEventListener("click", () => update({ ...NO_FILTERS }, styles ? "filter-style" : "filter-city"));
@@ -185,18 +204,21 @@ function renderFilters(options, filters, update, styles, styleName) {
     ? [selectField("filter-style", t("filterStyle"), t("allStyles"), styles.map((s) => s.slug), filters.style, styleName,
       (style) => update({ ...filters, style }, "filter-style"))]
     : [];
+  const favoritesToggle = withFavorites ? [favoritesFilterButton(filters, update)] : [];
   const form = el("form", { class: "filters", role: "search", "aria-label": t("filtersLabel") },
     ...styleField,
     selectField("filter-city", t("filterCity"), t("allCities"), options.cities, filters.city, (v) => v,
       (city) => update({ ...filters, city }, "filter-city")),
     selectField("filter-month", t("filterMonth"), t("allMonths"), options.months, filters.month, monthText,
       (month) => update({ ...filters, month }, "filter-month")),
+    ...favoritesToggle,
     clear);
   form.addEventListener("submit", (event) => event.preventDefault());
   return form;
 }
 
 function emptyText(filters, styleLabel, emptyKey = "noConcerts") {
+  if (filters.onlyFavorites) return t(favorites.list().length ? "noConcertsFavorites" : "noFavoritesFilter");
   if (filters.style) {
     const more = filters.city || filters.month;
     return t(more ? "noConcertsStyleMore" : "noConcertsStyle", { style: styleLabel });
@@ -219,7 +241,7 @@ function styleNameIn(styles, slug, lang) {
  * to the caller so it survives repaints (for example a language change). `onFilters(filters)` is called when
  * the user changes the filters (the caller syncs the URL).
  */
-export function renderList(container, view, state = {}, { onFilters, styles: styleList, onStyleChange, linkBands, header, emptyKey } = {}) {
+export function renderList(container, view, state = {}, { onFilters, styles: styleList, onStyleChange, linkBands, header, emptyKey, hideFavoritesFilter } = {}) {
   const styles = styleList?.length ? styleList : undefined;
   // With a style filter the city/month options come from the unfiltered list, so they do not disappear
   const optionSource = view.optionConcerts ?? view.concerts;
@@ -227,7 +249,7 @@ export function renderList(container, view, state = {}, { onFilters, styles: sty
   state.filters = sanitizeFilters(state.filters ?? NO_FILTERS, options);
   const lang = currentLanguage();
   const styleName = (slug) => styleNameIn(styles, slug, lang);
-  const filtered = filterConcerts(view.concerts, state.filters);
+  const filtered = filterConcerts(view.concerts, state.filters, favorites.list());
   const hasConcerts = filtered.length > 0;
   const empty = el("p", { id: "no-concerts", class: "empty" }, emptyText(state.filters, styleName(state.filters.style), emptyKey));
   empty.hidden = hasConcerts;
@@ -244,7 +266,7 @@ export function renderList(container, view, state = {}, { onFilters, styles: sty
     if (styleChanged && onStyleChange) return onStyleChange(filters);
     delete state.month; // the calendar starts again from the filtered data
     state.selectedDate = null;
-    renderList(container, view, state, { onFilters, styles, onStyleChange, linkBands, header, emptyKey });
+    renderList(container, view, state, { onFilters, styles, onStyleChange, linkBands, header, emptyKey, hideFavoritesFilter });
     container.querySelector(`#${focusId}`)?.focus(); // the repaint replaced the DOM
   };
   // Anchors are computed over all the concerts so they do not change with the filters
@@ -253,7 +275,7 @@ export function renderList(container, view, state = {}, { onFilters, styles: sty
   const shareStatus = el("p", { class: "share-status", role: "status", "aria-live": "polite" });
   // `header` is a function so each repaint builds a fresh node (and picks up the active language)
   const nodes = header ? [header()] : [];
-  if (styles || optionSource.length >= 2) nodes.push(renderFilters(options, state.filters, update, styles, styleName));
+  if (styles || optionSource.length >= 2) nodes.push(renderFilters(options, state.filters, update, styles, styleName, Boolean(linkBands) && !hideFavoritesFilter));
   if (hasConcerts) nodes.push(renderCalendar(filtered, state, {}));
   nodes.push(count, heading,
     el("ul", { id: "concerts", class: "concerts" }, ...filtered.map((c) => concertItem(c, anchors.get(c), shareStatus, linkBands))),
@@ -297,13 +319,13 @@ export function renderStaleNotice(container, onRetry) {
 }
 
 /** Directory of bands: a list of links with their styles as text. */
-export function renderDirectory(bands, styles, heading = t("bandsHeading")) {
+export function renderDirectory(bands, styles, heading = t("bandsHeading"), source = "directory") {
   const lang = currentLanguage();
   const nameOf = (slug) => styleNameIn(styles, slug, lang);
   const items = bands.map((b) => {
     const slugs = [b.styles?.primary, ...(b.styles?.secondary ?? [])].filter(Boolean);
     const a = el("a", { href: `/bands/${encodeURIComponent(b.slug)}`, "data-link": "" }, b.name);
-    const li = el("li", {}, a);
+    const li = el("li", {}, a, renderFavoriteButton({ slug: b.slug, name: b.name, source }));
     if (slugs.length) li.append(el("span", { class: "band-styles" }, t("bandStyles", { styles: slugs.map(nameOf).join(", ") })));
     return li;
   });
@@ -318,7 +340,8 @@ export function renderBandCard(band, styles) {
   const lang = currentLanguage();
   const slugs = [band.styles?.primary, ...(band.styles?.secondary ?? [])].filter(Boolean);
   const card = el("section", { class: "band-card", "aria-labelledby": "band-card-heading" },
-    el("h2", { id: "band-card-heading" }, band.name));
+    el("div", { class: "band-card-head" }, el("h2", { id: "band-card-heading" }, band.name),
+      renderFavoriteButton({ slug: band.slug, name: band.name, source: "band" })));
   if (slugs.length) {
     const items = slugs.map((slug) =>
       el("li", {}, el("a", { href: `/styles/${encodeURIComponent(slug)}`, "data-link": "" }, styleNameIn(styles, slug, lang))));

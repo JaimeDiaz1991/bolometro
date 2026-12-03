@@ -104,3 +104,23 @@ describe("/robots.txt", () => {
     expect(await res.text()).toMatch(/^Sitemap: https:\/\/.+\/sitemap\.xml$/m);
   });
 });
+
+describe("favorites page", () => {
+  it.each(["/favorites", "/favorites/"])("%s serves index.html with its title, canonical and noindex", async (path) => {
+    const res = await get(path);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(title(html)).toContain("favoritos");
+    expect(canonical(html)).toMatch(/\/favorites$/);
+    expect(html).toContain('<meta name="robots" content="noindex">');
+  });
+
+  it("is not in the sitemap and robots.txt does not block it", async () => {
+    expect(await (await get("/sitemap.xml")).text()).not.toContain("/favorites");
+    expect(await (await get("/robots.txt")).text()).not.toContain("favorites");
+  });
+
+  it("wrangler runs the Worker first for /favorites", () => {
+    expect(readFileSync("wrangler.jsonc", "utf8")).toContain('"/favorites"');
+  });
+});

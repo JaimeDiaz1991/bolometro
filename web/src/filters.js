@@ -9,12 +9,16 @@ export function readFilters(search) {
   const params = new URLSearchParams(search ?? "");
   const month = params.get("mes") ?? "";
   const style = params.get("estilo") ?? "";
-  return { city: params.get("ciudad") ?? "", month: MONTH_PATTERN.test(month) ? month : "", style: STYLE_PATTERN.test(style) ? style : "" };
+  const filters = { city: params.get("ciudad") ?? "", month: MONTH_PATTERN.test(month) ? month : "", style: STYLE_PATTERN.test(style) ? style : "" };
+  // Only present when active, so the shape without favorites stays the same
+  if (params.get("fav") === "1") filters.onlyFavorites = true;
+  return filters;
 }
 
 /** { city, month } -> query string ("" if there are no filters). */
-export function writeFilters({ city, month, style }) {
+export function writeFilters({ city, month, style, onlyFavorites }) {
   const params = new URLSearchParams();
+  if (onlyFavorites) params.set("fav", "1");
   if (style) params.set("estilo", style);
   if (city) params.set("ciudad", city);
   if (month) params.set("mes", month);
@@ -22,12 +26,15 @@ export function writeFilters({ city, month, style }) {
   return text ? `?${text}` : "";
 }
 
-export function hasFilters({ city, month, style }) {
-  return Boolean(city || month || style);
+export function hasFilters({ city, month, style, onlyFavorites }) {
+  return Boolean(city || month || style || onlyFavorites);
 }
 
-export function filterConcerts(concerts, { city, month }) {
-  return concerts.filter((c) => (!city || c.city === city) && (!month || c.date.startsWith(month)));
+/** `favorites`: list or Set of favorite slugs, used only with `onlyFavorites`. */
+export function filterConcerts(concerts, { city, month, onlyFavorites }, favorites = []) {
+  const favSet = new Set(favorites);
+  return concerts.filter((c) => (!city || c.city === city) && (!month || c.date.startsWith(month))
+    && (!onlyFavorites || favSet.has(c.bandSlug)));
 }
 
 /** Unique sorted cities and "YYYY-MM" months present in the data. */
@@ -38,11 +45,13 @@ export function filterOptions(concerts) {
 }
 
 /** Drops values that do not exist in the data; cities match ignoring case (hand-written links). */
-export function sanitizeFilters({ city, month, style }, { cities, months, styles }) {
+export function sanitizeFilters({ city, month, style, onlyFavorites }, { cities, months, styles }) {
   const found = cities.find((c) => c.toLowerCase() === (city ?? "").toLowerCase());
-  return { city: found ?? "", month: months.includes(month) ? month : "",
+  const result = { city: found ?? "", month: months.includes(month) ? month : "",
     // Without a styles list (band page) the style does not apply
     style: styles?.includes(style) ? style : "" };
+  if (onlyFavorites) result.onlyFavorites = true;
+  return result;
 }
 
 /** Bands with `style` among their own styles or descending from it (`parent` chain of /api/styles). */

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../web/src/i18n.js";
 import { refreshRoute, renderRoute } from "../web/src/app.js";
 import { FetchError } from "../web/src/api.js";
+import * as favModule from "../web/src/favorites.js";
 
 const es = JSON.parse(readFileSync("web/src/locales/es.json", "utf-8"));
 const en = JSON.parse(readFileSync("web/src/locales/en.json", "utf-8"));
@@ -237,5 +238,71 @@ describe("home directory and style filter", () => {
     await tick();
     expect(listing.textContent).toContain("Vigo");
     expect(listing.querySelector(".stale")).toBeTruthy();
+  });
+});
+
+describe("favorites route", () => {
+  const { favorites } = favModule;
+  const containers = () => {
+    document.body.innerHTML = '<h1><span data-i18n="heading">x</span></h1><div id="listing"></div><nav id="extras"></nav>';
+    return { listing: document.getElementById("listing"), extras: document.getElementById("extras") };
+  };
+  beforeEach(() => {
+    setLanguage("es", { storage });
+    localStorage.clear();
+    favorites.list().forEach((s) => favorites.remove(s));
+  });
+
+  it("empty state explains and suggests bands with a heart", async () => {
+    const c = containers();
+    await renderRoute(c, { name: "favorites" }, fakeApi());
+    expect(c.listing.textContent).toContain(es.favoritesEmpty);
+    expect(c.listing.querySelectorAll(".directory li button.fav")).toHaveLength(2);
+    expect(document.title).toBe(es.favoritesTitle);
+  });
+
+  it("lists favorite bands and only their concerts, and removes one on unfavorite", async () => {
+    favorites.add("los-uno");
+    const c = containers();
+    await renderRoute(c, { name: "favorites" }, fakeApi());
+    expect(c.listing.querySelectorAll(".favorite-bands li")).toHaveLength(1);
+    expect(c.listing.querySelectorAll("ul#concerts > li")).toHaveLength(1);
+    expect(c.listing.querySelector(".filter-fav")).toBeNull();
+    c.listing.querySelector(".favorite-bands button.fav").click();
+    expect(c.listing.textContent).toContain(es.favoritesEmpty);
+  });
+
+  it("prunes orphan slugs when the bands loaded, but not when they failed", async () => {
+    favorites.add("los-uno");
+    favorites.add("gone");
+    await renderRoute(containers(), { name: "favorites" }, fakeApi({ fetchBands: async () => { throw new FetchError("x", "server", 500); } }));
+    expect(favorites.list()).toEqual(["los-uno", "gone"]);
+    await renderRoute(containers(), { name: "favorites" }, fakeApi());
+    expect(favorites.list()).toEqual(["los-uno"]);
+  });
+
+  it("shows an error with retry when concerts fail", async () => {
+    const c = containers();
+    await renderRoute(c, { name: "favorites" }, fakeApi({ fetchConcerts: async () => { throw new FetchError("x", "server", 500); } }));
+    expect(c.listing.querySelector("button.retry")).not.toBeNull();
+  });
+
+  it("home offers an only-favorites filter that filters by band", async () => {
+    favorites.add("los-dos");
+    const c = containers();
+    await renderRoute(c, { name: "home" }, fakeApi());
+    const toggle = c.listing.querySelector("#filter-fav");
+    expect(toggle.disabled).toBe(false);
+    toggle.click();
+    expect(c.listing.querySelectorAll("ul#concerts > li")).toHaveLength(1);
+    expect(c.listing.querySelector("#filter-fav").getAttribute("aria-pressed")).toBe("true");
+    expect(location.search).toContain("fav=1");
+    history.replaceState(null, "", "/");
+  });
+
+  it("the filter is disabled without favorites", async () => {
+    const c = containers();
+    await renderRoute(c, { name: "home" }, fakeApi());
+    expect(c.listing.querySelector("#filter-fav").disabled).toBe(true);
   });
 });

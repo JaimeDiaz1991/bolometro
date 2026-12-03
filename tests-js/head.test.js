@@ -49,3 +49,18 @@ describe("head per route", () => {
     expect(document.title).toBe(es.notFoundTitle);
   });
 });
+
+describe("favorites head", () => {
+  it("sets title, canonical and noindex, and removes the noindex on other routes", () => {
+    setHeadContext({ route: { name: "favorites" } });
+    applyHead();
+    applyHead(); // idempotent: a single meta
+    expect(document.title).toBe(es.favoritesTitle);
+    expect(document.querySelector("h1 span").textContent).toBe(es.favoritesHeading);
+    expect(document.head.querySelector('link[rel="canonical"]').getAttribute("href")).toMatch(/\/favorites$/);
+    expect(document.head.querySelectorAll('meta[name="robots"][content="noindex"]')).toHaveLength(1);
+    setHeadContext({ route: { name: "home" } });
+    applyHead();
+    expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
+  });
+});

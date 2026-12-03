@@ -59,3 +59,13 @@ describe("router", () => {
     expect(onRoute).not.toHaveBeenCalled();
   });
 });
+
+describe("favorites route", () => {
+  it("matches /favorites with or without trailing slash", () => {
+    expect(parseRoute("/favorites")).toEqual({ name: "favorites" });
+    expect(parseRoute("/favorites/")).toEqual({ name: "favorites" });
+  });
+  it("does not match subpaths", () => {
+    expect(parseRoute("/favorites/x")).toEqual({ name: "notfound" });
+  });
+});

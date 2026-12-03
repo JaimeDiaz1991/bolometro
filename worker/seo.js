@@ -20,8 +20,12 @@ export function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
-/** { route: "band"|"style", name, slug } -> { title, description, url } (plain text, not escaped) */
+/** { route: "band"|"style", name, slug } -> { title, description, url } (plain text, not escaped).
+ *  route "favorites": fixed Spanish texts, canonical /favorites and noindex (personal page). */
 export function pageMeta({ route, name, slug = "" }) {
+  if (route === "favorites") {
+    return { title: "Bol\u00f3metro \u00b7 Mis favoritos", description: "Tus grupos favoritos y sus pr\u00f3ximos conciertos.", url: `${SITE_ORIGIN}/favorites`, noindex: true };
+  }
   const tpl = TEMPLATES[route];
   const fill = (text) => text.replace("{name}", () => name);
   return {

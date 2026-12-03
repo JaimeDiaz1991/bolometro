@@ -12,6 +12,7 @@
 //   /api/styles         list of styles
 // Pages: /bands/:slug and /styles/:slug come with their own title/description/canonical/og:* injected into index.html
 //        (unknown slug: 200 + noindex, the front paints the 404); /sitemap.xml and /robots.txt are generated here.
+//        /favorites: the same index.html with its own title and noindex (the list lives in the browser); not in the sitemap.
 // Every 200 carries a strong ETag (SHA-256 of the body) and answers 304 to If-None-Match;
 // Cache-Control: max-age for the browser, s-maxage for the edge, stale-while-revalidate. Errors are never cached.
 import { defaultRepository } from "./repository.js";
@@ -134,6 +135,11 @@ async function withMeta(request, asset, kind, rawSlug, repository) {
     const style = (await repository.listStyles()).find((s) => s.slug === slug);
     if (style) meta = pageMeta({ route: "style", name: style.name?.es ?? style.slug, slug });
   }
+  return withHtml(request, asset, meta);
+}
+
+// index.html with the given metas, ETag and revalidation headers
+async function withHtml(request, asset, meta) {
   const html = renderHead(await asset.text(), meta);
   const etag = await etagOf(html);
   const headers = new Headers(asset.headers);
@@ -156,9 +162,11 @@ export async function handle(request, env, { now = new Date(), repository = defa
   if (!pathname.startsWith("/api/")) {
     // Front routes (/, /bands/x, /styles/x): the SPA's index.html (asked as "/": ASSETS redirects "/index.html" to "/" with a 307); the front paints 404s for unknown slugs
     const page = pathname.match(/^\/(bands|styles)\/([^/.]+)\/?$/);
-    const spa = page || pathname === "/";
+    const favorites = /^\/favorites\/?$/.test(pathname);
+    const spa = page || favorites || pathname === "/";
     if (spa && (request.method === "GET" || request.method === "HEAD")) {
       const res = await env.ASSETS.fetch(new Request(new URL("/", url), request));
+      if (favorites && res.status === 200) return withHtml(request, res, pageMeta({ route: "favorites" }));
       return page && res.status === 200 ? withMeta(request, res, page[1], page[2], repository) : res;
     }
     return env.ASSETS.fetch(request);

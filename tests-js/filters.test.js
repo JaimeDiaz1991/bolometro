@@ -107,3 +107,22 @@ describe("bandsWithStyle", () => {
     expect(bandsWithStyle(bands, styles, "")).toHaveLength(3);
   });
 });
+
+describe("favorites filter", () => {
+  it("reads and writes ?fav=1 and keeps the old shape without it", () => {
+    expect(readFilters("?fav=1")).toEqual({ city: "", month: "", style: "", onlyFavorites: true });
+    expect(readFilters("?fav=0").onlyFavorites).toBeUndefined();
+    expect(writeFilters({ city: "", month: "", style: "", onlyFavorites: true })).toBe("?fav=1");
+    expect(hasFilters({ city: "", month: "", style: "", onlyFavorites: true })).toBe(true);
+  });
+  it("filterConcerts keeps only the concerts of favorite slugs", () => {
+    const list = [{ date: "2027-01-01", city: "A", bandSlug: "x" }, { date: "2027-01-02", city: "A", bandSlug: "y" }];
+    expect(filterConcerts(list, { onlyFavorites: true }, ["x"])).toEqual([list[0]]);
+    expect(filterConcerts(list, { onlyFavorites: true }, [])).toEqual([]);
+    expect(filterConcerts(list, {}, ["x"])).toHaveLength(2);
+  });
+  it("sanitizeFilters keeps onlyFavorites", () => {
+    const options = { ...filterOptions(concerts), styles: [] };
+    expect(sanitizeFilters({ city: "", month: "", style: "", onlyFavorites: true }, options).onlyFavorites).toBe(true);
+  });
+});
