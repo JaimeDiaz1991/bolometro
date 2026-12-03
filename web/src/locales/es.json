@@ -39,6 +39,8 @@
   "noConcertsCityMonth": "Ningún concierto en {{city}} en {{month}}",
   "addToCalendar": "Añadir al calendario",
   "addToCalendarFor": "Añadir al calendario: {{city}}, {{date}}",
+  "directions": "Cómo llegar",
+  "directionsFor": "Cómo llegar a {{venue}} ({{city}}), se abre en una pestaña nueva",
   "googleCalendar": "Google Calendar",
   "googleCalendarFor": "Añadir a Google Calendar: {{city}}, {{date}}",
   "doorsLabel": "Puertas",
