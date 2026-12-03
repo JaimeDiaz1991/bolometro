@@ -1,49 +1,31 @@
-# Plan BOLO-20: mostrar el precio de las entradas
+# Plan BOLO-21: identidad visual (título, iconos, logo)
 
 ## Objetivo
-Exponer un campo opcional `price` por concierto (data -> validador Python -> API del Worker -> front con Intl) y mostrarlo junto al botón de entradas, o «Precio por confirmar» si falta, indicando si incluye gastos de gestión.
+Dar a la web una identidad más cuidada: título con mejor formato, logo SVG propio en la cabecera (en lugar del emoji 🎸) y favicon/iconos regenerados con el mismo diseño, usando la paleta actual (acento #b93c0a, fondo #faf7f2, oscuro #14110f / #ff9a52).
 
-## Nombre del campo
-`price` (no `precio`): `tests-js/english-code.test.js` solo prohíbe tildes/ñ en código (`precio` las pasaría), pero el código y las claves de data/ están en inglés snake_case (`status`, `ticket_url`, `checked_on`) y `data/README.md` dice que `pytest` rechaza otras. Se avisará en el comentario del ticket que `precio` del ticket se llama `price`. Las claves i18n y los textos en español viven solo en `locales/`.
-
-## Esquema JSON (opcional; ausente/`null` = desconocido)
-```json
-"price": {
-  "min": 18,              // número >= 0, EUR, obligatorio si hay price
-  "max": 25,              // número >= min, o null/ausente (= «desde»); igual a min = precio único
-  "currency": "EUR",      // solo "EUR" por ahora (lista cerrada CURRENCIES)
-  "fees_included": false, // true | false | null (null = la fuente no lo dice)
-  "door_min": 22,         // opcional: precio en taquilla si la fuente distingue; número >= 0 o null
-  "source": "https://...",// https, donde se leyó el precio (obligatorio)
-  "checked_on": "2026-12-03" // AAAA-MM-DD (obligatorio)
-}
-```
-Anticipada = `min`/`max`; taquilla = `door_min`. Importes en euros, número JSON (no texto). `status: "free"` no necesita `price`.
+## Estado actual
+- `web/index.html`: `<h1><span class="brand"><span class="brand-logo" aria-hidden="true">🎸</span>Bolómetro</span><span data-i18n="heading">…</span></h1>`; título `Próximos conciertos de Itaca Band · Bolómetro` (i18n `pageTitle` en `web/src/locales/{es,en}.json`, aplicado en `i18n.js:76`).
+- `web/public/`: favicon.svg (medidor semicircular sobre rect rojo), favicon-32, apple-touch-icon (180), icon-192/512, icon-maskable-512, og-image (1200x630), manifest.
+- CSS `.brand` / `.brand-logo` en `web/src/styles.css` (líneas 44-47).
+- Tests que tocan esto: `tests-js/header.test.js` (exige el emoji, hay que actualizarlo), `head-meta.test.js`, `static-assets.test.js` (tamaños PNG y archivos referenciados), `i18n.test.js`, `language-switcher.test.js`.
 
 ## Pasos
-1. `src/concerts.py`: dataclass `Price` (min, max, currency, fees_included, door_min, source, checked_on); `Concert.price: Optional[Price] = None`; `_optional_price(record, position)` siguiendo `_optional_status` (None/`""` -> None). Rechazar: no objeto, min/max/door_min no numéricos o bool o negativos o NaN, max < min, moneda fuera de lista, `fees_included` no bool/null, `source` no https, fechas no ISO, claves obligatorias ausentes.
-2. `tests/test_concerts.py`: casos válidos (rango, solo min, único, door_min, sin price, null) y cada rechazo anterior; que los datos reales cargan.
-3. `worker/concerts.js`: `normalizePrice(value)` (exportado, junto a `normalizeStatus`) que devuelve el objeto saneado o `null` si es inválido (mismas reglas, `source` no https -> price `null`); añadir `price: normalizePrice(c.price)` en `concertsResponse`.
-4. `tests-js/concerts.test.js` y `tests-js/worker.test.js`: la API expone `price` (siempre presente, `null` si falta o es basura), descarta https inválido, no filtra campos extra.
-5. `web/src/format.js`: `formatPrice(price, locale)` con `Intl.NumberFormat(locale, {style:"currency", currency, minimumFractionDigits: 0 si entero, 2 si no})`. Devuelve `{ text, feesKey, doorText }` o null. Casos: solo min -> clave i18n `priceFrom` («desde {{amount}}»); min<max -> `priceRange` («{{min}} – {{max}}», formatear con `formatRange` o dos formatos); min==max -> importe solo. `fees_included` true -> `priceFeesIncluded`, false -> `priceFeesExtra` («+ gastos de gestión»), null -> nada. `door_min` -> `priceDoor` («{{amount}} en taquilla»).
-6. `web/src/view.js`: en `toViewModel` añadir `price: formatPrice(c.price, locale)` (ya localizado, como `statusLabel`). Si `status` es `free` no mostrar precio; `cancelled`/`postponed` tampoco.
-7. `web/src/render.js`: en `concertItem`, `el("span", {class:"price"}, ...)` antes del enlace de entradas (solo `textContent`, nada de innerHTML); si no hay precio y el concierto no es `free`/`off`, `t("pricePending")` con clase `price price-pending`. Estilo en `web/src/styles.css` (contraste: `theme-contrast.test.js`).
-8. `web/src/locales/{es,en}.json`: `priceFrom`, `priceRange`, `priceFeesIncluded`, `priceFeesExtra`, `priceDoor`, `pricePending` («Precio por confirmar» / «Price to be confirmed»). `i18n.test.js` ya comprueba paridad de claves.
-9. `data/README.md`: documentar `price` y la regla de no inventar. Investigador: ver abajo.
-10. Ejecutar `python3 -m pytest -q`, `npm test`, `npm run build`.
+1. Diseñar el logo como SVG propio y único (`web/public/logo.svg`): medidor/bolómetro (arco + aguja) con barras de concierto/ecualizador, colores de la paleta. Que funcione en claro y oscuro (usar `currentColor` o variables solo si va inline; el archivo suelto usa colores fijos).
+2. Cabecera: sustituir el emoji por el logo. Opción preferida: `<img class="brand-logo" src="/logo.svg" alt="" width="40" height="40">` (sin script inline, decorativo con `alt=""`). Reestructurar `.brand` como `inline-flex` con logo + nombre «Bolómetro» (más grande, `font-display`, peso 800), y el `h1` con el subtítulo traducido debajo, con jerarquía visual clara. Mantener un único `h1`, `class="brand"` y `data-i18n="heading"`. Sin `innerHTML`.
+3. Regenerar `favicon.svg` con el nuevo diseño (legible a 16-32 px: formas gruesas y pocos detalles) y los PNG `favicon-32`, `apple-touch-icon` (180, sin transparencia, fondo sólido), `icon-192`, `icon-512`, `icon-maskable-512` (contenido dentro de la zona segura del 80%) y `og-image` (1200x630). Generarlos desde el SVG con una herramienta local (p. ej. `sharp` o `@resvg/resvg-js` en un script puntual en `scripts/`, o rsvg-convert/sips si existen). Mantener nombres y tamaños exactos. Si se añade una devDependency, actualizar `package.json` y el lockfile con `npm install`.
+4. Título: mejorar formato manteniendo ES/EN en `es.json`/`en.json` (`pageTitle`), p. ej. `Bolómetro · Próximos conciertos de Itaca Band` (marca primero) y mismo orden en `og:title`/`twitter:title` de `index.html`, y en el `<title>` estático. Actualizar `name` del manifest de forma coherente. Revisar tests que comparen el título.
+5. Añadir `<link rel="mask-icon">` no es necesario; sí confirmar `theme-color` y manifest `theme_color` coherentes (no cambiar los valores de `head-meta.test.js`: #faf7f2 / #14110f).
+6. Tests: actualizar `header.test.js` (ya no emoji: comprobar `.brand-logo` con `src="/logo.svg"`, `alt=""`, `width`/`height`, y que existe el archivo); `static-assets.test.js`: añadir `logo.svg` a los archivos copiados a `dist`; `head-meta.test.js`: comprobar que el título de `index.html` empieza por «Bolómetro» y coincide con `es.json`; test en `i18n.test.js` o similar para que `pageTitle` ES/EN empiecen por la marca; CSS: `.brand-logo` con tamaño definido (evita salto de layout).
+7. Verificar: `npm test`, `python3 -m pytest -q`, `npm run build` (comprobar `dist/logo.svg` y iconos), revisar a ojo los PNG generados y la cabecera en claro/oscuro y a 320 px de ancho (sin desbordes).
 
-## Tests que lo demuestran
-- Python: validación de `price` (válidos e inválidos) y datos reales.
-- Worker (`concerts.test.js`, `worker.test.js`): campo en la API, saneado, `null` por defecto.
-- Front: `format.test.js` (es/en, entero/decimal, rango, desde, único, gastos, taquilla, `null`), `view.test.js` (price en el view model; omitido en free/cancelled/postponed), `render.test.js` (texto del precio, «Precio por confirmar», sin innerHTML), `i18n.test.js` (claves es/en).
-- `english-code.test.js` debe seguir pasando (sin tildes en código ni tests; los textos españoles solo en locales o en tests de i18n).
+## Tests que demuestran que funciona
+`npm test` (vitest) completo en verde, con header/head-meta/static-assets actualizados; `python3 -m pytest -q` en verde; `npm run build` OK.
 
-## Datos reales (investigador)
-Para cada concierto de `data/concerts-itaca-band.json` con `ticket_url` (woutick, ticketvip, etc.), leer en la página de venta: precio mínimo y máximo de entrada general, si se indica «gastos de gestión incluidos/no incluidos», y precio en taquilla si lo dan. Dejarlo como el objeto `price` de arriba dentro de cada concierto, con `source` = URL de venta donde se leyó y `checked_on` = fecha de hoy; apuntar fuentes y dudas en `notas/investigacion.md`. Si la página no muestra precio (agotado, JS que no se puede leer, sin dato), NO poner `price` (o `null`). No inventar ni estimar.
+## Datos externos
+No hacen falta; no interviene el investigador.
 
-## Riesgos y dudas
-- Muchas páginas de venta cargan precios por JS o piden cookies: puede que pocos conciertos tengan precio; la UI debe verse bien con «Precio por confirmar».
-- Los precios cambian por tramos; `price.checked_on` propio permite más adelante avisar de precio antiguo (fuera de alcance; el aviso actual de `checked_on` del concierto no se toca).
-- Min==max se interpreta como precio único y max ausente como «desde»: decisión de diseño, documentada en README.
-- Solo EUR; otra moneda requeriría ampliar `CURRENCIES` en Python y Worker (se mantienen sincronizadas como `STATUSES`).
-- Accesibilidad: el precio es texto visible en el flujo del enlace de entradas, sin depender del color.
+## Riesgos / dudas
+- Generar PNG sin dependencias nuevas: comprobar herramientas disponibles antes de añadir una devDependency; el CI usa `npm ci`, así que el lockfile debe quedar sincronizado.
+- El logo como `<img>` no hereda el color del tema; usar colores que funcionen en ambos temas (fondo propio redondeado del icono, como el favicon actual).
+- El cambio de orden del título afecta a tests existentes y a las previsualizaciones sociales (cachés de crawlers).
+- Mantener contraste AA (`theme-contrast.test.js`) y el límite de 160 caracteres en la descripción.
