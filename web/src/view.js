@@ -34,6 +34,7 @@ export function toViewModel(data, locale, today = todayMadrid()) {
   const next = nextDate(data.concerts, today);
   let nextTaken = false; // two concerts on the same day: only the first one is "next"
   return {
+    artist: data.artist ?? "",
     updated: data.updated_on ?? "",
     sources: (data.sources ?? [])
       .filter(isHttps)
@@ -51,6 +52,8 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       timeInfo: timeInfo(c, locale),
       when: when(c, locale),
       time: c.time ?? null,
+      doors: c.doors ?? null,
+      artist: data.artist ?? "",
       timePending: !c.time,
       city: c.city,
       venue: c.venue,
