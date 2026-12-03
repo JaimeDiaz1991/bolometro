@@ -58,5 +58,10 @@
   "staleWeeks_one": "Checked {{count}} week ago",
   "staleWeeks_other": "Checked {{count}} weeks ago",
   "staleMonths_one": "Checked {{count}} month ago",
-  "staleMonths_other": "Checked {{count}} months ago"
+  "staleMonths_other": "Checked {{count}} months ago",
+  "statusSoldOut": "Sold out",
+  "statusCancelled": "Cancelled",
+  "statusPostponed": "Postponed",
+  "statusFree": "Free",
+  "ticketsSoldOut": "Tickets sold out"
 }

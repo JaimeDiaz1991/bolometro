@@ -18,7 +18,7 @@ METADATA = {
 }
 
 ROOT_KEYS = {"artist", "updated_on", "sources", "concerts"}
-CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on"}
+CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status"}
 
 
 # --- Loading ---
@@ -39,6 +39,26 @@ RECORD = {
     "source": "https://example.org/agenda",
     "checked_on": "2026-12-02",
 }
+
+
+# --- Status ---
+
+@pytest.mark.parametrize("value", ["sold_out", "cancelled", "postponed", "free"])
+def test_status_valid_values(tmp_path, value):
+    _, concerts = load_concerts(write_json(tmp_path, [dict(RECORD, status=value)]))
+    assert concerts[0].status == value
+
+
+@pytest.mark.parametrize("record", [RECORD, dict(RECORD, status=None), dict(RECORD, status="")])
+def test_status_missing_null_or_empty_is_none(tmp_path, record):
+    _, concerts = load_concerts(write_json(tmp_path, [record]))
+    assert concerts[0].status is None
+
+
+@pytest.mark.parametrize("value", ["agotado", "SOLD_OUT", 3, ["free"]])
+def test_status_invalid_value(tmp_path, value):
+    with pytest.raises(ValueError, match="Concert 1: 'status' must be one of"):
+        load_concerts(write_json(tmp_path, [dict(RECORD, status=value)]))
 
 
 def test_load_sample_json(tmp_path):

@@ -1,6 +1,6 @@
 // Pure Worker logic: filtering, ordering, time zone and URL sanitizing.
 import { describe, expect, it } from "vitest";
-import { concertsResponse, isHttps, todayInMadrid, upcoming } from "../worker/concerts.js";
+import { concertsResponse, isHttps, normalizeStatus, STATUSES, todayInMadrid, upcoming } from "../worker/concerts.js";
 
 const TODAY = "2026-12-02";
 
@@ -11,6 +11,15 @@ function concert(date, { time = null, doors, city = "Barcelona", url = null, sou
     ...(doors === undefined ? {} : { doors }),
   };
 }
+
+describe("normalizeStatus", () => {
+  it("keeps valid values and turns anything else into null", () => {
+    expect(normalizeStatus("free")).toBe("free");
+    expect(normalizeStatus("SOLD_OUT")).toBeNull();
+    expect(normalizeStatus(undefined)).toBeNull();
+    expect(normalizeStatus(["free"])).toBeNull();
+  });
+});
 
 describe("upcoming", () => {
   it("excludes yesterday and includes today and tomorrow", () => {
@@ -116,7 +125,7 @@ describe("concertsResponse", () => {
     expect(r.today).toBe(TODAY);
     expect(r.concerts.map((c) => c.date)).toEqual(["2027-01-15", "2027-01-17", "2027-01-18"]);
     for (const c of r.concerts) {
-      expect(Object.keys(c).sort()).toEqual(["checked_on", "city", "date", "doors", "source", "ticket_url", "time", "venue"]);
+      expect(Object.keys(c).sort()).toEqual(["checked_on", "city", "date", "doors", "source", "status", "ticket_url", "time", "venue"]);
     }
   });
 
@@ -150,6 +159,21 @@ describe("concertsResponse", () => {
     const r = concertsResponse({ ...data, concerts: [
       concert("2027-01-15", { doors: "20:00" }), concert("2027-01-16")] }, TODAY);
     expect(r.concerts.map((c) => c.doors)).toEqual(["20:00", null]);
+  });
+
+  it("exposes status for each valid value, null if missing and null for unknown values", () => {
+    const withStatus = (status) => ({ ...concert("2027-01-15"), status });
+    const r = concertsResponse({ ...data, concerts: [
+      ...STATUSES.map(withStatus), concert("2027-01-15"), withStatus("agotado"), withStatus(5), withStatus("") ] }, TODAY);
+    expect(STATUSES).toEqual(["sold_out", "cancelled", "postponed", "free"]);
+    expect(r.concerts.map((c) => c.status)).toEqual([...STATUSES, null, null, null, null]);
+  });
+
+  it("a cancelled concert keeps its ticket_url, date and order (the front decides what to show)", () => {
+    const c = { ...concert("2027-01-15", { url: "https://t.example/x" }), status: "cancelled" };
+    const r = concertsResponse({ ...data, concerts: [concert("2027-02-01"), c] }, TODAY);
+    expect(r.concerts.map((x) => x.date)).toEqual(["2027-01-15", "2027-02-01"]);
+    expect(r.concerts[0].ticket_url).toBe("https://t.example/x");
   });
 
   it("exposes checked_on, and null if missing", () => {

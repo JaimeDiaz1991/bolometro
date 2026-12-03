@@ -27,6 +27,10 @@ Aquí viven los datos de conciertos que recopila el agente `investigador` (JSON 
 - Concierto: `date` (AAAA-MM-DD), `time` (HH:MM o `null`), `doors` (HH:MM o `null`, opcional), `city`, `venue`, `ticket_url` (o `null`), `source`
   (URL de donde sale el dato) y `checked_on` (AAAA-MM-DD, fecha en que se comprobó).
 
+- `status` (opcional): estado del concierto. Valores cerrados: `sold_out` (agotado), `cancelled` (cancelado), `postponed` (aplazado)
+  y `free` (gratis). Ausente, `null` o `""` significa sin estado (normal). Cualquier otro valor lo rechaza `python3 -m pytest -q`.
+  La API lo expone siempre (`null` si no hay) y la web muestra una etiqueta de texto; en `cancelled` y `postponed` no hay botón de entradas.
+
 Cada registro debe llevar su fuente (URL) y la fecha en que se comprobó. Todas las URLs (`source`, `sources[]` y
 `ticket_url`) deben ser `https://` (`ticket_url` puede ser `null`); `python3 -m pytest -q` lo valida.
 

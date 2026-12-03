@@ -1,5 +1,7 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { toViewModel } from "../web/src/view.js";
+import { setLanguage } from "../web/src/i18n.js";
+import { ticketAction, toViewModel } from "../web/src/view.js";
 
 const DATA = {
   artist: "Itaca Band",
@@ -21,7 +23,7 @@ describe("toViewModel", () => {
 
   it("has the agreed keys", () => {
     expect(Object.keys(view).sort()).toEqual(["artist", "concerts", "sources", "updated"]);
-    expect(Object.keys(view.concerts[0]).sort()).toEqual(["artist", "city", "date", "dateParts", "daysLeft", "doors", "fullDate", "isNext", "staleness", "ticketUrl", "time", "timeInfo", "timePending", "venue", "when"]);
+    expect(Object.keys(view.concerts[0]).sort()).toEqual(["artist", "city", "date", "dateParts", "daysLeft", "doors", "fullDate", "isNext", "staleness", "status", "statusLabel", "ticketUrl", "time", "timeInfo", "timePending", "venue", "when"]);
     expect(Object.keys(view.sources[0]).sort()).toEqual(["text", "url"]);
   });
 
@@ -135,5 +137,49 @@ describe("next concert", () => {
     expect(en.dateParts.month).toBe("Jan");
     expect(es.timeInfo).toBe("Puertas 20:00 · Hora por confirmar");
     expect(en.timeInfo).toBe("Doors 20:00 · Time to be confirmed");
+  });
+});
+
+describe("concert state in the view model", () => {
+  const base = { time: null, city: "Bilbao", venue: "Sala", ticket_url: "https://t.example/x", source: "https://example.org/a" };
+  const build = (concerts, locale = "es") => {
+    setLanguage(locale, { storage: null });
+    return toViewModel({ artist: "X", updated_on: "2026-12-02", sources: [], concerts }, locale, "2026-12-02");
+  };
+
+  it("status and statusLabel in es and en; unknown or missing -> null", () => {
+    const es = build([
+      { ...base, date: "2027-01-01", status: "sold_out" }, { ...base, date: "2027-01-02", status: "cancelled" },
+      { ...base, date: "2027-01-03", status: "postponed" }, { ...base, date: "2027-01-04", status: "free" },
+      { ...base, date: "2027-01-05", status: "raro" }, { ...base, date: "2027-01-06" }]);
+    expect(es.concerts.map((c) => c.status)).toEqual(["sold_out", "cancelled", "postponed", "free", null, null]);
+    expect(es.concerts.map((c) => c.statusLabel)).toEqual(["Agotado", "Cancelado", "Aplazado", "Gratis", null, null]);
+    const en = build([{ ...base, date: "2027-01-01", status: "sold_out" }], "en");
+    expect(en.concerts[0].statusLabel).toBe("Sold out");
+    setLanguage("es", { storage: null });
+  });
+
+  it("cancelled and postponed concerts are never the next one", () => {
+    const view = build([{ ...base, date: "2027-01-01", status: "cancelled" }, { ...base, date: "2027-01-02", status: "postponed" },
+      { ...base, date: "2027-01-03", status: "sold_out" }, { ...base, date: "2027-01-04" }]);
+    expect(view.concerts.map((c) => c.isNext)).toEqual([false, false, true, false]);
+  });
+});
+
+describe("ticketAction", () => {
+  const url = "https://t.example/x";
+  it("buy without status or with free", () => {
+    expect(ticketAction({ status: null, ticketUrl: url })).toEqual({ kind: "buy", url });
+    expect(ticketAction({ ticketUrl: url })).toEqual({ kind: "buy", url });
+    expect(ticketAction({ status: "free", ticketUrl: url })).toEqual({ kind: "buy", url });
+  });
+  it("soldOut keeps the url", () => {
+    expect(ticketAction({ status: "sold_out", ticketUrl: url })).toEqual({ kind: "soldOut", url });
+  });
+  it("nothing for cancelled/postponed or without a valid https url", () => {
+    expect(ticketAction({ status: "cancelled", ticketUrl: url })).toBeNull();
+    expect(ticketAction({ status: "postponed", ticketUrl: url })).toBeNull();
+    expect(ticketAction({ status: "sold_out", ticketUrl: null })).toBeNull();
+    expect(ticketAction({ status: null, ticketUrl: "http://x" })).toBeNull();
   });
 });

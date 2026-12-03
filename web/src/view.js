@@ -25,8 +25,30 @@ function timeInfo(c, locale) {
 
 // The next concert is the one with the earliest date >= today (the order of the list is not assumed)
 function nextDate(concerts, today) {
-  const upcoming = (concerts ?? []).map((c) => c.date).filter((d) => d >= today).sort();
+  // A cancelled or postponed concert is not "next"
+  const upcoming = (concerts ?? []).filter((c) => !isOff(normalizeStatus(c.status)))
+    .map((c) => c.date).filter((d) => d >= today).sort();
   return upcoming[0] ?? null;
+}
+
+// status value -> i18n key (no keys built by concatenation)
+export const STATUS_KEYS = {
+  sold_out: "statusSoldOut",
+  cancelled: "statusCancelled",
+  postponed: "statusPostponed",
+  free: "statusFree",
+};
+const normalizeStatus = (value) => (Object.hasOwn(STATUS_KEYS, value) ? value : null);
+const isOff = (status) => status === "cancelled" || status === "postponed";
+
+/**
+ * Rule for the tickets link: null (show nothing) or { kind: "buy" | "soldOut", url }.
+ * Cancelled/postponed: no link; sold out: secondary link; otherwise the normal one.
+ */
+export function ticketAction(concert) {
+  const url = concert.ticketUrl;
+  if (!isHttps(url) || isOff(concert.status)) return null;
+  return { kind: concert.status === "sold_out" ? "soldOut" : "buy", url };
 }
 
 const COUNTDOWN_DAYS = 30; // the countdown only shows when fewer days than this are left
@@ -41,7 +63,8 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       .filter(isHttps)
       .map((url) => ({ url, text: url.slice("https://".length) })),
     concerts: (data.concerts ?? []).map((c) => {
-      const isNext = c.date === next && !nextTaken;
+      const status = normalizeStatus(c.status);
+      const isNext = c.date === next && !nextTaken && !isOff(status);
       if (isNext) nextTaken = true;
       const days = isNext ? daysUntil(c.date, today) : null;
       return {
@@ -59,6 +82,8 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       city: c.city,
       venue: c.venue,
       ticketUrl: isHttps(c.ticket_url) ? c.ticket_url : null,
+      status,
+      statusLabel: status ? t(STATUS_KEYS[status], { lng: locale }) : null,
       staleness: staleness(c.checked_on, today),
       };
     }),

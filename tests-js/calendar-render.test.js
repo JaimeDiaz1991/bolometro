@@ -153,3 +153,29 @@ describe("renderCalendar", () => {
     expect(section.querySelector(".day-detail").textContent).toContain("Choose");
   });
 });
+
+describe("concert states in the day detail", () => {
+  const detail = (changes) => {
+    const state = { selectedDate: "2027-01-15" };
+    mount([{ date: "2027-01-15", time: null, city: "Bilbao", venue: "Sala", ticketUrl: "https://entradas.example/x", ...changes }], state);
+    return section.querySelector(".detail-item");
+  };
+
+  it("cancelled/postponed: label and no tickets link", () => {
+    expect(detail({ status: "cancelled" }).querySelector(".status-cancelled").textContent).toBe("Cancelado");
+    expect(detail({ status: "cancelled" }).querySelector("a.tickets")).toBeNull();
+    expect(detail({ status: "postponed" }).querySelector("a.tickets")).toBeNull();
+  });
+
+  it("sold_out: secondary link; free: label and normal link; none: unchanged", () => {
+    const sold = detail({ status: "sold_out" });
+    expect(sold.querySelector(".status-sold_out").textContent).toBe("Agotado");
+    expect(sold.querySelector("a.tickets.secondary").textContent).toBe("Entradas agotadas");
+    const free = detail({ status: "free" });
+    expect(free.querySelector(".status-free").textContent).toBe("Gratis");
+    expect(free.querySelector("a.tickets:not(.secondary)")).not.toBeNull();
+    const none = detail({});
+    expect(none.querySelector(".status")).toBeNull();
+    expect(none.querySelector("a.tickets").textContent).toBe("Entradas");
+  });
+});

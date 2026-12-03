@@ -1,6 +1,7 @@
 // Month calendar -> DOM nodes. Data goes through createElement/textContent, never as HTML.
 import { addMonths, buildMonthGrid, dayLabel, initialMonth, isIsoDate, monthLabel, weekdayLabels } from "./calendar.js";
 import { currentLanguage, t } from "./i18n.js";
+import { STATUS_KEYS, ticketAction } from "./view.js";
 
 function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -16,10 +17,15 @@ function detailItem(concert) {
   const li = el("li", { class: "detail-item" },
     el("strong", {}, concert.city), ` · ${concert.venue}`);
   if (concert.time) li.append(el("span", { class: "detail-time" }, ` · ${t("time")}: ${concert.time}`));
-  // The view model already filters the URL, but this is checked again: only https links are rendered
-  if (typeof concert.ticketUrl === "string" && concert.ticketUrl.startsWith("https://")) {
-    li.append(" ", el("a", { class: "tickets", href: concert.ticketUrl, rel: "noopener noreferrer", target: "_blank" },
-      t("tickets")));
+  if (Object.hasOwn(STATUS_KEYS, concert.status)) {
+    li.append(" ", el("span", { class: `status status-${concert.status}` }, concert.statusLabel ?? t(STATUS_KEYS[concert.status])));
+  }
+  // ticketAction only accepts https links
+  const ticket = ticketAction(concert);
+  if (ticket) {
+    const sold = ticket.kind === "soldOut";
+    li.append(" ", el("a", { class: sold ? "tickets secondary" : "tickets", href: ticket.url, rel: "noopener noreferrer", target: "_blank" },
+      t(sold ? "ticketsSoldOut" : "tickets")));
   }
   return li;
 }

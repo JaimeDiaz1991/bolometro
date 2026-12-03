@@ -4,6 +4,7 @@ import { monthLabel } from "./calendar.js";
 import { filterConcerts, filterOptions, hasFilters, NO_FILTERS, sanitizeFilters } from "./filters.js";
 import { buildIcs, googleCalendarUrl, icsFilename } from "./ics.js";
 import { currentLanguage, t } from "./i18n.js";
+import { STATUS_KEYS, ticketAction } from "./view.js";
 import { shareConcert, shareUrl, uniqueAnchors } from "./share.js";
 
 function el(tag, attributes = {}, ...children) {
@@ -98,17 +99,26 @@ function concertItem(c, anchor, status) {
     const key = `stale${unit[0].toUpperCase()}${unit.slice(1)}s`; // staleDays / staleWeeks / staleMonths
     details.append(el("span", { class: "data-age" }, t(key, { count })));
   }
-  if (c.isNext) {
-    const labels = el("span", { class: "labels" }, el("span", { class: "badge" }, t("next")));
-    if (c.daysLeft !== null && c.daysLeft !== undefined) {
+  const off = c.status === "cancelled" || c.status === "postponed";
+  if (c.isNext || Object.hasOwn(STATUS_KEYS, c.status)) {
+    const labels = el("span", { class: "labels" });
+    if (c.isNext) labels.append(el("span", { class: "badge" }, t("next")));
+    if (Object.hasOwn(STATUS_KEYS, c.status)) {
+      labels.append(el("span", { class: `status status-${c.status}` }, c.statusLabel ?? t(STATUS_KEYS[c.status])));
+    }
+    if (c.isNext && c.daysLeft !== null && c.daysLeft !== undefined) {
       const text = c.daysLeft === 0 ? t("today") : t("daysLeft", { count: c.daysLeft });
       labels.append(el("span", { class: "countdown" }, text));
     }
     details.prepend(labels);
   }
-  const li = el("li", { id: anchor, tabindex: "-1", class: c.isNext ? "concert next" : "concert", "data-date": c.date }, dateBlock, details);
-  if (c.ticketUrl) details.append(externalLink(c.ticketUrl, t("tickets"), "tickets"));
-  const actions = calendarActions(c);
+  const li = el("li", { id: anchor, tabindex: "-1", class: `concert${c.isNext ? " next" : ""}${off ? " concert--off" : ""}`, "data-date": c.date }, dateBlock, details);
+  const ticket = ticketAction(c);
+  if (ticket) {
+    const sold = ticket.kind === "soldOut";
+    details.append(externalLink(ticket.url, t(sold ? "ticketsSoldOut" : "tickets"), sold ? "tickets secondary" : "tickets"));
+  }
+  const actions = off ? null : calendarActions(c); // an event that does not happen is not saved to the calendar
   if (actions) details.append(actions);
   details.append(el("div", { class: "concert-actions" }, shareButton(c, anchor, status)));
   return li;

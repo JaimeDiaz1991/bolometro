@@ -195,3 +195,17 @@ describe("skip link and meta description", () => {
     expect(content()).toBe(en.metaDescription);
   });
 });
+
+describe("status keys", () => {
+  it("exist in es and en", () => {
+    const expected = {
+      statusSoldOut: ["Agotado", "Sold out"], statusCancelled: ["Cancelado", "Cancelled"],
+      statusPostponed: ["Aplazado", "Postponed"], statusFree: ["Gratis", "Free"],
+      ticketsSoldOut: ["Entradas agotadas", "Tickets sold out"],
+    };
+    for (const [key, [esText, enText]] of Object.entries(expected)) {
+      expect(es[key]).toBe(esText);
+      expect(en[key]).toBe(enText);
+    }
+  });
+});
