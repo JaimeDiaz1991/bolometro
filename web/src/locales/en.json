@@ -91,5 +91,8 @@
   "noConcertsStyleMore": "No {{style}} concerts with these filters",
   "directoryCount_one": "{{count}} band",
   "directoryCount_other": "{{count}} bands",
-  "bandStyles": "Styles: {{styles}}"
+  "bandStyles": "Styles: {{styles}}",
+  "noConcertsBand": "This band has no upcoming concerts.",
+  "bandNotFoundText": "We could not find that band.",
+  "bandCardStyles": "Styles"
 }

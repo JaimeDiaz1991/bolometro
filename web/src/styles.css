@@ -219,3 +219,9 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 .directory li a, #extras li a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
 .band-styles { font-size: 0.875rem; }
 .concert .band a { display: inline-flex; align-items: center; min-height: 44px; font-weight: bold; }
+
+/* Band card (/bands/:slug) */
+.band-card { margin: 1rem 0; padding: 0.5rem 0.75rem; border: 1px solid var(--accent); border-radius: var(--radius-sm); }
+.band-card-label { margin: 0.25rem 0; }
+.band-card-styles { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.band-card-styles a { display: inline-flex; align-items: center; min-height: 44px; }
