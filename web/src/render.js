@@ -297,7 +297,7 @@ export function renderStaleNotice(container, onRetry) {
 }
 
 /** Directory of bands: a list of links with their styles as text. */
-export function renderDirectory(bands, styles) {
+export function renderDirectory(bands, styles, heading = t("bandsHeading")) {
   const lang = currentLanguage();
   const nameOf = (slug) => styleNameIn(styles, slug, lang);
   const items = bands.map((b) => {
@@ -308,7 +308,7 @@ export function renderDirectory(bands, styles) {
     return li;
   });
   return el("section", { class: "directory", "aria-labelledby": "directory-heading" },
-    el("h2", { id: "directory-heading" }, t("bandsHeading")),
+    el("h2", { id: "directory-heading" }, heading),
     el("p", { class: "count", "aria-live": "polite" }, t("directoryCount", { count: bands.length })),
     el("ul", {}, ...items));
 }

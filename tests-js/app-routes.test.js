@@ -66,6 +66,51 @@ describe("renderRoute", () => {
     expect(document.title).toContain("Punk");
   });
 
+  it("style: lists the bands of the style (including sub-styles) as links", async () => {
+    await renderRoute({ listing, extras }, { name: "style", slug: "rock" }, fakeApi());
+    const hrefs = [...extras.querySelectorAll("a[data-link]")].map((a) => a.getAttribute("href"));
+    expect(hrefs).toContain("/bands/los-dos");
+    expect(hrefs).not.toContain("/bands/los-uno");
+  });
+
+  it("style: links to parent and sub-styles, not to unrelated styles", async () => {
+    await renderRoute({ listing, extras }, { name: "style", slug: "punk" }, fakeApi());
+    let hrefs = [...extras.querySelectorAll("a[data-link]")].map((a) => a.getAttribute("href"));
+    expect(hrefs).toContain("/styles/rock");
+    expect(hrefs).not.toContain("/styles/pop");
+    await renderRoute({ listing, extras }, { name: "style", slug: "rock" }, fakeApi());
+    hrefs = [...extras.querySelectorAll("a[data-link]")].map((a) => a.getAttribute("href"));
+    expect(hrefs).toContain("/styles/punk");
+    expect(hrefs).not.toContain("/styles/pop");
+    expect(extras.textContent).toContain(es.subStyles);
+  });
+
+  it("style: if the bands list fails, the concerts are still shown", async () => {
+    await renderRoute({ listing, extras }, { name: "style", slug: "punk" }, fakeApi({ fetchBands: async () => { throw new Error("x"); } }));
+    expect(listing.textContent).toContain("Cadiz");
+    expect(extras.querySelector('a[href^="/bands/"]')).toBeNull();
+  });
+
+  it("style without concerts: its own empty message", async () => {
+    await renderRoute({ listing, extras }, { name: "style", slug: "pop" }, fakeApi({ fetchConcerts: async () => ({ concerts: [], sources: [] }) }));
+    expect(listing.textContent).toContain(es.noConcertsStyleOnly);
+  });
+
+  it("band: related bands show their styles as links to /styles/:slug", async () => {
+    await renderRoute({ listing, extras }, { name: "band", slug: "los-uno" }, fakeApi());
+    const a = extras.querySelector('.band-styles a[href="/styles/punk"]');
+    expect(a.textContent).toBe("Punk");
+    expect(a.hasAttribute("data-link")).toBe(true);
+  });
+
+  it("language change: style names in English", async () => {
+    await renderRoute({ listing, extras }, { name: "band", slug: "los-uno" }, fakeApi({ fetchStyles: async () => ({ styles: [{ slug: "punk", name: { es: "Punk", en: "Punk-EN" } }] }) }));
+    setLanguage("en", { storage });
+    refreshRoute({ listing, extras });
+    expect(extras.querySelector('.band-styles a[href="/styles/punk"]').textContent).toBe("Punk-EN");
+    expect(extras.textContent).toContain(en.relatedBands);
+  });
+
   it("unknown band or style: 404 view with a link home", async () => {
     await renderRoute({ listing, extras }, { name: "band", slug: "nada" }, fakeApi());
     expect(document.title).toBe(es.notFoundTitle);
