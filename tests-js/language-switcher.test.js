@@ -19,7 +19,7 @@ beforeEach(() => {
   storage = { data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } };
   setLanguage("es", { storage });
   document.body.innerHTML = `
-    <h1 data-i18n="heading">Próximos conciertos de Itaca Band</h1>
+    <h1 data-i18n="heading">Próximos conciertos</h1>
     <label for="lang-select" data-i18n="language">Idioma</label>
     <select id="lang-select">
       <option value="es" lang="es">Español</option>
@@ -53,10 +53,10 @@ describe("language switcher", () => {
     mountLanguageSwitcher(select, { storage });
     change("en");
     expect(currentLanguage()).toBe("en");
-    expect(document.querySelector("h1").textContent).toBe("Upcoming Itaca Band concerts");
+    expect(document.querySelector("h1").textContent).toBe("Upcoming concerts");
     expect(document.querySelector("label").textContent).toBe("Language");
     expect(document.documentElement.lang).toBe("en");
-    expect(document.title).toBe("Bolómetro · Upcoming Itaca Band concerts");
+    expect(document.title).toBe("Bolómetro · Upcoming concerts");
     expect(storage.data[STORAGE_KEY]).toBe("en");
   });
 
@@ -141,6 +141,6 @@ describe("language switcher", () => {
   it("applyStaticTranslations stays idempotent", () => {
     applyStaticTranslations(document);
     applyStaticTranslations(document);
-    expect(document.querySelector("h1").textContent).toBe("Próximos conciertos de Itaca Band");
+    expect(document.querySelector("h1").textContent).toBe("Próximos conciertos");
   });
 });

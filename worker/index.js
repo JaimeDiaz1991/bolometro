@@ -83,7 +83,14 @@ export async function handle(request, env, { now = new Date(), repository = defa
   const url = new URL(request.url);
   const { pathname } = url;
 
-  if (!pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+  if (!pathname.startsWith("/api/")) {
+    // Front routes (/, /bands/x, /styles/x): the SPA's index.html (asked as "/": ASSETS redirects "/index.html" to "/" with a 307); the front paints 404s for unknown slugs
+    const spa = /^\/(bands|styles)\/[^/.]+\/?$/.test(pathname) || pathname === "/";
+    if (spa && (request.method === "GET" || request.method === "HEAD")) {
+      return env.ASSETS.fetch(new Request(new URL("/", url), request));
+    }
+    return env.ASSETS.fetch(request);
+  }
 
   const bandMatch = pathname.match(/^\/api\/bands\/([^/]+)$/);
   const relatedMatch = pathname.match(/^\/api\/bands\/([^/]+)\/related$/);

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="Próximos conciertos de Itaca Band: fechas, ciudades, salas y entradas, siempre al día.">
+  <meta name="description" content="Próximos conciertos: fechas, ciudades, salas y entradas, siempre al día.">
   <meta name="theme-color" content="#faf7f2" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#14110f" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -13,8 +13,8 @@
   <!-- Social tags are fixed in Spanish: crawlers do not run JavaScript -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Bolómetro">
-  <meta property="og:title" content="Bolómetro · Próximos conciertos de Itaca Band">
-  <meta property="og:description" content="Fechas, ciudades, salas y entradas de los próximos conciertos de Itaca Band.">
+  <meta property="og:title" content="Bolómetro · Próximos conciertos">
+  <meta property="og:description" content="Fechas, ciudades, salas y entradas de los próximos conciertos.">
   <meta property="og:url" content="https://bolometro.agentes-lab.workers.dev/">
   <meta property="og:image" content="https://bolometro.agentes-lab.workers.dev/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -22,11 +22,11 @@
   <meta property="og:image:alt" content="Logotipo de Bolómetro: un medidor junto a barras de conciertos">
   <meta property="og:locale" content="es_ES">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Bolómetro · Próximos conciertos de Itaca Band">
-  <meta name="twitter:description" content="Fechas, ciudades, salas y entradas de los próximos conciertos de Itaca Band.">
+  <meta name="twitter:title" content="Bolómetro · Próximos conciertos">
+  <meta name="twitter:description" content="Fechas, ciudades, salas y entradas de los próximos conciertos.">
   <meta name="twitter:image" content="https://bolometro.agentes-lab.workers.dev/og-image.png">
   <meta name="twitter:image:alt" content="Logotipo de Bolómetro: un medidor junto a barras de conciertos">
-  <title data-i18n="pageTitle">Bolómetro · Próximos conciertos de Itaca Band</title>
+  <title data-i18n="pageTitle">Bolómetro · Próximos conciertos</title>
   <script type="module" src="/src/main.js"></script>
 </head>
 <body>
@@ -39,11 +39,13 @@
         <option value="en" lang="en">English</option>
       </select>
     </div>
-    <h1><span class="brand"><img class="brand-logo" src="/logo.svg" alt="" width="40" height="40"><span class="brand-name">Bolómetro</span></span><span data-i18n="heading">Próximos conciertos de Itaca Band</span></h1>
+    <h1><span class="brand"><img class="brand-logo" src="/logo.svg" alt="" width="40" height="40"><span class="brand-name">Bolómetro</span></span><span data-i18n="heading">Próximos conciertos</span></h1>
     <!-- Without JavaScript there is no i18n: the message is bilingual -->
     <noscript><p class="empty">Esta página necesita JavaScript para mostrar los conciertos. / This page needs JavaScript to show the concerts.</p></noscript>
     <!-- src/main.js paints here the listing returned by /api/concerts -->
     <div id="listing" aria-live="polite" aria-busy="true" tabindex="-1"></div>
+    <!-- src/main.js paints here the related bands and the lists of bands and styles -->
+    <nav id="extras"></nav>
     <!-- src/main.js paints here the build date and version -->
     <footer id="site-footer" class="build-info"></footer>
   </main>

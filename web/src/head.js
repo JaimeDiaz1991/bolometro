@@ -1,0 +1,38 @@
+// Title and <meta> tags per route and language. The context is kept to repaint when the language changes.
+import { t } from "./i18n.js";
+
+const ORIGIN = "https://bolometro.agentes-lab.workers.dev";
+let context = { route: { name: "home" }, name: "" };
+
+/** `name`: band or style name already in the right language (the style one is resolved by the caller). */
+export function setHeadContext(next) {
+  context = { route: next.route, name: next.name ?? "" };
+}
+
+export const pathOf = (route) =>
+  route.name === "band" ? `/bands/${encodeURIComponent(route.slug)}` : route.name === "style" ? `/styles/${encodeURIComponent(route.slug)}` : "/";
+
+function texts({ route, name }) {
+  if (route.name === "band") return { title: t("bandTitle", { band: name }), heading: t("bandHeading", { band: name }), description: t("bandDescription", { band: name }) };
+  if (route.name === "style") return { title: t("styleTitle", { style: name }), heading: t("styleHeading", { style: name }), description: t("styleDescription", { style: name }) };
+  if (route.name === "notfound") return { title: t("notFoundTitle"), heading: t("notFoundHeading"), description: t("metaDescription") };
+  return { title: t("pageTitle"), heading: t("heading"), description: t("metaDescription") };
+}
+
+const setContent = (selector, value) => document.head.querySelector(selector)?.setAttribute("content", value);
+
+/** Applies the current context to document.title, metas, canonical and the h1 text. */
+export function applyHead() {
+  const { title, heading, description } = texts(context);
+  const url = ORIGIN + pathOf(context.route);
+  document.title = title;
+  setContent('meta[name="description"]', description);
+  setContent('meta[property="og:title"]', title);
+  setContent('meta[property="og:description"]', description);
+  setContent('meta[property="og:url"]', url);
+  setContent('meta[name="twitter:title"]', title);
+  setContent('meta[name="twitter:description"]', description);
+  document.head.querySelector('link[rel="canonical"]')?.setAttribute("href", url);
+  const h1 = document.querySelector('[data-i18n="heading"]');
+  if (h1) h1.textContent = heading;
+}

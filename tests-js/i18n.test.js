@@ -171,9 +171,9 @@ describe("applyStaticTranslations", () => {
     document.body.innerHTML = '<h1 data-i18n="heading">x</h1><button data-i18n="retry">x</button>';
     setLanguage("en", { storage: fakeStorage() });
     applyStaticTranslations(document);
-    expect(document.querySelector("h1").textContent).toBe("Upcoming Itaca Band concerts");
+    expect(document.querySelector("h1").textContent).toBe("Upcoming concerts");
     expect(document.querySelector("button").textContent).toBe("Retry");
-    expect(document.title).toBe("Bolómetro · Upcoming Itaca Band concerts");
+    expect(document.title).toBe("Bolómetro · Upcoming concerts");
   });
 });
 

@@ -147,7 +147,7 @@ export function googleCalendarUrl(concert, { artist = "", doorsLabel = "" } = {}
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
-/** e.g. "itaca-band-burgos-2027-02-05.ics" */
+/** e.g. "band-slug-burgos-2027-02-05.ics" */
 export function icsFilename(concert, artist = "") {
   return `${[slug(artist), slug(concert.city), concert.date].filter(Boolean).join("-")}.ics`;
 }

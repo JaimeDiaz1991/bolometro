@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "bolometro",
-  // Worker: sirve /api/* y delega el resto en los assets de dist/ (salida de `npm run build`)
+  // Worker: sirve /api/*, el fallback SPA de /bands/* y /styles/* y delega el resto en los assets de dist/ (salida de `npm run build`)
   "main": "worker/index.js",
   "compatibility_date": "2026-12-02",
   "observability": {
@@ -10,6 +10,6 @@
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/bands/*", "/styles/*"]
   }
 }

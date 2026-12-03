@@ -11,17 +11,18 @@ export class FetchError extends Error {
   }
 }
 
-export async function fetchConcerts(fetchFn = (...args) => fetch(...args)) {
+// GET JSON from the API. 404 => kind "notfound"; `valid` checks the shape of the answer
+async function getJson(url, fetchFn, valid, what) {
   let res;
   try {
-    res = await fetchFn(API_URL, { headers: { accept: "application/json" } });
+    res = await fetchFn(url, { headers: { accept: "application/json" } });
   } catch (error) {
     // fetch rejects with TypeError on network failure; navigator.onLine is only a hint
     const offline = error instanceof TypeError || globalThis.navigator?.onLine === false;
     throw offline ? new FetchError(error.message, "offline") : error;
   }
   if (!res.ok) {
-    throw new FetchError(`API responded ${res.status}`, "server", res.status);
+    throw new FetchError(`API responded ${res.status}`, res.status === 404 ? "notfound" : "server", res.status);
   }
   let data;
   try {
@@ -29,8 +30,26 @@ export async function fetchConcerts(fetchFn = (...args) => fetch(...args)) {
   } catch {
     throw new FetchError("API response is not JSON", "server", res.status);
   }
-  if (!data || !Array.isArray(data.concerts)) {
-    throw new FetchError("API response has no concerts list", "server", res.status);
+  if (!valid(data)) {
+    throw new FetchError(`API response has no ${what}`, "server", res.status);
   }
   return data;
 }
+
+const defaultFetch = (...args) => fetch(...args);
+const hasList = (key) => (data) => Boolean(data) && Array.isArray(data[key]);
+
+/** fetchConcerts(), fetchConcerts({ band, style }) or fetchConcerts(fetchFn) / fetchConcerts(query, fetchFn). */
+export function fetchConcerts(query = {}, fetchFn = defaultFetch) {
+  if (typeof query === "function") [query, fetchFn] = [{}, query];
+  const params = new URLSearchParams();
+  if (query?.band) params.set("band", query.band);
+  if (query?.style) params.set("style", query.style);
+  const text = params.toString();
+  return getJson(text ? `${API_URL}?${text}` : API_URL, fetchFn, hasList("concerts"), "concerts list");
+}
+
+export const fetchBand = (slug, fetchFn = defaultFetch) =>
+  getJson(`/api/bands/${encodeURIComponent(slug)}`, fetchFn, hasList("concerts"), "concerts list");
+export const fetchStyles = (fetchFn = defaultFetch) => getJson("/api/styles", fetchFn, hasList("styles"), "styles list");
+export const fetchBands = (fetchFn = defaultFetch) => getJson("/api/bands", fetchFn, hasList("bands"), "bands list");

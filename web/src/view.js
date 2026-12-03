@@ -77,7 +77,7 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       when: when(c, locale),
       time: c.time ?? null,
       doors: c.doors ?? null,
-      artist: data.artist ?? "",
+      artist: c.band?.name ?? data.artist ?? "",
       timePending: !c.time,
       city: c.city,
       venue: c.venue,

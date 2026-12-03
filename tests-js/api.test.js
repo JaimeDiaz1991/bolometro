@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { API_URL, fetchConcerts } from "../web/src/api.js";
+import { API_URL, fetchBand, fetchBands, fetchConcerts, fetchStyles } from "../web/src/api.js";
 
 function response(body, status = 200) {
   return new Response(typeof body === "string" ? body : JSON.stringify(body), {
@@ -51,5 +51,31 @@ describe("fetchConcerts", () => {
     const error = await fetchConcerts(async () => { throw new Error("x"); }).catch((e) => e);
     delete navigator.onLine;
     expect(error.kind).toBe("offline");
+  });
+});
+
+describe("multi-band API", () => {
+  it("fetchConcerts builds the query from band and style", async () => {
+    const f = vi.fn(async () => response({ concerts: [] }));
+    await fetchConcerts(f);
+    expect(f.mock.calls[0][0]).toBe("/api/concerts");
+    await fetchConcerts({ style: "pu nk", band: "x" }, f);
+    expect(f.mock.calls[1][0]).toBe("/api/concerts?band=x&style=pu+nk");
+  });
+
+  it("fetchBand and fetchStyles call their endpoints", async () => {
+    const f = vi.fn(async () => response({ concerts: [], styles: [], slug: "a b" }));
+    await fetchBand("a b", f);
+    expect(f.mock.calls[0][0]).toBe("/api/bands/a%20b");
+    await fetchStyles(f);
+    expect(f.mock.calls[1][0]).toBe("/api/styles");
+  });
+
+  it("fetchBands returns the list", async () => {
+    await expect(fetchBands(async () => response({ bands: [{ slug: "a" }] }))).resolves.toEqual({ bands: [{ slug: "a" }] });
+  });
+
+  it("a 404 is kind notfound", async () => {
+    await expect(fetchBand("x", async () => response({ error: "Not found" }, 404))).rejects.toMatchObject({ kind: "notfound", status: 404 });
   });
 });
