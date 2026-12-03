@@ -2,6 +2,7 @@
 import { renderCalendar } from "./calendar-render.js";
 import { monthLabel } from "./calendar.js";
 import { filterConcerts, filterOptions, hasFilters, NO_FILTERS, sanitizeFilters } from "./filters.js";
+import { buildIcs, googleCalendarUrl, icsFilename } from "./ics.js";
 import { currentLanguage, t } from "./i18n.js";
 
 function el(tag, attributes = {}, ...children) {
@@ -15,6 +16,38 @@ function externalLink(url, text, className) {
   const a = el("a", { href: url, rel: "noopener noreferrer", target: "_blank" }, text);
   if (className) a.className = className;
   return a;
+}
+
+/** Downloads `text` as a file through a temporary <a download>. Exported so tests can replace it. */
+export const fileDownloader = {
+  download(name, text) {
+    const url = URL.createObjectURL(new Blob([text], { type: "text/calendar;charset=utf-8" }));
+    const a = el("a", { href: url, download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+};
+
+// "Add to calendar" button (.ics) + Google link; null if the concert date/time is not valid
+function calendarActions(c) {
+  const options = { artist: c.artist ?? "", doorsLabel: t("doorsLabel") };
+  const concert = { date: c.date, time: c.time, doors: c.doors, city: c.city, venue: c.venue, ticketUrl: c.ticketUrl };
+  let googleUrl;
+  try {
+    googleUrl = googleCalendarUrl(concert, options);
+  } catch {
+    return null;
+  }
+  const label = t("addToCalendarFor", { city: c.city, date: c.fullDate ?? c.date });
+  const button = el("button", { type: "button", class: "add-to-calendar", "aria-label": label }, t("addToCalendar"));
+  button.addEventListener("click", () => {
+    fileDownloader.download(icsFilename(concert, options.artist), buildIcs(concert, options));
+  });
+  const google = externalLink(googleUrl, t("googleCalendar"), "google-calendar");
+  google.setAttribute("aria-label", t("googleCalendarFor", { city: c.city, date: c.fullDate ?? c.date }));
+  return el("div", { class: "calendar-actions" }, button, google);
 }
 
 function concertItem(c) {
@@ -40,6 +73,8 @@ function concertItem(c) {
   }
   const li = el("li", { class: c.isNext ? "concert next" : "concert", "data-date": c.date }, dateBlock, details);
   if (c.ticketUrl) details.append(externalLink(c.ticketUrl, t("tickets"), "tickets"));
+  const actions = calendarActions(c);
+  if (actions) details.append(actions);
   return li;
 }
 

@@ -36,5 +36,10 @@
   "clearFilters": "Quitar filtros",
   "noConcertsCity": "Ningún concierto en {{city}}",
   "noConcertsMonth": "Ningún concierto en {{month}}",
-  "noConcertsCityMonth": "Ningún concierto en {{city}} en {{month}}"
+  "noConcertsCityMonth": "Ningún concierto en {{city}} en {{month}}",
+  "addToCalendar": "Añadir al calendario",
+  "addToCalendarFor": "Añadir al calendario: {{city}}, {{date}}",
+  "googleCalendar": "Google Calendar",
+  "googleCalendarFor": "Añadir a Google Calendar: {{city}}, {{date}}",
+  "doorsLabel": "Puertas"
 }

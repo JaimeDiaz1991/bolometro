@@ -36,5 +36,10 @@
   "clearFilters": "Clear filters",
   "noConcertsCity": "No concerts in {{city}}",
   "noConcertsMonth": "No concerts in {{month}}",
-  "noConcertsCityMonth": "No concerts in {{city}} in {{month}}"
+  "noConcertsCityMonth": "No concerts in {{city}} in {{month}}",
+  "addToCalendar": "Add to calendar",
+  "addToCalendarFor": "Add to calendar: {{city}}, {{date}}",
+  "googleCalendar": "Google Calendar",
+  "googleCalendarFor": "Add to Google Calendar: {{city}}, {{date}}",
+  "doorsLabel": "Doors"
 }
