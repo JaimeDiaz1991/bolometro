@@ -41,5 +41,10 @@
   "addToCalendarFor": "Add to calendar: {{city}}, {{date}}",
   "googleCalendar": "Google Calendar",
   "googleCalendarFor": "Add to Google Calendar: {{city}}, {{date}}",
-  "doorsLabel": "Doors"
+  "doorsLabel": "Doors",
+  "share": "Share",
+  "shareFor": "Share concert: {{city}}, {{date}}",
+  "shareText": "{{artist}} in {{city}} ({{venue}}), {{date}}",
+  "linkCopied": "Link copied",
+  "shareFailed": "The link could not be shared"
 }

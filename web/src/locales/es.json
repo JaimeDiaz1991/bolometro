@@ -41,5 +41,10 @@
   "addToCalendarFor": "Añadir al calendario: {{city}}, {{date}}",
   "googleCalendar": "Google Calendar",
   "googleCalendarFor": "Añadir a Google Calendar: {{city}}, {{date}}",
-  "doorsLabel": "Puertas"
+  "doorsLabel": "Puertas",
+  "share": "Compartir",
+  "shareFor": "Compartir concierto: {{city}}, {{date}}",
+  "shareText": "{{artist}} en {{city}} ({{venue}}), {{date}}",
+  "linkCopied": "Enlace copiado",
+  "shareFailed": "No se pudo compartir el enlace"
 }
