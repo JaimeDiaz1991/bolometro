@@ -57,9 +57,9 @@ export function upcoming(list, today) {
       String(a.city).localeCompare(String(b.city), "es"));
 }
 
-/** Body of GET /api/concerts: upcoming concerts with non-https URLs sanitized. */
-export function concertsResponse(data, today) {
-  const concerts = upcoming(data.concerts ?? [], today).map((c) => ({
+/** A concert as exposed by the API: non-https URLs and invalid status/price are nulled. */
+export function sanitizeConcert(c) {
+  const out = {
     date: c.date,
     time: c.time ?? null,
     doors: c.doors ?? null,
@@ -70,12 +70,33 @@ export function concertsResponse(data, today) {
     checked_on: c.checked_on ?? null,
     status: normalizeStatus(c.status),
     price: normalizePrice(c.price),
-  }));
+  };
+  if (c.band) out.band = { slug: c.band.slug, name: c.band.name };
+  return out;
+}
+
+/** Lowercase text without accents, for comparing cities. */
+export function normalizeText(value) {
+  return String(value ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+}
+
+/** true if `value` is a real YYYY-MM-DD date. */
+export const isValidDate = (d) =>
+  isIsoDate(d) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d);
+
+/** Filters by city (exact match ignoring case and accents), inclusive date range `to`. Empty filters do nothing. */
+export function filterConcerts(list, { city, to } = {}) {
+  const wanted = city ? normalizeText(city) : null;
+  return list.filter((c) => (!wanted || normalizeText(c.city) === wanted) && (!to || c.date <= to));
+}
+
+/** Body of GET /api/concerts: upcoming concerts with non-https URLs sanitized. */
+export function concertsResponse(data, today) {
   return {
     artist: data.name,
     updated_on: data.updated_on,
     today,
     sources: (data.sources ?? []).filter(isHttps),
-    concerts,
+    concerts: upcoming(data.concerts ?? [], today).map(sanitizeConcert),
   };
 }
