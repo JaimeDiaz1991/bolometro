@@ -1,68 +1,47 @@
-# Plan BOLO-28: Front con router, estado por ruta y sin «Itaca Band» fijo
+# Plan BOLO-29: UI de directorio de grupos y filtros por estilo y ciudad
 
 ## Objetivo
-Que el front pinte según la ruta (`/`, `/bands/:slug`, `/styles/:slug`) con un router mínimo de History API, que el Worker sirva el `index.html` en esas rutas (fallback SPA), que título y `<meta>` sean dinámicos y que `web/` no mencione «Itaca» (salvo fixtures).
+Que la portada `/` muestre un directorio de todos los grupos (con sus estilos) y los conciertos agregados, con filtros de estilo, ciudad y mes (absorbe BOLO-9) que se reflejen en la URL, accesibles y usables en móvil.
 
 ## Estado actual (hallazgos)
-- `web/src/main.js` hace `loadAndRender(listing)` una sola vez. `app.js` llama a `fetchConcerts()`, que usa `/api/concerts` sin parámetros. No hay router.
-- `app.js` guarda los filtros ciudad/mes en `location.search` con `replaceState` y escucha `popstate` y `hashchange`. El router debe convivir con esto: la ruta es el `pathname`, y los filtros y el ancla siguen en `search` y `hash`.
-- `worker/index.js` solo maneja `/api/*`. El resto va a `env.ASSETS.fetch`. `wrangler.jsonc` tiene `run_worker_first: ["/api/*"]`, así que `/bands/x` ahora da 404 de assets, o el `index.html` según `not_found_handling`, que no está configurado.
-- Itaca aparece en `web/index.html` (descripción, og/twitter, `<title>`, `<h1>`), en `web/public/manifest.webmanifest` (name y description), en `web/src/locales/{es,en}.json` (`pageTitle`, `heading`, `metaDescription`) y en un comentario de `web/src/ics.js:150`.
-- Tests que mencionan Itaca:
-  - Fixtures legítimos, que se dejan: `ics`, `share*`, `directions`, `add-to-calendar`, `view`, `concerts`, `worker*`, `tests/test_concerts.py` y `data/bands/itaca-band.json`.
-  - A ajustar: `tests-js/i18n.test.js:174-176`, `language-switcher.test.js:22,56,59,144` y `tests/test_project.py:47`.
-  - `head-meta.test.js` exige que `og:title` y `twitter:title` sean iguales a `es.pageTitle` y que `<title>` también.
-  - `worker-architecture.test.js` exige que `worker/index.js` no nombre ningún grupo. El Worker nuevo debe seguir genérico.
-- El comentario de `ics.js:150` pone «itaca-band-...» como ejemplo. Cámbialo por un slug genérico (`band-slug-burgos-...`), porque `grep -ri itaca web/` debe quedar vacío.
+- `app.js` `renderRoute` (home) ya pide `fetchBands()`, `fetchStyles()` y `fetchConcerts()`, pero `paintExtras` solo pinta enlaces planos «Grupos» y «Estilos» DEBAJO del listado, en `<nav id="extras">`. No hay directorio visual ni filtro por estilo.
+- `render.js` `renderList` ya tiene filtros de ciudad y mes en cliente (`filters.js`, URL `?ciudad=&mes=`, `role=search`, contador `aria-live`, foco devuelto al select tras repintar, botón «Quitar filtros»). Solo se muestran con 2 o más conciertos.
+- `/api/concerts?style=` ya incluye los estilos descendientes. `/api/bands` devuelve `{slug,name,styles:{primary,secondary}}`. `/api/styles` devuelve `{slug,name:{es,en},parent}`. El Worker NO se toca.
+- Los conciertos de la API llevan `band:{slug,name}` pero no estilos. Por eso el filtro de estilo se resuelve en el servidor (`?style=`) y no en el cliente: así no se duplica el árbol de estilos.
+- `view.js` `toViewModel` ya pone `artist = c.band.name` por concierto. Los conciertos agregados no muestran el grupo como enlace (`concertItem` no enlaza al grupo).
 
-## Pasos
-1. **Locales con `{{band}}`.** En `es.json` y `en.json`:
-   - Cambia `pageTitle`, `heading` y `metaDescription` a textos genéricos de portada: «Bolómetro · Próximos conciertos» y «Próximos conciertos».
-   - Añade claves con interpolación: `bandTitle` («Bolómetro · Próximos conciertos de {{band}}»), `bandHeading`, `bandDescription`, `styleTitle`, `styleHeading` y `styleDescription` (con `{{style}}`), y `notFoundTitle` y `notFoundHeading`.
-   - Añade también las claves de las secciones «Grupos relacionados» y «Estilos», y el enlace «Volver al inicio».
-   - Mismas claves en es y en en (`test_locales_have_same_keys`).
-   - Verificación: tests de i18n, con una interpolación comprobada en es y en en.
-2. **`web/index.html` y manifest.** Quita Itaca del `<meta description>`, de og/twitter, de `<title>` y del `<h1>`, con textos genéricos de Bolómetro. Haz lo mismo con `manifest.webmanifest`. Las rutas de assets del HTML deben ser absolutas (`/src/main.js`, `/logo.svg`, `/favicon...`) para que funcionen bajo `/bands/x`. Ya lo son.
-3. **`web/src/router.js` (nuevo, puro y testeable).**
-   - `parseRoute(pathname)` devuelve `{name:"home"}`, `{name:"band", slug}`, `{name:"style", slug}` o `{name:"notfound"}`. Decodifica con try/catch, tolera la barra final y no acepta slugs vacíos.
-   - `navigate(path)` hace `history.pushState` y dispara el repintado.
-   - `startRouter(onRoute)` intercepta clics en `<a data-link>` del mismo origen (sin modificadores ni `target`) y escucha `popstate`.
-4. **`web/src/api.js`.** Añade `fetchBand(slug)` (`/api/bands/:slug`), `fetchStyles()`, `fetchBands()` y `fetchConcerts({band, style})`, que construye la query. Mantiene `FetchError` y distingue el 404 con `kind:"notfound"`. Conserva la firma actual de `fetchConcerts()` sin argumentos para no romper `api.test.js`.
-5. **Estado por ruta en `app.js` y `main.js`.**
-   - `main.js` arranca el router y llama a `renderRoute(route)`.
-   - Portada: `/api/concerts` de todos los grupos, más una lista de estilos y grupos con enlaces `data-link`.
-   - `/bands/:slug`: concerts de `fetchBand` más el bloque «relacionados» (enlaces a `/bands/<slug>`). Tiene título, `<h1>` y metas con `{{band}}`.
-   - `/styles/:slug`: `fetchConcerts({style})` con el nombre del estilo sacado de `/api/styles`.
-   - Slug desconocido: vista 404 con enlace a inicio y `document.title` propio.
-   - Cada carga usa el contador `loadIds` que ya existe, para que una navegación rápida no pinte datos viejos. Los filtros ciudad/mes siguen en `search` y se reinician al cambiar de ruta.
-   - Foco: al navegar, mueve el foco al `<h1>` o a `#main`, y deja `aria-busy` como está ahora.
-   - El `artist` que usan ics, share y directions sale de `concert.band.name` o del `artist` de la respuesta. Hay que revisar `view.js` para que, en la portada con varios grupos, `artist` sea por concierto.
-6. **Meta dinámicos (`web/src/head.js`, nuevo).** `setHead({title, description, path})` actualiza `document.title`, `meta[name=description]`, `og:title`, `og:description`, `og:url`, `twitter:title` y `twitter:description`, y la `canonical` si existe. `applyStaticTranslations` y el cambio de idioma deben volver a llamar a `setHead` con la ruta actual, para que no se pierda el `{{band}}`. Sigue sin `innerHTML` y sin script inline.
-7. **Fallback SPA en el Worker.**
-   - En `worker/index.js`, si el método es GET o HEAD y el `pathname` coincide con `/`, `/bands/<slug>` o `/styles/<slug>` (sin punto, para no atrapar assets), pide `/index.html` a `env.ASSETS` (`new Request(new URL("/index.html", url), request)`) y devuelve esa respuesta con 200.
-   - Para `/bands/<slug>` solo sirve el `index.html`. Si el slug no existe, deja que el front pinte el 404, y no mires el repositorio en el fallback.
-   - Mantén el Worker libre de nombres de grupos (`worker-architecture.test.js`).
-   - Alternativa si ASSETS ya hace el fallback: `assets.not_found_handling: "single-page-application"` en `wrangler.jsonc`. Con `run_worker_first` solo en `/api/*` eso cubre las rutas sin tocar el código. El programador debe elegir una de las dos opciones y probar cuál funciona con `wrangler dev`. La opción preferida es el fallback explícito en el Worker, porque se puede testear en vitest.
-8. **Retirar Itaca.** Pasos 1, 2 y el comentario de `ics.js`. Después, `grep -ri itaca web/` debe salir vacío.
-9. **Ajustar tests existentes.** `i18n.test.js` y `language-switcher.test.js` (nuevo texto genérico y ejemplo con `{{band}}`) y `tests/test_project.py:47` (comprobar «Próximos conciertos» sin Itaca, y que `index.html` no contenga «itaca»). Los fixtures de otros tests se quedan.
-10. **Tests nuevos (vitest, happy-dom).**
-    - `router.test.js`: `parseRoute` (casos válidos, barra final, `%` mal codificado, rutas desconocidas) y la interceptación de clics con `pushState`.
-    - `head.test.js`: título y metas por ruta e idioma, con `{{band}}` en es y en.
-    - `app-routes.test.js`: con un fetch simulado, home, banda, estilo y 404 pintan lo esperado. Una carga antigua no pisa a la nueva. Cambiar de idioma conserva el nombre de la banda en el título.
-    - `api.test.js`: `fetchBand`, `fetchStyles`, query de `fetchConcerts` y el `kind` del 404.
-    - `worker.test.js` y `worker-api.test.js`: `/bands/x` y `/styles/y` devuelven el `index.html` de los assets simulados. `/assets/x.js` y `/favicon.svg` no se reescriben. `/api/desconocido` sigue dando 404 JSON. El POST a una ruta SPA no se reescribe.
-    - `head-meta.test.js`: cambia la igualdad con `es.pageTitle` si hace falta y añade que `index.html` no tiene «itaca».
-    - Un test que haga grep en `web/` (salvo `node_modules` y `dist`) y falle si encuentra «itaca».
-11. **Documentación.** Actualiza la sección Estructura de `CLAUDE.md` (router, rutas y fallback). `data/README.md` no cambia.
-12. **Verificación final.** `python3 -m pytest -q`, `npm test`, `npm run build` y `grep -ri itaca web/`. Si es posible, `npm run dev` y comprobar a mano `/`, `/bands/itaca-band`, `/styles/<x>` y `/bands/no-existe`, con recarga directa en cada una.
+## Diseño
+- Filtro de estilo: `<select id="filter-style">` en el mismo formulario `filters` (primero: estilo, ciudad, mes). Valor en URL: `?estilo=<slug>` (junto a `ciudad`/`mes`). Al cambiarlo se hace `fetchConcerts({style})` y se repinta. Las opciones de ciudad y mes se calculan sobre la lista SIN filtro de estilo (guardada aparte), para que no desaparezcan opciones y para que `sanitizeFilters` no borre la ciudad al cambiar de estilo.
+- Directorio de grupos en la portada: sección `<section aria-labelledby>` con `<h2>` «Grupos» y `<ul>` de tarjetas (enlace al grupo, `data-link`, más sus estilos como texto). Con filtro de estilo activo, solo se listan los grupos de ese estilo: se deduce de los grupos de la lista filtrada de conciertos, más los que casan por `styles` en `/api/bands` (primario o secundario, o descendiente: se resuelve pidiendo `fetchBands()` y filtrando por el set de slugs que devuelve `/api/concerts?style=` más el estilo exacto; ver riesgos).
+- Se sustituye la sección «Grupos» de `paintExtras` por el directorio (se elimina el duplicado). «Estilos» se queda como chips-enlace a `/styles/:slug` (objetivo táctil mínimo 44 px).
+- En cada concierto agregado, el nombre del grupo pasa a ser un enlace `a[data-link]` a `/bands/:slug` (necesita `bandSlug` en el view model de `view.js`).
+- Los filtros se muestran siempre en la home aunque haya un solo concierto (para poder quitar el de estilo). En `/bands/:slug` se mantiene el comportamiento actual.
 
-## Datos reales
-No hacen falta datos nuevos de internet, así que no interviene el `investigador`. Se usan `data/bands/itaca-band.json` y `data/styles.json`, que ya están en el repo. En los tests hay que usar fixtures con otros nombres de grupo, para probar que nada está fijo.
+## Pasos (cada uno verificable; tests primero)
+1. `filters.js`: añadir `style` a `NO_FILTERS`, `readFilters` (`estilo`, solo si encaja con `^[a-z0-9-]+$`), `writeFilters`, `hasFilters`. `filterConcerts` ignora `style` (lo resuelve el servidor). `sanitizeFilters` acepta `{styles}` en las opciones y descarta un estilo desconocido. Test: `tests-js/filters.test.js`.
+2. `api.js`: `fetchConcerts({band, style, city})` ya admite style. Test en `tests-js/api.test.js` de que la URL lleva `style=` y `encodeURIComponent` correcto (no cambia código si ya pasa).
+3. `view.js`: añadir `bandSlug` a cada concierto del view model. Test en `tests-js/view.test.js`.
+4. `render.js`: nuevo `renderDirectory(bands, styles, activeStyle)` y selector de estilo en `renderFilters` (etiqueta «Estilo», opción «Todos los estilos», nombres según idioma). Grupo enlazado en `concertItem`. Todo con `createElement`/`textContent`, sin `innerHTML`. Tests: `tests-js/filters-render.test.js` (select de estilo con label asociado, opciones en es y en en, cambio dispara `onFilters` y foco vuelve a `#filter-style`) y `tests-js/render.test.js` (enlace al grupo, directorio, estado vacío).
+5. `app.js`: en la home leer `filters.style` de la URL; si existe, `fetchConcerts({style})`. En cambio de estilo, recargar y repintar conservando ciudad y mes. Mantener `routeIds`/`loadIds` (solo pinta la última carga) y `aria-busy`. Tests en `tests-js/app-routes.test.js`: `?estilo=punk` pide `fetchConcerts({style:"punk"})`; estilo desconocido se ignora sin romper; combinación estilo+ciudad; fallo al cambiar de estilo conserva el último listado con aviso (`renderStaleNotice`).
+6. `i18n` (`es.json` y `en.json`, mismas claves; lo vigila `i18n.test.js`): `filterStyle` («Estilo»/«Style»), `allStyles` («Todos los estilos»/«All styles»), `noConcertsStyle`, `noConcertsStyleCity` (o plantilla única con partes), `directoryHeading` («Grupos»/«Bands»), `directoryCount_one/_other` («{{count}} grupo»), `bandStyles` («Estilos: {{styles}}»), `viewBand` para el `aria-label` del enlace si hace falta. Reutilizar `clearFilters`, `filtersLabel`.
+7. `styles.css`: directorio en rejilla de 1 columna en móvil y `repeat(auto-fill, minmax(16rem, 1fr))` en pantallas anchas; `.filters` ya es `flex-wrap` con `flex: 1 1 10rem`. Enlaces, chips, selects y botón con `min-height: 44px`. Colores solo con las variables existentes (lo vigila `theme-contrast.test.js`). Sin scroll horizontal a 320 px.
+8. Comprobación: `npm test`, `python3 -m pytest -q`, `npm run build`. Revisión manual a 360 px y con teclado.
 
-## Riesgos y dudas
-- `run_worker_first` solo cubre `/api/*`. Hay que confirmar que el fallback del Worker (o `not_found_handling`) no rompe los assets hasheados de Vite ni `/favicon.svg`. El filtro por «sin punto en el último segmento» lo evita.
-- Con una sola SPA, `og:*` son estáticos para los rastreadores sin JS (`index.html` dice que los crawlers no ejecutan JS). Los meta dinámicos solo valen para el navegador. Se puede reescribir el HTML en el Worker con `HTMLRewriter`, pero queda fuera de este ticket. Hay que avisar al orquestador.
-- La portada con varios grupos exige que `artist` sea por concierto (`concert.band.name`). Hay que revisar `view.js`, `ics.js` y `share.js`, que hoy usan un `artist` global.
-- `popstate` y el estado de filtros: no registrar listeners duplicados al cambiar de ruta. Ya hay WeakMaps para eso.
-- No hay definición de la UI de listas de grupos y estilos. Mantenerla mínima: lista de enlaces, sin diseño nuevo, salvo reutilizar el CSS existente.
-- Los tests que dependen de `data/` real (`worker-api`) usan «itaca-band». Es un fixture legítimo y los criterios lo permiten.
+## Accesibilidad
+- Cada select con `<label for>` visible; el formulario mantiene `role="search"` y `aria-label`.
+- El contador `p.count[aria-live=polite]` anuncia los cambios de filtro; el directorio vacío y «sin conciertos» usan `p.empty`. Con el estilo cambiado, el contador anuncia también el número de grupos.
+- Tras repintar por un cambio, el foco vuelve al control que lo provocó (`#filter-style`, `#filter-city`, `#filter-month`). «Quitar filtros» devuelve el foco a `#filter-style`.
+- Navegación entre rutas: el foco va al `<h1>` (ya existe). El directorio usa `<h2>` y listas reales (`ul/li`); el enlace al grupo tiene texto visible (no solo `aria-label`).
+- Objetivos táctiles de 44 px; sin `innerHTML` con datos ni `<script>` inline.
+
+## Tests que demuestran que funciona
+`tests-js/filters.test.js`, `filters-render.test.js`, `render.test.js`, `view.test.js`, `app-routes.test.js`, `api.test.js`, `i18n.test.js` (paridad es/en), `english-code.test.js` (código en inglés), `theme-contrast.test.js`. Python no cambia, pero hay que pasar `pytest`.
+
+## Datos de internet
+No hacen falta. Se usan `data/bands/*.json` ya indexados.
+
+## Riesgos y dudas abiertas
+- Grupos filtrados por estilo con descendientes: el directorio no puede calcularlo sin el árbol de estilos. Opciones: (a) derivarlo de los `band.slug` de los conciertos devueltos, pero un grupo sin conciertos próximos desaparecería; (b) usar `parent` de `/api/styles` en el cliente (función pura en `filters.js`, con test). Se propone (b) porque `/api/styles` ya trae `parent`. Que el programador confirme que la forma `{slug,name,parent}` coincide con `worker/repository.js` y los datos.
+- Una vez cambie el estilo, las opciones de ciudad y mes salen de la lista completa: hay que guardarla en `app.js` (una petición extra solo cuando hay `?estilo=` en la carga inicial).
+- Con muchos grupos, el directorio puede alargar la portada: se pone antes del listado pero el contador y los filtros quedan arriba. Si molesta, `<details>` plegable en móvil (no se hace ahora).
+- `worker-architecture.test.js` exige que el Worker no nombre grupos: no se toca el Worker. `english-code.test.js` obliga a nombres de código en inglés (`bandSlug`, `renderDirectory`).

@@ -1,10 +1,10 @@
 // Page flow: "loading" -> API -> listing, or an error with retry.
 import * as defaultApi from "./api.js";
 import { fetchConcerts } from "./api.js";
-import { NO_FILTERS, readFilters, writeFilters } from "./filters.js";
+import { bandsWithStyle, NO_FILTERS, readFilters, writeFilters } from "./filters.js";
 import { applyHead, setHeadContext } from "./head.js";
 import { currentLanguage, t } from "./i18n.js";
-import { renderError, renderList, renderLoading, renderStaleNotice } from "./render.js";
+import { renderDirectory, renderError, renderList, renderLoading, renderStaleNotice } from "./render.js";
 import { highlightFromHash, uniqueAnchors } from "./share.js";
 import { toViewModel } from "./view.js";
 
@@ -38,7 +38,7 @@ const popstateStates = new WeakMap();
 // Counter of loads per container: only the last launched one may paint
 const loadIds = new WeakMap();
 
-export async function loadAndRender(container, fetcher = fetchConcerts, { focus = false, onNotFound } = {}) {
+export async function loadAndRender(container, fetcher = fetchConcerts, { focus = false, onNotFound, styles, linkBands, onStyleChange } = {}) {
   const id = (loadIds.get(container) ?? 0) + 1;
   loadIds.set(container, id);
   const superseded = () => loadIds.get(container) !== id;
@@ -59,6 +59,12 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
     const state = { filters: readFilters(location.search) }; // { month, selectedDate, filters }: survives language changes
     // An anchored concert hidden by the URL filters: drop the filters so it is visible
     const all = toViewModel(data, currentLanguage()).concerts;
+    const withOptions = () => {
+      const view = toViewModel(data, currentLanguage());
+      // Style filter active: city/month options come from the full list
+      if (data.allConcerts) view.optionConcerts = toViewModel({ concerts: data.allConcerts }, currentLanguage()).concerts;
+      return view;
+    };
     const anchor = decodeURIComponentSafe(location.hash.slice(1));
     const anchored = anchor ? all[uniqueAnchors(all).indexOf(anchor)] : undefined;
     if (anchored && !matchesFilters(anchored, state.filters)) {
@@ -67,7 +73,7 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
     }
     // The filters live in the URL (replaceState: the history is not filled with every change)
     const onFilters = (filters) => history.replaceState(null, "", `${location.pathname}${writeFilters(filters)}${location.hash}`);
-    const paint = () => renderList(container, toViewModel(data, currentLanguage()), state, { onFilters });
+    const paint = () => renderList(container, withOptions(), state, { onFilters, styles, linkBands, onStyleChange });
     lastGood.set(container, paint);
     redraws.set(container, paint);
     // Back/forward or an edited URL: read the filters again
@@ -88,7 +94,7 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
       return;
     }
     console.error(error);
-    const retry = () => loadAndRender(container, fetcher, { focus: true });
+    const retry = () => loadAndRender(container, fetcher, { focus: true, styles, linkBands, onStyleChange, onNotFound });
     const previous = lastGood.get(container);
     redraws.set(container, previous
       ? () => { previous(); renderStaleNotice(container, retry); }
@@ -132,11 +138,13 @@ const section = (title, links) => {
 
 const styleName = (style, lang) => style.name?.[lang] ?? style.name?.es ?? style.slug;
 
-function paintExtras(extras, { related = [], bands = [], styles = [] }) {
+function paintExtras(extras, { related = [], bands = [], styles = [], directory = false }) {
   const lang = currentLanguage();
+  const wanted = directory ? readFilters(location.search).style : "";
+  const style = styles.some((s) => s.slug === wanted) ? wanted : "";
   extras.replaceChildren(...[
+    directory && bands.length ? renderDirectory(bandsWithStyle(bands, styles, style), styles) : null,
     section(t("relatedBands"), related.map((b) => link(`/bands/${encodeURIComponent(b.slug)}`, b.name))),
-    section(t("bandsHeading"), bands.map((b) => link(`/bands/${encodeURIComponent(b.slug)}`, b.name))),
     section(t("stylesHeading"), styles.map((s) => link(`/styles/${encodeURIComponent(s.slug)}`, styleName(s, lang)))),
   ].filter(Boolean));
 }
@@ -215,15 +223,34 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
       }
       // Extras are secondary: if they fail, the listing is still shown
       const [bands, styles] = await Promise.all([api.fetchBands(), api.fetchStyles()].map((p) => p.catch(() => null)));
-      extrasData = { bands: bands?.bands ?? [], styles: styles?.styles ?? [] };
-      return await api.fetchConcerts();
+      extrasData = { bands: bands?.bands ?? [], styles: styles?.styles ?? [], directory: true };
+      loadOptions.styles?.splice(0, Infinity, ...extrasData.styles); // the select reads this same array
+      // Unknown styles (or no styles list) are ignored
+      const wanted = readFilters(location.search).style;
+      const style = extrasData.styles.some((s) => s.slug === wanted) ? wanted : "";
+      if (!style) return await api.fetchConcerts();
+      const [data, all] = await Promise.all([api.fetchConcerts({ style }), api.fetchConcerts()]);
+      return { ...data, allConcerts: all.concerts };
     } catch (error) {
       if (error?.kind === "notfound") missing = true;
       throw error;
     }
   };
   // On notfound, loadAndRender calls showNotFound before painting, so no empty listing flashes
-  await loadAndRender(listing, fetcher, { onNotFound: showNotFound });
+  const home = route.name === "home";
+  // Changing the style reloads the list (the server filters), repaints the directory and returns the focus
+  const onStyleChange = async () => {
+    await loadAndRender(listing, fetcher, loadOptions);
+    if (routeIds.get(listing) !== id) return;
+    extrasRedraws.get(extras)?.();
+    listing.querySelector("#filter-style")?.focus();
+  };
+  const loadOptions = { onNotFound: showNotFound, linkBands: route.name !== "band" };
+  if (home) {
+    loadOptions.onStyleChange = onStyleChange;
+    loadOptions.styles = [];
+  }
+  await loadAndRender(listing, fetcher, loadOptions);
   if (superseded()) return;
   if (missing) return;
   if (!lastGood.has(listing)) return; // load failed: the error view with retry stays

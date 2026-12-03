@@ -9,10 +9,12 @@ const es = JSON.parse(readFileSync("web/src/locales/es.json", "utf-8"));
 const en = JSON.parse(readFileSync("web/src/locales/en.json", "utf-8"));
 const storage = { getItem: () => null, setItem() {} };
 const concert = (band, city, date = "2027-03-01") => ({ date, time: "21:00", city, venue: "Sala", ticket_url: null,
-  source: "https://example.org/a", checked_on: "2026-12-02", band: { slug: band.toLowerCase(), name: band } });
+  source: "https://example.org/a", checked_on: "2026-12-02", band: { slug: band.toLowerCase().replace(" ", "-"), name: band } });
 
-const STYLES = [{ slug: "punk", name: { es: "Punk", en: "Punk" } }];
-const BANDS = [{ slug: "los-uno", name: "Los Uno", styles: ["punk"] }, { slug: "los-dos", name: "Los Dos", styles: ["punk"] }];
+const STYLES = [{ slug: "rock", name: { es: "Rock", en: "Rock" } }, { slug: "punk", name: { es: "Punk", en: "Punk" }, parent: "rock" },
+  { slug: "pop", name: { es: "Pop", en: "Pop" } }];
+const BANDS = [{ slug: "los-uno", name: "Los Uno", styles: { primary: "pop", secondary: [] } },
+  { slug: "los-dos", name: "Los Dos", styles: { primary: "punk", secondary: [] } }];
 
 function fakeApi(overrides = {}) {
   return {
@@ -122,5 +124,73 @@ describe("renderRoute", () => {
     await pending;
     expect(document.title).toBe(en.bandTitle.replace("{{band}}", "Los Uno"));
     expect(document.querySelector("h1 span").textContent).toBe(en.bandHeading.replace("{{band}}", "Los Uno"));
+  });
+});
+
+describe("home directory and style filter", () => {
+  const listed = () => [...extras.querySelectorAll(".directory li a")].map((a) => a.getAttribute("href"));
+  const choose = (value) => {
+    const select = listing.querySelector("#filter-style");
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it("paints a directory of all bands with their styles and a band link in each concert", async () => {
+    await renderRoute({ listing, extras }, { name: "home" }, fakeApi());
+    expect(listed()).toEqual(["/bands/los-uno", "/bands/los-dos"]);
+    expect(extras.querySelector(".directory").textContent).toContain("Punk");
+    expect(listing.querySelector('li a[data-link][href="/bands/los-uno"]')).toBeTruthy();
+  });
+
+  it("?estilo=punk asks the API with the style and lists only its bands", async () => {
+    history.replaceState(null, "", "/?estilo=punk");
+    const calls = [];
+    const api = fakeApi({ fetchConcerts: async (q = {}) => { calls.push(q); return { concerts: [concert("Los Dos", "Cadiz")], sources: [] }; } });
+    await renderRoute({ listing, extras }, { name: "home" }, api);
+    expect(calls).toContainEqual({ style: "punk" });
+    expect(listed()).toEqual(["/bands/los-dos"]);
+    expect(listing.querySelector("#filter-style").value).toBe("punk");
+  });
+
+  it("a descendant style is included by its ancestor", async () => {
+    history.replaceState(null, "", "/?estilo=rock");
+    await renderRoute({ listing, extras }, { name: "home" }, fakeApi());
+    expect(listed()).toEqual(["/bands/los-dos"]);
+  });
+
+  it("an unknown style is ignored", async () => {
+    history.replaceState(null, "", "/?estilo=zzz");
+    const calls = [];
+    const api = fakeApi({ fetchConcerts: async (q = {}) => { calls.push(q); return { concerts: [concert("Los Uno", "Vigo")], sources: [] }; } });
+    await renderRoute({ listing, extras }, { name: "home" }, api);
+    expect(calls.every((q) => !q.style)).toBe(true);
+    expect(listed()).toHaveLength(2);
+  });
+
+  it("changing the style reloads, updates the URL, directory and keeps focus", async () => {
+    document.body.append(listing);
+    await renderRoute({ listing, extras }, { name: "home" }, fakeApi());
+    choose("punk");
+    await tick();
+    await tick();
+    expect(location.search).toBe("?estilo=punk");
+    expect(listed()).toEqual(["/bands/los-dos"]);
+    expect(listing.querySelector("ul#concerts").textContent).not.toContain("Vigo");
+    expect(listing.querySelector("#filter-city").options.length).toBeGreaterThan(2); // options from the full list
+    expect(document.activeElement.id).toBe("filter-style");
+  });
+
+  it("a failed style change keeps the last listing with a notice", async () => {
+    let fail = false;
+    const base = fakeApi();
+    const api = { ...base, fetchConcerts: async (q = {}) => { if (fail && q.style) throw new FetchError("x", "server", 500); return base.fetchConcerts(q); } };
+    await renderRoute({ listing, extras }, { name: "home" }, api);
+    fail = true;
+    choose("punk");
+    await tick();
+    await tick();
+    expect(listing.textContent).toContain("Vigo");
+    expect(listing.querySelector(".stale")).toBeTruthy();
   });
 });

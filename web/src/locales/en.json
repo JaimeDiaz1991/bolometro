@@ -84,5 +84,12 @@
   "backHome": "Back to home",
   "relatedBands": "Related bands",
   "stylesHeading": "Styles",
-  "bandsHeading": "Bands"
+  "bandsHeading": "Bands",
+  "filterStyle": "Style",
+  "allStyles": "All styles",
+  "noConcertsStyle": "No {{style}} concerts",
+  "noConcertsStyleMore": "No {{style}} concerts with these filters",
+  "directoryCount_one": "{{count}} band",
+  "directoryCount_other": "{{count}} bands",
+  "bandStyles": "Styles: {{styles}}"
 }

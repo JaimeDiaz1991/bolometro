@@ -84,5 +84,12 @@
   "backHome": "Volver al inicio",
   "relatedBands": "Grupos relacionados",
   "stylesHeading": "Estilos",
-  "bandsHeading": "Grupos"
+  "bandsHeading": "Grupos",
+  "filterStyle": "Estilo",
+  "allStyles": "Todos los estilos",
+  "noConcertsStyle": "Ningún concierto de {{style}}",
+  "noConcertsStyleMore": "Ningún concierto de {{style}} con estos filtros",
+  "directoryCount_one": "{{count}} grupo",
+  "directoryCount_other": "{{count}} grupos",
+  "bandStyles": "Estilos: {{styles}}"
 }

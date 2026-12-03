@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterConcerts, filterOptions, readFilters, sanitizeFilters, writeFilters } from "../web/src/filters.js";
+import { bandsWithStyle, filterConcerts, filterOptions, hasFilters, readFilters, sanitizeFilters, writeFilters } from "../web/src/filters.js";
 
 const concerts = [
   { date: "2027-03-05", city: "Burgos" },
@@ -10,13 +10,13 @@ const concerts = [
 
 describe("readFilters", () => {
   it("reads city and month", () => {
-    expect(readFilters("?ciudad=Burgos&mes=2027-03")).toEqual({ city: "Burgos", month: "2027-03" });
+    expect(readFilters("?ciudad=Burgos&mes=2027-03")).toEqual({ city: "Burgos", month: "2027-03", style: "" });
   });
   it("decodes %20 and accents", () => {
     expect(readFilters("?ciudad=San%20Sebasti%C3%A1n").city).toBe("San Sebasti\u00e1n");
   });
   it("returns empty values without params", () => {
-    expect(readFilters("")).toEqual({ city: "", month: "" });
+    expect(readFilters("")).toEqual({ city: "", month: "", style: "" });
   });
   it("uses the first of duplicated params", () => {
     expect(readFilters("?ciudad=A&ciudad=B").city).toBe("A");
@@ -36,7 +36,7 @@ describe("writeFilters", () => {
       .toBe("?ciudad=San+Sebasti%C3%A1n&mes=2027-03");
   });
   it("round-trips", () => {
-    const f = { city: "A&B=c", month: "" };
+    const f = { city: "A&B=c", month: "", style: "" };
     expect(readFilters(writeFilters(f))).toEqual(f);
   });
 });
@@ -68,9 +68,42 @@ describe("filterOptions", () => {
 describe("sanitizeFilters", () => {
   const options = filterOptions(concerts);
   it("drops values missing from the data", () => {
-    expect(sanitizeFilters({ city: "Lugo", month: "2030-01" }, options)).toEqual({ city: "", month: "" });
+    expect(sanitizeFilters({ city: "Lugo", month: "2030-01" }, options)).toEqual({ city: "", month: "", style: "" });
   });
   it("keeps valid values, matching case-insensitively", () => {
-    expect(sanitizeFilters({ city: "burgos", month: "2027-03" }, options)).toEqual({ city: "Burgos", month: "2027-03" });
+    expect(sanitizeFilters({ city: "burgos", month: "2027-03" }, options)).toEqual({ city: "Burgos", month: "2027-03", style: "" });
+  });
+});
+
+describe("style filter", () => {
+  it("reads and writes ?estilo= and ignores malformed slugs", () => {
+    expect(readFilters("?estilo=punk&ciudad=Burgos")).toEqual({ city: "Burgos", month: "", style: "punk" });
+    expect(readFilters("?estilo=<b>")).toEqual({ city: "", month: "", style: "" });
+    expect(writeFilters({ city: "", month: "", style: "punk" })).toBe("?estilo=punk");
+    expect(hasFilters({ city: "", month: "", style: "punk" })).toBe(true);
+  });
+  it("filterConcerts ignores the style (the server resolves it)", () => {
+    expect(filterConcerts(concerts, { city: "", month: "", style: "punk" })).toHaveLength(concerts.length);
+  });
+  it("sanitizeFilters drops an unknown style", () => {
+    const options = { ...filterOptions(concerts), styles: ["punk"] };
+    expect(sanitizeFilters({ city: "", month: "", style: "punk" }, options).style).toBe("punk");
+    expect(sanitizeFilters({ city: "", month: "", style: "zzz" }, options).style).toBe("");
+  });
+});
+
+describe("bandsWithStyle", () => {
+  const styles = [{ slug: "rock" }, { slug: "punk", parent: "rock" }, { slug: "pop" }];
+  const bands = [
+    { slug: "a", styles: { primary: "punk", secondary: [] } },
+    { slug: "b", styles: { primary: "pop", secondary: ["rock"] } },
+    { slug: "c", styles: { primary: "pop", secondary: [] } },
+  ];
+  it("includes descendants and secondary styles", () => {
+    expect(bandsWithStyle(bands, styles, "rock").map((b) => b.slug)).toEqual(["a", "b"]);
+    expect(bandsWithStyle(bands, styles, "punk").map((b) => b.slug)).toEqual(["a"]);
+  });
+  it("without style returns all", () => {
+    expect(bandsWithStyle(bands, styles, "")).toHaveLength(3);
   });
 });
