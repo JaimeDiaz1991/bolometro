@@ -56,6 +56,16 @@ describe("catalogs", () => {
     expect(en.daysLeft_other).toBe("{{count}} days left");
   });
 
+  it("both catalogs have the data-age keys with distinct plurals", () => {
+    for (const cat of [es, en]) {
+      for (const u of ["Days", "Weeks", "Months"]) {
+        expect(cat[`stale${u}_one`]).toContain("{{count}}");
+        expect(cat[`stale${u}_other`]).toContain("{{count}}");
+        expect(cat[`stale${u}_one`]).not.toBe(cat[`stale${u}_other`]);
+      }
+    }
+  });
+
   it("SUPPORTED lists es and en", () => {
     expect(SUPPORTED).toEqual(["es", "en"]);
   });

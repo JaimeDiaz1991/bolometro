@@ -52,5 +52,11 @@
   "errorServer": "The server is not responding properly. Try again in a few minutes.",
   "errorStale": "Could not refresh; showing the latest data.",
   "skipToContent": "Skip to content",
-  "metaDescription": "Upcoming Itaca Band concerts: dates, cities, venues and tickets, always up to date."
+  "metaDescription": "Upcoming Itaca Band concerts: dates, cities, venues and tickets, always up to date.",
+  "staleDays_one": "Checked {{count}} day ago",
+  "staleDays_other": "Checked {{count}} days ago",
+  "staleWeeks_one": "Checked {{count}} week ago",
+  "staleWeeks_other": "Checked {{count}} weeks ago",
+  "staleMonths_one": "Checked {{count}} month ago",
+  "staleMonths_other": "Checked {{count}} months ago"
 }

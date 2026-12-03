@@ -41,6 +41,7 @@ export function concertsResponse(data, today) {
     venue: c.venue,
     ticket_url: isHttps(c.ticket_url) ? c.ticket_url : null,
     source: isHttps(c.source) ? c.source : null,
+    checked_on: c.checked_on ?? null,
   }));
   return {
     artist: data.artist,

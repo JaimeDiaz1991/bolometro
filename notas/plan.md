@@ -1,58 +1,39 @@
-# Plan BOLO-14: pulido móvil, accesibilidad y metadatos
+# Plan BOLO-17: aviso de datos desactualizados por concierto
 
 ## Objetivo
-Que la web sea cómoda y accesible en móvil (Lighthouse a11y >= 95, objetivos táctiles >= 44px), se pueda añadir a la pantalla de inicio y muestre vista previa al compartir el enlace.
+Mostrar junto a cada concierto un aviso «Comprobado hace N semanas/días» cuando `checked_on` supere un umbral de días configurable, calculado con «hoy» en Europe/Madrid, con textos i18next (es/en) y plural correcto.
 
-## Estado actual (relevante)
-- `web/index.html` solo tiene charset, viewport y title. Sin description, OG, favicon, manifest ni theme-color.
-- `styles.css` ya pone `min-height/min-width: 44px` en botones, selects y enlaces de fuentes. Hay que auditar el resto (enlace «Entradas», botones del calendario, `.lang select`).
-- `#listing` ya tiene `tabindex="-1"`, `aria-live` y `:focus-visible` global.
-- El worker delega todo lo no `/api/` en `env.ASSETS`, así que los estáticos de `dist/` se sirven solos.
-- `applyStaticTranslations` traduce `[data-i18n]` con textContent y `document.title`.
+## Hallazgos del repo
+- El dato se llama `checked_on` (JSON y Python); `comprobado_el` es solo el nombre en el ticket. Cada concierto de `data/concerts-itaca-band.json` ya lo tiene (hoy `2026-12-02`).
+- El Worker (`worker/concerts.js`, `concertsResponse`) NO lo expone, y `tests-js/concerts.test.js:155` ("does not expose checked_on") lo exige. Hay que cambiar esa decisión: exponer `checked_on` y reescribir ese test.
+- `web/src/view.js` `toViewModel(data, locale, today)` ya recibe «hoy» (`todayMadrid()` de `format.js`) y `daysUntil(iso, today)` calcula diferencias en días. `render.js` `concertItem` construye cada `<li>` con `createElement`/`textContent`.
+- Las claves plurales siguen el patrón `_one`/`_other` (p. ej. `daysLeft_*`). `i18n.test.js` comprueba el catálogo.
 
 ## Pasos
-1. **Assets estáticos en `web/public/`** (Vite los copia a `dist/` en la raíz):
-   `favicon.svg`, `favicon.ico` o `favicon-32.png`, `apple-touch-icon.png` (180x180), `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `og-image.png` (1200x630, PNG; los crawlers no aceptan SVG) y `manifest.webmanifest`. Usar los colores del tema (`--accent #b93c0a`, `--bg #faf7f2`) y el motivo de la guitarra/«Bolómetro». Se generan una vez con un script puntual (por ejemplo Python/Pillow o sharp) que NO queda en `src/`. Se commitean los binarios resultantes.
-   Verificable: `npm run build` deja los archivos en `dist/`.
-2. **`manifest.webmanifest`**: `name`, `short_name`, `start_url: "/"`, `scope`, `display: "standalone"`, `background_color`, `theme_color`, `lang: "es"`, `icons` (192, 512, maskable). Sin service worker (PWA ligera).
-3. **`<head>` de `web/index.html`** (sin scripts inline):
-   - `meta name="description"` (ES, estático para los crawlers).
-   - `link rel="icon"` (svg y png), `apple-touch-icon`, `link rel="manifest"`.
-   - `meta name="theme-color"` x2 con `media="(prefers-color-scheme: light|dark)"` (#faf7f2 / #14110f).
-   - Open Graph: `og:type=website`, `og:site_name`, `og:title`, `og:description`, `og:url`, `og:image` (URL absoluta `https://bolometro.agentes-lab.workers.dev/og-image.png`), `og:image:width/height/alt`, `og:locale=es_ES`.
-   - Twitter: `twitter:card=summary_large_image`, `twitter:title`, `twitter:description`, `twitter:image`, `twitter:image:alt`.
-   - Las meta tags sociales quedan en español fijo (los crawlers no ejecutan JS). Solo `description` se mantiene sincronizada con el idioma (paso 5).
-4. **Saltar al contenido**: primer hijo de `<body>`: `<a class="skip-link" href="#main" data-i18n="skipToContent">`. `<main id="main" tabindex="-1">`. CSS: oculto fuera de pantalla y visible al recibir foco (arriba, min-height 44px, contraste AA, con el `--focus` existente). Además, `<noscript>` ya existe; revisar que los landmarks sean correctos (`main`, `footer`, `h1` único, `label` del selector de idioma).
-5. **i18n**: añadir a `es.json` y `en.json` (mismas claves y variables) `skipToContent`, `metaDescription`. En `applyStaticTranslations`, actualizar `meta[name=description]` con `t("metaDescription")` (con `setAttribute`, sin innerHTML). Revisar `aria-label`s existentes en render/calendar/share con lector de pantalla (nombres accesibles únicos por concierto, estados `aria-pressed/aria-current`, `aria-live` para el estado de compartir y el estado de carga).
-6. **Táctil y móvil en CSS**: auditar todos los elementos interactivos (`a`, `button`, `select`) para >= 44x44px y separación entre ellos (gap >= 8px); `touch-action: manipulation`; `-webkit-text-size-adjust: 100%`; selects con `font-size >= 16px` (evita zoom en iOS); `padding` con `env(safe-area-inset-*)` (añadir `viewport-fit=cover` solo si se usa el safe-area); `@media (prefers-reduced-motion)` desactivando animaciones/transiciones del esqueleto; sin desbordamiento horizontal a 320px.
-7. **Comprobación manual** (queda anotada en `notas/`, no es un test): Lighthouse móvil sobre `npm run build` + `wrangler dev`/preview. Debe dar accesibilidad >= 95 y PWA instalable sin errores del manifest. Pegar la puntuación en el comentario final del ticket.
-8. Actualizar `CLAUDE.md` (Estructura: mencionar `web/public/`) si procede.
-
-## Tests (vitest, en `tests-js/`)
-Nuevo `tests-js/head-meta.test.js` (happy-dom, parsea `web/index.html` con `DOMParser`/`fs`):
-- Existen description (no vacía, <= 160 caracteres), `theme-color` (claro y oscuro), `link[rel=icon]`, `apple-touch-icon`, `link[rel=manifest]`.
-- OG completo: title, description, type, url, image con URL absoluta `https://`, alt. Twitter card `summary_large_image` con image.
-- No hay `<script>` inline (todos con `src`) y no se usa `innerHTML` en `web/src` (comprobación simple).
-- El primer elemento enfocable del body es el skip link con `href="#main"` y existe `#main`.
-
-Nuevo `tests-js/static-assets.test.js`:
-- Cada ruta referenciada en `index.html` y en el manifest (`/favicon...`, `/icon-*.png`, `/og-image.png`) existe en `web/public/`.
-- El manifest es JSON válido con `name`, `short_name`, `start_url`, `display`, `icons` (192 y 512, `purpose` maskable), `theme_color` y `background_color` en hex.
-- `og-image.png`: cabecera PNG y tamaño 1200x630 leído del IHDR.
-- Build real: `resolveConfig`/`build` de Vite a un `outDir` temporal contiene esos archivos (similar a `build-config.test.js`).
-
-Ampliar `tests-js/i18n.test.js`: `skipToContent` y `metaDescription` existen en ambos idiomas, y `applyStaticTranslations` actualiza `meta[name=description]` al cambiar el idioma.
-Ampliar `tests-js/worker.test.js`: `/manifest.webmanifest`, `/og-image.png` y `/favicon.svg` se delegan en `env.ASSETS` (sin pasar por `/api`).
-Opcional: test sobre `styles.css` (regex) que exija `.skip-link:focus` visible y `min-height: 44px` en la regla del skip link; ampliar `theme-contrast.test.js` con el skip link si usa colores nuevos.
-
-Hay que mantener en verde los tests actuales (`english-code.test.js` exige código en inglés) y `python3 -m pytest -q`.
+1. Worker: en `concertsResponse` añadir `checked_on: c.checked_on ?? null` a cada concierto. Actualizar `tests-js/concerts.test.js` (el test pasa a "exposes checked_on", y a `null` si falta) y `tests-js/worker.test.js` (el JSON de la API lo incluye).
+2. Lógica pura en `web/src/staleness.js` (nuevo, comentarios en inglés como el resto):
+   - `export const STALE_AFTER_DAYS = 14;` con comentario que documente qué es, la unidad (días naturales) y cómo cambiarlo.
+   - `staleness(checkedOn, today, threshold = STALE_AFTER_DAYS)` devuelve `null` si `checkedOn` falta o es inválido (no ISO `YYYY-MM-DD`), si es futuro o si `días <= threshold`. Si no, devuelve `{ unit: "day" | "week" | "month", count }`. Se usa `daysUntil(checkedOn, today)` invertido. Conversión: <14 días -> days (solo posible si el umbral es menor); <60 días -> `Math.floor(d/7)` semanas; >=60 -> `Math.floor(d/30)` meses. Definir esos tramos en constantes.
+3. `view.js`: en cada concierto añadir `staleness: staleness(c.checked_on, today)`. Sin mutar nada más; `today` sigue siendo `todayMadrid()` por defecto.
+4. Catálogos `es.json` y `en.json`, claves con plural por unidad: `staleDays_one/_other`, `staleWeeks_one/_other`, `staleMonths_one/_other`.
+   - ES: «Comprobado hace {{count}} semana» / «Comprobado hace {{count}} semanas» (igual para día/mes).
+   - EN: «Checked {{count}} week ago» / «Checked {{count}} weeks ago» (igual para day/month).
+   - Sin textos fijos en el JS.
+5. `render.js` `concertItem`: si `c.staleness`, añadir al `details` un `<span class="stale-data">` con `t("stale" + Unit, { count })`. Solo `textContent`. Cuidar que no choque con la clase `.stale` ya usada por `renderStaleNotice`: usar `class="data-age"`. Estilo discreto en `styles.css` (color atenuado, tamaño pequeño, contraste AA en modo claro y oscuro con variables existentes; `theme-contrast.test.js` debe seguir pasando).
+6. Tests (vitest, `tests-js/`):
+   - `staleness.test.js`: `checked_on` igual a hoy, justo en el umbral (sin aviso), umbral+1 (aviso), 3 semanas (21 d -> `week`, 3), 1 semana, meses (60 y 75 d), futuro, `null`/`undefined`/formato inválido, umbral personalizado, y que «hoy» en Madrid sea el criterio (p. ej. `todayMadrid(new Date("2026-12-31T23:30:00Z"))` es `2027-01-01` y cruza el umbral).
+   - `view.test.js`: el view model incluye `staleness` según `today` inyectado.
+   - `render.test.js` (o `staleness-render.test.js`): con dato viejo aparece el aviso con el texto es y, tras `changeLanguage("en")`, en inglés; plural correcto con 1 y con >1; sin aviso con dato reciente o sin `checked_on`; el texto se inserta como texto (sin `innerHTML`).
+   - `i18n.test.js`: ambos catálogos tienen las 6 claves y `_one`/`_other` distintos; si hay un test de paridad de claves, debe pasar.
+7. Documentación: `data/README.md` (o CLAUDE.md "Estructura") mencionar que `checked_on` se publica en la API y alimenta el aviso, y la constante `STALE_AFTER_DAYS`.
+8. Verificación final: `python3 -m pytest -q`, `npm test`, `npm run build`.
 
 ## Datos externos
-No hacen falta; no interviene el investigador.
+No hacen falta. No interviene el `investigador`.
 
 ## Riesgos y dudas
-- No hay herramienta fiable de generación de imágenes: el programador debe crear los PNG con Pillow, sharp o similar. Si no hay ninguna disponible, generarlos desde SVG con un script puntual. Si falla, dejar el fallo explícito en lugar de poner binarios falsos.
-- `og:image` necesita URL absoluta y el dominio está fijado (`bolometro.agentes-lab.workers.dev`); si cambia el dominio habrá que actualizarlo. Las vistas previas no se pueden verificar sin publicar; se valida con los tests y se revisa tras el despliegue (cache de los crawlers).
-- Lighthouse no corre en CI: la cifra >= 95 es una verificación manual. Los tests cubren solo las causas habituales (nombres accesibles, landmarks, contraste existente, tamaño táctil).
-- Meta tags sociales en solo español: aceptable porque los crawlers no ejecutan JS; solo `description` se sincroniza con el idioma.
-- Sin service worker: «añadir a la pantalla de inicio» funciona, pero no hay modo sin conexión (fuera de alcance).
+- Con los datos actuales (`checked_on` 2026-12-02) no se vería ningún aviso hasta pasados 14 días; los tests con «hoy» inyectado lo cubren. No tocar `data/` para forzar la demo.
+- Cambiar el contrato del Worker (nuevo campo): es aditivo y no rompe a clientes, pero el test que lo prohibía hay que revertirlo de forma explícita.
+- Umbral por defecto 14 días es una suposición razonable; el ticket solo pide que sea configurable.
+- Redondeo hacia abajo en semanas/meses: «3 semanas» para 21–27 días. Documentarlo en el código.
+- Mantener `english-code.test.js` (código y comentarios en inglés) verde.

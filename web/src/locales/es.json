@@ -52,5 +52,11 @@
   "errorServer": "El servidor no responde correctamente. Inténtalo de nuevo en unos minutos.",
   "errorStale": "No se pudo actualizar; se muestran los últimos datos.",
   "skipToContent": "Saltar al contenido",
-  "metaDescription": "Próximos conciertos de Itaca Band: fechas, ciudades, salas y entradas, siempre al día."
+  "metaDescription": "Próximos conciertos de Itaca Band: fechas, ciudades, salas y entradas, siempre al día.",
+  "staleDays_one": "Comprobado hace {{count}} día",
+  "staleDays_other": "Comprobado hace {{count}} días",
+  "staleWeeks_one": "Comprobado hace {{count}} semana",
+  "staleWeeks_other": "Comprobado hace {{count}} semanas",
+  "staleMonths_one": "Comprobado hace {{count}} mes",
+  "staleMonths_other": "Comprobado hace {{count}} meses"
 }
