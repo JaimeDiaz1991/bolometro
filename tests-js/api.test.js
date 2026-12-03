@@ -31,4 +31,25 @@ describe("fetchConcerts", () => {
   it("propagates the network error", async () => {
     await expect(fetchConcerts(async () => { throw new TypeError("no network"); })).rejects.toThrow("no network");
   });
+
+  it("marks a network failure as kind offline", async () => {
+    const error = await fetchConcerts(async () => { throw new TypeError("no network"); }).catch((e) => e);
+    expect(error.kind).toBe("offline");
+  });
+
+  it("marks 500/503, invalid JSON and a missing list as kind server", async () => {
+    const e500 = await fetchConcerts(async () => response({}, 500)).catch((e) => e);
+    const e503 = await fetchConcerts(async () => response({}, 503)).catch((e) => e);
+    const noList = await fetchConcerts(async () => response({ sources: [] })).catch((e) => e);
+    const badJson = await fetchConcerts(async () => response("<html>")).catch((e) => e);
+    expect([e500.kind, e503.kind, noList.kind, badJson.kind]).toEqual(["server", "server", "server", "server"]);
+    expect(e503.status).toBe(503);
+  });
+
+  it("marks any failure as offline when the browser says it is offline", async () => {
+    Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+    const error = await fetchConcerts(async () => { throw new Error("x"); }).catch((e) => e);
+    delete navigator.onLine;
+    expect(error.kind).toBe("offline");
+  });
 });

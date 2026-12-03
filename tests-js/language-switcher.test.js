@@ -120,6 +120,16 @@ describe("language switcher", () => {
     quiet.mockRestore();
   });
 
+  it("re-renders the offline error in the new language", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const offline = Object.assign(new Error("x"), { kind: "offline" });
+    await loadAndRender(listing, vi.fn().mockRejectedValue(offline));
+    mountLanguageSwitcher(select, { storage, onChange: () => refresh(listing) });
+    change("en");
+    expect(listing.textContent).toContain("You are offline");
+    quiet.mockRestore();
+  });
+
   it("data text stays text after switching language", async () => {
     await loadAndRender(listing, vi.fn().mockResolvedValue(DATA));
     mountLanguageSwitcher(select, { storage, onChange: () => refresh(listing) });

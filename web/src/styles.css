@@ -167,3 +167,14 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 @media (prefers-reduced-motion: reduce) {
   * { animation: none; transition: none; }
 }
+
+/* Loading skeleton */
+.skeleton { display: flex; gap: 1rem; align-items: center; pointer-events: none; }
+.skeleton-date { width: 3.5rem; height: 3.5rem; border-radius: 0.5rem; background: var(--border); }
+.skeleton-lines { flex: 1; display: grid; gap: 0.5rem; }
+.skeleton-line { height: 0.9rem; border-radius: 0.25rem; background: var(--border); }
+.skeleton-line.short { width: 60%; }
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton { animation: skeleton-pulse 1.4s ease-in-out infinite; }
+  @keyframes skeleton-pulse { 50% { opacity: 0.5; } }
+}

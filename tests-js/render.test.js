@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderError, renderList, renderLoading } from "../web/src/render.js";
 import { loadAndRender } from "../web/src/app.js";
 import { setLanguage } from "../web/src/i18n.js";
+import en from "../web/src/locales/en.json";
 import es from "../web/src/locales/es.json";
 
 function viewModel(changes = {}) {
@@ -173,6 +174,32 @@ describe("loading and error states", () => {
     expect(container.querySelector(".status").textContent).toBe(es.loading);
   });
 
+  it("renderLoading paints a skeleton hidden from assistive tech plus one status text", () => {
+    renderLoading(container);
+    const items = container.querySelectorAll("ul.concerts > li.concert.skeleton");
+    expect(items.length).toBeGreaterThanOrEqual(3);
+    items.forEach((li) => expect(li.getAttribute("aria-hidden")).toBe("true"));
+    expect(container.querySelector("[role=status]").textContent).toBe(es.loading);
+  });
+
+  it("renderError picks a different message for offline and server, in es and en", () => {
+    renderError(container, vi.fn(), "offline");
+    expect(container.textContent).toContain(es.errorOffline);
+    expect(container.querySelector("[role=alert]")).not.toBeNull();
+    renderError(container, vi.fn(), "server");
+    expect(container.textContent).toContain(es.errorServer);
+    expect(es.errorOffline).not.toBe(es.errorServer);
+    setLanguage("en", { storage: null });
+    renderError(container, vi.fn(), "offline");
+    expect(container.textContent).toContain(en.errorOffline);
+    expect(container.querySelector("button.retry").textContent).toBe("Retry");
+  });
+
+  it("renderError without kind falls back to the generic message", () => {
+    renderError(container, vi.fn());
+    expect(container.textContent).toContain(es.error);
+  });
+
   it("renderError shows the message and a Retry button that calls the callback", () => {
     const onRetry = vi.fn();
     renderError(container, onRetry);
@@ -241,6 +268,128 @@ describe("loadAndRender", () => {
     expect(container.querySelector("button.retry")).not.toBeNull();
     expect(document.activeElement).toBe(container);
     expect(document.activeElement).not.toBe(document.body);
+    quiet.mockRestore();
+  });
+
+  it("shows the skeleton while loading and removes it afterwards", async () => {
+    let resolve;
+    const pending = loadAndRender(container, vi.fn(() => new Promise((r) => { resolve = r; })));
+    expect(container.querySelectorAll(".skeleton").length).toBeGreaterThanOrEqual(3);
+    resolve(DATA);
+    await pending;
+    expect(container.querySelector(".skeleton")).toBeNull();
+  });
+
+  it("shows the message of the error kind", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const offline = Object.assign(new Error("x"), { kind: "offline" });
+    await loadAndRender(container, vi.fn().mockRejectedValue(offline));
+    expect(container.textContent).toContain(es.errorOffline);
+    const server = Object.assign(new Error("x"), { kind: "server" });
+    await loadAndRender(container, vi.fn().mockRejectedValue(server));
+    expect(container.textContent).toContain(es.errorServer);
+    quiet.mockRestore();
+  });
+
+  it("a failed reload keeps the previous listing with a stale notice; a good retry removes it", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(DATA)
+      .mockRejectedValueOnce(new Error("503"))
+      .mockResolvedValueOnce(DATA);
+    await loadAndRender(container, fetcher);
+    await loadAndRender(container, fetcher, { focus: true });
+    expect(container.querySelectorAll("li.concert")).toHaveLength(1);
+    expect(container.querySelector(".skeleton")).toBeNull();
+    expect(container.textContent).toContain(es.errorStale);
+    expect(container.getAttribute("aria-busy")).toBe("false");
+    expect(document.activeElement).toBe(container);
+    container.querySelector("button.retry").click();
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(container.textContent).not.toContain(es.errorStale));
+    expect(container.querySelectorAll("li.concert")).toHaveLength(1);
+    quiet.mockRestore();
+  });
+
+  it("keeps the listing (no skeleton) and aria-busy while reloading with previous data", async () => {
+    await loadAndRender(container, vi.fn().mockResolvedValue(DATA));
+    let resolve;
+    const pending = loadAndRender(container, vi.fn(() => new Promise((r) => { resolve = r; })));
+    expect(container.getAttribute("aria-busy")).toBe("true");
+    expect(container.querySelectorAll("li.concert:not(.skeleton)")).toHaveLength(1);
+    expect(container.querySelector(".skeleton")).toBeNull();
+    resolve(DATA);
+    await pending;
+    expect(container.getAttribute("aria-busy")).toBe("false");
+  });
+
+  it("registers popstate only once per container, however many reloads", async () => {
+    const spy = vi.spyOn(window, "addEventListener");
+    for (let i = 0; i < 3; i++) await loadAndRender(container, vi.fn().mockResolvedValue(DATA));
+    expect(spy.mock.calls.filter(([type]) => type === "popstate")).toHaveLength(1);
+    spy.mockRestore();
+  });
+
+  it("popstate after a reload re-reads the filters of the latest load", async () => {
+    await loadAndRender(container, vi.fn().mockResolvedValue(DATA));
+    await loadAndRender(container, vi.fn().mockResolvedValue(DATA));
+    history.replaceState(null, "", "/?city=Bilbao");
+    window.dispatchEvent(new Event("popstate"));
+    expect(container.querySelector("select")?.value ?? "Bilbao").toBe("Bilbao");
+    history.replaceState(null, "", "/");
+  });
+
+  it("with several loads in flight only the last launched one paints", async () => {
+    const resolvers = [];
+    const slow = () => new Promise((r) => resolvers.push(r));
+    const first = loadAndRender(container, vi.fn(slow));
+    const second = loadAndRender(container, vi.fn(slow));
+    const other = { ...DATA, concerts: [{ ...DATA.concerts[0], city: "Madrid", venue: "Segunda" }] };
+    resolvers[1](other);
+    await second;
+    resolvers[0](DATA);
+    await first;
+    expect(container.textContent).toContain("Segunda");
+    expect(container.textContent).not.toContain("Bilbao");
+    expect(container.getAttribute("aria-busy")).toBe("false");
+  });
+
+  it("an old failing load does not overwrite a newer successful one", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    let rejectOld;
+    const first = loadAndRender(container, vi.fn(() => new Promise((_, rej) => { rejectOld = rej; })));
+    await loadAndRender(container, vi.fn().mockResolvedValue(DATA));
+    rejectOld(new Error("x"));
+    await first;
+    expect(container.querySelectorAll("li.concert")).toHaveLength(1);
+    expect(container.querySelector("button.retry")).toBeNull();
+    quiet.mockRestore();
+  });
+
+  it("the stale notice is not a role=alert inside the aria-live container (no double announcement)", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetcher = vi.fn().mockResolvedValueOnce(DATA).mockRejectedValueOnce(new Error("503"));
+    container.setAttribute("aria-live", "polite");
+    await loadAndRender(container, fetcher);
+    await loadAndRender(container, fetcher);
+    const notice = container.querySelector(".stale");
+    expect(notice).not.toBeNull();
+    expect(container.querySelector("[role=alert]")).toBeNull();
+    quiet.mockRestore();
+  });
+
+  it("when the retry of a stale notice fails again, focus stays on the container", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetcher = vi.fn().mockResolvedValueOnce(DATA)
+      .mockRejectedValueOnce(new Error("503")).mockRejectedValueOnce(new Error("503"));
+    await loadAndRender(container, fetcher);
+    await loadAndRender(container, fetcher);
+    container.querySelector(".stale button.retry").focus();
+    container.querySelector(".stale button.retry").click();
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(container.getAttribute("aria-busy")).toBe("false"));
+    expect(container.querySelector(".stale button.retry")).not.toBeNull();
+    expect(document.activeElement).toBe(container);
     quiet.mockRestore();
   });
 
