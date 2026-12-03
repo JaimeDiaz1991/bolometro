@@ -50,5 +50,7 @@
   "loadingLabel": "Loading concerts…",
   "errorOffline": "You are offline. Check your network and try again.",
   "errorServer": "The server is not responding properly. Try again in a few minutes.",
-  "errorStale": "Could not refresh; showing the latest data."
+  "errorStale": "Could not refresh; showing the latest data.",
+  "skipToContent": "Skip to content",
+  "metaDescription": "Upcoming Itaca Band concerts: dates, cities, venues and tickets, always up to date."
 }

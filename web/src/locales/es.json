@@ -50,5 +50,7 @@
   "loadingLabel": "Cargando conciertos…",
   "errorOffline": "Sin conexión. Comprueba tu red e inténtalo de nuevo.",
   "errorServer": "El servidor no responde correctamente. Inténtalo de nuevo en unos minutos.",
-  "errorStale": "No se pudo actualizar; se muestran los últimos datos."
+  "errorStale": "No se pudo actualizar; se muestran los últimos datos.",
+  "skipToContent": "Saltar al contenido",
+  "metaDescription": "Próximos conciertos de Itaca Band: fechas, ciudades, salas y entradas, siempre al día."
 }

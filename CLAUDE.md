@@ -48,7 +48,7 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
   «hoy» en Europe/Madrid) y delegación del resto en los assets (`env.ASSETS`)
 - `tests-js/` tests de JS (vitest; los del DOM con happy-dom)
 - `data/` datos recopilados por el investigador (JSON con fuente y fecha de comprobación)
-- `web/` front en ES modules (Vite, `root: web`): `index.html` + `src/` (api, view, render, format, i18n con i18next,
+- `web/` front en ES modules (Vite, `root: web`): `index.html`, `public/` (favicon, iconos, manifest y og-image, copiados tal cual a `dist/`) + `src/` (api, view, render, format, i18n con i18next,
   language-switcher) y `src/locales/{es,en}.json` (textos de la UI; ES por defecto);
   `npm run build` lo construye en `dist/`. Nada de `innerHTML` con datos ni `<script>` inline.
 - `notas/` planes y registros de los agentes

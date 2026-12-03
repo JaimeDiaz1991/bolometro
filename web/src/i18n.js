@@ -74,4 +74,5 @@ export function applyStaticTranslations(root = document) {
     node.textContent = t(node.dataset.i18n);
   }
   document.title = t("pageTitle");
+  document.querySelector('meta[name="description"]')?.setAttribute("content", t("metaDescription"));
 }
