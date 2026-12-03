@@ -120,5 +120,6 @@
   "favoritesCount_one": "{{count}} favorito",
   "favoritesCount_other": "{{count}} favoritos",
   "favoritesNext": "Próximo: {{date}} · {{city}}",
+  "favoritesNextNoCity": "Próximo: {{date}}",
   "favoritesNoNext": "Sin conciertos próximos."
 }

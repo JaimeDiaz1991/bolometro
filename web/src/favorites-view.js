@@ -45,7 +45,7 @@ export function paintFavorites(container, { bands, data, state }) {
   const nextText = (slug) => {
     if (!data?.concerts) return null;
     const c = nextOf(slug);
-    return c ? t("favoritesNext", { date: formatDate(c.date, currentLanguage()), city: c.city }) : t("favoritesNoNext");
+    return c ? t(c.city ? "favoritesNext" : "favoritesNextNoCity", { date: formatDate(c.date, currentLanguage()), city: c.city }) : t("favoritesNoNext");
   };
   const items = slugs.map((slug) => {
     const a = el("a", { href: `/bands/${encodeURIComponent(slug)}` }, nameOf(slug));
