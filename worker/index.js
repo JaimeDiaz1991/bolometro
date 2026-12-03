@@ -10,9 +10,12 @@
 //        score = 3 same primary style + 2 per primary found in the other's secondary + 1 per shared
 //        secondary + 1 if both play the same city within 90 days (future concerts); ties: shared styles, name, slug
 //   /api/styles         list of styles
+// Pages: /bands/:slug and /styles/:slug come with their own title/description/canonical/og:* injected into index.html
+//        (unknown slug: 200 + noindex, the front paints the 404); /sitemap.xml and /robots.txt are generated here.
 // Every 200 carries a strong ETag (SHA-256 of the body) and answers 304 to If-None-Match;
 // Cache-Control: max-age for the browser, s-maxage for the edge, stale-while-revalidate. Errors are never cached.
 import { defaultRepository } from "./repository.js";
+import { buildRobots, buildSitemap, pageMeta, renderHead } from "./seo.js";
 import { filterConcerts, isHttps, isValidDate, sanitizeConcert, todayInMadrid } from "./concerts.js";
 
 // Every JSON response carries nosniff so the browser does not reinterpret the content
@@ -95,6 +98,52 @@ async function bandDetail(request, slug, repository, today) {
   });
 }
 
+// sitemap.xml and robots.txt: generated from the repository, with ETag like the API
+async function textFile(request, pathname, repository) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
+  }
+  const isMap = pathname === "/sitemap.xml";
+  const text = isMap
+    ? buildSitemap({ bands: await repository.listBands().then((l) => Promise.all(l.map((b) => repository.getBand(b.slug)))), styles: await repository.listStyles() })
+    : buildRobots();
+  const etag = await etagOf(text);
+  const headers = {
+    "content-type": isMap ? "application/xml; charset=utf-8" : "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    etag,
+    "cache-control": CACHE_CONTROL,
+  };
+  if (matchesEtag(request.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers });
+  return new Response(request.method === "HEAD" ? null : text, { status: 200, headers });
+}
+
+// index.html with the metas of one band/style; unknown or malformed slug => generic metas + noindex
+async function withMeta(request, asset, kind, rawSlug, repository) {
+  let slug = null;
+  try {
+    slug = decodeURIComponent(rawSlug);
+  } catch {
+    // malformed: treated as unknown
+  }
+  let meta = { noindex: true };
+  if (slug !== null && kind === "bands") {
+    const band = await repository.getBand(slug);
+    if (band) meta = pageMeta({ route: "band", name: band.name, slug });
+  } else if (slug !== null) {
+    const style = (await repository.listStyles()).find((s) => s.slug === slug);
+    if (style) meta = pageMeta({ route: "style", name: style.name?.es ?? style.slug, slug });
+  }
+  const html = renderHead(await asset.text(), meta);
+  const etag = await etagOf(html);
+  const headers = new Headers(asset.headers);
+  headers.delete("content-length");
+  headers.set("etag", etag);
+  headers.set("cache-control", "public, max-age=0, must-revalidate");
+  if (matchesEtag(request.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers });
+  return new Response(request.method === "HEAD" ? null : html, { status: 200, headers });
+}
+
 /**
  * Handles a request. `options` lets tests inject the time and the repository.
  */
@@ -102,11 +151,15 @@ export async function handle(request, env, { now = new Date(), repository = defa
   const url = new URL(request.url);
   const { pathname } = url;
 
+  if (pathname === "/sitemap.xml" || pathname === "/robots.txt") return textFile(request, pathname, repository);
+
   if (!pathname.startsWith("/api/")) {
     // Front routes (/, /bands/x, /styles/x): the SPA's index.html (asked as "/": ASSETS redirects "/index.html" to "/" with a 307); the front paints 404s for unknown slugs
-    const spa = /^\/(bands|styles)\/[^/.]+\/?$/.test(pathname) || pathname === "/";
+    const page = pathname.match(/^\/(bands|styles)\/([^/.]+)\/?$/);
+    const spa = page || pathname === "/";
     if (spa && (request.method === "GET" || request.method === "HEAD")) {
-      return env.ASSETS.fetch(new Request(new URL("/", url), request));
+      const res = await env.ASSETS.fetch(new Request(new URL("/", url), request));
+      return page && res.status === 200 ? withMeta(request, res, page[1], page[2], repository) : res;
     }
     return env.ASSETS.fetch(request);
   }

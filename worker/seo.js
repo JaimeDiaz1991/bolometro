@@ -1,0 +1,75 @@
+// SEO for crawlers that do not run JavaScript: per-page metas injected into index.html,
+// sitemap.xml and robots.txt. Pure functions; data comes from the repository (the Worker knows no band).
+import { SITE_ORIGIN } from "../web/src/site.js";
+
+// Spanish texts: same templates as web/src/locales/es.json (a test keeps them in sync)
+const TEMPLATES = {
+  band: {
+    title: "Bol\u00f3metro \u00b7 Pr\u00f3ximos conciertos de {name}",
+    description: "Fechas, ciudades, salas y entradas de los pr\u00f3ximos conciertos de {name}.",
+    base: "/bands/",
+  },
+  style: {
+    title: "Bol\u00f3metro \u00b7 Pr\u00f3ximos conciertos de {name}",
+    description: "Fechas, ciudades, salas y entradas de los pr\u00f3ximos conciertos de {name}.",
+    base: "/styles/",
+  },
+};
+
+export function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+/** { route: "band"|"style", name, slug } -> { title, description, url } (plain text, not escaped) */
+export function pageMeta({ route, name, slug = "" }) {
+  const tpl = TEMPLATES[route];
+  const fill = (text) => text.replace("{name}", () => name);
+  return {
+    title: fill(tpl.title),
+    description: fill(tpl.description),
+    url: `${SITE_ORIGIN}${tpl.base}${encodeURIComponent(slug)}`,
+  };
+}
+
+// Replaces the content attribute of <meta name|property="key">
+function setMeta(html, key, value) {
+  const re = new RegExp(`(<meta\\s[^>]*?(?:name|property)="${key}"[^>]*?\\scontent=")[^"]*(")`);
+  return html.replace(re, (_, a, b) => a + escapeHtml(value) + b);
+}
+
+/** Rewrites the head of index.html. Every field is optional; `noindex` adds the robots meta once. */
+export function renderHead(html, { title, description, url, noindex = false }) {
+  let out = html;
+  if (title !== undefined) {
+    out = out.replace(/(<title[^>]*>)[^<]*(<\/title>)/, (_, a, b) => a + escapeHtml(title) + b);
+    for (const key of ["og:title", "twitter:title"]) out = setMeta(out, key, title);
+  }
+  if (description !== undefined) {
+    for (const key of ["description", "og:description", "twitter:description"]) out = setMeta(out, key, description);
+  }
+  if (url !== undefined) {
+    out = setMeta(out, "og:url", url);
+    out = out.replace(/(<link\s[^>]*?rel="canonical"[^>]*?\shref=")[^"]*(")/, (_, a, b) => a + escapeHtml(url) + b);
+  }
+  if (noindex && !out.includes('name="robots"')) {
+    out = out.replace("</head>", '  <meta name="robots" content="noindex">\n</head>');
+  }
+  return out;
+}
+
+/** sitemap.xml with the home, every band and every style (lastmod from the band's updated_on) */
+export function buildSitemap({ bands, styles }) {
+  const entry = (path, lastmod) =>
+    `  <url>\n    <loc>${escapeHtml(SITE_ORIGIN + path)}</loc>\n${lastmod ? `    <lastmod>${lastmod}</lastmod>\n` : ""}  </url>`;
+  const dates = bands.map((b) => b.updated_on).filter(Boolean).sort();
+  const urls = [
+    entry("/", dates.at(-1)),
+    ...bands.map((b) => entry(`/bands/${encodeURIComponent(b.slug)}`, b.updated_on)),
+    ...styles.map((s) => entry(`/styles/${encodeURIComponent(s.slug)}`)),
+  ];
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
+}
+
+export function buildRobots() {
+  return `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`;
+}

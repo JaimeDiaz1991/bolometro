@@ -49,6 +49,7 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
   Las respuestas 200 de `/api/*` llevan `ETag` (SHA-256 del cuerpo), responden 304 a `If-None-Match` y usan `s-maxage` + `stale-while-revalidate`; los errores no se cachean.
   El Worker no conoce ningún grupo: lee de `worker/repository.js` (listBands, getBand, listConcerts, listStyles, related; async),
   alimentado por `worker/data-index.generated.js`, que genera `scripts/build-data-index.mjs` (`npm run build:data`, ignorado por git; corre solo antes de `test`, `build` y `check:worker`).
+- SEO: `worker/seo.js` (puro) inyecta en el HTML de `/bands/:slug` y `/styles/:slug` title, description, canonical y og:*/twitter:* (slug desconocido: 200 + `noindex`; el front pinta el 404) y genera `/sitemap.xml` y `/robots.txt` desde `repository.js` (en `run_worker_first`). El origen vive en `web/src/site.js` (`SITE_ORIGIN`), compartido con `head.js`.
 - `tests-js/` tests de JS (vitest; los del DOM con happy-dom)
 - `data/` datos recopilados por el investigador (JSON con fuente y fecha de comprobación)
 - `web/` front en ES modules (Vite, `root: web`): `index.html`, `public/` (favicon, iconos, manifest y og-image, copiados tal cual a `dist/`) + `src/` (api, view, render, format, i18n con i18next,
