@@ -551,7 +551,7 @@ def test_every_real_concert_has_two_source_hosts():
 
 def test_real_bands_are_several_and_distinct():
     bands = all_real_concerts()
-    assert len(bands) >= 2
+    assert len(bands) >= 3
     names = [m["name"].casefold() for m, _ in bands.values()]
     assert len(set(names)) == len(names), "duplicated band names"
 
