@@ -16,11 +16,28 @@ function externalLink(url, text, className) {
 }
 
 function concertItem(c) {
-  const li = el("li", { class: "concert", "data-date": c.date },
-    el("time", { datetime: c.date, ...(c.timePending && { class: "time-pending" }) }, c.when),
-    el("span", { class: "place" }, el("strong", {}, c.city), ` · ${c.venue}`),
+  const parts = c.dateParts ?? { day: "", month: "", weekday: "" };
+  // The visual block is split in three; aria-label gives screen readers the full date
+  const dateBlock = el("time", { class: "date-block", datetime: c.date, "aria-label": c.fullDate ?? c.date },
+    el("span", { class: "date-day", "aria-hidden": "true" }, parts.day),
+    el("span", { class: "date-month", "aria-hidden": "true" }, parts.month),
+    el("span", { class: "date-weekday", "aria-hidden": "true" }, parts.weekday),
   );
-  if (c.ticketUrl) li.append(externalLink(c.ticketUrl, t("tickets"), "tickets"));
+  const timeInfo = el("span", { class: c.timePending ? "time-info time-pending" : "time-info" }, c.timeInfo ?? c.when);
+  const details = el("div", { class: "details" },
+    el("span", { class: "place" }, el("strong", {}, c.city), ` · ${c.venue}`),
+    timeInfo,
+  );
+  if (c.isNext) {
+    const labels = el("span", { class: "labels" }, el("span", { class: "badge" }, t("next")));
+    if (c.daysLeft !== null && c.daysLeft !== undefined) {
+      const text = c.daysLeft === 0 ? t("today") : t("daysLeft", { count: c.daysLeft });
+      labels.append(el("span", { class: "countdown" }, text));
+    }
+    details.prepend(labels);
+  }
+  const li = el("li", { class: c.isNext ? "concert next" : "concert", "data-date": c.date }, dateBlock, details);
+  if (c.ticketUrl) details.append(externalLink(c.ticketUrl, t("tickets"), "tickets"));
   return li;
 }
 

@@ -13,9 +13,12 @@ function viewModel(changes = {}) {
     updated: "2026-12-02",
     sources: [{ url: "https://example.org/agenda", text: "example.org/agenda" }],
     concerts: [
-      { date: "2027-01-15", when: "Fri, 15 Jan 2027 · 21:00", timePending: false, city: "Bilbao", venue: "Stage Live",
+      { date: "2027-01-15", when: "Fri, 15 Jan 2027 · 21:00", fullDate: "vie, 15 ene 2027", timeInfo: "21:00",
+        dateParts: { day: "15", month: "ene", weekday: "vie" }, isNext: true, daysLeft: 12, timePending: false, city: "Bilbao", venue: "Stage Live",
         ticketUrl: "https://entradas.example/x" },
-      { date: "2027-01-16", when: "Sat, 16 Jan 2027 · Hora por confirmar", timePending: true, city: "Madrid", venue: "Sala Mon", ticketUrl: null },
+      { date: "2027-01-16", when: "Sat, 16 Jan 2027 · Hora por confirmar", fullDate: "Sat, 16 Jan 2027",
+        timeInfo: "Hora por confirmar", dateParts: { day: "16", month: "Jan", weekday: "Sat" }, isNext: false,
+        daysLeft: null, timePending: true, city: "Madrid", venue: "Sala Mon", ticketUrl: null },
     ],
     ...changes,
   };
@@ -37,14 +40,45 @@ describe("renderList", () => {
     expect(items[0].dataset.date).toBe("2027-01-15");
     const time = items[0].querySelector("time");
     expect(time.getAttribute("datetime")).toBe("2027-01-15");
-    expect(time.textContent).toBe("Fri, 15 Jan 2027 · 21:00");
+    expect(time.getAttribute("aria-label")).toBe("vie, 15 ene 2027");
+    expect(items[0].querySelector(".time-info").textContent).toBe("21:00");
     expect(items[0].querySelector(".place strong").textContent).toBe("Bilbao");
     expect(items[0].querySelector(".place").textContent).toBe("Bilbao · Stage Live");
   });
 
-  it("without time the <time> has the time-pending class; with time, it does not", () => {
+  it("the date block shows day, month and weekday", () => {
     renderList(container, viewModel());
-    const times = container.querySelectorAll("time");
+    const block = container.querySelector("li.concert time.date-block");
+    expect(block.querySelector(".date-day").textContent).toBe("15");
+    expect(block.querySelector(".date-month").textContent).toBe("ene");
+    expect(block.querySelector(".date-weekday").textContent).toBe("vie");
+  });
+
+  it("only the next concert has .next, the Next badge and the countdown", () => {
+    renderList(container, viewModel());
+    const items = container.querySelectorAll("li.concert");
+    expect(items[0].classList.contains("next")).toBe(true);
+    expect(items[0].querySelector(".badge").textContent).toBe(es.next);
+    expect(items[0].querySelector(".countdown").textContent).toBe("Faltan 12 d\u00edas");
+    expect(items[1].classList.contains("next")).toBe(false);
+    expect(items[1].querySelector(".badge")).toBeNull();
+    expect(container.querySelectorAll(".badge")).toHaveLength(1);
+  });
+
+  it("countdown: singular, today, and absent when daysLeft is null", () => {
+    const base = viewModel().concerts[0];
+    renderList(container, viewModel({ concerts: [{ ...base, daysLeft: 1 }] }));
+    expect(container.querySelector(".countdown").textContent).toBe("Falta 1 d\u00eda");
+    renderList(container, viewModel({ concerts: [{ ...base, daysLeft: 0 }] }));
+    expect(container.querySelector(".countdown").textContent).toBe("Hoy");
+    renderList(container, viewModel({ concerts: [{ ...base, daysLeft: null }] }));
+    expect(container.querySelector(".badge")).not.toBeNull();
+    expect(container.querySelector(".countdown")).toBeNull();
+  });
+
+  it("without time the time info has the time-pending class; with time, it does not", () => {
+    renderList(container, viewModel());
+    const times = container.querySelectorAll(".time-info");
     expect(times[0].classList.contains("time-pending")).toBe(false);
     expect(times[1].classList.contains("time-pending")).toBe(true);
     expect(times[1].textContent).toContain("Hora por confirmar");

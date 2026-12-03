@@ -18,12 +18,31 @@ h1 { font-size: 1.5rem; line-height: 1.2; margin: 0.5rem 0 1rem; }
 #listing:focus:not(:focus-visible) { outline: none; }
 .concerts { list-style: none; margin: 0; padding: 0; }
 .concert {
-  display: flex; flex-direction: column; gap: 0.25rem;
-  padding: 0.875rem 0; border-bottom: 1px solid rgba(128, 128, 128, 0.35);
+  display: flex; flex-direction: row; align-items: flex-start; gap: 0.875rem;
+  padding: 0.875rem 0.5rem; border-bottom: 1px solid rgba(128, 128, 128, 0.35);
 }
-.concert time { font-weight: 600; }
+.date-block {
+  display: flex; flex-direction: column; align-items: center; flex: none; width: 4.5rem;
+  padding: 0.375rem 0.25rem; border: 2px solid currentColor; border-radius: 0.5rem; line-height: 1.1;
+}
+.date-day { font-size: 2rem; font-weight: 700; }
+.date-month { font-size: 0.9375rem; font-weight: 600; text-transform: uppercase; }
+.date-weekday { font-size: 0.8125rem; text-transform: capitalize; }
+.details { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.place { font-size: 1.125rem; overflow-wrap: anywhere; }
+.place strong { font-size: 1.25rem; }
 /* Italic only: lowering the opacity would cost contrast */
-.concert time.time-pending { font-weight: 400; font-style: italic; }
+.time-pending { font-style: italic; }
+.labels { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+/* The label has text, so the meaning does not depend on color alone; #fff on #c2410c ≈ 5.2:1 */
+.badge {
+  padding: 0.125rem 0.625rem; border-radius: 999px; background: var(--accent); color: #fff;
+  font-size: 0.8125rem; font-weight: 700; text-transform: uppercase;
+}
+@media (prefers-color-scheme: dark) { .badge { color: #121212; } }
+.countdown { font-weight: 600; }
+.concert.next { border-left: 4px solid var(--accent); background: rgba(128, 128, 128, 0.12); }
+.concert.next .date-block { border-color: var(--accent); }
 a { color: var(--accent); }
 .tickets {
   display: inline-flex; align-items: center; justify-content: center; align-self: flex-start;

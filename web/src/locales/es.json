@@ -23,5 +23,9 @@
   "noConcertsThisMonth": "No hay conciertos este mes.",
   "listHeading": "Todos los conciertos",
   "timeTbc": "Hora por confirmar",
-  "doors": "Puertas {{time}}"
+  "doors": "Puertas {{time}}",
+  "next": "Próximo",
+  "today": "Hoy",
+  "daysLeft_one": "Falta {{count}} día",
+  "daysLeft_other": "Faltan {{count}} días"
 }

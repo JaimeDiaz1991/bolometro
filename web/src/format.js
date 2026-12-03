@@ -11,3 +11,30 @@ export function formatDate(iso, locale = "es") {
     timeZone: "UTC",
   }).format(new Date(`${iso}T00:00:00Z`));
 }
+
+/** "2027-01-15" -> { day: "15", month: "ene", weekday: "vie" } for the date block (no year). */
+export function formatDateParts(iso, locale = "es") {
+  const parts = new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).formatToParts(new Date(`${iso}T00:00:00Z`));
+  const get = (type) => parts.find((p) => p.type === type)?.value ?? "";
+  return { day: get("day"), month: get("month").replace(/\.$/, ""), weekday: get("weekday").replace(/\.$/, "") };
+}
+
+/** Whole days from `today` to `iso` (both "YYYY-MM-DD"); negative if `iso` is in the past. */
+export function daysUntil(iso, today) {
+  return Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+}
+
+/** Today's date in Europe/Madrid as "YYYY-MM-DD" (same criterion as the Worker). */
+export function todayMadrid(now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Madrid",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}

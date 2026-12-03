@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate } from "../web/src/format.js";
+import { daysUntil, formatDate, formatDateParts, todayMadrid } from "../web/src/format.js";
 
 describe("formatDate", () => {
   it("in Spanish it includes weekday, day, short month and year", () => {
@@ -28,5 +28,33 @@ describe("formatDate", () => {
 
   it("Spanish by default", () => {
     expect(formatDate("2027-01-15")).toBe(formatDate("2027-01-15", "es"));
+  });
+});
+
+describe("formatDateParts", () => {
+  it("es and en, without day shift", () => {
+    expect(formatDateParts("2027-01-15", "es")).toEqual({ day: "15", month: "ene", weekday: "vie" });
+    const en = formatDateParts("2027-01-15", "en");
+    expect(en).toEqual({ day: "15", month: "Jan", weekday: "Fri" });
+    expect(formatDateParts("2027-05-01", "es").day).toBe("1");
+  });
+});
+
+describe("daysUntil", () => {
+  it("counts whole days, across months and years", () => {
+    expect(daysUntil("2027-02-01", "2027-02-01")).toBe(0);
+    expect(daysUntil("2027-02-02", "2027-02-01")).toBe(1);
+    expect(daysUntil("2027-03-02", "2027-02-01")).toBe(29);
+    expect(daysUntil("2027-03-03", "2027-02-01")).toBe(30);
+    expect(daysUntil("2027-01-02", "2026-12-31")).toBe(2);
+    expect(daysUntil("2027-01-01", "2027-01-02")).toBe(-1);
+  });
+});
+
+describe("todayMadrid", () => {
+  it("uses the Madrid date, not the UTC one, near midnight", () => {
+    expect(todayMadrid(new Date("2027-01-15T23:30:00Z"))).toBe("2027-01-16");
+    expect(todayMadrid(new Date("2027-07-15T21:59:00Z"))).toBe("2027-07-15");
+    expect(todayMadrid(new Date("2027-07-15T22:00:00Z"))).toBe("2027-07-16");
   });
 });

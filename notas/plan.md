@@ -1,45 +1,43 @@
-# Plan BOLO-7: pie de página con fecha de última actualización y versión desplegada
+# Plan BOLO-8: jerarquía visual del concierto
 
 ## Objetivo
-Mostrar en el pie de la web «Última actualización: <fecha>» y «Versión <X.Y.Z>», tomadas del build (archivo `VERSION` y fecha del build) y no escritas a mano, traducidas es/en.
+Que cada concierto de la lista muestre un bloque de fecha destacado (día grande, mes abreviado, día de la semana), ciudad y recinto como texto principal, y que el primer concierto futuro lleve la etiqueta «Próximo» y, si falta menos de 30 días, «Faltan N días».
 
-## Situación actual (importante)
-- `web/src/render.js` (`sourcesFooter`) ya pinta `t("updated", {date: view.updated})` = «Última actualización: <updated_on de data/>». Es la fecha de los DATOS, no del despliegue.
-- Para no tener dos «Última actualización» confusas: la fecha de datos pasa a la clave nueva `dataUpdated` («Datos actualizados: {{date}}» / «Data updated: {{date}}») y la clave `updated` (con su texto actual) se reutiliza para la fecha del build. Si el orquestador prefiere otra cosa, avisar (ver riesgos).
-
-## Enfoque
-- `vite.config.js`: leer `VERSION` (trim) con `node:fs` y calcular la fecha del build en `YYYY-MM-DD` (UTC, `new Date().toISOString().slice(0,10)`). Exponerlos con `define`:
-  `__APP_VERSION__` y `__BUILD_DATE__` (JSON.stringify). Permitir override por env `BUILD_DATE` (reproducible/testeable) y validar formato (`/^\d+\.\d+\.\d+$/` y fecha ISO); si falla, `throw` en el build.
-- Nuevo `web/src/build-info.js`: exporta `BUILD_INFO = { version, date }` usando `typeof __APP_VERSION__ !== "undefined" ? ... : ""` (así funciona en vitest sin define y en dev). Sin `innerHTML`.
-- Nuevo `web/src/site-footer.js`: `renderSiteFooter(container, info = BUILD_INFO)` que vacía el contenedor y añade `<p>` con `textContent` (`t("updated",{date})` y `t("version",{version})`); si falta un dato, omite esa línea; si faltan ambos, no pinta nada.
-- `web/index.html`: `<footer id="site-footer" class="build-info"></footer>` dentro de `<main>` tras `#listing` (sin script inline; sin JS queda vacío).
-- `web/src/main.js`: llamar a `renderSiteFooter` al arrancar y en el `onChange` del selector de idioma (repintar al cambiar idioma).
-- Locales `es.json`/`en.json`: añadir `version` («Versión {{version}}» / «Version {{version}}») y `dataUpdated`; `updated` se mantiene. Mismas claves en ambos idiomas.
-- `render.js`: `sourcesFooter` usa `t("dataUpdated", ...)`.
-- `web/src/styles.css`: estilo discreto para `.build-info` (texto pequeño, color atenuado, como `footer.sources`).
-- `vitest.config.js`: añadir los mismos `define` (versión de prueba fija) solo si hace falta; preferible no depender de ello y pasar `info` por parámetro en los tests.
-- CI (`.github/workflows/ci.yml`): no requiere cambios, ya hace `npm run build` en `deploy` tras el checkout (el build lee `VERSION` y la fecha del momento del despliegue). No tocar `VERSION`. Comentarios y código en inglés (test `english-code.test.js`).
+## Estado actual (explorado)
+- `web/src/view.js`: `toViewModel(data, locale)` genera `when` (texto único "fecha · hora · puertas · por confirmar").
+- `web/src/render.js`: `concertItem` pinta `<li.concert><time datetime>{when}</time><span.place><strong>city</strong> · venue</span>[a.tickets]`.
+- `web/src/format.js`: `formatDate` (Intl, UTC). Locales en `web/src/locales/{es,en}.json`. CSS en `web/src/styles.css` (`.concert`, `.concert time`, `.time-pending`).
+- Tests que dependen del markup actual: `tests-js/render.test.js` (líneas 41, 42, 61: `.place strong`, `.place` = "Bilbao · Stage Live"), `tests-js/language-switcher.test.js:112` (`.place` = "Bilbao · <b>Live</b>"), `tests-js/view.test.js` (`when` con hora/puertas/por confirmar). Conviene mantener `.place`, `.place strong` y `when` para no romperlos.
 
 ## Pasos
-1. Escribir tests (rojos) para `build-info` y `site-footer`; actualizar tests existentes por el cambio `updated` -> `dataUpdated` en el pie de fuentes.
-2. Extraer en `vite.config.js` una función exportada (`buildDefines({ versionFile, env, now })`) para poder testearla.
-3. Implementar `build-info.js` y `site-footer.js`; HTML, main.js, locales, render.js, CSS.
-4. `npm test`, `python3 -m pytest -q`, `npm run build` y comprobar que `dist/assets/*.js` contiene `0.5.0` y la fecha de hoy (grep).
+1. `format.js`: añadir `formatDateParts(iso, locale)` -> `{ day, month, weekday }` (Intl en UTC; day numérico, month "short", weekday "short"; sin año). Mantener `formatDate`.
+2. `format.js` (o `view.js`): añadir `daysUntil(iso, today)` puro (diferencia de días entre cadenas ISO usando UTC) y `todayMadrid()` (Intl `en-CA` con `timeZone: "Europe/Madrid"` -> "YYYY-MM-DD"), coherente con el worker.
+3. `view.js`: `toViewModel(data, locale, today = todayMadrid())`. Cada concierto añade `dateParts` ({day, month, weekday}), y `when` pasa a contener solo hora/puertas/por confirmar (cuidado: los tests de view actuales esperan fecha al inicio con ` · `; actualizarlos, o mantener `when` y añadir `timeInfo` aparte; decisión: añadir `timeInfo` nuevo y conservar `when` sin cambios para no romper tests y el calendario). Marcar `isNext` solo en el primer concierto con fecha >= hoy (los datos ya vienen ordenados; no asumir: elegir el de fecha mínima >= hoy) y `daysLeft` (número) si `isNext` y 0 <= días < 30; si no, `null`.
+4. `locales/es.json` y `en.json`: claves `next` ("Próximo"/"Next") y `daysLeft_one/_other` ("Falta {{count}} día"/"Faltan {{count}} días"; en: "{{count}} day left"/"{{count}} days left"), y `today` ("Hoy"/"Today") para días = 0. El ticket pide «Faltan N días»; con 1 usar singular «Falta 1 día». Texto en el view model resuelto con `t(..., { lng: locale })` como ya se hace con `doors`.
+5. `render.js` `concertItem`: estructura nueva, sin innerHTML:
+   - `<li.concert [.next]>` con `<time class="date-block" datetime=date>` que contiene `span.day`, `span.month`, `span.weekday` (el `datetime` se mantiene; añadir `aria-label`/texto accesible con la fecha completa vía `formatDate`, p. ej. `<span class="visually-hidden">` o `aria-label` en el `time`).
+   - `div.details` con `span.place` (`strong` ciudad + ` · recinto`, igual que ahora), `span.time-info` (hora, puertas, «Hora por confirmar» con clase `time-pending`) y, si `isNext`, `span.badge` «Próximo» y, si `daysLeft != null`, `span.countdown` «Faltan N días».
+   - Enlace `a.tickets` como ahora.
+   - Evitar `time` anidado duplicado: si la hora va en otro `<time>`, no usar datetime sin formato válido; usar `<span>` para el texto de hora.
+6. `styles.css`: bloque de fecha (ancho fijo, día en tamaño grande, mes en mayúsculas, weekday pequeño), ciudad más grande, `.concert.next` con borde/fondo de acento, `.badge` con texto (no solo color), compatible con modo oscuro (`prefers-color-scheme` ya usado), regla `.visually-hidden` si se usa. Adaptar `.concert time { font-weight }` y `.time-pending`. Respetar el comentario sobre `display:flex` y `hidden`.
+7. Tests (ver abajo) y ejecutar `npm test` y `npm run build`.
+8. Comprobar que `tests-js/english-code.test.js` pasa (identificadores y comentarios en inglés en el código nuevo).
 
-## Tests
-- `tests-js/build-config.test.js`: `buildDefines` lee el contenido de un `VERSION` temporal (con salto de línea final), usa `BUILD_DATE` si existe, si no la fecha de `now` en ISO; rechaza versión mal formada y fecha inválida; `JSON.stringify` correcto.
-- `tests-js/site-footer.test.js` (happy-dom): pinta fecha y versión con `info` dado en es y en en (tras `setLanguage`); repinta sin duplicar; con valores tipo `<b>x</b>` no crea elementos (solo texto); omite línea si falta un dato; nada si faltan ambos.
-- `tests-js/build-info.test.js`: sin `define` devuelve cadenas vacías; con `vi.stubGlobal("__APP_VERSION__", "1.2.3")` devuelve el valor (import dinámico tras `vi.resetModules()`).
-- `tests-js/i18n.test.js`: claves `version` y `dataUpdated` en ambos idiomas (ya hay test de paridad de claves; comprobar que cubre).
-- `tests-js/render.test.js` y `language-switcher.test.js`: ajustar el texto esperado a «Datos actualizados» / «Data updated»; en language-switcher comprobar que el pie `#site-footer` cambia de idioma.
-- Verificación manual de build: grep en `dist/` de la versión actual.
+## Tests (vitest / happy-dom)
+- `tests-js/format.test.js`: `formatDateParts` en es y en (día "15", mes "ene"/"Jan", weekday), sin desfase por zona horaria; `daysUntil` (0, 1, 29, 30, cruce de mes/año); `todayMadrid` con fecha fija simulada (`vi.setSystemTime`) cerca de medianoche UTC.
+- `tests-js/view.test.js`: con `today` inyectado: solo el primer concierto futuro tiene `isNext`; los pasados no; `daysLeft` presente a 29 días, `null` a 30 y a más; hoy = 0; sin conciertos futuros -> ninguno `isNext`; lista desordenada elige la fecha mínima futura; idioma en/es de los textos; `when`/`timeInfo` siguen cubriendo hora, puertas y por confirmar.
+- `tests-js/render.test.js`: `time[datetime]` con la fecha ISO en cada concierto, bloque con `.day`/`.month`/`.weekday`; `.place strong` sigue siendo la ciudad; solo el primero tiene `.next` y la etiqueta «Próximo»; «Faltan N días» presente/ausente según `daysLeft`; datos con `<script>`/HTML se insertan como texto (sin elementos nuevos); enlace de entradas intacto; `.time-pending` con «Hora por confirmar».
+- `tests-js/language-switcher.test.js`: al cambiar a inglés se traducen «Next» y «N days left» sin llamar a la API de nuevo.
+- Los tests existentes (render, view, language-switcher, calendar-render) deben seguir pasando.
 
 ## Datos de internet
-No hacen falta; no interviene el `investigador`.
+No hacen falta; no interviene el `investigador`. Los datos de `data/` no cambian.
 
 ## Riesgos y dudas
-- Semántica de «Última actualización»: se asume fecha del despliegue/build; la de los datos se renombra a «Datos actualizados». Si el ticket quería conservar el texto antiguo para los datos, hay que elegir otro rótulo para uno de los dos.
-- La fecha es la del build en UTC (puede diferir un día de Europe/Madrid cerca de medianoche); aceptable, o formatear en Europe/Madrid con `Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Madrid"})` (preferible, mismo criterio que el Worker).
-- La versión mostrada es la de `VERSION` en el commit construido: el despachador sube `VERSION` antes de fusionar, así que coincide con la release; en un PR/dev mostrará la versión previa.
-- `define` en `vitest` no se aplica: por eso `build-info.js` usa `typeof`.
-- No modificar `VERSION` ni hacer push/merge/despliegue.
+- «Hoy»: usar Europe/Madrid (como el worker) y no la zona del navegador; los tests deben inyectar `today` para no depender del reloj.
+- «Primer concierto»: se interpreta como el primer concierto futuro o de hoy; el worker ya filtra los pasados, pero la vista no debe asumirlo.
+- Pluralización de i18next: `_one/_other` ya se usa en el proyecto; comprobar que en es el 1 usa singular.
+- `calendar-render.js` también pinta ciudad/recinto; no se toca (fuera de alcance), pero revisar que no reutilice clases que cambien.
+- Accesibilidad: el bloque visual partido en día/mes/semana puede leerse mal con lector de pantalla; por eso se da una etiqueta accesible con la fecha completa y se mantiene `datetime`. Contraste de la etiqueta en modo claro y oscuro.
+- Es una decisión de diseño si la hora va junto a la fecha o bajo la ciudad; el plan la sitúa en los detalles.
+- No cambiar `VERSION` (lo hace el despachador).
