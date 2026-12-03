@@ -13,6 +13,24 @@ export function normalizeStatus(value) {
   return STATUSES.includes(value) ? value : null;
 }
 
+/** Closed list of currencies (same as CURRENCIES in src/concerts.py). */
+export const CURRENCIES = ["EUR"];
+
+const isAmount = (n) => typeof n === "number" && Number.isFinite(n) && n >= 0;
+const isIsoDate = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`));
+
+/** A clean copy of the price, or null if it is missing or invalid (same rules as the Python validator). */
+export function normalizePrice(value) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const { min, max = null, currency = "EUR", fees_included = null, door_min = null, source, checked_on } = value;
+  if (!isAmount(min) || (max !== null && (!isAmount(max) || max < min))) return null;
+  if (door_min !== null && !isAmount(door_min)) return null;
+  if (!CURRENCIES.includes(currency)) return null;
+  if (fees_included !== null && typeof fees_included !== "boolean") return null;
+  if (!isHttps(source) || !isIsoDate(checked_on)) return null;
+  return { min, max, currency, fees_included, door_min, source, checked_on };
+}
+
 /** Today's date (YYYY-MM-DD) in Europe/Madrid: the Worker runs in UTC and the concerts are in Spain. */
 export function todayInMadrid(now = new Date()) {
   // en-CA formats as YYYY-MM-DD
@@ -51,6 +69,7 @@ export function concertsResponse(data, today) {
     source: isHttps(c.source) ? c.source : null,
     checked_on: c.checked_on ?? null,
     status: normalizeStatus(c.status),
+    price: normalizePrice(c.price),
   }));
   return {
     artist: data.artist,

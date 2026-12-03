@@ -1,35 +1,49 @@
-# Plan BOLO-19: enlace «Cómo llegar» al recinto
+# Plan BOLO-20: mostrar el precio de las entradas
 
 ## Objetivo
-Cada concierto muestra un enlace externo «Cómo llegar» a un mapa, construido con recinto y ciudad (encodeURIComponent), sin innerHTML y con etiqueta accesible que avise de que abre fuera.
+Exponer un campo opcional `price` por concierto (data -> validador Python -> API del Worker -> front con Intl) y mostrarlo junto al botón de entradas, o «Precio por confirmar» si falta, indicando si incluye gastos de gestión.
 
-## Hallazgos del código
-- `web/src/render.js`: `concertItem` ya usa `externalLink(url, text, className)` (rel `noopener noreferrer`, `target=_blank`) y añade `aria-label` en el enlace de Google Calendar. Es el patrón a seguir.
-- `web/src/view.js` es puro (sin DOM) y `ics.js`/`share.js` albergan helpers de URL. Los datos traen `c.venue` y `c.city`.
-- `calendar-render.js` también muestra ciudad y recinto del día elegido (línea 18); se valora si añadir el enlace allí (opcional, ver riesgos).
-- `tests-js/english-code.test.js`: código, comentarios y nombres de tests en inglés, sin caracteres españoles (excepto `locales/` y `i18n.test.js`).
+## Nombre del campo
+`price` (no `precio`): `tests-js/english-code.test.js` solo prohíbe tildes/ñ en código (`precio` las pasaría), pero el código y las claves de data/ están en inglés snake_case (`status`, `ticket_url`, `checked_on`) y `data/README.md` dice que `pytest` rechaza otras. Se avisará en el comentario del ticket que `precio` del ticket se llama `price`. Las claves i18n y los textos en español viven solo en `locales/`.
+
+## Esquema JSON (opcional; ausente/`null` = desconocido)
+```json
+"price": {
+  "min": 18,              // número >= 0, EUR, obligatorio si hay price
+  "max": 25,              // número >= min, o null/ausente (= «desde»); igual a min = precio único
+  "currency": "EUR",      // solo "EUR" por ahora (lista cerrada CURRENCIES)
+  "fees_included": false, // true | false | null (null = la fuente no lo dice)
+  "door_min": 22,         // opcional: precio en taquilla si la fuente distingue; número >= 0 o null
+  "source": "https://...",// https, donde se leyó el precio (obligatorio)
+  "checked_on": "2026-12-03" // AAAA-MM-DD (obligatorio)
+}
+```
+Anticipada = `min`/`max`; taquilla = `door_min`. Importes en euros, número JSON (no texto). `status: "free"` no necesita `price`.
 
 ## Pasos
-1. Crear `web/src/map.js` con `mapsUrl({ venue, city })`: devuelve `https://www.google.com/maps/search/?api=1&query=` + `encodeURIComponent("<venue>, <city>")`. Devuelve `null` si faltan ambos o no son cadenas con contenido tras `trim()`. Si falta solo uno, usa el otro. Comentarios en inglés.
-2. Añadir a `web/src/locales/es.json` y `en.json` las claves:
-   - `directions`: «Cómo llegar» / «Directions»
-   - `directionsFor`: «Cómo llegar a {{venue}} ({{city}}), se abre en una pestaña nueva» / «Directions to {{venue}} ({{city}}), opens in a new tab»
-   Ambos catálogos con las mismas claves (hay test de paridad en i18n.test.js; comprobarlo).
-3. En `web/src/render.js` `concertItem`: si `mapsUrl(c)` no es null, y el concierto no está cancelado/aplazado (`off`) (decisión: en ese caso no se muestra, igual que las entradas), añadir `externalLink(url, t("directions"), "directions")` con `aria-label` = `t("directionsFor", {venue, city})`. Colocarlo tras el enlace de entradas y antes de las acciones de calendario. Sin innerHTML: solo `el`/`setAttribute`/textContent.
-4. Estilos en `web/src/styles.css`: clase `.directions` reutilizando el estilo de `.google-calendar`/`.add-to-calendar` (añadirla a los selectores de hover, transición y estilo base, líneas ~149, 154, 168). Mantener contraste (hay `theme-contrast.test.js`) y tamaño táctil mínimo.
-5. Tests nuevos (vitest):
-   - `tests-js/map.test.js`: URL exacta para un caso simple; caracteres especiales (`&`, `#`, `/`, espacios, tildes, `?`) quedan codificados y no rompen la query; solo venue, solo ciudad; vacío/undefined/espacios devuelve `null`; la URL empieza por `https://`.
-   - `tests-js/directions-render.test.js` (estilo de `add-to-calendar-render.test.js`): el enlace existe con `href` esperado, `rel="noopener noreferrer"`, `target="_blank"`, `aria-label` que contiene el texto «se abre en una pestaña nueva» (ES) y su equivalente en EN tras cambiar idioma; no aparece en conciertos cancelados/aplazados ni sin recinto/ciudad; un venue con `<img onerror>` se inserta como texto/atributo y no crea nodos (sin innerHTML).
-6. Ejecutar `npm test` (incluye english-code, i18n, theme-contrast) y `python3 -m pytest -q`; `npm run build`.
+1. `src/concerts.py`: dataclass `Price` (min, max, currency, fees_included, door_min, source, checked_on); `Concert.price: Optional[Price] = None`; `_optional_price(record, position)` siguiendo `_optional_status` (None/`""` -> None). Rechazar: no objeto, min/max/door_min no numéricos o bool o negativos o NaN, max < min, moneda fuera de lista, `fees_included` no bool/null, `source` no https, fechas no ISO, claves obligatorias ausentes.
+2. `tests/test_concerts.py`: casos válidos (rango, solo min, único, door_min, sin price, null) y cada rechazo anterior; que los datos reales cargan.
+3. `worker/concerts.js`: `normalizePrice(value)` (exportado, junto a `normalizeStatus`) que devuelve el objeto saneado o `null` si es inválido (mismas reglas, `source` no https -> price `null`); añadir `price: normalizePrice(c.price)` en `concertsResponse`.
+4. `tests-js/concerts.test.js` y `tests-js/worker.test.js`: la API expone `price` (siempre presente, `null` si falta o es basura), descarta https inválido, no filtra campos extra.
+5. `web/src/format.js`: `formatPrice(price, locale)` con `Intl.NumberFormat(locale, {style:"currency", currency, minimumFractionDigits: 0 si entero, 2 si no})`. Devuelve `{ text, feesKey, doorText }` o null. Casos: solo min -> clave i18n `priceFrom` («desde {{amount}}»); min<max -> `priceRange` («{{min}} – {{max}}», formatear con `formatRange` o dos formatos); min==max -> importe solo. `fees_included` true -> `priceFeesIncluded`, false -> `priceFeesExtra` («+ gastos de gestión»), null -> nada. `door_min` -> `priceDoor` («{{amount}} en taquilla»).
+6. `web/src/view.js`: en `toViewModel` añadir `price: formatPrice(c.price, locale)` (ya localizado, como `statusLabel`). Si `status` es `free` no mostrar precio; `cancelled`/`postponed` tampoco.
+7. `web/src/render.js`: en `concertItem`, `el("span", {class:"price"}, ...)` antes del enlace de entradas (solo `textContent`, nada de innerHTML); si no hay precio y el concierto no es `free`/`off`, `t("pricePending")` con clase `price price-pending`. Estilo en `web/src/styles.css` (contraste: `theme-contrast.test.js`).
+8. `web/src/locales/{es,en}.json`: `priceFrom`, `priceRange`, `priceFeesIncluded`, `priceFeesExtra`, `priceDoor`, `pricePending` («Precio por confirmar» / «Price to be confirmed»). `i18n.test.js` ya comprueba paridad de claves.
+9. `data/README.md`: documentar `price` y la regla de no inventar. Investigador: ver abajo.
+10. Ejecutar `python3 -m pytest -q`, `npm test`, `npm run build`.
 
-## Tests que demuestran que funciona
-`tests-js/map.test.js`, `tests-js/directions-render.test.js`, más los existentes (`i18n`, `english-code`, `render`, `theme-contrast`) sin regresiones.
+## Tests que lo demuestran
+- Python: validación de `price` (válidos e inválidos) y datos reales.
+- Worker (`concerts.test.js`, `worker.test.js`): campo en la API, saneado, `null` por defecto.
+- Front: `format.test.js` (es/en, entero/decimal, rango, desde, único, gastos, taquilla, `null`), `view.test.js` (price en el view model; omitido en free/cancelled/postponed), `render.test.js` (texto del precio, «Precio por confirmar», sin innerHTML), `i18n.test.js` (claves es/en).
+- `english-code.test.js` debe seguir pasando (sin tildes en código ni tests; los textos españoles solo en locales o en tests de i18n).
 
-## Datos de internet
-No hacen falta; el investigador no interviene.
+## Datos reales (investigador)
+Para cada concierto de `data/concerts-itaca-band.json` con `ticket_url` (woutick, ticketvip, etc.), leer en la página de venta: precio mínimo y máximo de entrada general, si se indica «gastos de gestión incluidos/no incluidos», y precio en taquilla si lo dan. Dejarlo como el objeto `price` de arriba dentro de cada concierto, con `source` = URL de venta donde se leyó y `checked_on` = fecha de hoy; apuntar fuentes y dudas en `notas/investigacion.md`. Si la página no muestra precio (agotado, JS que no se puede leer, sin dato), NO poner `price` (o `null`). No inventar ni estimar.
 
-## Riesgos o dudas
-- Proveedor del mapa: se elige la URL universal de Google Maps (abre la app en móvil). Alternativa OpenStreetMap; solo cambia `map.js`.
-- Búsqueda por «recinto, ciudad» puede ser ambigua si el recinto se llama igual en otra ciudad; incluir la ciudad lo mitiga. No hay direcciones en los datos.
-- Vista del día en `calendar-render.js`: por consistencia se podría añadir allí; si ya muestra el enlace de entradas, reutilizar el mismo helper. Decidir en implementación y cubrirlo con test si se hace.
-- Tests existentes que cuenten enlaces `a` por concierto podrían romperse; revisarlos.
+## Riesgos y dudas
+- Muchas páginas de venta cargan precios por JS o piden cookies: puede que pocos conciertos tengan precio; la UI debe verse bien con «Precio por confirmar».
+- Los precios cambian por tramos; `price.checked_on` propio permite más adelante avisar de precio antiguo (fuera de alcance; el aviso actual de `checked_on` del concierto no se toca).
+- Min==max se interpreta como precio único y max ausente como «desde»: decisión de diseño, documentada en README.
+- Solo EUR; otra moneda requeriría ampliar `CURRENCIES` en Python y Worker (se mantienen sincronizadas como `STATUSES`).
+- Accesibilidad: el precio es texto visible en el flujo del enlace de entradas, sin depender del color.

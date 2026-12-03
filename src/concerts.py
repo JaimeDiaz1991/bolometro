@@ -6,6 +6,7 @@ check that the JSON files left by the researcher are valid, so the CI keeps watc
 # `import datetime as dt` so the `date` field is not confused with datetime.date
 import datetime as dt
 import json
+import math
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,8 +16,21 @@ REQUIRED_FIELDS = ("date", "city", "venue", "source", "checked_on")
 
 STATUSES = ("sold_out", "cancelled", "postponed", "free")
 
+CURRENCIES = ("EUR",)
+
 DATE_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}")
 TIME_PATTERN = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+
+
+@dataclass(frozen=True)
+class Price:
+    min: float  # advance price (or the "from" price when max is None)
+    max: Optional[float]  # None = "from"; equal to min = single price
+    currency: str
+    fees_included: Optional[bool]  # None = the source does not say
+    door_min: Optional[float]  # box office price, if the source distinguishes it
+    source: str
+    checked_on: dt.date
 
 
 @dataclass(frozen=True)
@@ -30,6 +44,7 @@ class Concert:
     time: Optional[str] = None  # start of the concert
     doors: Optional[str] = None  # doors opening
     status: Optional[str] = None  # one of STATUSES, or None (normal)
+    price: Optional[Price] = None  # None = unknown
 
 
 def is_https(url):
@@ -63,6 +78,46 @@ def _optional_status(record, position):
     return value
 
 
+def _amount(value, field, position, optional=False):
+    """Non-negative finite number (not bool); None only if `optional`."""
+    if value is None and optional:
+        return None
+    ok = isinstance(value, (int, float)) and not isinstance(value, bool)
+    if not ok or math.isnan(value) or math.isinf(value) or value < 0:
+        raise ValueError(f"Concert {position}: 'price.{field}' must be a number >= 0: {value!r}")
+    return value
+
+
+def _optional_price(record, position):
+    """A Price or None (missing, null or empty string)."""
+    value = record.get("price")
+    if value is None or value == "":
+        return None
+    if not isinstance(value, dict):
+        raise ValueError(f"Concert {position}: 'price' must be an object or null: {value!r}")
+    for field in ("min", "source", "checked_on"):
+        if value.get(field) is None:
+            raise ValueError(f"Concert {position}: 'price' is missing '{field}'")
+    low = _amount(value["min"], "min", position)
+    high = _amount(value.get("max"), "max", position, optional=True)
+    if high is not None and high < low:
+        raise ValueError(f"Concert {position}: 'price.max' must be >= 'price.min': {high!r}")
+    currency = value.get("currency", "EUR")
+    if currency not in CURRENCIES:
+        raise ValueError(f"Concert {position}: 'price.currency' must be one of {', '.join(CURRENCIES)}: {currency!r}")
+    fees = value.get("fees_included")
+    if fees is not None and not isinstance(fees, bool):
+        raise ValueError(f"Concert {position}: 'price.fees_included' must be true, false or null: {fees!r}")
+    if not is_https(value["source"]):
+        raise ValueError(f"Concert {position}: 'price.source' must be an https:// URL: {value['source']!r}")
+    return Price(
+        min=low, max=high, currency=currency, fees_included=fees,
+        door_min=_amount(value.get("door_min"), "door_min", position, optional=True),
+        source=value["source"],
+        checked_on=_iso_date(value["checked_on"], "price.checked_on", position),
+    )
+
+
 def _concert_from_dict(record, position):
     if not isinstance(record, dict):
         raise ValueError(f"Concert {position}: must be a JSON object, not {type(record).__name__}")
@@ -92,6 +147,7 @@ def _concert_from_dict(record, position):
         time=time,
         doors=doors,
         status=_optional_status(record, position),
+        price=_optional_price(record, position),
     )
 
 

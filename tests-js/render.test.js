@@ -499,3 +499,38 @@ describe("concert states", () => {
     expect(one({ status: "sold_out" }).querySelector(".status").textContent).toBe("Sold out");
   });
 });
+
+describe("renderList: price", () => {
+  const price = { text: "18 \u20ac \u2013 25 \u20ac", feesText: "+ gastos de gestion", doorText: "22 \u20ac en taquilla" };
+  const render = (concerts) => {
+    renderList(container, viewModel({ concerts }), {});
+    return [...container.querySelectorAll(".concert")];
+  };
+  const make = (extra) => ({ ...viewModel().concerts[0], ...extra });
+
+  it("shows the amount, fees and box office as text before the tickets link", () => {
+    const [li] = render([make({ price })]);
+    const node = li.querySelector(".price");
+    expect(node.textContent).toContain(price.text);
+    expect(node.textContent).toContain(price.feesText);
+    expect(node.textContent).toContain(price.doorText);
+    expect(node.compareDocumentPosition(li.querySelector("a.tickets")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("does not parse the price as HTML", () => {
+    const [li] = render([make({ price: { text: "<img src=x onerror=alert(1)>", feesText: null, doorText: null } })]);
+    expect(li.querySelector(".price img")).toBeNull();
+    expect(li.querySelector(".price").textContent).toBe("<img src=x onerror=alert(1)>");
+  });
+
+  it("without price shows the pending text", () => {
+    const [li] = render([make({ price: null })]);
+    const node = li.querySelector(".price.price-pending");
+    expect(node.textContent).toBe(es.pricePending);
+  });
+
+  it("free and cancelled concerts show neither price nor pending text", () => {
+    const items = render([make({ price: null, status: "free" }), make({ price: null, status: "cancelled" })]);
+    for (const li of items) expect(li.querySelector(".price")).toBeNull();
+  });
+});

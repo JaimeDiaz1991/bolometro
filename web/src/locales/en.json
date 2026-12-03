@@ -65,5 +65,11 @@
   "statusCancelled": "Cancelled",
   "statusPostponed": "Postponed",
   "statusFree": "Free",
-  "ticketsSoldOut": "Tickets sold out"
+  "ticketsSoldOut": "Tickets sold out",
+  "priceFrom": "from {{amount}}",
+  "priceRange": "{{min}} – {{max}}",
+  "priceFeesIncluded": "booking fees included",
+  "priceFeesExtra": "+ booking fees",
+  "priceDoor": "{{amount}} at the door",
+  "pricePending": "Price to be confirmed"
 }

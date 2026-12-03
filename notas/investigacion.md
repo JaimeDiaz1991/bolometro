@@ -1,3 +1,32 @@
+# Investigación BOLO-20: precios de entradas de Itaca Band (comprobado el 2026-12-03)
+
+## Resultado
+8 conciertos con `ticket_url` consultados; los 8 muestran precio y se les añadió `price`. Villarrobledo (Viña Rock) no tiene `ticket_url`: sin `price`. Total con precio: 8 de 9.
+
+| Ciudad | min | max | fees_included | door_min | Fuente (página de venta) |
+|---|---|---|---|---|---|
+| Burgos | 19,80 | null | null | null | https://woutick.com/es/entradas/itaca-en-burgos-anden-56 |
+| Valladolid | 19,80 | null | null | null | https://woutick.com/es/entradas/itaca-en-valladolid-porta-caeli |
+| Murcia | 19,80 | null | null | null | https://woutick.com/es/entradas/itaca-en-murcia-gbc |
+| Zaragoza | 19,80 | null | null | null | https://woutick.com/es/entradas/itaca-en-zaragoza-sala-lopez |
+| Bilbao | 19,80 | null | null | null | https://woutick.com/es/entradas/itaca-en-bilbao-stage-live |
+| Mislata | 15,00 | 15,00 | false | null | https://www.ticketvip.es/evento-entradas-itaca-band-valencia-2027 |
+| Madrid | 19,80 | null | null | null | https://woutick.com/es/entradas/itaca-en-madrid-mon |
+| L'Hospitalet | 19,80 | null | null | null | https://woutick.com/es/entradas/itaca-en-barcelona-salamandra |
+| Villarrobledo | sin price (sin ticket_url) | | | | |
+
+## Qué decía cada página
+- Woutick (7 páginas): solo «Desde 19,80 €». No indican máximo, ni si incluye gastos de gestión, ni precio en taquilla; por eso `max`, `fees_included` y `door_min` son null. «Desde» se interpreta como precio mínimo (max ausente = «desde»).
+- TicketVIP (Mislata): única tarifa «Entrada General» 15,00 €, y aparte un cargo de gestión de 1,50 € por entrada (total 16,50 €, no publicado como tal). Por eso min = max = 15 y `fees_included: false`. Hay un seguro de devolución opcional de 2,00 € (no cuenta). Sin precio en puerta.
+- No se consultó la web oficial ni las salas: las páginas de venta ya daban el precio y la web oficial solo enlaza a ellas.
+
+## Dudas
+- En Woutick, 19,80 € puede incluir ya los gastos o no; la página no lo dice (null). Conviene revisarlo en el proceso de compra.
+- Posible precio distinto por tramos que no se vea en la página; las lecturas fueron por extracción automática de texto.
+- Los 19,80 € idénticos en 7 salas sugieren un precio de lanzamiento común; puede cambiar.
+
+---
+
 # Investigación BOLO-16: horas de Itaca Band (comprobado el 2026-12-02)
 
 (Portada a los nombres en inglés tras BOLO-4/BOLO-5: `hora` -> `time`, `puertas` -> `doors`, `fuente` -> `source`; las horas no cambian.)

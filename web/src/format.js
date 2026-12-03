@@ -1,4 +1,5 @@
-// Date formatting with Intl; the locale is the active UI language.
+// Date and price formatting with Intl; the locale is the active UI language.
+import { t } from "./i18n.js";
 
 /** "2027-01-15" -> e.g. "vie, 15 ene 2027" in "es". The exact text depends on the ICU version. */
 export function formatDate(iso, locale = "es") {
@@ -37,4 +38,31 @@ export function todayMadrid(now = new Date()) {
     month: "2-digit",
     day: "2-digit",
   }).format(now);
+}
+
+// "18 EUR" style amount: no decimals for whole numbers, two otherwise
+function formatAmount(value, currency, locale) {
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+  }).format(value);
+}
+
+/**
+ * Price from the API -> { text, feesText, doorText } already localized, or null if there is no price.
+ * Only min: "from X"; min < max: range; min == max: single amount.
+ */
+export function formatPrice(price, locale = "es") {
+  if (!price || typeof price.min !== "number") return null;
+  const currency = price.currency ?? "EUR";
+  const amount = (n) => formatAmount(n, currency, locale);
+  let text;
+  if (price.max === null || price.max === undefined) text = t("priceFrom", { amount: amount(price.min), lng: locale });
+  else if (price.max > price.min) text = t("priceRange", { min: amount(price.min), max: amount(price.max), lng: locale });
+  else text = amount(price.min);
+  const feesText = price.fees_included === true ? t("priceFeesIncluded", { lng: locale })
+    : price.fees_included === false ? t("priceFeesExtra", { lng: locale }) : null;
+  const doorText = typeof price.door_min === "number" ? t("priceDoor", { amount: amount(price.door_min), lng: locale }) : null;
+  return { text, feesText, doorText };
 }

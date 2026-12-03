@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from src.concerts import Concert, load_concerts
+from src.concerts import Concert, Price, load_concerts
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_FILES = sorted((ROOT / "data").glob("*.json"))
@@ -18,7 +18,7 @@ METADATA = {
 }
 
 ROOT_KEYS = {"artist", "updated_on", "sources", "concerts"}
-CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status"}
+CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price"}
 
 
 # --- Loading ---
@@ -39,6 +39,59 @@ RECORD = {
     "source": "https://example.org/agenda",
     "checked_on": "2026-12-02",
 }
+
+
+# --- Price ---
+
+PRICE = {"min": 18, "max": 25, "currency": "EUR", "fees_included": False, "door_min": 22,
+         "source": "https://entradas.example/apolo", "checked_on": "2026-12-03"}
+
+
+def load_price(tmp_path, price):
+    _, concerts = load_concerts(write_json(tmp_path, [dict(RECORD, price=price)]))
+    return concerts[0].price
+
+
+def test_price_full(tmp_path):
+    assert load_price(tmp_path, PRICE) == Price(
+        min=18, max=25, currency="EUR", fees_included=False, door_min=22,
+        source="https://entradas.example/apolo", checked_on=dt.date(2026, 12, 3))
+
+
+def test_price_only_min_and_single_price(tmp_path):
+    base = {"min": 18.5, "source": "https://entradas.example/x", "checked_on": "2026-12-03"}
+    only_min = load_price(tmp_path, base)
+    assert (only_min.min, only_min.max, only_min.currency) == (18.5, None, "EUR")
+    assert only_min.fees_included is None and only_min.door_min is None
+    assert load_price(tmp_path, dict(base, max=18.5)).max == 18.5
+
+
+@pytest.mark.parametrize("record", [RECORD, dict(RECORD, price=None), dict(RECORD, price="")])
+def test_price_missing_null_or_empty_is_none(tmp_path, record):
+    _, concerts = load_concerts(write_json(tmp_path, [record]))
+    assert concerts[0].price is None
+
+
+@pytest.mark.parametrize("price", [
+    "18 EUR", [18], 18,
+    dict(PRICE, min="18"), dict(PRICE, min=True), dict(PRICE, min=-1), dict(PRICE, min=float("nan")),
+    dict(PRICE, max="25"), dict(PRICE, max=False), dict(PRICE, max=10),
+    dict(PRICE, door_min="22"), dict(PRICE, door_min=-5),
+    dict(PRICE, currency="USD"), dict(PRICE, currency=None),
+    dict(PRICE, fees_included="yes"), dict(PRICE, fees_included=1),
+    dict(PRICE, source="http://entradas.example/x"), dict(PRICE, source=None),
+    dict(PRICE, checked_on="03/12/2026"), dict(PRICE, checked_on="2026-02-30"),
+])
+def test_price_invalid(tmp_path, price):
+    with pytest.raises(ValueError, match="Concert 1: 'price"):
+        load_price(tmp_path, price)
+
+
+@pytest.mark.parametrize("field", ["min", "source", "checked_on"])
+def test_price_missing_required_key(tmp_path, field):
+    price = {k: v for k, v in PRICE.items() if k != field}
+    with pytest.raises(ValueError, match="Concert 1: 'price"):
+        load_price(tmp_path, price)
 
 
 # --- Status ---

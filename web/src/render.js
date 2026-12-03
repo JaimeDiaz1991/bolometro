@@ -82,6 +82,16 @@ function calendarActions(c) {
   return el("div", { class: "calendar-actions" }, button, google);
 }
 
+// Price as plain text (amount, fees, box office); "price to be confirmed" if unknown (not for free/off events)
+function priceElement(c, off) {
+  if (c.price) {
+    const text = [c.price.text, c.price.feesText, c.price.doorText].filter(Boolean).join(" \u00b7 ");
+    return el("span", { class: "price" }, text);
+  }
+  if (off || c.status === "free") return null;
+  return el("span", { class: "price price-pending" }, t("pricePending"));
+}
+
 function concertItem(c, anchor, status) {
   const parts = c.dateParts ?? { day: "", month: "", weekday: "" };
   // The visual block is split in three; aria-label gives screen readers the full date
@@ -114,6 +124,8 @@ function concertItem(c, anchor, status) {
     details.prepend(labels);
   }
   const li = el("li", { id: anchor, tabindex: "-1", class: `concert${c.isNext ? " next" : ""}${off ? " concert--off" : ""}`, "data-date": c.date }, dateBlock, details);
+  const priceNode = priceElement(c, off);
+  if (priceNode) details.append(priceNode);
   const ticket = ticketAction(c);
   if (ticket) {
     const sold = ticket.kind === "soldOut";

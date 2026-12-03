@@ -65,5 +65,11 @@
   "statusCancelled": "Cancelado",
   "statusPostponed": "Aplazado",
   "statusFree": "Gratis",
-  "ticketsSoldOut": "Entradas agotadas"
+  "ticketsSoldOut": "Entradas agotadas",
+  "priceFrom": "desde {{amount}}",
+  "priceRange": "{{min}} – {{max}}",
+  "priceFeesIncluded": "gastos de gestión incluidos",
+  "priceFeesExtra": "+ gastos de gestión",
+  "priceDoor": "{{amount}} en taquilla",
+  "pricePending": "Precio por confirmar"
 }

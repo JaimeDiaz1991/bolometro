@@ -31,6 +31,15 @@ Aquí viven los datos de conciertos que recopila el agente `investigador` (JSON 
   y `free` (gratis). Ausente, `null` o `""` significa sin estado (normal). Cualquier otro valor lo rechaza `python3 -m pytest -q`.
   La API lo expone siempre (`null` si no hay) y la web muestra una etiqueta de texto; en `cancelled` y `postponed` no hay botón de entradas.
 
+- `price` (opcional): precio de las entradas. Ausente, `null` o `""` = desconocido (la web muestra «Precio por confirmar»).
+  Objeto con `min` (número >= 0, euros, obligatorio), `max` (número >= `min` o `null`/ausente: `max` ausente se muestra como
+  «desde», `max` igual a `min` como precio único), `currency` (solo `"EUR"`), `fees_included` (`true`, `false` o `null` si la
+  fuente no lo dice), `door_min` (precio en taquilla si la fuente lo distingue, o `null`), `source` (URL `https://` donde se
+  leyó el precio) y `checked_on` (AAAA-MM-DD). `min`/`max` son el precio anticipado; los importes son números JSON, no texto.
+  No se inventa ni se estima: si la página de venta no muestra el precio, no se pone `price`. `status: "free"` no necesita `price`.
+  `python3 -m pytest -q` rechaza importes negativos o no numéricos, `max < min`, otras monedas y URLs no `https://`.
+  Ejemplo: `"price": {"min": 18, "max": 25, "currency": "EUR", "fees_included": false, "door_min": 22, "source": "https://...", "checked_on": "2026-12-03"}`
+
 Cada registro debe llevar su fuente (URL) y la fecha en que se comprobó. Todas las URLs (`source`, `sources[]` y
 `ticket_url`) deben ser `https://` (`ticket_url` puede ser `null`); `python3 -m pytest -q` lo valida.
 
