@@ -88,11 +88,15 @@
   "filterStyle": "Estilo",
   "allStyles": "Todos los estilos",
   "noConcertsStyle": "Ningún concierto de {{style}}",
+  "noConcertsStyleOnly": "Este estilo no tiene conciertos próximos.",
   "noConcertsStyleMore": "Ningún concierto de {{style}} con estos filtros",
   "directoryCount_one": "{{count}} grupo",
   "directoryCount_other": "{{count}} grupos",
   "bandStyles": "Estilos: {{styles}}",
   "noConcertsBand": "Este grupo no tiene conciertos próximos.",
   "bandNotFoundText": "No encontramos ese grupo.",
-  "bandCardStyles": "Estilos"
+  "bandCardStyles": "Estilos",
+  "parentStyle": "Estilo padre",
+  "subStyles": "Subestilos",
+  "bandsOfStyle": "Grupos de este estilo"
 }

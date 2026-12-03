@@ -138,14 +138,48 @@ const section = (title, links) => {
 
 const styleName = (style, lang) => style.name?.[lang] ?? style.name?.es ?? style.slug;
 
-function paintExtras(extras, { related = [], bands = [], styles = [], directory = false }) {
+// Styles of a related band: `/api/bands/:slug` gives {primary, secondary}; also accepts a plain list
+const styleSlugs = (st) => (Array.isArray(st) ? st : [st?.primary, ...(st?.secondary ?? [])]).filter(Boolean);
+
+function relatedSection(related, styles, lang) {
+  if (!related.length) return null;
+  const items = related.map((b) => {
+    const li = el("li", {}, link(`/bands/${encodeURIComponent(b.slug)}`, b.name));
+    const slugs = styleSlugs(b.styles);
+    if (slugs.length) {
+      const names = slugs.map((slug) => link(`/styles/${encodeURIComponent(slug)}`, styleName(styles.find((s) => s.slug === slug) ?? { slug }, lang)));
+      const span = el("span", { className: "band-styles" });
+      names.forEach((a, i) => span.append(...(i ? [", ", a] : [a])));
+      li.append(span);
+    }
+    return li;
+  });
+  return el("section", {}, el("h2", { textContent: t("relatedBands") }), el("ul", {}, ...items));
+}
+
+function paintExtras(extras, { related = [], bands = [], styles = [], directory = false, styleSlug = "" }) {
   const lang = currentLanguage();
+  const styleLink = (s) => link(`/styles/${encodeURIComponent(s.slug)}`, styleName(s, lang));
+  if (styleSlug) {
+    // Style page: parent, direct sub-styles and bands (with descendants); unrelated styles are not listed
+    const current = styles.find((s) => s.slug === styleSlug);
+    const parent = styles.find((s) => s.slug === current?.parent);
+    const children = styles.filter((s) => s.parent === styleSlug);
+    const ofStyle = bandsWithStyle(bands, styles, styleSlug);
+    extras.replaceChildren(...[
+      section(t("parentStyle"), parent ? [styleLink(parent)] : []),
+      section(t("subStyles"), children.map(styleLink)),
+      ofStyle.length ? renderDirectory(ofStyle, styles, t("bandsOfStyle")) : null,
+      el("p", {}, link("/", t("backHome"))),
+    ].filter(Boolean));
+    return;
+  }
   const wanted = directory ? readFilters(location.search).style : "";
   const style = styles.some((s) => s.slug === wanted) ? wanted : "";
   extras.replaceChildren(...[
     directory && bands.length ? renderDirectory(bandsWithStyle(bands, styles, style), styles) : null,
-    section(t("relatedBands"), related.map((b) => link(`/bands/${encodeURIComponent(b.slug)}`, b.name))),
-    section(t("stylesHeading"), styles.map((s) => link(`/styles/${encodeURIComponent(s.slug)}`, styleName(s, lang)))),
+    relatedSection(related, styles, lang),
+    section(t("stylesHeading"), styles.map(styleLink)),
   ].filter(Boolean));
 }
 
@@ -211,17 +245,17 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
       if (route.name === "band") {
         const [data, styles] = await Promise.all([api.fetchBand(route.slug), api.fetchStyles().catch(() => null)]);
         names.es = names.en = data.name;
-        extrasData = { related: data.related ?? [] };
+        extrasData = { related: data.related ?? [], styles: styles?.styles ?? [] };
         // Secondary: without the styles list the card shows slugs
         bandCard = { band: data, styles: styles?.styles ?? null };
         return data;
       }
       if (route.name === "style") {
-        const { styles } = await api.fetchStyles();
+        const [{ styles }, bands] = await Promise.all([api.fetchStyles(), api.fetchBands().catch(() => null)]);
         const style = styles.find((s) => s.slug === route.slug);
         if (!style) throw Object.assign(new Error("unknown style"), { kind: "notfound" });
         for (const lang of ["es", "en"]) names[lang] = styleName(style, lang);
-        extrasData = { styles: styles.filter((s) => s.slug !== route.slug) };
+        extrasData = { styles, bands: bands?.bands ?? [], styleSlug: route.slug };
         return await api.fetchConcerts({ style: route.slug });
       }
       // Extras are secondary: if they fail, the listing is still shown
@@ -253,6 +287,7 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
     loadOptions.header = () => renderBandCard(bandCard.band, bandCard.styles);
     loadOptions.emptyKey = "noConcertsBand";
   }
+  if (route.name === "style") loadOptions.emptyKey = "noConcertsStyleOnly";
   if (home) {
     loadOptions.onStyleChange = onStyleChange;
     loadOptions.styles = [];
