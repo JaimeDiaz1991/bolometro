@@ -65,8 +65,20 @@ Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier
   `python3 -m pytest -q` rechaza importes negativos o no numéricos, `max < min`, otras monedas y URLs no `https://`.
   Ejemplo: `"price": {"min": 18, "max": 25, "currency": "EUR", "fees_included": false, "door_min": 22, "source": "https://...", "checked_on": "2026-12-03"}`
 
+- `confirmed_by` (opcional): lista de URLs `https://` sin duplicados de otras páginas que confirman el concierto (p. ej. Songkick o una ticketera). No se muestra en la API.
+
 Cada registro debe llevar su fuente (URL) y la fecha en que se comprobó. Todas las URLs (`source`, `sources[]` y
 `ticket_url`) deben ser `https://` (`ticket_url` puede ser `null`); `python3 -m pytest -q` lo valida.
+
+## Alta de grupo
+
+Plantilla del ticket: [`docs/plantilla-alta-grupo.md`](../docs/plantilla-alta-grupo.md). Checklist:
+
+1. `slug` en kebab-case, único y igual al nombre de `bands/<slug>.json`.
+2. Estilos solo de `styles.json`; si falta uno, se propone en `notas/investigacion.md`, no se inventa.
+3. Cada concierto futuro con 2 fuentes de hosts distintos entre `source`, `ticket_url` y `confirmed_by` (dos páginas del mismo host cuentan como una). Lo comprueba `python3 -m pytest -q`.
+4. Control de homónimo: se verifica el grupo (ciudad, discográfica, años) y se registran los descartados en `notas/investigacion.md`.
+5. `python3 -m pytest -q` en verde. Sin 2 fuentes para ningún concierto futuro, se bloquea el ticket sin inventar datos.
 
 ## Horas
 

@@ -231,3 +231,36 @@ def test_package_json_exact_versions_and_only_i18next_at_runtime():
 
 def test_python_generator_is_gone():
     assert not (ROOT / "scripts" / "construir.py").exists()
+
+
+# --- Band onboarding flow (BOLO-32) ---
+
+ONBOARDING_DOCS = [
+    ROOT / ".claude" / "agents" / "investigador.md",
+    ROOT / "scripts" / "prompt-agente.md",
+    ROOT / "data" / "README.md",
+]
+TEMPLATE = ROOT / "docs" / "plantilla-alta-grupo.md"
+ONBOARDING_TERMS = ("slug", "styles.json", "2 fuentes", "hom\u00f3nimo")
+
+
+@pytest.mark.parametrize("path", ONBOARDING_DOCS, ids=lambda p: p.name)
+def test_onboarding_docs_mention_key_rules(path):
+    text = path.read_text(encoding="utf-8").lower()
+    for term in ONBOARDING_TERMS:
+        assert term in text, f"{path.name} must mention {term!r}"
+
+
+def test_onboarding_template_exists_and_is_linked():
+    text = TEMPLATE.read_text(encoding="utf-8").lower()
+    for term in (*ONBOARDING_TERMS, "estilo principal", "criterio de aceptaci\u00f3n"):
+        assert term in text, f"the template must mention {term!r}"
+    assert "docs/plantilla-alta-grupo.md" in (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    assert "plantilla-alta-grupo.md" in (ROOT / "data" / "README.md").read_text(encoding="utf-8")
+
+
+def test_agent_prompt_is_still_formattable():
+    prompt = (ROOT / "scripts" / "prompt-agente.md").read_text(encoding="utf-8")
+    values = {k: "x" for k in ("clave", "tipo", "resumen", "descripcion", "comentarios", "resultado")}
+    rendered = prompt.format(**values)
+    assert '{"resultado": "ok"' in rendered

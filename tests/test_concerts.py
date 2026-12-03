@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from src.concerts import Concert, Price, load_band, load_bands, load_concerts, load_styles
+from src.concerts import Concert, Price, concert_source_hosts, load_band, load_bands, load_concerts, load_styles
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_FILES = sorted((ROOT / "data" / "bands").glob("*.json"))
@@ -22,7 +22,7 @@ METADATA = {
 
 ROOT_KEYS = {"slug", "name", "styles", "updated_on", "sources", "concerts"}
 OPTIONAL_ROOT_KEYS = {"website", "social", "description"}
-CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price"}
+CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price", "confirmed_by"}
 
 
 # --- Loading ---
@@ -483,3 +483,80 @@ def test_load_bands_fails_when_primary_in_secondary(tmp_path):
     band_file(tmp_path, styles={"primary": "ska", "secondary": ["ska"]})
     with pytest.raises(ValueError, match="primary"):
         load_bands(tmp_path, CATALOG)
+
+
+# --- confirmed_by and independent sources (BOLO-32) ---
+
+def load_one(tmp_path, **changes):
+    _, concerts = load_concerts(write_json(tmp_path, [dict(RECORD, **changes)]))
+    return concerts[0]
+
+
+def test_confirmed_by_valid(tmp_path):
+    concert = load_one(tmp_path, confirmed_by=["https://www.songkick.com/x", "https://wegow.com/y"])
+    assert concert.confirmed_by == ("https://www.songkick.com/x", "https://wegow.com/y")
+
+
+def test_confirmed_by_defaults_to_empty(tmp_path):
+    assert load_one(tmp_path).confirmed_by == ()
+    assert load_one(tmp_path, confirmed_by=None).confirmed_by == ()
+
+
+@pytest.mark.parametrize("value", [
+    "https://x.example/a", {"a": 1}, 3, ["http://x.example/a"], [3], ["https://x.example/a", "https://x.example/a"],
+])
+def test_confirmed_by_invalid(tmp_path, value):
+    with pytest.raises(ValueError, match="confirmed_by"):
+        load_one(tmp_path, confirmed_by=value)
+
+
+def hosts(tmp_path, **changes):
+    return concert_source_hosts(load_one(tmp_path, **changes))
+
+
+def test_source_hosts_two_different_hosts(tmp_path):
+    assert len(hosts(tmp_path)) == 2  # source example.org + ticket_url entradas.example
+
+
+def test_source_hosts_same_host_counts_once(tmp_path):
+    result = hosts(tmp_path, ticket_url="https://EXAMPLE.org/otra-pagina")
+    assert result == {"example.org"}
+
+
+def test_source_hosts_null_ticket_plus_confirmed_by(tmp_path):
+    assert len(hosts(tmp_path, ticket_url=None)) == 1
+    assert len(hosts(tmp_path, ticket_url=None, confirmed_by=["https://songkick.com/z"])) == 2
+
+
+# Concerts allowed with a single host (legacy data); empty: every real concert has 2 hosts
+SINGLE_SOURCE_LEGACY = set()
+
+
+def all_real_concerts():
+    styles = load_styles(STYLES_FILE)
+    return {slug: pair for slug, pair in load_bands(ROOT / "data" / "bands", styles).items()}
+
+
+def test_every_real_concert_has_two_source_hosts():
+    seen, failures = set(), []
+    for slug, (_, concerts) in all_real_concerts().items():
+        for concert in concerts:
+            key = (slug, concert.date.isoformat())
+            seen.add(key)
+            if len(concert_source_hosts(concert)) < 2 and key not in SINGLE_SOURCE_LEGACY:
+                failures.append(key)
+    assert not failures, f"concerts with fewer than 2 distinct source hosts: {failures}"
+    assert SINGLE_SOURCE_LEGACY <= seen, "SINGLE_SOURCE_LEGACY has stale entries"
+
+
+def test_real_bands_are_several_and_distinct():
+    bands = all_real_concerts()
+    assert len(bands) >= 2
+    names = [m["name"].casefold() for m, _ in bands.values()]
+    assert len(set(names)) == len(names), "duplicated band names"
+
+
+def test_every_real_band_has_a_future_concert():
+    for slug, (metadata, concerts) in all_real_concerts().items():
+        checked = dt.date.fromisoformat(metadata["updated_on"])
+        assert any(c.date > checked for c in concerts), f"{slug}: no concert after {checked}"

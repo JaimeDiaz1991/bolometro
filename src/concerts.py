@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlparse
 
 REQUIRED_FIELDS = ("date", "city", "venue", "source", "checked_on")
 
@@ -49,6 +50,7 @@ class Concert:
     doors: Optional[str] = None  # doors opening
     status: Optional[str] = None  # one of STATUSES, or None (normal)
     price: Optional[Price] = None  # None = unknown
+    confirmed_by: tuple = ()  # extra https URLs that confirm the concert (other hosts)
 
 
 def is_https(url):
@@ -122,6 +124,24 @@ def _optional_price(record, position):
     )
 
 
+def _optional_confirmed_by(record, position):
+    """Tuple of https URLs without duplicates (missing, null or empty = ())."""
+    value = record.get("confirmed_by")
+    if value is None:
+        return ()
+    if not isinstance(value, list) or not all(is_https(u) for u in value):
+        raise ValueError(f"Concert {position}: 'confirmed_by' must be a list of https:// URLs: {value!r}")
+    if len(set(value)) != len(value):
+        raise ValueError(f"Concert {position}: 'confirmed_by' has duplicates: {value!r}")
+    return tuple(value)
+
+
+def concert_source_hosts(concert):
+    """Distinct hosts among source, ticket_url and confirmed_by (two pages of one host count once)."""
+    urls = [concert.source, concert.ticket_url, *concert.confirmed_by]
+    return {urlparse(u).hostname.lower() for u in urls if u and urlparse(u).hostname}
+
+
 def _concert_from_dict(record, position):
     if not isinstance(record, dict):
         raise ValueError(f"Concert {position}: must be a JSON object, not {type(record).__name__}")
@@ -152,6 +172,7 @@ def _concert_from_dict(record, position):
         doors=doors,
         status=_optional_status(record, position),
         price=_optional_price(record, position),
+        confirmed_by=_optional_confirmed_by(record, position),
     )
 
 

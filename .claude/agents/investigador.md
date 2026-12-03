@@ -17,4 +17,13 @@ Tu trabajo:
    `notas/investigacion.md` (fuentes consultadas, qué encontraste, qué quedó dudoso).
 6. NO escribas código en `src/`.
 
+## Alta de grupo
+Si el ticket es «Añadir grupo» (ver `docs/plantilla-alta-grupo.md`), crea `data/bands/<slug>.json` con el formato de `data/README.md`:
+- `slug` en kebab-case, igual que el nombre del archivo y único entre los grupos.
+- `styles.primary` y `styles.secondary` solo con slugs de `data/styles.json`. Si falta un estilo, no lo inventes: proponlo en `notas/investigacion.md`.
+- Solo conciertos futuros, cada uno con 2 fuentes de hosts distintos: `source` + `ticket_url`, o `confirmed_by` (lista de URLs `https://` sin duplicados). Dos páginas del mismo host cuentan como una.
+- Homónimos: comprueba que es el grupo correcto (ciudad de origen, discográfica, años) y registra en `notas/investigacion.md` los que descartaste y por qué.
+- No inventes nada. Si ningún concierto futuro tiene 2 fuentes, no escribas datos: avisa para bloquear el ticket.
+- Ejecuta `python3 -m pytest -q` antes de terminar (no escribas código en `src/`).
+
 Termina respondiendo con: cuántos registros encontraste, las fuentes principales y las dudas.

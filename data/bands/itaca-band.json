@@ -5,7 +5,7 @@
     "primary": "reggae",
     "secondary": ["ska", "cumbia"]
   },
-  "updated_on": "2026-12-02",
+  "updated_on": "2026-12-03",
   "sources": [
     "https://itacaband.com/conciertos/",
     "https://woutick.com/es/entradas/itaca-en-burgos-anden-56",
@@ -136,7 +136,11 @@
       "venue": "Festival Viña Rock (29 abr-1 may; día de actuación sin confirmar)",
       "ticket_url": null,
       "source": "https://www.laganzua.net/noticias/32866-el-festival-vina-rock-2027-desvela-parte-de-su-cartel-con-hard-gz-dubioza-kolektiv-o-rulo-y-la-contrabanda-a-la-cabeza",
-      "checked_on": "2026-12-02"
+      "confirmed_by": [
+        "https://www.lahiguera.net/musicalia/noticias/31776.html",
+        "https://festapp.io/es/festivals/vina-rock/2027"
+      ],
+      "checked_on": "2026-12-03"
     },
     {
       "date": "2027-11-05",
