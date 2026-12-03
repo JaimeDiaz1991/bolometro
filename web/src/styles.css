@@ -105,3 +105,13 @@ button.has-concert.selected { background: var(--accent); color: #fff; }
 @media (prefers-reduced-motion: no-preference) {
   .day, .nav { transition: background-color 0.15s; }
 }
+
+.filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; margin: 1rem 0; }
+.filter { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 10rem; }
+.filter select, .clear-filters {
+  min-height: 44px; font: inherit; padding: 0 0.75rem; border-radius: 0.5rem; border: 2px solid var(--accent);
+  background: transparent; color: inherit;
+}
+.clear-filters { cursor: pointer; }
+.clear-filters:disabled { opacity: 0.5; cursor: default; }
+.filter select:focus-visible, .clear-filters:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }

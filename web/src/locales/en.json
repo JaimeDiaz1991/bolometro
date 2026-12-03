@@ -27,5 +27,14 @@
   "next": "Next",
   "today": "Today",
   "daysLeft_one": "{{count}} day left",
-  "daysLeft_other": "{{count}} days left"
+  "daysLeft_other": "{{count}} days left",
+  "filtersLabel": "Filter concerts",
+  "filterCity": "City",
+  "filterMonth": "Month",
+  "allCities": "All cities",
+  "allMonths": "All months",
+  "clearFilters": "Clear filters",
+  "noConcertsCity": "No concerts in {{city}}",
+  "noConcertsMonth": "No concerts in {{month}}",
+  "noConcertsCityMonth": "No concerts in {{city}} in {{month}}"
 }

@@ -109,7 +109,7 @@ describe("renderList", () => {
     renderList(container, viewModel());
     expect(container.querySelector("section.calendar table.month-grid")).not.toBeNull();
     expect(container.querySelectorAll("li.concert")).toHaveLength(2);
-    expect(container.firstElementChild.classList.contains("calendar")).toBe(true);
+    expect(container.querySelector("form.filters + section.calendar")).not.toBeNull();
   });
 
   it("with no concerts there is no calendar, only the empty message", () => {
