@@ -196,7 +196,7 @@ function renderFilters(options, filters, update, styles, styleName) {
   return form;
 }
 
-function emptyText(filters, styleLabel) {
+function emptyText(filters, styleLabel, emptyKey = "noConcerts") {
   if (filters.style) {
     const more = filters.city || filters.month;
     return t(more ? "noConcertsStyleMore" : "noConcertsStyle", { style: styleLabel });
@@ -205,7 +205,13 @@ function emptyText(filters, styleLabel) {
   if (filters.city && filters.month) return t("noConcertsCityMonth", params);
   if (filters.city) return t("noConcertsCity", params);
   if (filters.month) return t("noConcertsMonth", params);
-  return t("noConcerts");
+  return t(emptyKey);
+}
+
+// Style name in the given language; falls back to Spanish and then to the slug
+function styleNameIn(styles, slug, lang) {
+  const s = styles?.find((x) => x.slug === slug);
+  return s?.name?.[lang] ?? s?.name?.es ?? slug;
 }
 
 /**
@@ -213,20 +219,17 @@ function emptyText(filters, styleLabel) {
  * to the caller so it survives repaints (for example a language change). `onFilters(filters)` is called when
  * the user changes the filters (the caller syncs the URL).
  */
-export function renderList(container, view, state = {}, { onFilters, styles: styleList, onStyleChange, linkBands } = {}) {
+export function renderList(container, view, state = {}, { onFilters, styles: styleList, onStyleChange, linkBands, header, emptyKey } = {}) {
   const styles = styleList?.length ? styleList : undefined;
   // With a style filter the city/month options come from the unfiltered list, so they do not disappear
   const optionSource = view.optionConcerts ?? view.concerts;
   const options = { ...filterOptions(optionSource), styles: styles?.map((s) => s.slug) };
   state.filters = sanitizeFilters(state.filters ?? NO_FILTERS, options);
   const lang = currentLanguage();
-  const styleName = (slug) => {
-    const s = styles?.find((x) => x.slug === slug);
-    return s?.name?.[lang] ?? s?.name?.es ?? slug;
-  };
+  const styleName = (slug) => styleNameIn(styles, slug, lang);
   const filtered = filterConcerts(view.concerts, state.filters);
   const hasConcerts = filtered.length > 0;
-  const empty = el("p", { id: "no-concerts", class: "empty" }, emptyText(state.filters, styleName(state.filters.style)));
+  const empty = el("p", { id: "no-concerts", class: "empty" }, emptyText(state.filters, styleName(state.filters.style), emptyKey));
   empty.hidden = hasConcerts;
   // The counter is always visible when there is data: it is the live region that announces filter changes
   const count = el("p", { class: "count", "aria-live": "polite" }, t("concertCount", { count: filtered.length }));
@@ -241,14 +244,15 @@ export function renderList(container, view, state = {}, { onFilters, styles: sty
     if (styleChanged && onStyleChange) return onStyleChange(filters);
     delete state.month; // the calendar starts again from the filtered data
     state.selectedDate = null;
-    renderList(container, view, state, { onFilters, styles, onStyleChange, linkBands });
+    renderList(container, view, state, { onFilters, styles, onStyleChange, linkBands, header, emptyKey });
     container.querySelector(`#${focusId}`)?.focus(); // the repaint replaced the DOM
   };
   // Anchors are computed over all the concerts so they do not change with the filters
   const anchors = new Map(view.concerts.map((c, i) => [c, uniqueAnchors(view.concerts)[i]]));
   // Live region: it must exist before its text changes
   const shareStatus = el("p", { class: "share-status", role: "status", "aria-live": "polite" });
-  const nodes = [];
+  // `header` is a function so each repaint builds a fresh node (and picks up the active language)
+  const nodes = header ? [header()] : [];
   if (styles || optionSource.length >= 2) nodes.push(renderFilters(options, state.filters, update, styles, styleName));
   if (hasConcerts) nodes.push(renderCalendar(filtered, state, {}));
   nodes.push(count, heading,
@@ -295,10 +299,7 @@ export function renderStaleNotice(container, onRetry) {
 /** Directory of bands: a list of links with their styles as text. */
 export function renderDirectory(bands, styles) {
   const lang = currentLanguage();
-  const nameOf = (slug) => {
-    const s = styles.find((x) => x.slug === slug);
-    return s?.name?.[lang] ?? s?.name?.es ?? slug;
-  };
+  const nameOf = (slug) => styleNameIn(styles, slug, lang);
   const items = bands.map((b) => {
     const slugs = [b.styles?.primary, ...(b.styles?.secondary ?? [])].filter(Boolean);
     const a = el("a", { href: `/bands/${encodeURIComponent(b.slug)}`, "data-link": "" }, b.name);
@@ -310,4 +311,18 @@ export function renderDirectory(bands, styles) {
     el("h2", { id: "directory-heading" }, t("bandsHeading")),
     el("p", { class: "count", "aria-live": "polite" }, t("directoryCount", { count: bands.length })),
     el("ul", {}, ...items));
+}
+
+/** Band card: name and links to its styles (primary first). `styles` is the /api/styles list (may be null). */
+export function renderBandCard(band, styles) {
+  const lang = currentLanguage();
+  const slugs = [band.styles?.primary, ...(band.styles?.secondary ?? [])].filter(Boolean);
+  const card = el("section", { class: "band-card", "aria-labelledby": "band-card-heading" },
+    el("h2", { id: "band-card-heading" }, band.name));
+  if (slugs.length) {
+    const items = slugs.map((slug) =>
+      el("li", {}, el("a", { href: `/styles/${encodeURIComponent(slug)}`, "data-link": "" }, styleNameIn(styles, slug, lang))));
+    card.append(el("p", { class: "band-card-label" }, t("bandCardStyles")), el("ul", { class: "band-card-styles" }, ...items));
+  }
+  return card;
 }

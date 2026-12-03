@@ -91,5 +91,8 @@
   "noConcertsStyleMore": "Ningún concierto de {{style}} con estos filtros",
   "directoryCount_one": "{{count}} grupo",
   "directoryCount_other": "{{count}} grupos",
-  "bandStyles": "Estilos: {{styles}}"
+  "bandStyles": "Estilos: {{styles}}",
+  "noConcertsBand": "Este grupo no tiene conciertos próximos.",
+  "bandNotFoundText": "No encontramos ese grupo.",
+  "bandCardStyles": "Estilos"
 }

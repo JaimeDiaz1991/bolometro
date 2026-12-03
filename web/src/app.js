@@ -4,7 +4,7 @@ import { fetchConcerts } from "./api.js";
 import { bandsWithStyle, NO_FILTERS, readFilters, writeFilters } from "./filters.js";
 import { applyHead, setHeadContext } from "./head.js";
 import { currentLanguage, t } from "./i18n.js";
-import { renderDirectory, renderError, renderList, renderLoading, renderStaleNotice } from "./render.js";
+import { renderBandCard, renderDirectory, renderError, renderList, renderLoading, renderStaleNotice } from "./render.js";
 import { highlightFromHash, uniqueAnchors } from "./share.js";
 import { toViewModel } from "./view.js";
 
@@ -38,7 +38,7 @@ const popstateStates = new WeakMap();
 // Counter of loads per container: only the last launched one may paint
 const loadIds = new WeakMap();
 
-export async function loadAndRender(container, fetcher = fetchConcerts, { focus = false, onNotFound, styles, linkBands, onStyleChange } = {}) {
+export async function loadAndRender(container, fetcher = fetchConcerts, { focus = false, onNotFound, styles, linkBands, onStyleChange, header, emptyKey } = {}) {
   const id = (loadIds.get(container) ?? 0) + 1;
   loadIds.set(container, id);
   const superseded = () => loadIds.get(container) !== id;
@@ -73,7 +73,7 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
     }
     // The filters live in the URL (replaceState: the history is not filled with every change)
     const onFilters = (filters) => history.replaceState(null, "", `${location.pathname}${writeFilters(filters)}${location.hash}`);
-    const paint = () => renderList(container, withOptions(), state, { onFilters, styles, linkBands, onStyleChange });
+    const paint = () => renderList(container, withOptions(), state, { onFilters, styles, linkBands, onStyleChange, header, emptyKey });
     lastGood.set(container, paint);
     redraws.set(container, paint);
     // Back/forward or an edited URL: read the filters again
@@ -94,7 +94,7 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
       return;
     }
     console.error(error);
-    const retry = () => loadAndRender(container, fetcher, { focus: true, styles, linkBands, onStyleChange, onNotFound });
+    const retry = () => loadAndRender(container, fetcher, { focus: true, styles, linkBands, onStyleChange, onNotFound, header, emptyKey });
     const previous = lastGood.get(container);
     redraws.set(container, previous
       ? () => { previous(); renderStaleNotice(container, retry); }
@@ -149,9 +149,9 @@ function paintExtras(extras, { related = [], bands = [], styles = [], directory 
   ].filter(Boolean));
 }
 
-function paintNotFound(container) {
+function paintNotFound(container, route) {
   container.replaceChildren(
-    el("p", { className: "empty", textContent: t("notFoundText") }),
+    el("p", { className: "empty", textContent: t(route?.name === "band" ? "bandNotFoundText" : "notFoundText") }),
     link("/", t("backHome")),
   );
 }
@@ -194,7 +194,7 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   };
   const showNotFound = () => {
     headNames.set(listing, { route: { name: "notfound" } });
-    redraws.set(listing, () => paintNotFound(listing));
+    redraws.set(listing, () => paintNotFound(listing, route));
     listing.setAttribute("aria-busy", "false");
     refresh(listing);
     applyRouteHead(listing, { name: "notfound" });
@@ -205,12 +205,15 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   let missing = false;
   const names = { route };
   let extrasData = {};
+  let bandCard = null;
   const fetcher = async () => {
     try {
       if (route.name === "band") {
-        const data = await api.fetchBand(route.slug);
+        const [data, styles] = await Promise.all([api.fetchBand(route.slug), api.fetchStyles().catch(() => null)]);
         names.es = names.en = data.name;
         extrasData = { related: data.related ?? [] };
+        // Secondary: without the styles list the card shows slugs
+        bandCard = { band: data, styles: styles?.styles ?? null };
         return data;
       }
       if (route.name === "style") {
@@ -246,6 +249,10 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
     listing.querySelector("#filter-style")?.focus();
   };
   const loadOptions = { onNotFound: showNotFound, linkBands: route.name !== "band" };
+  if (route.name === "band") {
+    loadOptions.header = () => renderBandCard(bandCard.band, bandCard.styles);
+    loadOptions.emptyKey = "noConcertsBand";
+  }
   if (home) {
     loadOptions.onStyleChange = onStyleChange;
     loadOptions.styles = [];

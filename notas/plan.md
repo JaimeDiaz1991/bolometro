@@ -1,47 +1,42 @@
-# Plan BOLO-29: UI de directorio de grupos y filtros por estilo y ciudad
+# Plan BOLO-30: UI de la página de grupo `/bands/:slug`
 
 ## Objetivo
-Que la portada `/` muestre un directorio de todos los grupos (con sus estilos) y los conciertos agregados, con filtros de estilo, ciudad y mes (absorbe BOLO-9) que se reflejen en la URL, accesibles y usables en móvil.
+Completar la página `/bands/:slug` con una ficha del grupo (nombre, estilos enlazados, fecha de actualización) encima del calendario y la lista existentes, filtrados por grupo y reutilizando `renderList`, y asegurar un 404 amigable para slugs inexistentes.
 
-## Estado actual (hallazgos)
-- `app.js` `renderRoute` (home) ya pide `fetchBands()`, `fetchStyles()` y `fetchConcerts()`, pero `paintExtras` solo pinta enlaces planos «Grupos» y «Estilos» DEBAJO del listado, en `<nav id="extras">`. No hay directorio visual ni filtro por estilo.
-- `render.js` `renderList` ya tiene filtros de ciudad y mes en cliente (`filters.js`, URL `?ciudad=&mes=`, `role=search`, contador `aria-live`, foco devuelto al select tras repintar, botón «Quitar filtros»). Solo se muestran con 2 o más conciertos.
-- `/api/concerts?style=` ya incluye los estilos descendientes. `/api/bands` devuelve `{slug,name,styles:{primary,secondary}}`. `/api/styles` devuelve `{slug,name:{es,en},parent}`. El Worker NO se toca.
-- Los conciertos de la API llevan `band:{slug,name}` pero no estilos. Por eso el filtro de estilo se resuelve en el servidor (`?style=`) y no en el cliente: así no se duplica el árbol de estilos.
-- `view.js` `toViewModel` ya pone `artist = c.band.name` por concierto. Los conciertos agregados no muestran el grupo como enlace (`concertItem` no enlaza al grupo).
+## Estado actual (explorado)
+- Ya hecho por BOLO-28: `router.js` (`parseRoute` -> `{name:"band",slug}`), `app.js#renderRoute` rama `band` (`api.fetchBand(slug)` -> `renderList` con calendario, lista y fuentes; `related` en `extras`; título/h1 por `head.js` con `bandTitle/bandHeading/bandDescription`), 404 con `paintNotFound` (`notFoundText` + enlace a `/`) y `headNames` para el cambio de idioma.
+- API `GET /api/bands/:slug` (worker/index.js `bandDetail`) devuelve `{slug, name, styles:{primary,secondary}, updated_on, sources, concerts, related}`; 404 JSON si no existe. `api.fetchBand` mapea 404 a `kind:"notfound"`.
+- Falta: la ficha. `app.js` descarta `data.styles` (solo guarda `related`), y no hay estados vacíos propios de grupo (grupo sin conciertos próximos).
+- Calendario: se reutiliza tal cual `renderList` -> `renderCalendar`; NO crear otro calendario.
 
-## Diseño
-- Filtro de estilo: `<select id="filter-style">` en el mismo formulario `filters` (primero: estilo, ciudad, mes). Valor en URL: `?estilo=<slug>` (junto a `ciudad`/`mes`). Al cambiarlo se hace `fetchConcerts({style})` y se repinta. Las opciones de ciudad y mes se calculan sobre la lista SIN filtro de estilo (guardada aparte), para que no desaparezcan opciones y para que `sanitizeFilters` no borre la ciudad al cambiar de estilo.
-- Directorio de grupos en la portada: sección `<section aria-labelledby>` con `<h2>` «Grupos» y `<ul>` de tarjetas (enlace al grupo, `data-link`, más sus estilos como texto). Con filtro de estilo activo, solo se listan los grupos de ese estilo: se deduce de los grupos de la lista filtrada de conciertos, más los que casan por `styles` en `/api/bands` (primario o secundario, o descendiente: se resuelve pidiendo `fetchBands()` y filtrando por el set de slugs que devuelve `/api/concerts?style=` más el estilo exacto; ver riesgos).
-- Se sustituye la sección «Grupos» de `paintExtras` por el directorio (se elimina el duplicado). «Estilos» se queda como chips-enlace a `/styles/:slug` (objetivo táctil mínimo 44 px).
-- En cada concierto agregado, el nombre del grupo pasa a ser un enlace `a[data-link]` a `/bands/:slug` (necesita `bandSlug` en el view model de `view.js`).
-- Los filtros se muestran siempre en la home aunque haya un solo concierto (para poder quitar el de estilo). En `/bands/:slug` se mantiene el comportamiento actual.
+## Pasos
+1. `web/src/render.js`: nueva función exportada `renderBandCard(band, styles)` (sin `innerHTML`; usar el helper `el`). Devuelve `<section class="band-card" aria-labelledby="band-card-heading">` con `<h2 id="band-card-heading">` (nombre del grupo, `b.name`), y si hay estilos una lista de enlaces `a[data-link]` a `/styles/<slug>` (primario primero, luego secundarios; nombre en el idioma activo vía `styles` de `/api/styles`, o el slug si no hay lista). Reutilizar la resolución de nombre de `renderDirectory` (extraer un helper `styleNameIn(styles, slug, lang)` compartido).
+2. `web/src/app.js`, rama `band` de `fetcher`: guardar `extrasData = { related, band: {slug,name,styles}, styles }`; pedir `api.fetchStyles()` con `.catch(() => null)` (secundario: si falla, la ficha sale con slugs). `paintExtras` pinta la ficha. Decisión de colocación: la ficha va ANTES del listado; como `#extras` está después de `#listing`, añadir en `web/index.html` un contenedor `#band-card` antes de `#listing` (o pasar `{card}` en `renderRoute`) y vaciarlo en cada `renderRoute`. Mantener el patrón `extrasRedraws` para repintar al cambiar de idioma (`refreshRoute`) y vaciarlo en rutas que no son grupo. Actualizar `main.js` para pasar el contenedor.
+3. Grupo sin conciertos próximos: `renderList` ya muestra `empty`; añadir clave `noConcertsBand` ("Este grupo no tiene conciertos próximos.") en `es.json`/`en.json` y usarla en `emptyText` cuando la ruta es de grupo (parámetro opcional `emptyKey` en `renderList`/`loadOptions`). La ficha y el enlace a relacionados se mantienen.
+4. Enlaces de la ficha: el nombre en cada concierto NO se enlaza (`linkBands: false` ya aplicado para la ruta band, evita autoenlace). Comprobar que `Volver al inicio` (`backHome`) existe en la ficha como enlace `a[data-link][href="/"]`.
+5. 404: el slug inexistente ya pasa por `kind:"notfound"` -> `showNotFound` sin parpadeo. Mejorar `paintNotFound` solo si hace falta: añadir `role`/foco en h1 (ya lo hace `finish`) y, para rutas `band`, un texto específico `bandNotFoundText` ("No encontramos ese grupo.") con enlace a `/` (el directorio de la home). Mantener `notFoundTitle` y `canonical` coherentes (`applyRouteHead(..., {name:"notfound"})`). El Worker ya sirve `index.html` para `/bands/<slug>` (status 200 SPA; no cambiar, está cubierto por `worker.test.js`).
+6. i18n: claves nuevas en `es.json` y `en.json` con la misma estructura (hay test de paridad en `i18n.test.js`): `bandCardStyles` ("Estilos"/"Styles"), `noConcertsBand`, `bandNotFoundText`. Reutilizar `bandsHeading`/`stylesHeading` si encajan.
+7. `web/src/styles.css`: estilos mínimos de `.band-card` (misma paleta/tokens que `.directory`; respetar `theme-contrast.test.js`, no introducir colores nuevos sin verificar contraste).
+8. `head.js`: sin cambios previstos (título y h1 por ruta ya funcionan); verificar que `og:url`/canonical usan `/bands/<slug>` codificado.
+9. Ejecutar `npm test` y `python3 -m pytest -q`; `npm run build`. No tocar `VERSION`.
 
-## Pasos (cada uno verificable; tests primero)
-1. `filters.js`: añadir `style` a `NO_FILTERS`, `readFilters` (`estilo`, solo si encaja con `^[a-z0-9-]+$`), `writeFilters`, `hasFilters`. `filterConcerts` ignora `style` (lo resuelve el servidor). `sanitizeFilters` acepta `{styles}` en las opciones y descarta un estilo desconocido. Test: `tests-js/filters.test.js`.
-2. `api.js`: `fetchConcerts({band, style, city})` ya admite style. Test en `tests-js/api.test.js` de que la URL lleva `style=` y `encodeURIComponent` correcto (no cambia código si ya pasa).
-3. `view.js`: añadir `bandSlug` a cada concierto del view model. Test en `tests-js/view.test.js`.
-4. `render.js`: nuevo `renderDirectory(bands, styles, activeStyle)` y selector de estilo en `renderFilters` (etiqueta «Estilo», opción «Todos los estilos», nombres según idioma). Grupo enlazado en `concertItem`. Todo con `createElement`/`textContent`, sin `innerHTML`. Tests: `tests-js/filters-render.test.js` (select de estilo con label asociado, opciones en es y en en, cambio dispara `onFilters` y foco vuelve a `#filter-style`) y `tests-js/render.test.js` (enlace al grupo, directorio, estado vacío).
-5. `app.js`: en la home leer `filters.style` de la URL; si existe, `fetchConcerts({style})`. En cambio de estilo, recargar y repintar conservando ciudad y mes. Mantener `routeIds`/`loadIds` (solo pinta la última carga) y `aria-busy`. Tests en `tests-js/app-routes.test.js`: `?estilo=punk` pide `fetchConcerts({style:"punk"})`; estilo desconocido se ignora sin romper; combinación estilo+ciudad; fallo al cambiar de estilo conserva el último listado con aviso (`renderStaleNotice`).
-6. `i18n` (`es.json` y `en.json`, mismas claves; lo vigila `i18n.test.js`): `filterStyle` («Estilo»/«Style»), `allStyles` («Todos los estilos»/«All styles»), `noConcertsStyle`, `noConcertsStyleCity` (o plantilla única con partes), `directoryHeading` («Grupos»/«Bands»), `directoryCount_one/_other` («{{count}} grupo»), `bandStyles` («Estilos: {{styles}}»), `viewBand` para el `aria-label` del enlace si hace falta. Reutilizar `clearFilters`, `filtersLabel`.
-7. `styles.css`: directorio en rejilla de 1 columna en móvil y `repeat(auto-fill, minmax(16rem, 1fr))` en pantallas anchas; `.filters` ya es `flex-wrap` con `flex: 1 1 10rem`. Enlaces, chips, selects y botón con `min-height: 44px`. Colores solo con las variables existentes (lo vigila `theme-contrast.test.js`). Sin scroll horizontal a 320 px.
-8. Comprobación: `npm test`, `python3 -m pytest -q`, `npm run build`. Revisión manual a 360 px y con teclado.
+## Tests (vitest, happy-dom)
+En `tests-js/app-routes.test.js` (ampliar `fakeApi`: `fetchBand` devuelve `styles:{primary:"punk",secondary:["rock"]}`) y en `tests-js/render.test.js`:
+- `renderBandCard`: muestra el nombre en `h2`; enlaces `a[data-link]` a `/styles/punk` y `/styles/rock` en ese orden con nombres en ES y en EN (tras `setLanguage("en")`); sin estilos no pinta la lista; nombres con `<script>` se insertan como texto (sin `innerHTML`).
+- Ruta `band`: la ficha aparece antes del listado; el listado contiene solo conciertos del grupo y el calendario (`.calendar` / selector usado en `calendar-render.test.js`) está presente, es decir, se reutiliza `renderList`.
+- `refreshRoute` tras cambiar a EN repinta la ficha (nombres de estilo) y mantiene título/h1.
+- Si `fetchStyles` rechaza, la ficha sale con slugs y la lista de conciertos se pinta igualmente.
+- Grupo sin conciertos: mensaje `noConcertsBand`, ficha presente, sin calendario.
+- Slug inexistente: `document.title === notFoundTitle`, texto `bandNotFoundText`, enlace `a[data-link][href="/"]`, ficha vacía y sin listado vacío intermedio (extender el test "unknown band never paints the empty listing first").
+- Navegar de band a home vacía la ficha (sin restos).
+- `tests-js/i18n.test.js`: paridad de claves ES/EN (ya existe; debe seguir en verde con las claves nuevas).
+- `tests-js/english-code.test.js`: comentarios/identificadores del código en inglés.
 
-## Accesibilidad
-- Cada select con `<label for>` visible; el formulario mantiene `role="search"` y `aria-label`.
-- El contador `p.count[aria-live=polite]` anuncia los cambios de filtro; el directorio vacío y «sin conciertos» usan `p.empty`. Con el estilo cambiado, el contador anuncia también el número de grupos.
-- Tras repintar por un cambio, el foco vuelve al control que lo provocó (`#filter-style`, `#filter-city`, `#filter-month`). «Quitar filtros» devuelve el foco a `#filter-style`.
-- Navegación entre rutas: el foco va al `<h1>` (ya existe). El directorio usa `<h2>` y listas reales (`ul/li`); el enlace al grupo tiene texto visible (no solo `aria-label`).
-- Objetivos táctiles de 44 px; sin `innerHTML` con datos ni `<script>` inline.
+## Datos externos
+No hacen falta; no interviene el `investigador`.
 
-## Tests que demuestran que funciona
-`tests-js/filters.test.js`, `filters-render.test.js`, `render.test.js`, `view.test.js`, `app-routes.test.js`, `api.test.js`, `i18n.test.js` (paridad es/en), `english-code.test.js` (código en inglés), `theme-contrast.test.js`. Python no cambia, pero hay que pasar `pytest`.
-
-## Datos de internet
-No hacen falta. Se usan `data/bands/*.json` ya indexados.
-
-## Riesgos y dudas abiertas
-- Grupos filtrados por estilo con descendientes: el directorio no puede calcularlo sin el árbol de estilos. Opciones: (a) derivarlo de los `band.slug` de los conciertos devueltos, pero un grupo sin conciertos próximos desaparecería; (b) usar `parent` de `/api/styles` en el cliente (función pura en `filters.js`, con test). Se propone (b) porque `/api/styles` ya trae `parent`. Que el programador confirme que la forma `{slug,name,parent}` coincide con `worker/repository.js` y los datos.
-- Una vez cambie el estilo, las opciones de ciudad y mes salen de la lista completa: hay que guardarla en `app.js` (una petición extra solo cuando hay `?estilo=` en la carga inicial).
-- Con muchos grupos, el directorio puede alargar la portada: se pone antes del listado pero el contador y los filtros quedan arriba. Si molesta, `<details>` plegable en móvil (no se hace ahora).
-- `worker-architecture.test.js` exige que el Worker no nombre grupos: no se toca el Worker. `english-code.test.js` obliga a nombres de código en inglés (`bandSlug`, `renderDirectory`).
+## Riesgos y dudas
+- Colocar la ficha antes del listado requiere un contenedor nuevo en `index.html`; alternativa más simple: que `renderList` reciba un `header` opcional (nodo) y lo inserte al principio. Elegir la alternativa con menos cambios de DOM estático (preferible la segunda si `static-assets`/`build-config` tests se quejan).
+- `readFilters` en la ruta band: los filtros de ciudad/mes siguen funcionando; el de estilo no aplica en `band` (ignorado). Confirmar que no aparece el selector de estilo en esa ruta (`styles` no se pasa a `loadOptions`).
+- El 404 de la SPA devuelve HTTP 200 desde el Worker; no es objetivo de este ticket (SEO) cambiarlo.
+- Foco: tras navegar por enlace, `finish()` mueve el foco al h1; la ficha no debe quitarlo.

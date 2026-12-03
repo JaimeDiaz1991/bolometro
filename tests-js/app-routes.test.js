@@ -96,7 +96,7 @@ describe("renderRoute", () => {
     await Promise.resolve();
     observer.disconnect();
     expect(listing.querySelector('a[data-link][href="/"]')).toBeTruthy();
-    expect(listing.querySelector(".empty")?.textContent).toBe(es.notFoundText);
+    expect(listing.querySelector(".empty")?.textContent).toBe(es.bandNotFoundText);
     expect(seen.join("|")).not.toContain(es.noConcerts);
   });
 
