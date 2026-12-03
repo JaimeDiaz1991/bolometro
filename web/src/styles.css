@@ -211,3 +211,11 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 /* Ticket price: text only, muted colour keeps AA contrast */
 .price { font-weight: 600; }
 .price-pending { font-weight: 400; color: var(--text-muted); }
+
+/* Directory of bands: one column on mobile, a grid on wide screens */
+.directory ul { list-style: none; padding: 0; display: grid; gap: 0.5rem; grid-template-columns: 1fr; }
+@media (min-width: 40rem) { .directory ul { grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); } }
+.directory li { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem 0.75rem; border: 1px solid var(--accent); border-radius: var(--radius-sm); }
+.directory li a, #extras li a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+.band-styles { font-size: 0.875rem; }
+.concert .band a { display: inline-flex; align-items: center; min-height: 44px; font-weight: bold; }

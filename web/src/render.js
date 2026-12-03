@@ -92,7 +92,7 @@ function priceElement(c, off) {
   return el("span", { class: "price price-pending" }, t("pricePending"));
 }
 
-function concertItem(c, anchor, status) {
+function concertItem(c, anchor, status, linkBands) {
   const parts = c.dateParts ?? { day: "", month: "", weekday: "" };
   // The visual block is split in three; aria-label gives screen readers the full date
   const dateBlock = el("time", { class: "date-block", datetime: c.date, "aria-label": c.fullDate ?? c.date },
@@ -101,10 +101,14 @@ function concertItem(c, anchor, status) {
     el("span", { class: "date-weekday", "aria-hidden": "true" }, parts.weekday),
   );
   const timeInfo = el("span", { class: c.timePending ? "time-info time-pending" : "time-info" }, c.timeInfo ?? c.when);
-  const details = el("div", { class: "details" },
+  const details = el("div", { class: "details" });
+  if (linkBands && c.bandSlug && c.artist) {
+    const a = el("a", { href: `/bands/${encodeURIComponent(c.bandSlug)}`, "data-link": "" }, c.artist);
+    details.append(el("span", { class: "band" }, a));
+  }
+  details.append(
     el("span", { class: "place" }, el("strong", {}, c.city), ` · ${c.venue}`),
-    timeInfo,
-  );
+    timeInfo);
   if (c.staleness) {
     const { unit, count } = c.staleness;
     const key = `stale${unit[0].toUpperCase()}${unit.slice(1)}s`; // staleDays / staleWeeks / staleMonths
@@ -173,11 +177,16 @@ function selectField(id, labelText, allText, values, selected, labelOf, onChange
 const monthText = (value) => monthLabel({ year: Number(value.slice(0, 4)), month: Number(value.slice(5, 7)) }, currentLanguage());
 
 // Search form with the city and month selects and the "clear filters" button
-function renderFilters(options, filters, update) {
+function renderFilters(options, filters, update, styles, styleName) {
   const clear = el("button", { type: "button", class: "clear-filters" }, t("clearFilters"));
   clear.disabled = !hasFilters(filters);
-  clear.addEventListener("click", () => update({ ...NO_FILTERS }, "filter-city"));
+  clear.addEventListener("click", () => update({ ...NO_FILTERS }, styles ? "filter-style" : "filter-city"));
+  const styleField = styles
+    ? [selectField("filter-style", t("filterStyle"), t("allStyles"), styles.map((s) => s.slug), filters.style, styleName,
+      (style) => update({ ...filters, style }, "filter-style"))]
+    : [];
   const form = el("form", { class: "filters", role: "search", "aria-label": t("filtersLabel") },
+    ...styleField,
     selectField("filter-city", t("filterCity"), t("allCities"), options.cities, filters.city, (v) => v,
       (city) => update({ ...filters, city }, "filter-city")),
     selectField("filter-month", t("filterMonth"), t("allMonths"), options.months, filters.month, monthText,
@@ -187,7 +196,11 @@ function renderFilters(options, filters, update) {
   return form;
 }
 
-function emptyText(filters) {
+function emptyText(filters, styleLabel) {
+  if (filters.style) {
+    const more = filters.city || filters.month;
+    return t(more ? "noConcertsStyleMore" : "noConcertsStyle", { style: styleLabel });
+  }
   const params = { city: filters.city, month: filters.month && monthText(filters.month) };
   if (filters.city && filters.month) return t("noConcertsCityMonth", params);
   if (filters.city) return t("noConcertsCity", params);
@@ -200,12 +213,20 @@ function emptyText(filters) {
  * to the caller so it survives repaints (for example a language change). `onFilters(filters)` is called when
  * the user changes the filters (the caller syncs the URL).
  */
-export function renderList(container, view, state = {}, { onFilters } = {}) {
-  const options = filterOptions(view.concerts);
+export function renderList(container, view, state = {}, { onFilters, styles: styleList, onStyleChange, linkBands } = {}) {
+  const styles = styleList?.length ? styleList : undefined;
+  // With a style filter the city/month options come from the unfiltered list, so they do not disappear
+  const optionSource = view.optionConcerts ?? view.concerts;
+  const options = { ...filterOptions(optionSource), styles: styles?.map((s) => s.slug) };
   state.filters = sanitizeFilters(state.filters ?? NO_FILTERS, options);
+  const lang = currentLanguage();
+  const styleName = (slug) => {
+    const s = styles?.find((x) => x.slug === slug);
+    return s?.name?.[lang] ?? s?.name?.es ?? slug;
+  };
   const filtered = filterConcerts(view.concerts, state.filters);
   const hasConcerts = filtered.length > 0;
-  const empty = el("p", { id: "no-concerts", class: "empty" }, emptyText(state.filters));
+  const empty = el("p", { id: "no-concerts", class: "empty" }, emptyText(state.filters, styleName(state.filters.style)));
   empty.hidden = hasConcerts;
   // The counter is always visible when there is data: it is the live region that announces filter changes
   const count = el("p", { class: "count", "aria-live": "polite" }, t("concertCount", { count: filtered.length }));
@@ -213,11 +234,14 @@ export function renderList(container, view, state = {}, { onFilters } = {}) {
   const heading = el("h2", { class: "list-heading" }, t("listHeading"));
   heading.hidden = !hasConcerts;
   const update = (filters, focusId) => {
+    const styleChanged = filters.style !== state.filters.style;
     state.filters = filters;
+    onFilters?.(filters);
+    // The server resolves the style: the caller reloads and repaints
+    if (styleChanged && onStyleChange) return onStyleChange(filters);
     delete state.month; // the calendar starts again from the filtered data
     state.selectedDate = null;
-    onFilters?.(filters);
-    renderList(container, view, state, { onFilters });
+    renderList(container, view, state, { onFilters, styles, onStyleChange, linkBands });
     container.querySelector(`#${focusId}`)?.focus(); // the repaint replaced the DOM
   };
   // Anchors are computed over all the concerts so they do not change with the filters
@@ -225,10 +249,10 @@ export function renderList(container, view, state = {}, { onFilters } = {}) {
   // Live region: it must exist before its text changes
   const shareStatus = el("p", { class: "share-status", role: "status", "aria-live": "polite" });
   const nodes = [];
-  if (view.concerts.length >= 2) nodes.push(renderFilters(options, state.filters, update));
+  if (styles || optionSource.length >= 2) nodes.push(renderFilters(options, state.filters, update, styles, styleName));
   if (hasConcerts) nodes.push(renderCalendar(filtered, state, {}));
   nodes.push(count, heading,
-    el("ul", { id: "concerts", class: "concerts" }, ...filtered.map((c) => concertItem(c, anchors.get(c), shareStatus))),
+    el("ul", { id: "concerts", class: "concerts" }, ...filtered.map((c) => concertItem(c, anchors.get(c), shareStatus, linkBands))),
     shareStatus,
     empty,
     sourcesFooter(view));
@@ -266,4 +290,24 @@ export function renderError(container, onRetry, kind) {
 /** Notice placed before the previous listing when a reload fails. No role="alert": the container is already aria-live. */
 export function renderStaleNotice(container, onRetry) {
   container.prepend(el("div", { class: "stale" }, el("p", { class: "status error" }, t("errorStale")), retryButton(onRetry)));
+}
+
+/** Directory of bands: a list of links with their styles as text. */
+export function renderDirectory(bands, styles) {
+  const lang = currentLanguage();
+  const nameOf = (slug) => {
+    const s = styles.find((x) => x.slug === slug);
+    return s?.name?.[lang] ?? s?.name?.es ?? slug;
+  };
+  const items = bands.map((b) => {
+    const slugs = [b.styles?.primary, ...(b.styles?.secondary ?? [])].filter(Boolean);
+    const a = el("a", { href: `/bands/${encodeURIComponent(b.slug)}`, "data-link": "" }, b.name);
+    const li = el("li", {}, a);
+    if (slugs.length) li.append(el("span", { class: "band-styles" }, t("bandStyles", { styles: slugs.map(nameOf).join(", ") })));
+    return li;
+  });
+  return el("section", { class: "directory", "aria-labelledby": "directory-heading" },
+    el("h2", { id: "directory-heading" }, t("bandsHeading")),
+    el("p", { class: "count", "aria-live": "polite" }, t("directoryCount", { count: bands.length })),
+    el("ul", {}, ...items));
 }
