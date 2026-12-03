@@ -146,12 +146,12 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 .hint { font-style: italic; margin: 0; }
 .list-heading { font-size: 1.125rem; margin: 1.5rem 0 0.5rem; }
 /* Hover: filled accent. Not the only cue (borders and text stay), and touch has no hover. */
-.tickets:hover, .share:hover, .add-to-calendar:hover, .google-calendar:hover, .retry:hover,
+.tickets:hover, .share:hover, .add-to-calendar:hover, .google-calendar:hover, .directions:hover, .retry:hover,
 .nav:hover, .clear-filters:hover:not(:disabled), button.has-concert:hover {
   background: var(--accent); color: var(--on-accent);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .day, .nav, .tickets, .share, .add-to-calendar, .google-calendar, .retry, .clear-filters, .concert {
+  .day, .nav, .tickets, .share, .add-to-calendar, .google-calendar, .directions, .retry, .clear-filters, .concert {
     transition: background-color 0.15s, box-shadow 0.15s;
   }
 }
@@ -165,7 +165,7 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 .clear-filters { cursor: pointer; }
 .clear-filters:disabled { opacity: 0.5; cursor: default; }
 .calendar-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.25rem; }
-.add-to-calendar, .google-calendar {
+.add-to-calendar, .google-calendar, .directions {
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 44px; min-width: 44px; padding: 0 1rem;
   border: 2px solid var(--accent); border-radius: var(--radius-sm);

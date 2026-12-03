@@ -4,6 +4,7 @@ import { monthLabel } from "./calendar.js";
 import { filterConcerts, filterOptions, hasFilters, NO_FILTERS, sanitizeFilters } from "./filters.js";
 import { buildIcs, googleCalendarUrl, icsFilename } from "./ics.js";
 import { currentLanguage, t } from "./i18n.js";
+import { mapsUrl } from "./map.js";
 import { STATUS_KEYS, ticketAction } from "./view.js";
 import { shareConcert, shareUrl, uniqueAnchors } from "./share.js";
 
@@ -117,6 +118,12 @@ function concertItem(c, anchor, status) {
   if (ticket) {
     const sold = ticket.kind === "soldOut";
     details.append(externalLink(ticket.url, t(sold ? "ticketsSoldOut" : "tickets"), sold ? "tickets secondary" : "tickets"));
+  }
+  const mapLink = off ? null : mapsUrl(c); // no directions for an event that does not happen
+  if (mapLink) {
+    const link = externalLink(mapLink, t("directions"), "directions");
+    link.setAttribute("aria-label", t("directionsFor", { venue: c.venue ?? "", city: c.city ?? "" }));
+    details.append(link);
   }
   const actions = off ? null : calendarActions(c); // an event that does not happen is not saved to the calendar
   if (actions) details.append(actions);
