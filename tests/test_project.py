@@ -131,10 +131,14 @@ def contrast(a, b):
     return (la + 0.05) / (lb + 0.05)
 
 
-def accent_and_background(css):
+def accent_and_background(css, body_css=None):
     accent = declaration(css_block(css, ":root"), "--accent")
-    body = css_block(css, "body")
+    body = css_block(body_css or css, "body")
     background = declaration(body, "background") or declaration(body, "background-color")
+    # The body background may point to a token (var(--bg)) defined in :root
+    token = re.fullmatch(r"var\((--[\w-]+)\)", background or "")
+    if token:
+        background = declaration(css_block(css, ":root"), token.group(1))
     return accent, background
 
 
@@ -148,8 +152,8 @@ def test_accent_contrast_light_mode():
 
 
 def test_accent_contrast_dark_mode():
-    _, dark = split_dark_media(CSS.read_text(encoding="utf-8"))
-    accent, background = accent_and_background(dark)
+    light, dark = split_dark_media(CSS.read_text(encoding="utf-8"))
+    accent, background = accent_and_background(dark, light)
     assert accent, "dark mode must set its own --accent"
     assert background, "dark mode must set the body background"
     ratio = contrast(accent, background)

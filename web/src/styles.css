@@ -1,31 +1,52 @@
-/* #c2410c on white ≈ 5.2:1 (WCAG AA ≥ 4.5) */
-:root { color-scheme: light dark; --accent: #c2410c; }
-/* Explicit background and text in dark mode so contrast does not depend on the browser; #fb923c on #121212 ≈ 8:1 */
+/* Design tokens. Colors are opaque hex so tests/theme-contrast can check WCAG AA contrast. */
+:root {
+  color-scheme: light dark;
+  --bg: #faf7f2; --surface: #ffffff; --surface-next: #fdeee3;
+  --text: #1f1b16; --text-muted: #5c534a; --border: #8a7f74;
+  --accent: #b93c0a; --on-accent: #ffffff; --link: #b93c0a; --focus: #1d4ed8;
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.875rem; --space-4: 1.25rem; --space-5: 2rem;
+  --radius-sm: 0.375rem; --radius-md: 0.75rem; --radius-pill: 999px;
+  --shadow-sm: 0 1px 3px rgba(31, 27, 22, 0.15); --shadow-md: 0 4px 12px rgba(31, 27, 22, 0.22);
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: ui-rounded, "Avenir Next", system-ui, sans-serif;
+}
 @media (prefers-color-scheme: dark) {
-  :root { --accent: #fb923c; }
-  body { background: #121212; color: #f2f2f2; }
+  :root {
+    --bg: #14110f; --surface: #1f1a17; --surface-next: #2b211b;
+    --text: #f3ede6; --text-muted: #b8ada2; --border: #8d8277;
+    --accent: #ff9a52; --on-accent: #14110f; --link: #ff9a52; --focus: #7db4ff;
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.6); --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.7);
+  }
 }
 * { box-sizing: border-box; }
 /* Without this, display:flex on .concert overrides the hidden attribute */
 [hidden] { display: none !important; }
 body {
   margin: 0 auto; max-width: 40rem; padding: 1rem;
-  font: 1.0625rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg); color: var(--text);
+  font: 1.0625rem/1.5 var(--font-body);
 }
-h1 { font-size: 1.5rem; line-height: 1.2; margin: 0.5rem 0 1rem; }
-.brand { display: block; font-size: 0.875rem; font-weight: normal; opacity: 0.7; }
+h1 { font-family: var(--font-display); font-size: 1.625rem; font-weight: 700; line-height: 1.2; margin: var(--space-2) 0 var(--space-3); }
+.brand {
+  display: block; font-size: 1rem; font-weight: 800; letter-spacing: 0.04em; color: var(--accent);
+}
+.brand-logo { margin-right: var(--space-1); }
+/* One visible focus style for every interactive element */
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* Focus set from JS after "Retry" needs no outline unless navigating with the keyboard */
 #listing:focus:not(:focus-visible) { outline: none; }
 .concerts { list-style: none; margin: 0; padding: 0; }
 .concert {
   display: flex; flex-direction: row; align-items: flex-start; gap: 0.875rem;
-  padding: 0.875rem 0.5rem; border-bottom: 1px solid rgba(128, 128, 128, 0.35);
+  padding: var(--space-3); margin-bottom: var(--space-3);
+  background: var(--surface); border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
 }
+.concert:hover { box-shadow: var(--shadow-md); }
 .date-block {
   display: flex; flex-direction: column; align-items: center; flex: none; width: 4.5rem;
-  padding: 0.375rem 0.25rem; border: 2px solid currentColor; border-radius: 0.5rem; line-height: 1.1;
+  padding: 0.375rem 0.25rem; border: 2px solid currentColor; border-radius: var(--radius-sm); line-height: 1.1;
 }
-.date-day { font-size: 2rem; font-weight: 700; }
+.date-day { font-family: var(--font-display); font-size: 2rem; font-weight: 700; }
 .date-month { font-size: 0.9375rem; font-weight: 600; text-transform: uppercase; }
 .date-weekday { font-size: 0.8125rem; text-transform: capitalize; }
 .details { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
@@ -34,41 +55,40 @@ h1 { font-size: 1.5rem; line-height: 1.2; margin: 0.5rem 0 1rem; }
 /* Italic only: lowering the opacity would cost contrast */
 .time-pending { font-style: italic; }
 .labels { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-/* The label has text, so the meaning does not depend on color alone; #fff on #c2410c ≈ 5.2:1 */
+/* The label has text, so the meaning does not depend on color alone */
 .badge {
-  padding: 0.125rem 0.625rem; border-radius: 999px; background: var(--accent); color: #fff;
+  padding: 0.125rem 0.625rem; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent);
   font-size: 0.8125rem; font-weight: 700; text-transform: uppercase;
 }
-@media (prefers-color-scheme: dark) { .badge { color: #121212; } }
 .countdown { font-weight: 600; }
-.concert.next { border-left: 4px solid var(--accent); background: rgba(128, 128, 128, 0.12); }
+.concert.next { border-left: 4px solid var(--accent); background: var(--surface-next); }
 .concert.next .date-block { border-color: var(--accent); }
-a { color: var(--accent); }
+a { color: var(--link); }
 .tickets {
   display: inline-flex; align-items: center; justify-content: center; align-self: flex-start;
   min-height: 44px; min-width: 44px; padding: 0 1rem; margin-top: 0.25rem;
-  border: 2px solid var(--accent); border-radius: 0.5rem;
+  border: 2px solid var(--accent); border-radius: var(--radius-sm);
   font-weight: 600; text-decoration: none;
 }
 .empty { font-style: italic; }
 .status { font-style: italic; }
 .retry {
   min-height: 44px; min-width: 44px; padding: 0 1rem;
-  border: 2px solid var(--accent); border-radius: 0.5rem;
+  border: 2px solid var(--accent); border-radius: var(--radius-sm);
   background: transparent; color: var(--accent);
   font: inherit; font-weight: 600; cursor: pointer;
 }
 .sources { margin-top: 1.5rem; font-size: 0.875rem; overflow-wrap: anywhere; }
 .sources a { display: inline-block; min-height: 44px; line-height: 44px; }
-.build-info { margin-top: 1rem; font-size: 0.8125rem; opacity: 0.75; }
+.build-info { margin-top: 1rem; font-size: 0.875rem; color: var(--text-muted); }
 .build-info p { margin: 0.25rem 0; }
 .lang { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }
 .lang select {
   min-height: 44px; min-width: 44px; padding: 0 0.5rem;
-  border: 2px solid var(--accent); border-radius: 0.5rem;
+  border: 2px solid var(--accent); border-radius: var(--radius-sm);
   background: transparent; color: inherit; font: inherit;
 }
-.lang option { color: initial; }
+.lang option, .filter option { color: var(--text); background: var(--surface); }
 .count { font-weight: 600; margin: 0; }
 
 /* Calendar */
@@ -76,69 +96,74 @@ a { color: var(--accent); }
 .month-header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .month-title { margin: 0; font-size: 1.125rem; text-transform: capitalize; text-align: center; flex: 1; }
 .nav {
-  min-height: 44px; min-width: 44px; border: 2px solid var(--accent); border-radius: 0.5rem;
+  min-height: 44px; min-width: 44px; border: 2px solid var(--accent); border-radius: var(--radius-sm);
   background: transparent; color: var(--accent); font: inherit; font-size: 1.25rem; cursor: pointer;
 }
 .month-grid { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 0.5rem; }
 .month-grid th { font-size: 0.8125rem; font-weight: 600; padding: 0.25rem 0; text-transform: capitalize; }
 .month-grid td { padding: 2px; text-align: center; }
-.month-grid td.outside { opacity: 0.45; }
+.month-grid td.outside { color: var(--text-muted); }
 .day {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 100%; min-height: 44px; min-width: 40px; border-radius: 0.5rem;
+  width: 100%; min-height: 44px; min-width: 40px; border-radius: var(--radius-sm);
   border: 2px solid transparent; background: transparent; color: inherit; font: inherit;
 }
 /* Not only color: a thick border and underline mark the days with a concert */
 button.has-concert {
   border-color: var(--accent); font-weight: 700; text-decoration: underline; cursor: pointer;
 }
-button.has-concert.selected { background: var(--accent); color: #fff; }
-@media (prefers-color-scheme: dark) { button.has-concert.selected { color: #121212; } }
+button.has-concert.selected { background: var(--accent); color: var(--on-accent); }
 .day[aria-current="date"] { box-shadow: inset 0 0 0 2px currentColor; border-style: dashed; }
-.nav:focus-visible, .day:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
 .day-detail { margin-top: 0.75rem; min-height: 3rem; }
 .day-detail h3 { margin: 0 0 0.25rem; font-size: 1rem; }
 .detail-list { list-style: none; margin: 0; padding: 0; }
 .detail-item { padding: 0.25rem 0; }
 .hint { font-style: italic; margin: 0; }
 .list-heading { font-size: 1.125rem; margin: 1.5rem 0 0.5rem; }
+/* Hover: filled accent. Not the only cue (borders and text stay), and touch has no hover. */
+.tickets:hover, .share:hover, .add-to-calendar:hover, .google-calendar:hover, .retry:hover,
+.nav:hover, .clear-filters:hover:not(:disabled), button.has-concert:hover {
+  background: var(--accent); color: var(--on-accent);
+}
 @media (prefers-reduced-motion: no-preference) {
-  .day, .nav { transition: background-color 0.15s; }
+  .day, .nav, .tickets, .share, .add-to-calendar, .google-calendar, .retry, .clear-filters, .concert {
+    transition: background-color 0.15s, box-shadow 0.15s;
+  }
 }
 
 .filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; margin: 1rem 0; }
 .filter { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 10rem; }
 .filter select, .clear-filters {
-  min-height: 44px; font: inherit; padding: 0 0.75rem; border-radius: 0.5rem; border: 2px solid var(--accent);
+  min-height: 44px; font: inherit; padding: 0 0.75rem; border-radius: var(--radius-sm); border: 2px solid var(--accent);
   background: transparent; color: inherit;
 }
 .clear-filters { cursor: pointer; }
 .clear-filters:disabled { opacity: 0.5; cursor: default; }
-.filter select:focus-visible, .clear-filters:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
 .calendar-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.25rem; }
 .add-to-calendar, .google-calendar {
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 44px; min-width: 44px; padding: 0 1rem;
-  border: 2px solid var(--accent); border-radius: 0.5rem;
+  border: 2px solid var(--accent); border-radius: var(--radius-sm);
   background: transparent; color: var(--accent);
   font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
 }
-.add-to-calendar:focus-visible, .google-calendar:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 /* Share */
 .concert-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.25rem; }
 .share {
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 44px; min-width: 44px; padding: 0 1rem;
-  border: 2px solid var(--accent); border-radius: 0.5rem;
+  border: 2px solid var(--accent); border-radius: var(--radius-sm);
   background: transparent; color: var(--accent);
   font: inherit; font-weight: 600; cursor: pointer;
 }
-.share:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .share-status { min-height: 1.5rem; margin: 0.5rem 0; font-weight: 600; }
 .concert { scroll-margin-top: 1rem; }
-.concert.highlight { outline: 3px solid var(--accent); outline-offset: 2px; background: rgba(128, 128, 128, 0.18); }
+.concert.highlight { outline: 3px solid var(--focus); outline-offset: 2px; background: var(--surface-next); }
 @media (prefers-reduced-motion: no-preference) {
   .concert.highlight { animation: highlight-pulse 1.2s ease-out 1; }
 }
 @keyframes highlight-pulse { from { outline-offset: 10px; } to { outline-offset: 2px; } }
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none; transition: none; }
+}
