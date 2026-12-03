@@ -1,43 +1,42 @@
-# Plan BOLO-8: jerarquía visual del concierto
+# Plan BOLO-9: filtrar conciertos por ciudad y mes
 
 ## Objetivo
-Que cada concierto de la lista muestre un bloque de fecha destacado (día grande, mes abreviado, día de la semana), ciudad y recinto como texto principal, y que el primer concierto futuro lleve la etiqueta «Próximo» y, si falta menos de 30 días, «Faltan N días».
+Permitir filtrar la lista (y el calendario) por ciudad y mes, con contador, botón «Quitar filtros», estado vacío específico y filtro persistido en la URL (`?ciudad=Burgos&mes=2027-03`).
 
-## Estado actual (explorado)
-- `web/src/view.js`: `toViewModel(data, locale)` genera `when` (texto único "fecha · hora · puertas · por confirmar").
-- `web/src/render.js`: `concertItem` pinta `<li.concert><time datetime>{when}</time><span.place><strong>city</strong> · venue</span>[a.tickets]`.
-- `web/src/format.js`: `formatDate` (Intl, UTC). Locales en `web/src/locales/{es,en}.json`. CSS en `web/src/styles.css` (`.concert`, `.concert time`, `.time-pending`).
-- Tests que dependen del markup actual: `tests-js/render.test.js` (líneas 41, 42, 61: `.place strong`, `.place` = "Bilbao · Stage Live"), `tests-js/language-switcher.test.js:112` (`.place` = "Bilbao · <b>Live</b>"), `tests-js/view.test.js` (`when` con hora/puertas/por confirmar). Conviene mantener `.place`, `.place strong` y `when` para no romperlos.
+## Decisiones
+- Dos `<select>` nativos (accesibles por teclado sin trabajo extra), con `<label for>` visible. Opción vacía «Todas las ciudades» / «Todos los meses».
+- Las opciones se derivan de los datos (ciudades únicas ordenadas; meses `YYYY-MM` únicos ordenados). Nada de datos nuevos.
+- Filtrado en el cliente (el Worker ya devuelve la lista completa de próximos). No se toca `worker/`.
+- Parámetros URL: `ciudad` (nombre exacto) y `mes` (`YYYY-MM`). Valores que no existen en los datos se ignoran (sin romper) y se limpian.
+- Sin `innerHTML` con datos ni scripts inline. Textos en `web/src/locales/{es,en}.json` (el ticket habla de mensajes.js; aquí es i18next). Código en inglés (hay test `english-code`).
 
 ## Pasos
-1. `format.js`: añadir `formatDateParts(iso, locale)` -> `{ day, month, weekday }` (Intl en UTC; day numérico, month "short", weekday "short"; sin año). Mantener `formatDate`.
-2. `format.js` (o `view.js`): añadir `daysUntil(iso, today)` puro (diferencia de días entre cadenas ISO usando UTC) y `todayMadrid()` (Intl `en-CA` con `timeZone: "Europe/Madrid"` -> "YYYY-MM-DD"), coherente con el worker.
-3. `view.js`: `toViewModel(data, locale, today = todayMadrid())`. Cada concierto añade `dateParts` ({day, month, weekday}), y `when` pasa a contener solo hora/puertas/por confirmar (cuidado: los tests de view actuales esperan fecha al inicio con ` · `; actualizarlos, o mantener `when` y añadir `timeInfo` aparte; decisión: añadir `timeInfo` nuevo y conservar `when` sin cambios para no romper tests y el calendario). Marcar `isNext` solo en el primer concierto con fecha >= hoy (los datos ya vienen ordenados; no asumir: elegir el de fecha mínima >= hoy) y `daysLeft` (número) si `isNext` y 0 <= días < 30; si no, `null`.
-4. `locales/es.json` y `en.json`: claves `next` ("Próximo"/"Next") y `daysLeft_one/_other` ("Falta {{count}} día"/"Faltan {{count}} días"; en: "{{count}} day left"/"{{count}} days left"), y `today` ("Hoy"/"Today") para días = 0. El ticket pide «Faltan N días»; con 1 usar singular «Falta 1 día». Texto en el view model resuelto con `t(..., { lng: locale })` como ya se hace con `doors`.
-5. `render.js` `concertItem`: estructura nueva, sin innerHTML:
-   - `<li.concert [.next]>` con `<time class="date-block" datetime=date>` que contiene `span.day`, `span.month`, `span.weekday` (el `datetime` se mantiene; añadir `aria-label`/texto accesible con la fecha completa vía `formatDate`, p. ej. `<span class="visually-hidden">` o `aria-label` en el `time`).
-   - `div.details` con `span.place` (`strong` ciudad + ` · recinto`, igual que ahora), `span.time-info` (hora, puertas, «Hora por confirmar» con clase `time-pending`) y, si `isNext`, `span.badge` «Próximo» y, si `daysLeft != null`, `span.countdown` «Faltan N días».
-   - Enlace `a.tickets` como ahora.
-   - Evitar `time` anidado duplicado: si la hora va en otro `<time>`, no usar datetime sin formato válido; usar `<span>` para el texto de hora.
-6. `styles.css`: bloque de fecha (ancho fijo, día en tamaño grande, mes en mayúsculas, weekday pequeño), ciudad más grande, `.concert.next` con borde/fondo de acento, `.badge` con texto (no solo color), compatible con modo oscuro (`prefers-color-scheme` ya usado), regla `.visually-hidden` si se usa. Adaptar `.concert time { font-weight }` y `.time-pending`. Respetar el comentario sobre `display:flex` y `hidden`.
-7. Tests (ver abajo) y ejecutar `npm test` y `npm run build`.
-8. Comprobar que `tests-js/english-code.test.js` pasa (identificadores y comentarios en inglés en el código nuevo).
+1. Nuevo `web/src/filters.js` (puro, sin DOM):
+   - `readFilters(search)` -> `{ city, month }` desde un query string.
+   - `writeFilters(filters)` -> query string (vacío si no hay filtros).
+   - `filterConcerts(concerts, { city, month })` (month = prefijo de `date`).
+   - `filterOptions(concerts)` -> `{ cities, months }`.
+   - `sanitizeFilters(filters, options)` descarta valores inexistentes.
+2. `web/src/view.js`: añadir `month` (`YYYY-MM`) y `monthLabel` localizado (vía `format.js`, p. ej. «marzo de 2027») a cada concierto, o calcularlo en filters; mantener `isNext` calculado sobre el total (el «Próximo» no cambia al filtrar; si el próximo queda fuera del filtro, simplemente no se muestra).
+3. `web/src/render.js`: función `renderFilters(view, state, onChange)` dentro de `renderList`: `<form role="search" aria-label>` con los dos selects, botón `type="button"` «Quitar filtros» (deshabilitado u oculto sin filtros activos). Contador `aria-live="polite"` con `concertCount` sobre la lista filtrada. La lista y el calendario reciben solo los conciertos filtrados.
+4. Estado vacío específico: claves i18n `noConcertsCity` («Ningún concierto en {{city}}»), `noConcertsMonth` («Ningún concierto en {{month}}»), `noConcertsCityMonth` («Ningún concierto en {{city}} en {{month}}»); el genérico `noConcerts` solo si no hay datos. En vacío por filtro se mantiene visible el formulario y el botón «Quitar filtros».
+5. `web/src/app.js`: el `state` (que ya sobrevive al cambio de idioma) guarda `filters` inicializados con `readFilters(location.search)`; al cambiar un select: actualizar state, `history.replaceState` (o `pushState`) con `writeFilters`, repintar y devolver el foco al control cambiado (el repintado reemplaza el DOM). «Quitar filtros» limpia state y URL y enfoca el primer select. Escuchar `popstate` para releer la URL.
+6. i18n: añadir a `es.json` y `en.json` (mismas claves; el test i18n las compara): `filterCity`, `filterMonth`, `allCities`, `allMonths`, `clearFilters`, `filtersLabel`, `noConcertsCity`, `noConcertsMonth`, `noConcertsCityMonth`.
+7. `web/src/styles.css`: estilos de la barra de filtros (flex wrap, foco visible, objetivos táctiles >= 44px, responsive).
+8. Calendario: recibe los conciertos filtrados; revisar que el mes inicial salga de los datos filtrados y que el estado `month` del calendario no apunte a un mes sin sentido tras filtrar (resetear `state.month` al cambiar filtros).
 
-## Tests (vitest / happy-dom)
-- `tests-js/format.test.js`: `formatDateParts` en es y en (día "15", mes "ene"/"Jan", weekday), sin desfase por zona horaria; `daysUntil` (0, 1, 29, 30, cruce de mes/año); `todayMadrid` con fecha fija simulada (`vi.setSystemTime`) cerca de medianoche UTC.
-- `tests-js/view.test.js`: con `today` inyectado: solo el primer concierto futuro tiene `isNext`; los pasados no; `daysLeft` presente a 29 días, `null` a 30 y a más; hoy = 0; sin conciertos futuros -> ninguno `isNext`; lista desordenada elige la fecha mínima futura; idioma en/es de los textos; `when`/`timeInfo` siguen cubriendo hora, puertas y por confirmar.
-- `tests-js/render.test.js`: `time[datetime]` con la fecha ISO en cada concierto, bloque con `.day`/`.month`/`.weekday`; `.place strong` sigue siendo la ciudad; solo el primero tiene `.next` y la etiqueta «Próximo»; «Faltan N días» presente/ausente según `daysLeft`; datos con `<script>`/HTML se insertan como texto (sin elementos nuevos); enlace de entradas intacto; `.time-pending` con «Hora por confirmar».
-- `tests-js/language-switcher.test.js`: al cambiar a inglés se traducen «Next» y «N days left» sin llamar a la API de nuevo.
-- Los tests existentes (render, view, language-switcher, calendar-render) deben seguir pasando.
+## Tests (vitest, `tests-js/`)
+- `filters.test.js` (nuevo): lectura/escritura de URL (incluye valores raros, `%20`, duplicados, sin parámetros), `filterConcerts` por ciudad, mes y ambos, `filterOptions`, `sanitizeFilters`.
+- `render.test.js` / nuevo `filters-render.test.js` (happy-dom): hay dos selects con label asociado; cambiar el select filtra la lista y actualiza el contador («1 concierto»); «Quitar filtros» restaura y limpia la URL; estado vacío «Ningún concierto en Burgos» con el botón disponible; `?ciudad=Burgos` inicial preselecciona; valor inválido en URL se ignora; ningún dato inyectado se interpreta como HTML (ciudad con `<b>`); foco conservado tras cambiar; cambio de idioma conserva filtros.
+- Ampliar `i18n.test.js` si hace falta (paridad es/en) y que `english-code.test.js` siga pasando.
+- Regresión: `npm test` completo, `python3 -m pytest -q` y `npm run build`.
 
 ## Datos de internet
-No hacen falta; no interviene el `investigador`. Los datos de `data/` no cambian.
+No se necesitan. Los filtros usan `data/concerts-itaca-band.json` tal cual. Para probar con más de una ciudad/mes, los tests usan fixtures propios.
 
 ## Riesgos y dudas
-- «Hoy»: usar Europe/Madrid (como el worker) y no la zona del navegador; los tests deben inyectar `today` para no depender del reloj.
-- «Primer concierto»: se interpreta como el primer concierto futuro o de hoy; el worker ya filtra los pasados, pero la vista no debe asumirlo.
-- Pluralización de i18next: `_one/_other` ya se usa en el proyecto; comprobar que en es el 1 usa singular.
-- `calendar-render.js` también pinta ciudad/recinto; no se toca (fuera de alcance), pero revisar que no reutilice clases que cambien.
-- Accesibilidad: el bloque visual partido en día/mes/semana puede leerse mal con lector de pantalla; por eso se da una etiqueta accesible con la fecha completa y se mantiene `datetime`. Contraste de la etiqueta en modo claro y oscuro.
-- Es una decisión de diseño si la hora va junto a la fecha o bajo la ciudad; el plan la sitúa en los detalles.
-- No cambiar `VERSION` (lo hace el despachador).
+- Con pocos conciertos reales (una banda) los filtros aportan poco; es pensado para crecer. Opcional: ocultar el bloque si solo hay una ciudad y un mes (decisión propuesta: mostrarlo siempre si hay >= 2 conciertos, ocultarlo con 0-1).
+- `replaceState` vs `pushState`: se propone `replaceState` para no ensuciar el historial; `popstate` queda cubierto igualmente.
+- Repintado completo pierde el foco: hay que restaurarlo explícitamente (accesibilidad).
+- Nombres de ciudad con tildes/mayúsculas en la URL: comparar de forma exacta tras `decodeURIComponent`; considerar comparación insensible a mayúsculas para enlaces escritos a mano.
+- «Próximo» y cuenta atrás se calculan sobre el total para no engañar al filtrar.

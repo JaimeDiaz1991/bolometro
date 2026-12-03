@@ -1,5 +1,6 @@
 // Page flow: "loading" -> API -> listing, or an error with retry.
 import { fetchConcerts } from "./api.js";
+import { readFilters, writeFilters } from "./filters.js";
 import { currentLanguage } from "./i18n.js";
 import { renderError, renderList, renderLoading } from "./render.js";
 import { toViewModel } from "./view.js";
@@ -23,8 +24,16 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
   try {
     const data = await fetcher();
     // A new load starts with a fresh calendar (month chosen from the data)
-    const state = {}; // { month, selectedDate }: survives language changes
-    redraws.set(container, () => renderList(container, toViewModel(data, currentLanguage()), state));
+    const state = { filters: readFilters(location.search) }; // { month, selectedDate, filters }: survives language changes
+    // The filters live in the URL (replaceState: the history is not filled with every change)
+    const onFilters = (filters) => history.replaceState(null, "", `${location.pathname}${writeFilters(filters)}${location.hash}`);
+    redraws.set(container, () => renderList(container, toViewModel(data, currentLanguage()), state, { onFilters }));
+    // Back/forward or an edited URL: read the filters again
+    window.addEventListener("popstate", () => {
+      state.filters = readFilters(location.search);
+      delete state.month;
+      refresh(container);
+    }, { once: false });
   } catch (error) {
     console.error(error);
     redraws.set(container, () =>

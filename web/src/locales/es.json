@@ -27,5 +27,14 @@
   "next": "Próximo",
   "today": "Hoy",
   "daysLeft_one": "Falta {{count}} día",
-  "daysLeft_other": "Faltan {{count}} días"
+  "daysLeft_other": "Faltan {{count}} días",
+  "filtersLabel": "Filtrar conciertos",
+  "filterCity": "Ciudad",
+  "filterMonth": "Mes",
+  "allCities": "Todas las ciudades",
+  "allMonths": "Todos los meses",
+  "clearFilters": "Quitar filtros",
+  "noConcertsCity": "Ningún concierto en {{city}}",
+  "noConcertsMonth": "Ningún concierto en {{month}}",
+  "noConcertsCityMonth": "Ningún concierto en {{city}} en {{month}}"
 }

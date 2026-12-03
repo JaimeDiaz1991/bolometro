@@ -1,6 +1,8 @@
 // View model -> DOM nodes. Data is never parsed as HTML: everything goes through createElement/textContent.
 import { renderCalendar } from "./calendar-render.js";
-import { t } from "./i18n.js";
+import { monthLabel } from "./calendar.js";
+import { filterConcerts, filterOptions, hasFilters, NO_FILTERS, sanitizeFilters } from "./filters.js";
+import { currentLanguage, t } from "./i18n.js";
 
 function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -55,22 +57,74 @@ function sourcesFooter(view) {
   return footer;
 }
 
+function selectField(id, labelText, allText, values, selected, labelOf, onChange) {
+  const select = el("select", { id, name: id });
+  select.append(el("option", { value: "" }, allText));
+  for (const value of values) {
+    const option = el("option", { value }, labelOf(value));
+    if (value === selected) option.selected = true;
+    select.append(option);
+  }
+  select.value = selected;
+  select.addEventListener("change", () => onChange(select.value));
+  return el("div", { class: "filter" }, el("label", { for: id }, labelText), select);
+}
+
+const monthText = (value) => monthLabel({ year: Number(value.slice(0, 4)), month: Number(value.slice(5, 7)) }, currentLanguage());
+
+// Search form with the city and month selects and the "clear filters" button
+function renderFilters(options, filters, update) {
+  const clear = el("button", { type: "button", class: "clear-filters" }, t("clearFilters"));
+  clear.disabled = !hasFilters(filters);
+  clear.addEventListener("click", () => update({ ...NO_FILTERS }, "filter-city"));
+  const form = el("form", { class: "filters", role: "search", "aria-label": t("filtersLabel") },
+    selectField("filter-city", t("filterCity"), t("allCities"), options.cities, filters.city, (v) => v,
+      (city) => update({ ...filters, city }, "filter-city")),
+    selectField("filter-month", t("filterMonth"), t("allMonths"), options.months, filters.month, monthText,
+      (month) => update({ ...filters, month }, "filter-month")),
+    clear);
+  form.addEventListener("submit", (event) => event.preventDefault());
+  return form;
+}
+
+function emptyText(filters) {
+  const params = { city: filters.city, month: filters.month && monthText(filters.month) };
+  if (filters.city && filters.month) return t("noConcertsCityMonth", params);
+  if (filters.city) return t("noConcertsCity", params);
+  if (filters.month) return t("noConcertsMonth", params);
+  return t("noConcerts");
+}
+
 /**
- * Calendar + list + sources in the same container. `calendarState` ({ month, selectedDate }) belongs to the
- * caller so the calendar survives repaints (for example a language change).
+ * Filters + calendar + list + sources in the same container. `state` ({ month, selectedDate, filters }) belongs
+ * to the caller so it survives repaints (for example a language change). `onFilters(filters)` is called when
+ * the user changes the filters (the caller syncs the URL).
  */
-export function renderList(container, view, calendarState = {}) {
-  const hasConcerts = view.concerts.length > 0;
-  const empty = el("p", { id: "no-concerts", class: "empty" }, t("noConcerts"));
+export function renderList(container, view, state = {}, { onFilters } = {}) {
+  const options = filterOptions(view.concerts);
+  state.filters = sanitizeFilters(state.filters ?? NO_FILTERS, options);
+  const filtered = filterConcerts(view.concerts, state.filters);
+  const hasConcerts = filtered.length > 0;
+  const empty = el("p", { id: "no-concerts", class: "empty" }, emptyText(state.filters));
   empty.hidden = hasConcerts;
-  const count = el("p", { class: "count" }, t("concertCount", { count: view.concerts.length }));
-  count.hidden = !hasConcerts; // the "no concerts" message already says it
+  // The counter is always visible when there is data: it is the live region that announces filter changes
+  const count = el("p", { class: "count", "aria-live": "polite" }, t("concertCount", { count: filtered.length }));
+  count.hidden = view.concerts.length === 0;
   const heading = el("h2", { class: "list-heading" }, t("listHeading"));
   heading.hidden = !hasConcerts;
+  const update = (filters, focusId) => {
+    state.filters = filters;
+    delete state.month; // the calendar starts again from the filtered data
+    state.selectedDate = null;
+    onFilters?.(filters);
+    renderList(container, view, state, { onFilters });
+    container.querySelector(`#${focusId}`)?.focus(); // the repaint replaced the DOM
+  };
   const nodes = [];
-  if (hasConcerts) nodes.push(renderCalendar(view.concerts, calendarState, {}));
-  nodes.push(heading, count,
-    el("ul", { id: "concerts", class: "concerts" }, ...view.concerts.map(concertItem)),
+  if (view.concerts.length >= 2) nodes.push(renderFilters(options, state.filters, update));
+  if (hasConcerts) nodes.push(renderCalendar(filtered, state, {}));
+  nodes.push(count, heading,
+    el("ul", { id: "concerts", class: "concerts" }, ...filtered.map(concertItem)),
     empty,
     sourcesFooter(view));
   container.replaceChildren(...nodes);
