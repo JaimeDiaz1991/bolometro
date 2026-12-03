@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { currentLanguage, setLanguage, applyStaticTranslations, STORAGE_KEY } from "../web/src/i18n.js";
 import { mountLanguageSwitcher } from "../web/src/language-switcher.js";
 import { loadAndRender, refresh } from "../web/src/app.js";
+import { renderSiteFooter } from "../web/src/site-footer.js";
 
 const DATA = {
   updated_on: "2026-12-02", sources: ["https://example.org/agenda"],
@@ -24,7 +25,8 @@ beforeEach(() => {
       <option value="es" lang="es">Español</option>
       <option value="en" lang="en">English</option>
     </select>
-    <div id="listing"></div>`;
+    <div id="listing"></div>
+    <footer id="site-footer"></footer>`;
   select = document.getElementById("lang-select");
   listing = document.getElementById("listing");
 });
@@ -71,11 +73,22 @@ describe("language switcher", () => {
     expect(fetcher).toHaveBeenCalledOnce();
     expect(listing.querySelector("a.tickets").textContent).toBe("Tickets");
     expect(listing.querySelector(".count").textContent).toBe("1 concert");
-    expect(listing.textContent).toContain("Last updated: 2026-12-02");
+    expect(listing.textContent).toContain("Data updated: 2026-12-02");
     const enDate = listing.querySelector("time").textContent;
     expect(enDate).not.toBe(esDate);
     expect(enDate).toContain("Jan");
     expect(enDate).toContain("2027");
+  });
+
+  it("repaints the site footer in the new language", () => {
+    const info = { version: "1.2.3", date: "2026-12-03" };
+    const footer = document.getElementById("site-footer");
+    renderSiteFooter(footer, info);
+    expect(footer.textContent).toContain("Versi\u00f3n 1.2.3");
+    mountLanguageSwitcher(select, { storage, onChange: () => renderSiteFooter(footer, info) });
+    change("en");
+    expect(footer.textContent).toBe("Last updated: 2026-12-03Version 1.2.3");
+    expect(footer.querySelectorAll("p")).toHaveLength(2);
   });
 
   it("re-renders the error state with a working retry button", async () => {

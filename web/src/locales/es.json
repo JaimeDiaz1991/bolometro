@@ -9,6 +9,8 @@
   "tickets": "Entradas",
   "sources": "Fuentes:",
   "updated": "Última actualización: {{date}}",
+  "dataUpdated": "Datos actualizados: {{date}}",
+  "version": "Versión {{version}}",
   "concertCount_one": "{{count}} concierto",
   "concertCount_other": "{{count}} conciertos",
   "calendar": "Calendario de conciertos",

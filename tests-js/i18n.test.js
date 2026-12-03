@@ -25,6 +25,14 @@ const variables = (text) => [...text.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) =
 beforeEach(() => setLanguage("es", { storage: fakeStorage() }));
 
 describe("catalogs", () => {
+  it("has the build footer keys in both languages", () => {
+    expect(t("version", { version: "1.0.0" })).toBe("Versi\u00f3n 1.0.0");
+    expect(t("dataUpdated", { date: "x" })).toBe("Datos actualizados: x");
+    setLanguage("en", { storage: null });
+    expect(t("version", { version: "1.0.0" })).toBe("Version 1.0.0");
+    expect(t("dataUpdated", { date: "x" })).toBe("Data updated: x");
+  });
+
   it("es and en have exactly the same keys and the same variables per key", () => {
     expect(Object.keys(en).sort()).toEqual(Object.keys(es).sort());
     for (const key of Object.keys(es)) {
