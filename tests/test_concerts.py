@@ -6,18 +6,22 @@ from pathlib import Path
 
 import pytest
 
-from src.concerts import Concert, Price, load_concerts
+from src.concerts import Concert, Price, load_band, load_concerts, load_styles
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA_FILES = sorted((ROOT / "data").glob("*.json"))
+DATA_FILES = sorted((ROOT / "data" / "bands").glob("*.json"))
+STYLES_FILE = ROOT / "data" / "styles.json"
 
 METADATA = {
-    "artist": "Itaca Band",
+    "slug": "itaca-band",
+    "name": "Itaca Band",
+    "styles": {"primary": "reggae", "secondary": ["ska"]},
     "updated_on": "2026-12-02",
     "sources": ["https://example.org/agenda"],
 }
 
-ROOT_KEYS = {"artist", "updated_on", "sources", "concerts"}
+ROOT_KEYS = {"slug", "name", "styles", "updated_on", "sources", "concerts"}
+OPTIONAL_ROOT_KEYS = {"website", "social", "description"}
 CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price"}
 
 
@@ -116,7 +120,7 @@ def test_status_invalid_value(tmp_path, value):
 
 def test_load_sample_json(tmp_path):
     metadata, concerts = load_concerts(write_json(tmp_path, [RECORD]))
-    assert metadata["artist"] == "Itaca Band"
+    assert metadata["name"] == "Itaca Band"
     assert "concerts" not in metadata
     assert concerts == [
         Concert(
@@ -184,15 +188,15 @@ def test_real_data_loads(path):
 def test_real_data_uses_english_keys(path):
     # Guards against Spanish (or any other) keys sneaking into the data
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert set(data) == ROOT_KEYS
+    assert ROOT_KEYS <= set(data) <= ROOT_KEYS | OPTIONAL_ROOT_KEYS
     for i, concert in enumerate(data["concerts"], start=1):
         extra = set(concert) - CONCERT_KEYS
         assert not extra, f"concert {i}: unsupported keys {sorted(extra)}"
 
 
-def test_data_files_have_english_names():
+def test_data_files_are_named_after_slug():
     for path in DATA_FILES:
-        assert path.name.startswith("concerts-"), path.name
+        assert json.loads(path.read_text(encoding="utf-8"))["slug"] == path.stem
 
 
 # --- Structure validation ---
@@ -298,3 +302,148 @@ def test_real_data_doors_not_after_start():
         for c in json.loads(path.read_text(encoding="utf-8"))["concerts"]:
             if c.get("doors") and c.get("time"):
                 assert c["doors"] <= c["time"], c["date"]
+
+
+# --- Styles catalog ---
+
+def styles_file(tmp_path, styles, name="styles.json"):
+    path = tmp_path / name
+    path.write_text(json.dumps({"updated_on": "2026-12-03", "styles": styles}), encoding="utf-8")
+    return path
+
+
+def style(slug, parent=None, **extra):
+    record = {"slug": slug, "name": {"es": slug.title(), "en": slug.title()}, **extra}
+    if parent:
+        record["parent"] = parent
+    return record
+
+
+def test_real_styles_load():
+    styles = load_styles(STYLES_FILE)
+    assert {"reggae", "ska", "cumbia", "rock", "punk"} <= set(styles)
+    assert styles["punk"]["parent"] == "rock"
+
+
+def test_styles_valid_with_parent(tmp_path):
+    styles = load_styles(styles_file(tmp_path, [style("rock"), style("punk", "rock")]))
+    assert set(styles) == {"rock", "punk"}
+
+
+@pytest.mark.parametrize("bad", [
+    [style("Rock")], [style("hip_hop")], [style("-x")], [style("rock"), style("rock")],
+    [style("a", "zzz")], [style("a", "a")], [style("a", "b"), style("b", "a")],
+    [style("a", "b"), style("b", "c"), style("c", "a")],
+    [{"slug": "a", "name": {"es": "A"}}], [{"slug": "a", "name": {"es": "A", "en": ""}}],
+    [{"slug": "a", "name": "A"}], ["a"],
+])
+def test_styles_invalid(tmp_path, bad):
+    with pytest.raises(ValueError):
+        load_styles(styles_file(tmp_path, bad))
+
+
+def test_styles_without_list(tmp_path):
+    path = tmp_path / "styles.json"
+    path.write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="styles"):
+        load_styles(path)
+
+
+# --- Band root validation ---
+
+CATALOG = {s: {} for s in ("reggae", "ska", "cumbia", "rock")}
+
+
+def band_file(tmp_path, filename="itaca-band.json", **changes):
+    data = dict(METADATA, concerts=[RECORD])
+    data.update(changes)
+    data = {k: v for k, v in data.items() if v is not ...}
+    path = tmp_path / filename
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def test_band_valid_returns_metadata_and_concerts(tmp_path):
+    metadata, concerts = load_band(band_file(tmp_path), CATALOG)
+    assert metadata["slug"] == "itaca-band" and "concerts" not in metadata
+    assert len(concerts) == 1
+
+
+def test_band_valid_with_optional_fields(tmp_path):
+    path = band_file(tmp_path, website="https://itacaband.com", description="Reggae band",
+                     social={"instagram": "https://instagram.com/itaca"})
+    metadata, _ = load_band(path, CATALOG)
+    assert metadata["social"]["instagram"].startswith("https://")
+
+
+def test_band_reads_default_catalog(tmp_path):
+    load_band(band_file(tmp_path))
+
+
+@pytest.mark.parametrize("slug", ["Itaca", "itaca_band", "itaca--band", "-itaca", "itaca-", "", 3])
+def test_band_malformed_slug(tmp_path, slug):
+    with pytest.raises(ValueError, match="slug"):
+        load_band(band_file(tmp_path, slug=slug), CATALOG)
+
+
+def test_band_slug_must_match_filename(tmp_path):
+    with pytest.raises(ValueError, match="slug"):
+        load_band(band_file(tmp_path, filename="otra-banda.json"), CATALOG)
+
+
+@pytest.mark.parametrize("name", ["", "  ", 3, None])
+def test_band_invalid_name(tmp_path, name):
+    with pytest.raises(ValueError, match="name"):
+        load_band(band_file(tmp_path, name=name), CATALOG)
+
+
+@pytest.mark.parametrize("styles", [
+    {"primary": "jazz", "secondary": []},
+    {"primary": "reggae", "secondary": ["jazz"]},
+    {"primary": "reggae", "secondary": ["ska", "ska"]},
+    {"primary": "reggae", "secondary": ["reggae"]},
+    {"primary": "reggae", "secondary": "ska"},
+    {"secondary": []},
+    "reggae",
+    ...,
+])
+def test_band_invalid_styles(tmp_path, styles):
+    with pytest.raises(ValueError, match="styles"):
+        load_band(band_file(tmp_path, styles=styles), CATALOG)
+
+
+def test_band_secondary_optional(tmp_path):
+    load_band(band_file(tmp_path, styles={"primary": "reggae"}), CATALOG)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("website", "http://itacaband.com"), ("website", 3),
+    ("social", {"instagram": "http://x.com/a"}), ("social", ["https://x.com"]), ("social", {"": "https://x.com"}),
+    ("description", 3), ("description", ""),
+    ("updated_on", "03/12/2026"),
+])
+def test_band_invalid_optional_fields(tmp_path, field, value):
+    with pytest.raises(ValueError, match=field):
+        load_band(band_file(tmp_path, **{field: value}), CATALOG)
+
+
+def test_band_sources_still_validated(tmp_path):
+    with pytest.raises(ValueError, match="sources"):
+        load_band(band_file(tmp_path, sources=["http://x.org"]), CATALOG)
+
+
+@pytest.mark.parametrize("path", DATA_FILES, ids=lambda p: p.name)
+def test_real_bands_load_with_real_styles(path):
+    load_band(path, load_styles(STYLES_FILE))
+
+
+# --- Itaca Band migration ---
+
+def test_itaca_band_migrated():
+    metadata, concerts = load_band(ROOT / "data" / "bands" / "itaca-band.json", load_styles(STYLES_FILE))
+    assert (metadata["slug"], metadata["name"]) == ("itaca-band", "Itaca Band")
+    assert "artist" not in metadata
+    assert metadata["styles"] == {"primary": "reggae", "secondary": ["ska", "cumbia"]}
+    assert [c.date.isoformat() for c in concerts] == [
+        "2027-02-05", "2027-02-06", "2027-03-06", "2027-03-13", "2027-04-09",
+        "2027-04-17", "2027-04-29", "2027-11-05", "2027-12-10"]

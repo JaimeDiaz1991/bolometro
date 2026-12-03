@@ -187,6 +187,7 @@ def test_publicar_alias_delegates_to_publish():
 
 @pytest.mark.parametrize("old", [
     "data/conciertos-itaca-band.json",
+    "data/concerts-itaca-band.json",
     "worker/conciertos.js",
     "src/conciertos.py",
     "tests/test_conciertos.py",
@@ -208,6 +209,12 @@ def test_old_spanish_paths_are_gone(old):
 
 def test_no_spanish_data_files():
     assert not list((ROOT / "data").glob("conciertos-*.json"))
+    assert not list((ROOT / "data").glob("concerts-*.json"))
+
+
+def test_multi_band_data_layout():
+    assert (ROOT / "data" / "styles.json").is_file()
+    assert (ROOT / "data" / "bands" / "itaca-band.json").is_file()
 
 
 def test_package_json_exact_versions_and_only_i18next_at_runtime():

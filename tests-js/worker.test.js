@@ -1,7 +1,7 @@
 // Enrutado y cabeceras del Worker, llamando a su fetch con Request/Response nativos y un ASSETS falso.
 import { describe, expect, it, vi } from "vitest";
 import worker, { handle } from "../worker/index.js";
-import realData from "../data/concerts-itaca-band.json";
+import realData from "../data/bands/itaca-band.json";
 
 const BASE = "https://bolometro.example";
 const JSON_TYPE = "application/json; charset=utf-8";
@@ -11,7 +11,7 @@ function fakeEnv() {
 }
 
 const DATA = {
-  artist: "Itaca Band",
+  name: "Itaca Band",
   updated_on: "2026-12-02",
   sources: ["https://example.org/agenda", "http://insegura.org"],
   concerts: [
@@ -56,7 +56,7 @@ describe("GET /api/concerts", () => {
     const res = await worker.fetch(new Request(`${BASE}/api/concerts`), fakeEnv());
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.artist).toBe(realData.artist);
+    expect(body.artist).toBe(realData.name);
     expect(body.sources.length).toBeGreaterThan(0);
     for (const s of body.sources) expect(s).toMatch(/^https:\/\//);
     for (const c of body.concerts) {

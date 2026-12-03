@@ -1,4 +1,4 @@
-"""Model and validation of the concert data in data/*.json (standard library only).
+"""Model and validation of the data in data/ (styles.json and bands/<slug>.json) (standard library only).
 
 Filtering and presentation live in the Worker (worker/) and in the front (web/src/); here we only
 check that the JSON files left by the researcher are valid, so the CI keeps watch.
@@ -17,6 +17,10 @@ REQUIRED_FIELDS = ("date", "city", "venue", "source", "checked_on")
 STATUSES = ("sold_out", "cancelled", "postponed", "free")
 
 CURRENCIES = ("EUR",)
+
+SLUG_PATTERN = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+DEFAULT_STYLES_FILE = DATA_DIR / "styles.json"
 
 DATE_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}")
 TIME_PATTERN = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
@@ -167,4 +171,105 @@ def load_concerts(path):
         raise ValueError(f"{path}: missing the 'concerts' list")
     metadata = {k: v for k, v in data.items() if k != "concerts"}
     concerts = [_concert_from_dict(r, i + 1) for i, r in enumerate(records)]
+    return metadata, concerts
+
+
+# --- Styles catalog and bands ---
+
+def _check_slug(value, label):
+    if not isinstance(value, str) or not SLUG_PATTERN.fullmatch(value):
+        raise ValueError(f"{label}: 'slug' must be kebab-case (a-z, 0-9, hyphens): {value!r}")
+
+
+def _read_object(path):
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: the top-level JSON must be an object, not {type(data).__name__}")
+    return data
+
+
+def load_styles(path=DEFAULT_STYLES_FILE):
+    """Reads and validates the styles catalog. Returns {slug: record}."""
+    data = _read_object(path)
+    records = data.get("styles")
+    if not isinstance(records, list):
+        raise ValueError(f"{path}: missing the 'styles' list")
+    styles = {}
+    for position, record in enumerate(records, start=1):
+        label = f"Style {position}"
+        if not isinstance(record, dict):
+            raise ValueError(f"{label}: must be a JSON object")
+        _check_slug(record.get("slug"), label)
+        slug = record["slug"]
+        if slug in styles:
+            raise ValueError(f"{label}: duplicated slug {slug!r}")
+        name = record.get("name")
+        if not isinstance(name, dict) or not all(
+            isinstance(name.get(lang), str) and name[lang].strip() for lang in ("es", "en")
+        ):
+            raise ValueError(f"{label}: 'name' must have non-empty 'es' and 'en' texts")
+        styles[slug] = record
+    for slug, record in styles.items():
+        parent = record.get("parent")
+        if parent is None:
+            continue
+        if parent not in styles:
+            raise ValueError(f"Style {slug!r}: 'parent' does not exist: {parent!r}")
+        # Walk up the chain: coming back to the start means a cycle (parent == self included)
+        seen, current = {slug}, parent
+        while current is not None:
+            if current in seen:
+                raise ValueError(f"Style {slug!r}: 'parent' forms a cycle")
+            seen.add(current)
+            current = styles[current].get("parent")
+    return styles
+
+
+def _check_band_root(path, metadata, styles):
+    slug = metadata.get("slug")
+    _check_slug(slug, str(path))
+    if slug != Path(path).stem:
+        raise ValueError(f"{path}: 'slug' ({slug!r}) must match the file name")
+    name = metadata.get("name")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError(f"{path}: 'name' must be a non-empty text: {name!r}")
+    _iso_date(metadata.get("updated_on"), "updated_on", path)
+
+    band_styles = metadata.get("styles")
+    if not isinstance(band_styles, dict):
+        raise ValueError(f"{path}: 'styles' must be an object with 'primary'")
+    primary = band_styles.get("primary")
+    secondary = band_styles.get("secondary", [])
+    if primary not in styles:
+        raise ValueError(f"{path}: 'styles.primary' is not in the catalog: {primary!r}")
+    if not isinstance(secondary, list):
+        raise ValueError(f"{path}: 'styles.secondary' must be a list: {secondary!r}")
+    if len(set(map(str, secondary))) != len(secondary):
+        raise ValueError(f"{path}: 'styles.secondary' has duplicates: {secondary!r}")
+    for other in secondary:
+        if other == primary:
+            raise ValueError(f"{path}: 'styles.secondary' repeats the primary style: {other!r}")
+        if other not in styles:
+            raise ValueError(f"{path}: 'styles.secondary' is not in the catalog: {other!r}")
+
+    if "website" in metadata and not is_https(metadata["website"]):
+        raise ValueError(f"{path}: 'website' must be an https:// URL: {metadata['website']!r}")
+    if "social" in metadata:
+        social = metadata["social"]
+        if not isinstance(social, dict) or not all(
+            isinstance(k, str) and k and is_https(v) for k, v in social.items()
+        ):
+            raise ValueError(f"{path}: 'social' must map names to https:// URLs: {social!r}")
+    if "description" in metadata:
+        description = metadata["description"]
+        if not isinstance(description, str) or not description.strip():
+            raise ValueError(f"{path}: 'description' must be a non-empty text: {description!r}")
+
+
+def load_band(path, styles=None):
+    """Reads and validates data/bands/<slug>.json. Returns (metadata without 'concerts', list of Concert)."""
+    if styles is None:
+        styles = load_styles()
+    metadata, concerts = load_concerts(path)
+    _check_band_root(path, metadata, styles)
     return metadata, concerts

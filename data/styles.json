@@ -1,0 +1,121 @@
+{
+  "updated_on": "2026-12-03",
+  "styles": [
+    {
+      "slug": "rock",
+      "name": {
+        "es": "Rock",
+        "en": "Rock"
+      }
+    },
+    {
+      "slug": "pop",
+      "name": {
+        "es": "Pop",
+        "en": "Pop"
+      }
+    },
+    {
+      "slug": "punk",
+      "name": {
+        "es": "Punk",
+        "en": "Punk"
+      },
+      "parent": "rock"
+    },
+    {
+      "slug": "metal",
+      "name": {
+        "es": "Metal",
+        "en": "Metal"
+      },
+      "parent": "rock"
+    },
+    {
+      "slug": "indie",
+      "name": {
+        "es": "Indie",
+        "en": "Indie"
+      },
+      "parent": "rock"
+    },
+    {
+      "slug": "reggae",
+      "name": {
+        "es": "Reggae",
+        "en": "Reggae"
+      }
+    },
+    {
+      "slug": "ska",
+      "name": {
+        "es": "Ska",
+        "en": "Ska"
+      }
+    },
+    {
+      "slug": "latin",
+      "name": {
+        "es": "Latino",
+        "en": "Latin"
+      }
+    },
+    {
+      "slug": "cumbia",
+      "name": {
+        "es": "Cumbia",
+        "en": "Cumbia"
+      },
+      "parent": "latin"
+    },
+    {
+      "slug": "folk",
+      "name": {
+        "es": "Folk",
+        "en": "Folk"
+      }
+    },
+    {
+      "slug": "hip-hop",
+      "name": {
+        "es": "Hip hop",
+        "en": "Hip hop"
+      }
+    },
+    {
+      "slug": "electronica",
+      "name": {
+        "es": "Electrónica",
+        "en": "Electronic"
+      }
+    },
+    {
+      "slug": "jazz",
+      "name": {
+        "es": "Jazz",
+        "en": "Jazz"
+      }
+    },
+    {
+      "slug": "blues",
+      "name": {
+        "es": "Blues",
+        "en": "Blues"
+      }
+    },
+    {
+      "slug": "funk",
+      "name": {
+        "es": "Funk",
+        "en": "Funk"
+      }
+    },
+    {
+      "slug": "flamenco",
+      "name": {
+        "es": "Flamenco",
+        "en": "Flamenco"
+      }
+    }
+  ]
+}

@@ -1,11 +1,32 @@
 # Datos
 
-Aquí viven los datos de conciertos que recopila el agente `investigador` (JSON versionado en git), uno por artista:
-`concerts-<artista>.json`. Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier otra.
+Aquí viven los datos que recopila el agente `investigador` (JSON versionado en git):
+
+- `styles.json`: catálogo cerrado de estilos musicales.
+- `bands/<slug>.json`: un fichero por grupo (el `slug` debe coincidir con el nombre del archivo).
+
+Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier otra.
+
+## Estilos (`styles.json`)
+
+```json
+{ "updated_on": "2026-12-03", "styles": [
+  { "slug": "rock", "name": { "es": "Rock", "en": "Rock" } },
+  { "slug": "punk", "name": { "es": "Punk", "en": "Punk" }, "parent": "rock" }
+] }
+```
+
+- `slug` en kebab-case (`^[a-z0-9]+(-[a-z0-9]+)*$`) y único; `name` con `es` y `en` no vacíos.
+- `parent` (opcional): slug de otro estilo del catálogo; no puede ser el propio ni formar ciclos.
+- Jerarquía simple: `punk`, `metal` e `indie` cuelgan de `rock`; `cumbia` de `latin`; el resto son raíces. Es ampliable.
+
+## Grupos (`bands/<slug>.json`)
 
 ```json
 {
-  "artist": "Itaca Band",
+  "slug": "itaca-band",
+  "name": "Itaca Band",
+  "styles": { "primary": "reggae", "secondary": ["ska", "cumbia"] },
   "updated_on": "2026-12-02",
   "sources": ["https://itacaband.com/conciertos/"],
   "concerts": [
@@ -23,7 +44,11 @@ Aquí viven los datos de conciertos que recopila el agente `investigador` (JSON 
 }
 ```
 
-- Raíz: `artist`, `updated_on` (AAAA-MM-DD), `sources` (lista de URLs) y `concerts`.
+- Raíz, obligatorios: `slug`, `name` (texto no vacío), `styles` (`primary` existente en el catálogo y `secondary`, lista opcional
+  sin duplicados, existentes y sin repetir el principal), `updated_on` (AAAA-MM-DD), `sources` (lista de URLs `https://`) y `concerts`.
+- Raíz, opcionales: `website` (URL `https://`), `social` (objeto nombre corto a URL `https://`, p. ej. `instagram`) y `description` (texto).
+  Solo se rellenan con datos leídos en una fuente; sin datos personales ni correos.
+- La API `GET /api/concerts` mantiene su contrato y expone `name` como `artist`.
 - Concierto: `date` (AAAA-MM-DD), `time` (HH:MM o `null`), `doors` (HH:MM o `null`, opcional), `city`, `venue`, `ticket_url` (o `null`), `source`
   (URL de donde sale el dato) y `checked_on` (AAAA-MM-DD, fecha en que se comprobó).
 

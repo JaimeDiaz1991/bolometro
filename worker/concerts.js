@@ -72,7 +72,7 @@ export function concertsResponse(data, today) {
     price: normalizePrice(c.price),
   }));
   return {
-    artist: data.artist,
+    artist: data.name,
     updated_on: data.updated_on,
     today,
     sources: (data.sources ?? []).filter(isHttps),
