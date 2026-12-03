@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from src.concerts import Concert, Price, load_band, load_concerts, load_styles
+from src.concerts import Concert, Price, load_band, load_bands, load_concerts, load_styles
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_FILES = sorted((ROOT / "data" / "bands").glob("*.json"))
@@ -447,3 +447,39 @@ def test_itaca_band_migrated():
     assert [c.date.isoformat() for c in concerts] == [
         "2027-02-05", "2027-02-06", "2027-03-06", "2027-03-13", "2027-04-09",
         "2027-04-17", "2027-04-29", "2027-11-05", "2027-12-10"]
+
+
+# --- Whole data/bands directory ---
+
+def test_load_bands_real_directory():
+    bands = load_bands()
+    assert "itaca-band" in bands
+    assert set(bands) == {p.stem for p in DATA_FILES}
+
+
+def test_load_bands_fails_on_unknown_style(tmp_path):
+    band_file(tmp_path, styles={"primary": "polka"})
+    with pytest.raises(ValueError, match="catalog"):
+        load_bands(tmp_path, CATALOG)
+
+
+def test_load_bands_fails_on_duplicated_slug(tmp_path, monkeypatch):
+    import src.concerts as mod
+    band_file(tmp_path, filename="a.json", slug="a")
+    band_file(tmp_path, filename="b.json", slug="b")
+    real = mod.load_band
+    monkeypatch.setattr(mod, "load_band", lambda p, s=None: (lambda m, c: (dict(m, slug="a"), c))(*real(p, s)))
+    with pytest.raises(ValueError, match="duplicated slug"):
+        load_bands(tmp_path, CATALOG)
+
+
+def test_load_bands_fails_on_slug_not_matching_filename(tmp_path):
+    band_file(tmp_path, filename="otra.json")
+    with pytest.raises(ValueError, match="file name"):
+        load_bands(tmp_path, CATALOG)
+
+
+def test_load_bands_fails_when_primary_in_secondary(tmp_path):
+    band_file(tmp_path, styles={"primary": "ska", "secondary": ["ska"]})
+    with pytest.raises(ValueError, match="primary"):
+        load_bands(tmp_path, CATALOG)

@@ -273,3 +273,19 @@ def load_band(path, styles=None):
     metadata, concerts = load_concerts(path)
     _check_band_root(path, metadata, styles)
     return metadata, concerts
+
+
+def load_bands(directory=DATA_DIR / "bands", styles=None):
+    """Loads every <directory>/*.json band. Returns {slug: (metadata, concerts)}; slugs must be unique."""
+    if styles is None:
+        styles = load_styles()
+    bands = {}
+    origin = {}
+    for path in sorted(Path(directory).glob("*.json")):
+        metadata, concerts = load_band(path, styles)
+        slug = metadata["slug"]
+        if slug in bands:
+            raise ValueError(f"{path}: duplicated slug {slug!r} (already in {origin[slug]})")
+        bands[slug] = (metadata, concerts)
+        origin[slug] = path
+    return bands
