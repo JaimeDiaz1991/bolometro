@@ -53,7 +53,7 @@ describe("static assets", () => {
   it("the build copies them to dist", async () => {
     const outDir = mkdtempSync(join(tmpdir(), "bolo-dist-"));
     await build({ logLevel: "silent", build: { outDir, emptyOutDir: true } });
-    for (const f of ["manifest.webmanifest", "og-image.png", "favicon.svg", "icon-512.png", "apple-touch-icon.png"]) {
+    for (const f of ["manifest.webmanifest", "og-image.png", "favicon.svg", "logo.svg", "icon-512.png", "apple-touch-icon.png"]) {
       expect(existsSync(join(outDir, f)), f).toBe(true);
     }
   }, 60000);

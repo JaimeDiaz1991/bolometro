@@ -37,6 +37,16 @@ describe("head metadata", () => {
     expect(meta('property="og:image:height"')).toBe("630");
   });
 
+  it("puts the brand first in the title, in sync with es.json", () => {
+    const es = JSON.parse(readFileSync("web/src/locales/es.json", "utf-8"));
+    const en = JSON.parse(readFileSync("web/src/locales/en.json", "utf-8"));
+    expect(doc.title).toBe(es.pageTitle);
+    expect(es.pageTitle.startsWith("Bol\u00f3metro")).toBe(true);
+    expect(en.pageTitle.startsWith("Bol\u00f3metro")).toBe(true);
+    expect(meta('property="og:title"')).toBe(es.pageTitle);
+    expect(meta('name="twitter:title"')).toBe(es.pageTitle);
+  });
+
   it("has Twitter card tags", () => {
     expect(meta('name="twitter:card"')).toBe("summary_large_image");
     for (const p of ["title", "description", "image", "image:alt"]) {

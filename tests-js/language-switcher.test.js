@@ -56,7 +56,7 @@ describe("language switcher", () => {
     expect(document.querySelector("h1").textContent).toBe("Upcoming Itaca Band concerts");
     expect(document.querySelector("label").textContent).toBe("Language");
     expect(document.documentElement.lang).toBe("en");
-    expect(document.title).toBe("Upcoming Itaca Band concerts · Bolómetro");
+    expect(document.title).toBe("Bolómetro · Upcoming Itaca Band concerts");
     expect(storage.data[STORAGE_KEY]).toBe("en");
   });
 
