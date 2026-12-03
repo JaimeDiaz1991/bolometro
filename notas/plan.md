@@ -1,50 +1,42 @@
-# Plan BOLO-31: UI de grupos relacionados y páginas de estilo /styles/:slug
+# Plan BOLO-32: Agentes y flujo de alta de grupo
 
 ## Objetivo
-Dejar una navegación cruzada coherente y testeada grupo <-> estilo <-> relacionados, completando lo que falta en `/styles/:slug` y en el bloque de relacionados de `/bands/:slug`.
+Dejar documentado y comprobado por tests el flujo «Añadir grupo» (slug, estilos del catálogo, >=2 fuentes por concierto, control de homónimos) y demostrarlo añadiendo un 2.º grupo español real de extremo a extremo.
 
-## Estado actual (ya existe, no rehacer)
-- `router.js`: rutas `band` y `style`. `head.js`: título, h1 y metas por ruta, incluido `style`.
-- `app.js` `renderRoute`: la ruta `band` usa `fetchBand` (incluye `related`) y pinta enlaces a `/bands/:slug` en `paintExtras`. La ruta `style` filtra conciertos con `fetchConcerts({style})` y lista el resto de estilos.
-- `render.js` `renderBandCard`: enlaces grupo -> estilos. `renderDirectory`: enlaces a grupos con sus estilos (solo en home).
-- Worker: `/api/bands/:slug` devuelve `related` (`{slug,name,styles}`) y `/api/bands/:slug/related` devuelve `score` y `reasons`. No hace falta tocarlo.
+## Decisiones
+- Plantilla de ticket: `docs/plantilla-alta-grupo.md` (versionada; Jira no se versiona). Se enlaza desde `data/README.md` y `CLAUDE.md` (una línea). Campos: nombre, slug propuesto, estilo principal y secundarios (del catálogo), web/redes oficiales, URL de la fuente principal, criterios de homónimo (ciudad de origen, discográfica, años) y criterio de aceptación.
+- Regla de >=2 fuentes por concierto: NO va en el esquema que carga `load_concerts` (rompería el Viña Rock de itaca-band, que solo tiene `source` y `ticket_url: null`, y lo nuevo no debe romper datos legados). Se define como función de `src/concerts.py` (`concert_source_hosts(concert, ...)`: hosts distintos entre `source`, `ticket_url` y el nuevo campo opcional `confirmed_by`, lista de URLs https) y se exige con un test sobre los datos reales. Dos URLs del mismo host cuentan como una fuente (web oficial + woutick sí; dos páginas de itacaband.com no).
+- Campo nuevo opcional `confirmed_by` por concierto: lista de URLs `https://` sin duplicados; validado en `_concert_from_dict` (error claro si no es lista o hay URL no https). No afecta a la API (el Worker lo ignora; comprobar que `scripts/build-data-index.mjs` no falla con una clave extra).
+- Itaca: el test tiene una lista explícita `SINGLE_SOURCE_LEGACY = {("itaca-band", "2027-04-29")}` y el investigador intentará corroborarlo con una segunda fuente (cartel oficial de Viña Rock, ya hay Songkick en `sources`); si lo logra, se vacía la lista. Los demás conciertos de Itaca ya cumplen (web del grupo + woutick/ticketvip).
+- Homónimos: no es automatizable; es regla del investigador y se registra en `notas/investigacion.md` (qué homónimos se descartaron y por qué). El validador solo exige que el `slug` sea único (ya lo hace).
 
-## Huecos que cubre este ticket
-1. La página de estilo no lista los grupos de ese estilo (solo conciertos), así que falta el enlace estilo -> grupo.
-2. La página de estilo muestra todos los demás estilos, sin jerarquía. Hay que enlazar estilo padre y subestilos (campo `parent` de `/api/styles`) y no mezclar estilos sin relación.
-3. Los relacionados son solo nombres. Hay que mostrar sus estilos como enlaces a `/styles/:slug` y, si es sencillo, un motivo legible. Se deriva de `reasons` y exige usar `/api/bands/:slug/related`. Es opcional y se decide en el paso 4.
-4. La página de estilo no tiene estado vacío propio ni enlace de vuelta (home o estilo padre).
+## Pasos
+1. Validador (`src/concerts.py`): añadir `confirmed_by` opcional y la función de recuento de fuentes. Verificable: tests unitarios en `tests/test_concerts.py`.
+2. Tests (ver abajo) primero en rojo, luego en verde.
+3. `.claude/agents/investigador.md`: añadir sección «Alta de grupo»: elegir `slug` kebab-case = nombre de archivo; `styles.primary/secondary` solo del `data/styles.json` (si falta uno, no inventarlo: proponerlo en `notas/investigacion.md`); >=2 fuentes de hosts distintos por concierto (`source` + `ticket_url` o `confirmed_by`); solo conciertos futuros; comprobación de homónimos con registro; no inventar nada; ejecutar `python3 -m pytest -q` antes de terminar.
+4. `scripts/prompt-agente.md`: en el paso 2 (investigador) añadir: si el ticket es de tipo «Añadir grupo» (o sigue `docs/plantilla-alta-grupo.md`), pedir al investigador crear `data/bands/<slug>.json` y comprobar `pytest`; si no hay >=2 fuentes para ningún concierto futuro, bloquear el ticket sin inventar. Mantener los `{{ }}` escapados y los placeholders del despachador intactos (hay un test de formato, ver abajo).
+5. `data/README.md`: sección «Alta de grupo» con la checklist, el campo `confirmed_by`, la regla de >=2 fuentes (por host) y el control de homónimos; enlace a la plantilla.
+6. Crear `docs/plantilla-alta-grupo.md`.
+7. Datos reales: el investigador crea `data/bands/<slug>.json` del 2.º grupo (ver abajo) y `notas/investigacion.md`.
+8. Comprobar que el front y el Worker lo muestran sin cambiar código: `npm run build:data`, `npm test`, `npm run build` (la API y `/bands/:slug` deben listar los dos grupos; el directorio de grupos ya es dinámico). Si algún test JS tiene afirmaciones fijas «solo hay un grupo», ajustarlas al mínimo.
+9. Sin tocar `VERSION`.
 
-## Pasos (cada uno verificable)
-1. `web/src/app.js`, ruta `style`: pedir también `fetchBands()` (secundario, con `.catch(() => null)` como en home). Pasar a `extrasData` los grupos del estilo con `bandsWithStyle(bands, styles, slug)`, que ya incluye descendientes, y pintarlos con `renderDirectory`. Test: `/styles/rock` lista `/bands/los-dos`, porque punk desciende de rock.
-2. `paintExtras`: para la ruta `style`, sustituir la lista plana por tres bloques: "Estilo padre" (enlace si hay `parent`), "Subestilos" (hijos directos) y los grupos del paso 1. Añadir las claves `parentStyle`, `subStyles` y `bandsOfStyle` a `es.json` y `en.json`. Los tests `i18n.test.js` y `english-code.test.js` comprueban la paridad de claves.
-3. Relacionados con estilos: ampliar `paintExtras` (o un helper en `render.js`, `renderRelated`) para que cada relacionado sea un enlace a la banda más un `<span class="band-styles">` con los estilos como enlaces `data-link` a `/styles/:slug`, con los nombres resueltos con la lista de `styles` (ya se carga en la ruta band y hoy solo se usa para la ficha). Pasar `styles` a `extrasData` en la ruta band.
-4. (Opcional) Motivo del relacionado: solo si el coste es bajo, llamar a `api.fetchRelated(slug)` (nuevo en `api.js`, con `hasList("related")`) y mostrar un texto traducido por `reason` (`same_primary`, `primary_in_secondary`, `shared_secondary:x`, `same_city:x`). Fallo secundario: se queda la lista de `related` de `fetchBand`. Si complica el flujo, dejarlo fuera y anotarlo en `resultado.md`.
-5. Estado vacío de estilo: usar `emptyKey` (por ejemplo `noConcertsStyle`) en `loadOptions` de la ruta style y un enlace "Volver al inicio" (`backHome`).
-6. Estilos: `web/src/styles.css`, reutilizar clases existentes (`.directory`, `.band-styles`). No usar `innerHTML` con datos ni `<script>` inline. Los enlaces llevan `data-link` para que los intercepte el router.
-7. Foco y accesibilidad: al navegar por enlace el foco ya va al `<h1>` (`finish`). Comprobar que los bloques nuevos son `<section>` con `h2`.
-8. Actualizar `CLAUDE.md` solo si cambia la estructura. No parece necesario.
+## Tests
+- `tests/test_concerts.py`:
+  - `confirmed_by` válido (lista https) se acepta; inválido (no lista, `http://`, duplicado) falla.
+  - `concert_source_hosts`: source + ticket_url de hosts distintos = 2; mismo host = 1; `ticket_url: null` + `confirmed_by` de otro host = 2.
+  - Datos reales: todo concierto de todos los `data/bands/*.json` tiene >=2 hosts, salvo `SINGLE_SOURCE_LEGACY`; la lista legada solo puede contener pares que existen (evita que se quede obsoleta).
+  - Datos reales: >=2 grupos, slugs únicos, nombres únicos (control básico de homónimos), cada grupo con >=1 concierto futuro respecto a `checked_on` (no depender de la fecha de hoy para que el test no caduque).
+- `tests/test_project.py`: los tres documentos (`investigador.md`, `prompt-agente.md`, `data/README.md`) mencionan `slug`, `styles.json`, «2 fuentes» y «homónimo»; la plantilla existe y contiene esos campos; `prompt-agente.md` sigue siendo formateable con `str.format` con sus placeholders (`clave`, `tipo`, `resumen`, `descripcion`, `comentarios`, `resultado`).
+- JS: `npm test` completo en verde.
 
-## Tests (vitest, `npm test`)
-- `tests-js/app-routes.test.js`:
-  - style: lista de grupos del estilo, incluidos los de subestilos.
-  - style: enlaces a padre y a subestilos, y sin enlace a estilos sin relación.
-  - band: cada relacionado muestra sus estilos como enlaces `/styles/:slug`.
-  - style con `fetchBands` fallando: los conciertos se ven igual.
-  - cambio de idioma (`refreshRoute`): nombres de estilo y etiquetas en inglés.
-  - carrera: dos `renderRoute` seguidos, solo pinta el último (ya cubierto, extender con el estilo).
-- Test de navegación coherente (`tests-js/router.test.js` o uno nuevo con happy-dom): `startRouter` + `renderRoute` encadenados. Clic en un relacionado -> `/bands/b`. Clic en un estilo de la ficha -> `/styles/x`. Clic en un grupo de la página de estilo -> `/bands/y`. `history.back()` restaura. El foco queda en el h1.
-- `tests-js/render.test.js`: helper de relacionados con estilos y sin estilos (lista vacía: sin sección).
-- `tests-js/i18n.test.js`: paridad es/en de las claves nuevas.
-- (Si se hace el paso 4) `tests-js/api.test.js`: `fetchRelated` con 404 -> `notfound`.
-- Comprobación final: `python3 -m pytest -q` y `npm test`.
-
-## Datos reales
-No hacen falta. No hay tarea para el `investigador`. Se usan `data/` y los endpoints existentes.
+## Datos reales para el investigador
+- Un 2.º grupo español real, elegido con criterio: con conciertos futuros (posteriores al 2026-12-03) anunciados en >=2 hosts distintos (web/redes oficiales + ticketera como woutick, Wegow, Dice, Ticketmaster, Songkick, o prensa). Preferible un estilo distinto de reggae/ska que ya esté en el catálogo (p. ej. punk, indie, folk, metal, hip-hop, flamenco) para que `/styles/:slug` y relacionados tengan sentido, y un nombre sin homónimos graves para limitar el riesgo.
+- Entregable: `data/bands/<slug>.json` con el formato de `data/README.md` (>=3 conciertos si existen; `time`/`doors`/`price` solo si se leen en una fuente; `checked_on` de hoy), más `notas/investigacion.md` (fuentes por concierto, homónimos descartados, dudas).
+- Si ningún grupo cumple la regla de 2 fuentes, no se inventa nada: se entregan agentes, docs, plantilla y validador, y el orquestador bloquea el ticket explicando el criterio de aceptación no cumplido.
 
 ## Riesgos y dudas
-- `bandsWithStyle` depende de que `/api/styles` traiga `parent`. Hay que confirmarlo en `worker/repository.js` y `data/` antes del paso 2.
-- Una petición más en la ruta style (`/api/bands`). Es secundaria y no debe bloquear los conciertos.
-- El motivo de relación (paso 4) añade claves i18n y una llamada extra. Es opcional.
-- Las rutas `/styles/:slug` y `/bands/:slug` ya las sirve el Worker con `index.html` (`run_worker_first`), así que no hace falta cambiar el Worker.
-- No se toca `VERSION` ni se hace push. Lo gestiona el despachador.
+- `confirmed_by` amplía el esquema: confirmar que no rompe `scripts/build-data-index.mjs` ni los tests del Worker.
+- «Dos fuentes» por host puede ser laxo (una ticketera que copia al grupo); se acepta, y el investigador debe preferir fuentes independientes.
+- Los conciertos futuros caducan: por eso el test usa `checked_on`, no la fecha actual.
+- Si los agentes no pueden usar WebSearch/WebFetch en modo autónomo, el paso 7 queda bloqueado.

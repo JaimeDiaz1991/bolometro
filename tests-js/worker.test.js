@@ -4,7 +4,8 @@ import worker, { handle } from "../worker/index.js";
 import { createRepository } from "../worker/repository.js";
 import { bands as realBands } from "../worker/data-index.generated.js";
 
-const realData = realBands[0];
+// Every real concert of every band (the data grows with each band added)
+const realConcerts = realBands.flatMap((b) => b.concerts);
 
 const BASE = "https://bolometro.example";
 const JSON_TYPE = "application/json; charset=utf-8";
@@ -60,8 +61,8 @@ describe("GET /api/concerts", () => {
     const res = await worker.fetch(new Request(`${BASE}/api/concerts`), fakeEnv());
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.artist).toBe(realData.name);
-    expect(body.sources.length).toBeGreaterThan(0);
+    // artist and sources only come with a single band: with several, the listing is the whole catalog
+    expect(body.artist).toBe(realBands.length === 1 ? realBands[0].name : null);
     for (const s of body.sources) expect(s).toMatch(/^https:\/\//);
     for (const c of body.concerts) {
       expect(c.date >= body.today).toBe(true);
@@ -74,11 +75,11 @@ describe("GET /api/concerts", () => {
 
   it("with the real data and a date before all of them, returns all of them", async () => {
     // The day of the first concert at 10:00Z (already that day in Madrid): does not expire when the data changes
-    const first = realData.concerts.map((c) => c.date).sort()[0];
+    const first = realConcerts.map((c) => c.date).sort()[0];
     const res = await handle(new Request(`${BASE}/api/concerts`), fakeEnv(),
       { now: new Date(`${first}T10:00:00Z`) });
     const body = await res.json();
-    expect(body.concerts).toHaveLength(realData.concerts.length);
+    expect(body.concerts).toHaveLength(realConcerts.length);
   });
 
   it("ignores the query string", async () => {

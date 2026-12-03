@@ -54,6 +54,7 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
   language-switcher, router, head) y `src/locales/{es,en}.json` (textos de la UI; ES por defecto);
   Rutas del front (History API, `router.js`): `/`, `/bands/:slug`, `/styles/:slug`; el Worker sirve `index.html` en ellas
   (`run_worker_first` en `wrangler.jsonc`) y `head.js` pone título y metas por ruta. `npm run build` lo construye en `dist/`. Nada de `innerHTML` con datos ni `<script>` inline.
+- `docs/plantilla-alta-grupo.md`: plantilla de ticket «Añadir grupo» (slug, estilos, 2 fuentes por concierto, homónimos)
 - `notas/` planes y registros de los agentes
 
 ## Publicación
