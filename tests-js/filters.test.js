@@ -60,8 +60,29 @@ describe("filterOptions", () => {
   it("returns sorted unique cities and months", () => {
     expect(filterOptions(concerts)).toEqual({
       cities: ["Bilbao", "Burgos", "Madrid"],
+      metro: [],
       months: ["2027-01", "2027-03", "2027-04"],
     });
+  });
+});
+
+describe("areas (BOLO-58)", () => {
+  const list = [
+    { date: "2027-01-01", city: "Barcelona" },
+    { date: "2027-01-02", city: "L'Hospitalet de Llobregat (Barcelona)", area: "Barcelona" },
+    { date: "2027-01-03", city: "\u00c1lava" },
+    { date: "2027-01-04", city: "Zaragoza" },
+  ];
+  it("options are areas, sorted in Spanish, and metro lists the grouping ones", () => {
+    const o = filterOptions(list);
+    expect(o.cities).toEqual(["\u00c1lava", "Barcelona", "Zaragoza"]);
+    expect(o.metro).toEqual(["Barcelona"]);
+  });
+  it("an area with a single municipality equal to it is not metro", () => {
+    expect(filterOptions([{ date: "2027-01-01", city: "Barcelona", area: "Barcelona" }]).metro).toEqual([]);
+  });
+  it("filterConcerts groups municipalities by area", () => {
+    expect(filterConcerts(list, { city: "Barcelona", month: "" })).toHaveLength(2);
   });
 });
 

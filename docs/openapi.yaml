@@ -20,7 +20,7 @@ paths:
             Combined with `band` it is an intersection. Adds `notFound` to the response.
           schema: { type: string }
         - { name: style, in: query, schema: { type: string }, description: Style slug (includes descendants) }
-        - { name: city, in: query, schema: { type: string } }
+        - { name: city, in: query, schema: { type: string }, description: "Area (concert `area`, or its city when it has none), ignoring case and accents; if no concert has that area, exact municipality" }
         - { name: from, in: query, schema: { type: string, format: date } }
         - { name: to, in: query, schema: { type: string, format: date } }
       responses:
@@ -228,6 +228,7 @@ components:
         time: { type: [string, "null"] }
         doors: { type: [string, "null"] }
         city: { type: string }
+        area: { type: [string, "null"], description: "Province or metropolitan area the city filter groups by (null = the city itself)" }
         venue: { type: string }
         ticket_url: { type: [string, "null"], format: uri }
         source: { type: [string, "null"], format: uri }

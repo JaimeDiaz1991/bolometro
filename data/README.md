@@ -73,6 +73,9 @@ Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier
 - `notes` (opcional): aviso editorial del concierto (p. ej. fecha reprogramada), texto plano que la web muestra bajo la sala. Ausente o `null` = sin nota;
   si existe no puede ser vacío, tiene como máximo 200 caracteres y no admite `<` ni `>`. Es un dato en español, no se traduce vía i18n (igual que `venue`).
   Ejemplo: `"notes": "Fecha reprogramada: las entradas anteriores siguen siendo válidas"`
+- `area` (opcional, BOLO-58): provincia o área metropolitana por la que agrupa el filtro de ciudad, con el mismo formato que `city` (p. ej. `"city": "Mislata (Valencia)", "area": "Valencia"`).
+  Texto plano de 1 a 100 caracteres, sin paréntesis, corchetes ni HTML. Sin `area`, el área es `city`. `city` no cambia (el slug del concierto depende de ella).
+  `GET /api/concerts?city=Valencia` y el filtro de la agenda incluyen los conciertos de toda el área; la opción se muestra como «Valencia y área metropolitana» si agrupa municipios distintos.
 - `date_end` / `date_confirmed` (opcionales, BOLO-55): para festivales de varios días. `date` es el primer día y `date_end` (ISO, posterior a `date`) el último.
   `"date_confirmed": false` indica que el día de actuación dentro del rango no está confirmado (exige `date_end`): la web muestra «29 abr - 1 may · día por confirmar»,
   no marca ningún día en el calendario y la exportación (.ics / Google) es un evento de día completo del rango con aviso. Por defecto `true`.

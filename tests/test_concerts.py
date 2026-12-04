@@ -22,7 +22,7 @@ METADATA = {
 
 ROOT_KEYS = {"slug", "name", "styles", "updated_on", "sources", "concerts"}
 OPTIONAL_ROOT_KEYS = {"website", "social", "description"}
-CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price", "confirmed_by", "ticket_check", "notes", "date_end", "date_confirmed"}
+CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price", "confirmed_by", "ticket_check", "notes", "area", "date_end", "date_confirmed"}
 
 
 # --- Loading ---
@@ -159,6 +159,38 @@ def test_notes_200_chars_is_valid(tmp_path):
 def test_notes_invalid(tmp_path, value):
     with pytest.raises(ValueError, match="Concert 1: 'notes'"):
         load_notes(tmp_path, {"notes": value})
+
+
+# --- Area (BOLO-58) ---
+
+def load_area(tmp_path, record_extra):
+    _, concerts = load_concerts(write_json(tmp_path, [dict(RECORD, **record_extra)]))
+    return concerts[0].area
+
+
+def test_area_valid_stripped_and_optional(tmp_path):
+    assert load_area(tmp_path, {"area": "  Barcelona "}) == "Barcelona"
+    assert load_area(tmp_path, {}) is None
+    assert load_area(tmp_path, {"area": None}) is None
+
+
+@pytest.mark.parametrize("value", ["", "  ", 5, ["x"], "a" * 101, "<b>x</b>", "Barcelona (BCN)"])
+def test_area_invalid(tmp_path, value):
+    with pytest.raises(ValueError, match="Concert 1: 'area'"):
+        load_area(tmp_path, {"area": value})
+
+
+def test_real_data_groups_metropolitan_areas():
+    from src.concerts import DATA_DIR
+    areas = {}
+    for f in (DATA_DIR / "bands").glob("*.json"):
+        _, cs = load_concerts(f)
+        for c in cs:
+            areas[c.city] = c.area
+    assert areas["L'Hospitalet de Llobregat (Barcelona)"] == "Barcelona"
+    assert areas["Mislata (Valencia)"] == "Valencia"
+    assert areas["La Zubia (Granada)"] == "Granada"
+    assert areas["Villarrobledo (Albacete)"] == "Albacete"
 
 
 def test_load_optional_fields_missing(tmp_path):

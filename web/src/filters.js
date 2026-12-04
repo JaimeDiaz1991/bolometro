@@ -30,18 +30,25 @@ export function hasFilters({ city, month, style, onlyFavorites }) {
   return Boolean(city || month || style || onlyFavorites);
 }
 
+/** Filter area of a concert: its `area` or, without one, its city. */
+export const areaOf = (c) => c.area ?? c.city;
+
 /** `favorites`: list or Set of favorite slugs, used only with `onlyFavorites`. */
 export function filterConcerts(concerts, { city, month, onlyFavorites }, favorites = []) {
   const favSet = new Set(favorites);
-  return concerts.filter((c) => (!city || c.city === city) && (!month || c.date.startsWith(month))
+  return concerts.filter((c) => (!city || areaOf(c) === city) && (!month || c.date.startsWith(month))
     && (!onlyFavorites || favSet.has(c.bandSlug)));
 }
 
-/** Unique sorted cities and "YYYY-MM" months present in the data. */
+/**
+ * Unique areas (sorted in Spanish) and "YYYY-MM" months present in the data. `metro` lists the areas that group
+ * some municipality different from the area itself (they are labelled "X and metropolitan area" (i18n)).
+ */
 export function filterOptions(concerts) {
-  const cities = [...new Set(concerts.map((c) => c.city))].sort((a, b) => a.localeCompare(b));
+  const cities = [...new Set(concerts.map(areaOf))].sort((a, b) => a.localeCompare(b, "es"));
+  const metro = cities.filter((a) => concerts.some((c) => areaOf(c) === a && c.city !== a));
   const months = [...new Set(concerts.map((c) => c.date.slice(0, 7)))].sort();
-  return { cities, months };
+  return { cities, metro, months };
 }
 
 /** Drops values that do not exist in the data; cities match ignoring case (hand-written links). */

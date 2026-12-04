@@ -1,6 +1,6 @@
 // Pure Worker logic: filtering, ordering, time zone and URL sanitizing.
 import { describe, expect, it } from "vitest";
-import { concertsResponse, isHttps, MAX_IDS, normalizeNotes, normalizePrice, normalizeStatus, parseIds, STATUSES, todayInMadrid, upcoming } from "../worker/concerts.js";
+import { concertsResponse, filterConcerts, normalizeArea, isHttps, MAX_IDS, normalizeNotes, normalizePrice, normalizeStatus, parseIds, STATUSES, todayInMadrid, upcoming } from "../worker/concerts.js";
 
 const TODAY = "2026-12-02";
 
@@ -24,6 +24,30 @@ describe("normalizeNotes", () => {
     const base = { time: null, city: "X", venue: "V", ticket_url: null, source: "https://s.org", checked_on: "2026-12-01" };
     const r = concertsResponse({ name: "A", concerts: [{ ...base, date: "2027-01-01", notes: "Aviso" }, { ...base, date: "2027-01-02" }] }, "2026-12-02");
     expect(r.concerts.map((c) => c.notes)).toEqual(["Aviso", null]);
+  });
+});
+
+describe("area (BOLO-58)", () => {
+  it("normalizeArea keeps clean text and nulls the rest", () => {
+    expect(normalizeArea(" Barcelona ")).toBe("Barcelona");
+    for (const v of [undefined, null, "", "  ", 5, "a".repeat(101), "<b>", "Bcn (x)"]) expect(normalizeArea(v)).toBeNull();
+  });
+  const list = [
+    { date: "2027-01-01", city: "Barcelona" },
+    { date: "2027-01-02", city: "L'Hospitalet de Llobregat (Barcelona)", area: "Barcelona" },
+    { date: "2027-01-03", city: "Mislata (Valencia)", area: "Valencia" },
+  ];
+  it("filtering by city matches the effective area, ignoring case and accents", () => {
+    expect(filterConcerts(list, { city: "barcelona" }).map((c) => c.date)).toEqual(["2027-01-01", "2027-01-02"]);
+    expect(filterConcerts(list, { city: "Valencia" }).map((c) => c.date)).toEqual(["2027-01-03"]);
+  });
+  it("falls back to the exact municipality when no area matches", () => {
+    expect(filterConcerts(list, { city: "Mislata (Valencia)" }).map((c) => c.date)).toEqual(["2027-01-03"]);
+    expect(filterConcerts(list, { city: "Madrid" })).toEqual([]);
+  });
+  it("concertsResponse exposes area (null when absent)", () => {
+    const r = concertsResponse({ name: "A", concerts: list.map((c) => ({ ...c, venue: "V", source: "https://s.org" })) }, "2026-12-02");
+    expect(r.concerts.map((c) => c.area)).toEqual([null, "Barcelona", "Valencia"]);
   });
 });
 
@@ -183,7 +207,7 @@ describe("concertsResponse", () => {
     expect(r.today).toBe(TODAY);
     expect(r.concerts.map((c) => c.date)).toEqual(["2027-01-15", "2027-01-17", "2027-01-18"]);
     for (const c of r.concerts) {
-      expect(Object.keys(c).sort()).toEqual(["checked_on", "city", "date", "date_confirmed", "date_end", "doors", "notes", "price", "slug", "source", "status", "ticket_check", "ticket_url", "time", "venue"]);
+      expect(Object.keys(c).sort()).toEqual(["area", "checked_on", "city", "date", "date_confirmed", "date_end", "doors", "notes", "price", "slug", "source", "status", "ticket_check", "ticket_url", "time", "venue"]);
     }
   });
 

@@ -1,7 +1,7 @@
-# BOLO-55: fecha incierta / rango en festivales
+# BOLO-58: filtro de ciudad con área metropolitana
 
-- Datos: campos opcionales `date_end` (> `date`) y `date_confirmed` (false exige `date_end`); validados en `src/concerts.py`. Itaca Band en Viña Rock: 2027-04-29..2027-05-01, `date_confirmed: false`.
-- Worker: `normalizeDateRange` expone `date_end`/`date_confirmed` en la API; JSON-LD añade `endDate`. OpenAPI y `data/README.md` actualizados.
-- Front: «29 abr - 1 may · día por confirmar» en la tarjeta; el calendario no marca ningún día para fechas no confirmadas; `.ics`/Google = evento de día completo del rango con aviso en la descripción.
-- Tests: pytest (validación + dato real), vitest (`date-range`, `ics`, `calendar`).
-- Fuentes: las ya presentes en el dato (laganzua.net, lahiguera.net, festapp.io); no se investiga de nuevo.
+- Datos: campo opcional `area` por concierto (provincia o área metropolitana, texto plano, mismo formato que `city`); se añade a L'Hospitalet (Barcelona), Mislata (Valencia), La Zubia (Granada) y Villarrobledo (Albacete). `city` no cambia (los slugs de concierto dependen de ella). Validación en `src/concerts.py`, `worker/concerts.js`, `data/README.md`, OpenAPI.
+- Área efectiva = `area ?? city`. `/api/concerts?city=` filtra por área efectiva (sin acentos/mayúsculas) y, si no coincide con ningún área, por municipio exacto (compatibilidad). La API expone `area` en cada concierto.
+- Front (`web/src/filters.js`, `app.js`): las opciones del filtro son las áreas efectivas, ordenadas con `localeCompare('es')`; la etiqueta es «Barcelona y área metropolitana» cuando el área incluye algún municipio distinto (clave i18n ES/EN). Valor en URL `?ciudad=Barcelona` sigue valiendo.
+- Tests: pytest (campo `area`), vitest (filtro Worker, opciones/etiquetas/orden en front, datos reales: Barcelona incluye L'Hospitalet, Valencia incluye Mislata).
+- Fuera de alcance: filtro adicional por municipio (el ticket lo marca como opcional).
