@@ -174,3 +174,55 @@ def test_cli_report_includes_coverage_even_for_concerts_without_url(tmp_path, ca
     pages.mkdir()
     assert ticket_monitor.main(["--offline", str(pages), "--data-dir", str(bands), "--today", TODAY]) == 0
     assert "s 2027-03-13: time, price, tickets" in capsys.readouterr().out
+
+
+# --- BOLO-102: afiliados, hora y futuros sin entradas ni nota ---
+
+AWIN = "https://www.awin1.com/cread.php?awinmid=1&ued=https%3A%2F%2Fwoutick.com%2Fes%2Fentradas%2Fx%3Futm_source%3Da"
+
+
+def test_cli_write_persists_the_unwrapped_url(tmp_path):
+    bands, pages = make_data(tmp_path, ticket_url=AWIN)
+    assert run_cli(tmp_path, "--write", bands=bands, pages=pages) == 0
+    concert = json.loads((bands / "synthetic.json").read_text(encoding="utf-8"))["concerts"][0]
+    assert concert["ticket_url"] == "https://woutick.com/es/entradas/x"
+    assert concert["ticket_check"]["source"] == concert["ticket_url"]
+    assert concert["price"]["source"] == concert["ticket_url"]
+
+
+def test_cli_without_write_keeps_the_affiliate_url(tmp_path):
+    bands, pages = make_data(tmp_path, ticket_url=AWIN)
+    before = (bands / "synthetic.json").read_text(encoding="utf-8")
+    run_cli(tmp_path, bands=bands, pages=pages)
+    assert (bands / "synthetic.json").read_text(encoding="utf-8") == before
+
+
+def test_run_fetches_the_unwrapped_url(tmp_path):
+    bands, _ = make_data(tmp_path, ticket_url=AWIN)
+    seen = []
+    ticket_monitor.run(bands, dt.date(2026, 12, 4), fetcher=lambda u: (seen.append(u), (False, ""))[1], pause=0)
+    assert seen == ["https://woutick.com/es/entradas/x"]
+
+
+def test_report_lists_upcoming_concerts_without_url_or_note():
+    bands = [{"slug": "a", "concerts": [
+        {"date": "2027-03-13", "ticket_url": None},
+        {"date": "2027-03-14", "ticket_url": None, "ticket_note": "free"},
+        {"date": "2027-03-15", "ticket_url": "https://t.example/x"},
+        {"date": "2026-01-01", "ticket_url": None}]}]
+    report = build_report([], bands, dt.date(2026, 12, 4))
+    assert report["no_ticket_info"] == [{"band": "a", "date": "2027-03-13"}]
+    assert "Without ticket_url or ticket_note: 1" in render_text(report) and "a 2027-03-13" in render_text(report)
+
+
+def test_run_checks_a_multiday_concert_that_has_started_but_not_ended(tmp_path):
+    record = {"slug": "fest", "concerts": [{
+        "date": "2027-01-01", "date_end": "2027-01-03", "city": "X", "venue": "Y",
+        "ticket_url": "https://woutick.com/es/entradas/fest", "source": "https://example.org/", "checked_on": "2026-12-01"}]}
+    (tmp_path / "fest.json").write_text(json.dumps(record), encoding="utf-8")
+    seen = []
+    ticket_monitor.run(tmp_path, dt.date(2027, 1, 2), fetcher=lambda u: seen.append(u) or (True, ""), pause=0)
+    assert seen == ["https://woutick.com/es/entradas/fest"]
+    seen.clear()
+    ticket_monitor.run(tmp_path, dt.date(2027, 1, 4), fetcher=lambda u: seen.append(u) or (True, ""), pause=0)
+    assert seen == []

@@ -121,3 +121,16 @@ def test_fresh_price_is_kept_when_page_has_no_price():
     old = price(checked_on="2026-12-04", min=30, max=30, fees=3, fees_included=False)
     out = apply_verification(concert(price=old), info(), True, TODAY)
     assert out["price"] == old
+
+
+# --- BOLO-102: hora desde la ticketera ---
+
+def test_ok_fills_a_missing_time_but_never_overwrites_one():
+    assert apply_verification(concert(), info(time="21:30"), True, TODAY)["time"] == "21:30"
+    assert apply_verification(concert(time=None), info(time="21:30"), True, TODAY)["time"] == "21:30"
+    assert apply_verification(concert(time="20:00"), info(time="21:30"), True, TODAY)["time"] == "20:00"
+    assert "time" not in apply_verification(concert(), info(), True, TODAY)
+
+
+def test_mismatch_does_not_fill_the_time():
+    assert "time" not in apply_verification(concert(), info(city="Madrid", time="21:30"), True, TODAY)

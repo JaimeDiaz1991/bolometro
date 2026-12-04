@@ -3,7 +3,9 @@
   "name": "Viva Suecia",
   "styles": {
     "primary": "indie",
-    "secondary": ["pop"]
+    "secondary": [
+      "pop"
+    ]
   },
   "updated_on": "2026-12-04",
   "sources": [
@@ -19,8 +21,19 @@
       "venue": "Palau Sant Jordi",
       "ticket_url": "https://feverup.com/m/531128",
       "source": "https://www.koobit.com/viva-suecia-en-palau-sant-jordi-barcelona-2027-e136525",
-      "confirmed_by": ["https://www.laganzua.net/conciertos/viva-suecia-barcelona-1015958"],
-      "checked_on": "2026-12-04"
+      "confirmed_by": [
+        "https://www.laganzua.net/conciertos/viva-suecia-barcelona-1015958"
+      ],
+      "checked_on": "2026-12-04",
+      "price": {
+        "min": 34,
+        "max": 45,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "source": "https://feverup.com/m/531128",
+        "checked_on": "2026-12-04"
+      }
     }
   ]
 }

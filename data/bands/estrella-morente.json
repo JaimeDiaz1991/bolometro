@@ -20,7 +20,9 @@
       "notes": "Sala Sinfónica",
       "ticket_url": "https://atlantidachamberorchestra.entradas.plus/entradas/comprarEvento?idEvento=21354",
       "source": "https://atlantidachamberorchestra.com/conciertos/estrella-morente-el-amor-brujo-auditorio-nacional-madrid/",
-      "confirmed_by": ["https://www.taquilla.com/entradas/estrella-morente"],
+      "confirmed_by": [
+        "https://www.taquilla.com/entradas/estrella-morente"
+      ],
       "checked_on": "2026-12-04"
     },
     {
@@ -29,13 +31,22 @@
       "doors": null,
       "city": "Granada",
       "venue": "Auditorio Manuel de Falla",
-      "ticket_url": null,
+      "ticket_url": "https://www.redentradas.com/?entradas=estrella-morente-el-amor-brujo&provincia=granada&cpro=18&eid=3803",
       "source": "https://www.manueldefalla.org/programacion.php",
       "confirmed_by": [
         "https://www.conciertosengranada.es/conciertos/124373-estrella-morente",
         "https://www.taquilla.com/entradas/estrella-morente"
       ],
-      "checked_on": "2026-12-04"
+      "checked_on": "2026-12-04",
+      "price": {
+        "min": 29,
+        "max": 50,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "source": "https://www.manueldefalla.org/actividades.php?idactividad=1963",
+        "checked_on": "2026-12-04"
+      }
     }
   ]
 }

@@ -1,6 +1,6 @@
 // Pure Worker logic: filtering, ordering, time zone and URL sanitizing.
 import { describe, expect, it } from "vitest";
-import { concertsResponse, filterConcerts, normalizeArea, isHttps, MAX_IDS, normalizeNotes, normalizePrice, normalizeStatus, parseIds, STATUSES, todayInMadrid, upcoming } from "../worker/concerts.js";
+import { concertsResponse, filterConcerts, normalizeArea, isHttps, MAX_IDS, normalizeNotes, normalizePrice, normalizeStatus, normalizeTicketNote, parseIds, sanitizeConcert, STATUSES, todayInMadrid, upcoming } from "../worker/concerts.js";
 
 const TODAY = "2026-12-02";
 
@@ -24,6 +24,23 @@ describe("normalizeNotes", () => {
     const base = { time: null, city: "X", venue: "V", ticket_url: null, source: "https://s.org", checked_on: "2026-12-01" };
     const r = concertsResponse({ name: "A", concerts: [{ ...base, date: "2027-01-01", notes: "Aviso" }, { ...base, date: "2027-01-02" }] }, "2026-12-02");
     expect(r.concerts.map((c) => c.notes)).toEqual(["Aviso", null]);
+  });
+});
+
+describe("ticket_note (BOLO-102)", () => {
+  const base = { date: "2027-01-01", time: null, city: "X", venue: "V", source: "https://s.org", checked_on: "2026-12-01" };
+  it.each(["not_on_sale_yet", "no_official_seller", "free", "door_only"])("keeps %s without ticket_url", (v) => {
+    expect(sanitizeConcert({ ...base, ticket_url: null, ticket_note: v }).ticket_note).toBe(v);
+  });
+  it.each([undefined, null, "", "other", 5, ["free"], "FREE"])("%j => null", (v) => {
+    expect(sanitizeConcert({ ...base, ticket_url: null, ticket_note: v }).ticket_note).toBeNull();
+    expect(normalizeTicketNote(v)).toBeNull();
+  });
+  it("is null when the concert has a valid ticket_url", () => {
+    expect(sanitizeConcert({ ...base, ticket_url: "https://t.example/e", ticket_note: "free" }).ticket_note).toBeNull();
+  });
+  it("is kept when ticket_url is hidden or not https", () => {
+    expect(sanitizeConcert({ ...base, ticket_url: "http://t.example/e", ticket_note: "door_only" }).ticket_note).toBe("door_only");
   });
 });
 
@@ -207,7 +224,7 @@ describe("concertsResponse", () => {
     expect(r.today).toBe(TODAY);
     expect(r.concerts.map((c) => c.date)).toEqual(["2027-01-15", "2027-01-17", "2027-01-18"]);
     for (const c of r.concerts) {
-      expect(Object.keys(c).sort()).toEqual(["area", "checked_on", "city", "date", "date_confirmed", "date_end", "doors", "notes", "price", "slug", "source", "status", "ticket_check", "ticket_url", "time", "venue"]);
+      expect(Object.keys(c).sort()).toEqual(["area", "checked_on", "city", "date", "date_confirmed", "date_end", "doors", "notes", "price", "slug", "source", "status", "ticket_check", "ticket_note", "ticket_url", "time", "venue"]);
     }
   });
 

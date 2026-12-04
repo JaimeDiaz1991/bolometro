@@ -5,7 +5,7 @@
 Offline (default): reads the saved page DIR/<band-slug>_<YYYY-MM-DD>.html; a concert without a saved page is skipped.
 Online: one GET per URL, with timeout, a generic User-Agent and a pause between requests. Manual and opt-in:
 check the terms of use and robots.txt of every ticketing site before automating it.
-Without --write it only reports; with --write it applies ticketing.apply_verification to the data files.
+Affiliate links are unwrapped (ticketing.unwrap_affiliate) before fetching. Without --write it only reports; with --write it applies ticketing.apply_verification to the data files.
 """
 import argparse
 import datetime as dt
@@ -16,7 +16,7 @@ import urllib.request
 from pathlib import Path
 
 from src.coverage import compute_coverage, pending_fields
-from src.ticketing import cross_check, extract, apply_verification, is_price_fresh
+from src.ticketing import cross_check, extract, apply_verification, is_price_fresh, unwrap_affiliate
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DATA_DIR = ROOT / "data" / "bands"
@@ -46,6 +46,13 @@ def load_bands(data_dir):
     return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(Path(data_dir).glob("*.json"))]
 
 
+def no_ticket_info(bands, today):
+    """Upcoming concerts with neither ticket_url nor ticket_note: [{band, date}]."""
+    iso = today.isoformat()
+    return [{"band": b["slug"], "date": c["date"]} for b in bands for c in b.get("concerts", [])
+            if (c.get("date_end") or c["date"]) >= iso and not c.get("ticket_url") and not c.get("ticket_note")]
+
+
 def build_report(results, bands=None, today=None):
     """Aggregates the per-concert results into the monitor report (a JSON-serializable dict).
 
@@ -59,7 +66,8 @@ def build_report(results, bands=None, today=None):
         availability[key] = availability.get(key, 0) + 1
     extra = {}
     if bands is not None and today is not None:
-        extra = {"coverage": compute_coverage(bands, today), "pending": pending_fields(bands, today)}
+        extra = {"coverage": compute_coverage(bands, today), "pending": pending_fields(bands, today),
+                 "no_ticket_info": no_ticket_info(bands, today)}
     return {
         **extra,
         "total": total,
@@ -88,6 +96,10 @@ def render_text(report):
     if pending:
         lines.append(f"Fields to confirm: {len(pending)}")
         lines += [f"- {p['band']} {p['date']}: {', '.join(p['missing'])}" for p in pending]
+    missing = report.get("no_ticket_info", [])
+    if missing:
+        lines.append(f"Without ticket_url or ticket_note: {len(missing)}")
+        lines += [f"- {m['band']} {m['date']}" for m in missing]
     lines += [f"- [{a['kind']}] {a['band']} {a['date']}: {a['detail']}" for a in report["alerts"]]
     return "\n".join(lines) + "\n"
 
@@ -123,9 +135,11 @@ def run(data_dir, today, offline=None, write=False, fetcher=fetch, pause=PAUSE_B
     for path in sorted(Path(data_dir).glob("*.json")):
         data = json.loads(path.read_text(encoding="utf-8"))
         changed = False
-        for index, concert in enumerate(data.get("concerts", [])):
-            if not concert.get("ticket_url") or concert["date"] < today.isoformat():
+        for index, original in enumerate(data.get("concerts", [])):
+            if not original.get("ticket_url") or (original.get("date_end") or original["date"]) < today.isoformat():
                 continue
+            # The affiliate wrapper is removed before fetching and saving
+            concert = {**original, "ticket_url": unwrap_affiliate(original["ticket_url"])}
             if offline is not None:
                 page = Path(offline) / f"{data['slug']}_{concert['date']}.html"
                 if not page.exists():
@@ -138,7 +152,7 @@ def run(data_dir, today, offline=None, write=False, fetcher=fetch, pause=PAUSE_B
                 url_ok, html = fetcher(concert["ticket_url"])
             updated, result = verify_concert(data["slug"], concert, url_ok, html, today)
             results.append(result)
-            if updated != concert:
+            if updated != original:
                 data["concerts"][index] = updated
                 changed = True
         if write and changed:

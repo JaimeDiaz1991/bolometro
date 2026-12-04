@@ -3,7 +3,9 @@
   "name": "Mägo de Oz",
   "styles": {
     "primary": "metal",
-    "secondary": ["folk"]
+    "secondary": [
+      "folk"
+    ]
   },
   "updated_on": "2026-12-04",
   "sources": [
@@ -19,8 +21,19 @@
       "venue": "Sala Multiusos del Auditorio de Zaragoza",
       "ticket_url": "https://www.taquilla.com/entradas/mago-de-oz-stratovarius-obus-decimo-certamen-pop-rock",
       "source": "https://www.laganzua.net/conciertos/mago-de-oz-stratovarius-obus-zaragoza-1017692",
-      "confirmed_by": ["https://conciertos.club/zaragoza/conciertos/128825-mago-de-oz-obus-stratovarius"],
-      "checked_on": "2026-12-04"
+      "confirmed_by": [
+        "https://conciertos.club/zaragoza/conciertos/128825-mago-de-oz-obus-stratovarius"
+      ],
+      "checked_on": "2026-12-04",
+      "price": {
+        "min": 49.5,
+        "max": null,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "source": "https://www.taquilla.com/entradas/mago-de-oz-stratovarius-obus-decimo-certamen-pop-rock",
+        "checked_on": "2026-12-04"
+      }
     }
   ]
 }

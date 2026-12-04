@@ -22,6 +22,9 @@ CURRENCIES = ("EUR",)
 # Result of the automatic check of the tickets link (see src/ticketing.py)
 TICKET_CHECK_STATES = ("ok", "broken", "mismatch")
 
+# Why a concert has no tickets link (BOLO-102): not on sale yet, no official seller, free entry, tickets only at the door
+TICKET_NOTES = ("not_on_sale_yet", "no_official_seller", "free", "door_only")
+
 SLUG_PATTERN = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DEFAULT_STYLES_FILE = DATA_DIR / "styles.json"
@@ -67,6 +70,7 @@ class Concert:
     date_end: Optional[dt.date] = None  # last day of a multi-day event (festival); `date` is the first day
     area: Optional[str] = None  # province / metropolitan area the city filter groups by (default: city)
     date_confirmed: bool = True  # False = the performance day inside date..date_end is not confirmed
+    ticket_note: Optional[str] = None  # one of TICKET_NOTES: why there is no ticket_url (never together with it)
 
 
 def is_https(url):
@@ -133,6 +137,31 @@ def _optional_notes(record, position):
     if "<" in text or ">" in text:
         raise ValueError(f"Concert {position}: 'notes' must not contain HTML (< or >)")
     return text
+
+
+def _optional_ticket_note(record, ticket_url, position):
+    """One of TICKET_NOTES or None (missing or null). Incompatible with a ticket_url."""
+    value = record.get("ticket_note")
+    if value is None:
+        return None
+    if not isinstance(value, str) or value not in TICKET_NOTES:
+        raise ValueError(f"Concert {position}: 'ticket_note' must be one of {', '.join(TICKET_NOTES)} or null: {value!r}")
+    if ticket_url is not None:
+        raise ValueError(f"Concert {position}: 'ticket_note' only makes sense without 'ticket_url' (they are incoherent together)")
+    return value
+
+
+def check_ticket_notes(concerts, today):
+    """Every upcoming concert (date_end or date >= today) needs a ticket_url or a ticket_note.
+
+    `concerts` is an iterable of (label, Concert). Raises ValueError listing the ones missing both.
+    """
+    missing = [
+        f"{label} {c.date.isoformat()} {c.city}" for label, c in concerts
+        if (c.date_end or c.date) >= today and c.ticket_url is None and c.ticket_note is None
+    ]
+    if missing:
+        raise ValueError(f"{len(missing)} upcoming concerts without 'ticket_url' or 'ticket_note': " + "; ".join(missing))
 
 
 def _optional_area(record, position):
@@ -270,6 +299,7 @@ def _concert_from_dict(record, position):
         ticket_check=_optional_ticket_check(record, position),
         notes=_optional_notes(record, position),
         area=_optional_area(record, position),
+        ticket_note=_optional_ticket_note(record, ticket_url, position),
     )
 
 

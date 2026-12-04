@@ -17,9 +17,12 @@
       "doors": null,
       "city": "Madrid",
       "venue": "Movistar Arena",
-      "ticket_url": null,
+      "ticket_url": "https://tickets.baila.fm/sfdk-en-madrid-2027",
       "source": "https://www.laganzua.net/conciertos/sfdk-madrid-1017774",
-      "confirmed_by": ["https://donporque.com/entradas-sfdk-2027-gira-espana/"],
+      "confirmed_by": [
+        "https://donporque.com/entradas-sfdk-2027-gira-espana/",
+        "https://sfdkoficial.com/event/gira-sfdk-madrid-movistar-arena/"
+      ],
       "checked_on": "2026-12-04"
     }
   ]

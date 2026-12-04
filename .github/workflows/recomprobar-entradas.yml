@@ -1,5 +1,10 @@
 # Weekly recheck of tickets and data coverage (BOLO-62).
-# Report only: it publishes the report as an artifact and as an issue. It never changes data, commits or pushes.
+# It rechecks the tickets online, applies the verified prices/times/availability (--write) and, if data/ changed,
+# opens or updates a PR from the fixed branch bot/recomprobar-entradas into main. It never pushes to main and
+# never merges: a human reviews the PR. It also publishes the report as an artifact and as an issue.
+# Repo setting required (not code): Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+# Note: pushes and PRs made with GITHUB_TOKEN do NOT trigger other workflows (CI does not run on the bot PR by itself);
+# that is why pytest runs here before pushing, and a human must re-run/close-open the PR to get CI if needed.
 # Risk: it queries the ticketing sites online; respect their terms of use and robots.txt (see the docstring of src/ticket_monitor.py).
 name: Recomprobar entradas
 
@@ -9,8 +14,13 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
   issues: write
+
+concurrency:
+  group: recomprobar-entradas
+  cancel-in-progress: false
 
 jobs:
   informe:
@@ -24,7 +34,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: mkdir -p notas
-      - run: python3 -m src.ticket_monitor --online --report notas/monitor-entradas.md
+      - run: python3 -m src.ticket_monitor --online --write --report notas/monitor-entradas.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: monitor-entradas
@@ -39,4 +49,33 @@ jobs:
             gh issue edit "$number" --body-file notas/monitor-entradas.md
           else
             gh issue create --title "Informe de entradas" --body-file notas/monitor-entradas.md
+          fi
+      - name: Tests antes de proponer cambios
+        run: python3 -m pip install pytest && python3 -m pytest -q
+      # Propose the data changes as a PR on the fixed bot branch (created or updated, never merged).
+      # The token is only given to this step, and only used for the push (URL built from env).
+      - name: Abrir o actualizar PR de datos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if git diff --quiet data/; then
+            echo "Sin cambios en data/"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+          # Refresh the remote ref so --force-with-lease knows what it overwrites (the branch may not exist yet)
+          git fetch "$remote" bot/recomprobar-entradas:refs/remotes/origin/bot/recomprobar-entradas || true
+          git checkout -B bot/recomprobar-entradas
+          git add data/
+          git commit -m "Recheck tickets: prices, times and availability"
+          git push --force-with-lease=bot/recomprobar-entradas "$remote" bot/recomprobar-entradas
+          body='Automatic data/ changes from the weekly tickets recheck. Review before merging. Report in the "Informe de entradas" issue.'
+          open="$(gh pr list --head bot/recomprobar-entradas --base main --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$open" ]; then
+            gh pr edit "$open" --body "$body"
+          else
+            gh pr create --base main --head bot/recomprobar-entradas --title "Recomprobar entradas" --body "$body"
           fi

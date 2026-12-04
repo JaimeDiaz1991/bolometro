@@ -1,0 +1,246 @@
+{
+  "checked_on": "2026-12-04",
+  "affiliate_examples": {
+    "awin": {
+      "raw": "https://www.awin1.com/cread.php?awinmid=24761&awinaffid=877903&clickref=nextmovementbcn&ued=https%3A%2F%2Fwww.entradas.com%2Fevent%2Fthe-next-movement-jamboree-jazz-dance-club-21996633%2F",
+      "unwrapped": "https://www.entradas.com/event/the-next-movement-jamboree-jazz-dance-club-21996633/",
+      "seen_on": "https://www.laganzua.net/conciertos/the-next-movement-barcelona-1016865",
+      "checked_on": "2026-12-04"
+    },
+    "awin_second": {
+      "raw": "https://www.awin1.com/cread.php?awinmid=13034&awinaffid=877903&clickref=celtascortostarragona&ued=https%3A%2F%2Fwww.elcorteingles.es%2Fentradas%2Fconciertos%2Fentradas-rock-burg-17-abril-2027-tarragona-565505655032%2F",
+      "unwrapped": "https://www.elcorteingles.es/entradas/conciertos/entradas-rock-burg-17-abril-2027-tarragona-565505655032/",
+      "seen_on": "https://www.laganzua.net/conciertos/celtas-cortos-tarragona-1016458",
+      "checked_on": "2026-12-04"
+    },
+    "evyy": {
+      "raw": null,
+      "unwrapped": null,
+      "seen_on": null,
+      "checked_on": "2026-12-04",
+      "nota": "No se ha encontrado ningun enlace evyy.net real. Se revisaron las fichas de laganzua de celtas-cortos (x2), kase-o (x3), meute (x2), sfdk, the-next-movement, ricky-martin y cazzu-madrid: solo awin1.com y fever.pxf.io. No inventar el caso: en el test usar un fixture sintetico claramente marcado."
+    },
+    "impact_pxf": {
+      "raw": "https://fever.pxf.io/qWkGBg",
+      "redirects_to": "https://feverup.com/m/645846?utm_source=affiliate&utm_medium=impact&utm_campaign=&utm_content=1981491_Maria%20Soledad%20Blanco%20G%C3%B3mez&irclickid=&irgwc=1&afsrc=1",
+      "unwrapped": "https://feverup.com/m/645846",
+      "seen_on": "https://www.laganzua.net/conciertos/meute-barcelona-1016733",
+      "checked_on": "2026-12-04",
+      "nota": "Dominio *.pxf.io (Impact) NO esta en las reglas del plan (solo *.evyy.net / impact.com). El destino solo se conoce siguiendo la redireccion 301 (requiere red); la URL corta no contiene el destino. Los parametros de tracking son utm_*, irclickid, irgwc, afsrc."
+    }
+  },
+  "concerts": [
+    {
+      "band": "celtas-cortos", "date": "2027-04-02", "city": "Barcelona", "venue": "Sala Razzmatazz 1",
+      "ticket_url": "https://www.entradas.com/event/celtas-cortos-empremtes-27-sala-razzmatazz-22371379/",
+      "ticket_note": null,
+      "price": {"min": 40.7, "max": null, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": "https://www.laganzua.net/conciertos/celtas-cortos-barcelona-1018176",
+      "time": "21:00", "doors": null,
+      "sources": ["https://www.laganzua.net/conciertos/celtas-cortos-barcelona-1018176", "https://www.entradas.com/event/celtas-cortos-empremtes-27-sala-razzmatazz-22371379/"],
+      "checked_on": "2026-12-04",
+      "evidencia": "URL desenvuelta del parametro ued del enlace awin de laganzua. Parte del Festival Empremtes 2027. entradas.com no es accesible desde WebFetch: el precio 'desde 40,7 EUR' procede de laganzua (agregador), no se vio en la pagina de venta; gastos sin confirmar."
+    },
+    {
+      "band": "celtas-cortos", "date": "2027-04-17", "city": "Tarragona", "venue": "Tarraco Arena",
+      "ticket_url": "https://www.elcorteingles.es/entradas/conciertos/entradas-rock-burg-17-abril-2027-tarragona-565505655032/",
+      "ticket_note": null,
+      "price": {"min": 39.5, "max": null, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": "https://www.laganzua.net/conciertos/celtas-cortos-tarragona-1016458",
+      "time": "19:00", "doors": null,
+      "sources": ["https://www.laganzua.net/conciertos/celtas-cortos-tarragona-1016458", "https://www.elcorteingles.es/entradas/conciertos/entradas-rock-burg-17-abril-2027-tarragona-565505655032/"],
+      "checked_on": "2026-12-04",
+      "evidencia": "URL desenvuelta del ued de awin. El Corte Ingles devuelve 403 a WebFetch: precio y hora vienen de laganzua. La URL es del evento 'Rock Burg' (Celtas Cortos + artista sorpresa): no verificado si la entrada es del festival o solo del concierto."
+    },
+    {
+      "band": "estrella-morente", "date": "2027-01-09", "city": "Granada", "venue": "Auditorio Manuel de Falla",
+      "ticket_url": "https://www.redentradas.com/?entradas=estrella-morente-el-amor-brujo&provincia=granada&cpro=18&eid=3803",
+      "ticket_note": null,
+      "price": {"min": 29, "max": 50, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": "https://www.manueldefalla.org/actividades.php?idactividad=1963",
+      "time": "19:30", "doors": null,
+      "sources": ["https://www.manueldefalla.org/actividades.php?idactividad=1963", "https://www.redentradas.com/?entradas=estrella-morente-el-amor-brujo&provincia=granada&cpro=18&eid=3803"],
+      "checked_on": "2026-12-04",
+      "evidencia": "La web oficial del auditorio enlaza 'Venta de entradas' a RedEntradas (boton Comprar activo, sesion unica 9 enero 19:30). Precios 50/45/38/29 EUR en la web del auditorio; RedEntradas no muestra precios ni anio en lo leido."
+    },
+    {
+      "band": "kase-o", "date": "2027-02-20", "city": "Zaragoza", "venue": "Pabellon Principe Felipe",
+      "ticket_url": null, "ticket_note": null,
+      "price": {"min": 49.5, "max": null, "fees_included": false, "fees": null, "door_min": null},
+      "price_source": "https://zaragozala.com/conciertos/kase-o-anuncia-camisa-de-fuerza-su-nuevo-disco-y-confirma-concierto-en-zaragoza-el-20-de-febrero-de-2027/",
+      "time": "21:00", "doors": null,
+      "sources": ["https://www.laganzua.net/conciertos/kase-o-zaragoza-1017155", "https://zaragozala.com/conciertos/kase-o-anuncia-camisa-de-fuerza-su-nuevo-disco-y-confirma-concierto-en-zaragoza-el-20-de-febrero-de-2027/"],
+      "checked_on": "2026-12-04",
+      "evidencia": "Hay vendedor oficial (Enterticket, venta abierta desde 2026-06-12 segun Zaragozala; 49,50 EUR 'a los que podrian sumarse gastos'), pero NO se ha localizado la URL concreta del evento en Enterticket. No usar ticket_note (si hay venta). Laganzua da 'desde 49 EUR', Zaragozala 49,50. Resultados de eventworld/hellotickets son reventa: descartados."
+    },
+    {
+      "band": "kase-o", "date": "2027-02-27", "city": "Madrid", "venue": "Movistar Arena",
+      "ticket_url": null, "ticket_note": null,
+      "price": {"min": 40, "max": null, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": "https://www.laganzua.net/conciertos/kase-o-madrid-1017156",
+      "time": "21:00", "doors": null,
+      "sources": ["https://www.laganzua.net/conciertos/kase-o-madrid-1017156"],
+      "checked_on": "2026-12-04",
+      "evidencia": "Sin enlace de venta en laganzua (solo cita Ticketmaster/ECI/Entradas.com/Fever) ni en busqueda; no se encontro la pagina oficial. No hay base para ticket_note: queda pendiente. Precio 40 EUR solo de laganzua (una fuente). Concerts50 (87 EUR) y eventworld (reventa) descartados."
+    },
+    {
+      "band": "kase-o", "date": "2027-04-24", "city": "Granada", "venue": "Plaza de Toros de Granada",
+      "ticket_url": null, "ticket_note": null,
+      "price": {"min": 38, "max": null, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": "https://www.laganzua.net/conciertos/kase-o-granada-1017158",
+      "time": "21:00", "doors": null,
+      "sources": ["https://www.laganzua.net/conciertos/kase-o-granada-1017158"],
+      "checked_on": "2026-12-04",
+      "evidencia": "Igual que Madrid: sin URL de venta localizada. Precio y hora solo de laganzua (una fuente)."
+    },
+    {
+      "band": "meute", "date": "2027-04-20", "city": "Barcelona", "venue": "Sant Jordi Club",
+      "ticket_url": "https://feverup.com/m/645846",
+      "ticket_note": null,
+      "price": {"min": 40, "max": null, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": "https://feverup.com/m/645846",
+      "time": "20:00", "doors": "18:30",
+      "sources": ["https://www.laganzua.net/conciertos/meute-barcelona-1016733", "https://feverup.com/m/645846"],
+      "checked_on": "2026-12-04",
+      "evidencia": "Enlace de laganzua = fever.pxf.io/qWkGBg (Impact) que redirige 301 a feverup.com/m/645846 con utm/irclickid; URL limpia verificada. Fever vende como ticketera; la pagina muestra entrada general desde 40,00 EUR y compra activa. Fever no es nominalmente el promotor: no confirmado en web del recinto."
+    },
+    {
+      "band": "meute", "date": "2027-04-21", "city": "Madrid", "venue": "Sala La Riviera",
+      "ticket_url": "https://feverup.com/m/645847",
+      "ticket_note": null,
+      "price": {"min": 45, "max": null, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": "https://feverup.com/m/645847",
+      "time": "20:00", "doors": "19:30",
+      "sources": ["https://www.laganzua.net/conciertos/meute-madrid-1016732", "https://feverup.com/m/645847"],
+      "checked_on": "2026-12-04",
+      "evidencia": "fever.pxf.io/k4QPb0 redirige a feverup.com/m/645847. Pagina marcada 'Exclusivo Fever', entrada general desde 45,00 EUR."
+    },
+    {
+      "band": "sfdk", "date": "2027-05-22", "city": "Madrid", "venue": "Movistar Arena",
+      "ticket_url": null, "ticket_note": null,
+      "price": {"min": 33, "max": null, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": "https://www.laganzua.net/conciertos/sfdk-madrid-1017774",
+      "time": "21:00", "doors": null,
+      "sources": ["https://www.laganzua.net/conciertos/sfdk-madrid-1017774", "https://donporque.com/entradas-sfdk-2027-gira-espana/"],
+      "checked_on": "2026-12-04",
+      "evidencia": "Venta general abierta desde 2026-09-13 12:00 (donporque), precio desde 33 EUR en ambas fuentes; ninguna enlaza la ticketera. No hay URL oficial localizada; no es not_on_sale_yet. Pendiente."
+    },
+    {
+      "band": "the-next-movement", "date": "2027-04-08", "city": "Barcelona", "venue": "Sala Jamboree",
+      "ticket_url": "https://www.entradas.com/event/the-next-movement-jamboree-jazz-dance-club-21996633/",
+      "ticket_note": null,
+      "price": {"min": 25.34, "max": null, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": "https://www.laganzua.net/conciertos/the-next-movement-barcelona-1016865",
+      "time": "20:00", "doors": null,
+      "sources": ["https://www.laganzua.net/conciertos/the-next-movement-barcelona-1016865", "https://www.entradas.com/event/the-next-movement-jamboree-jazz-dance-club-21996633/"],
+      "checked_on": "2026-12-04",
+      "evidencia": "URL desenvuelta del ued del enlace awin de laganzua (ejemplo awin). entradas.com no accesible desde WebFetch: precio 25,34 EUR 'desde' de laganzua, no visto en la pagina de venta."
+    },
+    {
+      "band": "estrella-morente", "date": "2027-01-08", "city": "Madrid", "venue": "Auditorio Nacional de Musica",
+      "ticket_url": "https://atlantidachamberorchestra.entradas.plus/entradas/comprarEvento?idEvento=21354",
+      "ticket_note": null,
+      "price": {"min": null, "max": null, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": null,
+      "time": "19:30", "doors": null,
+      "sources": ["https://atlantidachamberorchestra.com/conciertos/estrella-morente-el-amor-brujo-auditorio-nacional-madrid/"],
+      "checked_on": "2026-12-04",
+      "evidencia": "La pagina de compra (entradas.plus) no muestra fecha ni precios sin seleccionar sesion; precio null. No se busco en el auditorio (INAEM) ni en otras fuentes."
+    },
+    {
+      "band": "ginebras", "date": "2027-02-05", "city": "Santiago de Compostela", "venue": "Sala Capitol",
+      "ticket_url": "https://www.bringthenoise.events/evento/ginebras-santiago-de-compostela-2027/",
+      "ticket_note": null,
+      "price": {"min": null, "max": null, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": null,
+      "time": "21:00", "doors": null,
+      "sources": ["https://www.bringthenoise.events/evento/ginebras-santiago-de-compostela-2027/", "https://www.laganzua.net/conciertos/ginebras-santiago-de-compostela-1015977"],
+      "checked_on": "2026-12-04",
+      "evidencia": "La pagina del promotor no muestra precio ni hora y dice 'Entradas A LA VENTA el 07 DE MAYO A LAS 12:00H' (sin anio; parece texto de cambio de fecha ya pasado). Hora 21:00 solo de los datos actuales. Precio null."
+    },
+    {
+      "band": "itaca-band", "date": "2027-04-29", "city": "Villarrobledo (Albacete)", "venue": "Festival Vina Rock",
+      "ticket_url": "https://venta.enterticket.es/buy/?id=60251&id_entradas=284749",
+      "ticket_note": null,
+      "price": {"min": null, "max": null, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": "https://venta.enterticket.es/buy/?id=60251&id_entradas=284749",
+      "time": null, "doors": null,
+      "sources": ["https://venta.enterticket.es/buy/?id=60251&id_entradas=284749"],
+      "checked_on": "2026-12-04",
+      "evidencia": "Festival 29 abril-1 mayo 2027. La URL guardada es un abono de 15 EUR (gastos incluidos) nominativo solo para empadronados en Villarrobledo: NO es el precio general, por eso min=null. Hora de Itaca no publicada. Se recomienda revisar si la URL debe ser la del abono general."
+    },
+    {
+      "band": "jorge-pardo", "date": "2027-01-29", "city": "Madrid", "venue": "Umusic Hotel Teatro Albeniz",
+      "ticket_url": "https://www.entradas.com/event/jorge-pardo-inverfest-madrid-2027-umusic-hotel-teatro-albeniz-22327551/",
+      "ticket_note": null,
+      "price": {"min": 28.5, "max": null, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": "https://www.laganzua.net/conciertos/jorge-pardo-madrid-1018077",
+      "time": null, "doors": null,
+      "sources": ["https://www.laganzua.net/conciertos/jorge-pardo-madrid-1018077", "https://conciertos.club/madrid/conciertos/129611-jorge-pardo"],
+      "checked_on": "2026-12-04",
+      "evidencia": "Precio 28,50 EUR coincide en laganzua y conciertos.club (agregadores; entradas.com no accesible). Hora en conflicto: laganzua 20:00, conciertos.club 20:30 -> time null hasta verificar en la ticketera."
+    },
+    {
+      "band": "kase-o", "date": "2027-02-06", "city": "Valencia", "venue": "Roig Arena",
+      "ticket_url": "https://www.roigarena.com/en/event/KaseO-2027-06022027/",
+      "ticket_note": null,
+      "price": {"min": null, "max": null, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": null,
+      "time": "20:30", "doors": null,
+      "sources": ["https://www.roigarena.com/en/event/KaseO-2027-06022027/"],
+      "checked_on": "2026-12-04",
+      "evidencia": "Web oficial del recinto: 6 feb 2027, 20:30, boton Tickets hacia la ticketera del recinto (OneBox: https://tickets.oneboxtds.com/roigarena/select/2911286?hl=es-ES). La pagina no muestra precio; la URL de OneBox no se consulto. Conviene decidir si ticket_url es la del recinto o la de OneBox."
+    },
+    {
+      "band": "mago-de-oz", "date": "2027-05-22", "city": "Zaragoza", "venue": "Sala Multiusos del Auditorio de Zaragoza",
+      "ticket_url": "https://www.taquilla.com/entradas/mago-de-oz-stratovarius-obus-decimo-certamen-pop-rock",
+      "ticket_note": null,
+      "price": {"min": 49.5, "max": null, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": "https://www.taquilla.com/entradas/mago-de-oz-stratovarius-obus-decimo-certamen-pop-rock",
+      "time": null, "doors": null,
+      "sources": ["https://www.taquilla.com/entradas/mago-de-oz-stratovarius-obus-decimo-certamen-pop-rock"],
+      "checked_on": "2026-12-04",
+      "evidencia": "Taquilla.com: 'Precio desde 49,50 EUR', sesion unica 22 mayo (sin anio visible), gastos no especificados, sin hora. Mago de Oz forma parte de un cartel (Stratovarius, Obus): evento multi-banda."
+    },
+    {
+      "band": "raimundo-amador", "date": "2026-12-05", "city": "Valencia", "venue": "Auditorio Roig Arena",
+      "ticket_url": "https://www.entradas.com/event/raimundo-amador-gira-2026-roig-arena-22013282/",
+      "ticket_note": null,
+      "price": {"min": 39.6, "max": null, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": "https://www.laganzua.net/conciertos/raimundo-amador-valencia-1016842",
+      "time": "21:00", "doors": null,
+      "sources": ["https://www.laganzua.net/conciertos/raimundo-amador-valencia-1016842", "https://www.roigarena.com/en/event/raimundoamador-20261205"],
+      "checked_on": "2026-12-04",
+      "evidencia": "Precio 'desde 39,6 EUR' y 21:00 de laganzua (via resumen de busqueda); Roig Arena confirma venta abierta. entradas.com no accesible. El concierto es manana (2026-12-05): casi seguro caduca pronto."
+    },
+    {
+      "band": "raimundo-amador", "date": "2026-12-23", "city": "Toledo", "venue": "Auditorio El Greco",
+      "ticket_url": "https://www.entradas.com/event/raimundo-amador-gira-2026-auditorio-el-greco-21343580/",
+      "ticket_note": null,
+      "price": {"min": 44, "max": null, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": "https://www.laganzua.net/conciertos/raimundo-amador-toledo-1017037",
+      "time": "20:30", "doors": null,
+      "sources": ["https://www.laganzua.net/conciertos/raimundo-amador-toledo-1017037"],
+      "checked_on": "2026-12-04",
+      "evidencia": "Precio 44 EUR y 20:30 solo de laganzua (una fuente, via resumen de busqueda; la ficha no se abrio directamente). Ojo: laganzua tambien lista otro Toledo (5 sept 2026, 1015198), anterior; no confundir."
+    },
+    {
+      "band": "viva-suecia", "date": "2027-01-16", "city": "Barcelona", "venue": "Palau Sant Jordi",
+      "ticket_url": "https://feverup.com/m/531128",
+      "ticket_note": null,
+      "price": {"min": 34, "max": 45, "fees_included": null, "fees": null, "door_min": null},
+      "price_source": "https://feverup.com/m/531128",
+      "time": "21:00", "doors": "19:00",
+      "sources": ["https://feverup.com/m/531128", "https://www.koobit.com/viva-suecia-en-palau-sant-jordi-barcelona-2027-e136525"],
+      "checked_on": "2026-12-04",
+      "evidencia": "Fever: Grada VR 34,00 EUR, otras categorias 38-45 EUR, puertas 19:00 e inicio 21:00. Sin evidencia sobre gastos."
+    }
+  ],
+  "sin_resolver": [
+    "kase-o 2027-02-20 Zaragoza: vendedor Enterticket (segun Zaragozala) pero URL del evento no localizada.",
+    "kase-o 2027-02-27 Madrid y 2027-04-24 Granada: sin URL ni vendedor verificable; no hay base para ticket_note (hay venta segun laganzua, que no enlaza).",
+    "sfdk 2027-05-22 Madrid: venta abierta desde 2026-09-13 pero ticketera no identificada.",
+    "Ningun concierto de la lista justifica not_on_sale_yet, no_official_seller, free ni door_only con evidencia propia. Ginebras Santiago podria ser not_on_sale_yet solo si se aclara el texto de la promotora, y tiene ticket_url.",
+    "Herramientas: entradas.com devuelve 'unable to fetch' y elcorteingles.es 403 desde WebFetch; todos los precios de esas ticketeras vienen de laganzua y estan sin contrastar en la pagina de venta."
+  ]
+}
