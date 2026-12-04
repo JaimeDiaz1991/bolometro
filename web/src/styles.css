@@ -261,5 +261,7 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
   display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; background: var(--text); color: var(--bg);
   border-radius: var(--radius-md); box-shadow: var(--shadow-md); padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
 .toast[hidden] { display: none; }
+.toast { flex-wrap: wrap; }
+.toast-note { order: 3; flex: 1 0 100%; font-size: 0.9em; }
 .toast.error { border: 2px solid var(--accent); }
 .toast button { min-height: 44px; min-width: 44px; padding: 0 0.75rem; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: var(--radius-sm); cursor: pointer; }

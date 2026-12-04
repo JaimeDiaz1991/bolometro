@@ -64,6 +64,8 @@ Texto propuesto, **pendiente de confirmación por legal/privacidad** (un agente 
 
 > Los favoritos se guardan únicamente en tu navegador (almacenamiento local, `bolometro.favorites.v1`). No usamos cookies para ello, no se envían a nuestros servidores, no hace falta cuenta y no se asocian a ningún identificador. Puedes borrarlos quitando los grupos o limpiando los datos del sitio.
 
+Segunda clave local (BOLO-46): `bolometro.favorites-notice.v1` (valor `"1"`) recuerda que ya se mostró el aviso de almacenamiento local; también es funcional y se borra al limpiar los datos del sitio (el aviso reaparecería). Texto completo para la política: `docs/privacidad-favoritos.md`. La validación legal sigue **pendiente**.
+
 Texto de la interfaz actual (`favoritesStorageNote`, es): «Los favoritos se guardan en este dispositivo y navegador.»
 
 Planteamiento: el almacenamiento es funcional estricto, iniciado por el usuario. Si en el futuro se envía la lista a la API (`?bands=`), hay que revisar este texto y la política de logs.
@@ -71,7 +73,18 @@ Planteamiento: el almacenamiento es funcional estricto, iniciado por el usuario.
 ## 10. Decisiones abiertas
 - Aprobación de producto/UX/desarrollo y validación legal/privacidad (no la puede dar un agente; confirmar en Jira).
 - Mantener los nombres divergentes con el ticket (clave, estructura, eventos): recomendado sí, para no migrar datos de usuarios reales.
+- Validación legal/privacidad de `docs/privacidad-favoritos.md` (pendiente, la da una persona).
+- Página `/privacy` (no creada en BOLO-46: tocaría router, `run_worker_first`, sitemap y SEO; ticket aparte).
 - Política de alias de slugs.
 - Cuándo implementar `?bands=` y el uso de cubos de nº de favoritos.
 
 Diseño visual: `docs/favoritos-diseno.md`.
+
+## 11. Persistencia por navegador (BOLO-46)
+**No verificado en este entorno**: lo siguiente sale de documentación pública (WebKit, MDN) y no de pruebas reales.
+- Safari con ITP puede borrar los datos de scripts (localStorage incluido) de un sitio sin interacción del usuario tras 7 días de uso del navegador. No aplica a una web añadida a la pantalla de inicio (cuenta aparte).
+- Safari y Firefox en modo privado: almacenamiento efímero o, en versiones antiguas, cuota 0 (`setItem` lanza). La app lo trata como fallo de guardado.
+- Chrome puede expulsar datos «best effort» bajo presión de disco.
+- Mitigaciones: aviso de «guardado en este dispositivo» (una vez), aviso de «solo durarán esta sesión» si falla el guardado. Descartado por ahora `navigator.storage.persist()` (heurística y prompt distintos por navegador). Mejora futura: exportar/importar la lista.
+- **Pendiente de prueba manual en Safari real** (ITP a 7 días, modo privado). No se puede probar en CI.
+- Analítica: no se añade evento `favorites_notice_shown` (sin requisito en el ticket).

@@ -32,7 +32,7 @@ export function hideToast() {
   box.setAttribute("role", "status");
 }
 
-function show({ message, actionLabel, onAction, ms, error }) {
+function show({ message, note, actionLabel, onAction, ms, error }) {
   const box = ensure();
   clearTimeout(timer);
   paused = false;
@@ -41,6 +41,12 @@ function show({ message, actionLabel, onAction, ms, error }) {
   const text = document.createElement("span");
   text.textContent = message;
   box.replaceChildren(text);
+  if (note) {
+    const extra = document.createElement("span");
+    extra.className = "toast-note";
+    extra.textContent = note;
+    box.append(extra);
+  }
   if (actionLabel && onAction) {
     const button = document.createElement("button");
     button.type = "button";
@@ -56,7 +62,9 @@ function show({ message, actionLabel, onAction, ms, error }) {
   arm();
 }
 
-export const showToast = ({ message, actionLabel, onAction, ms = 5000 }) => show({ message, actionLabel, onAction, ms });
+// With a `note` (long notice) the toast lasts longer
+export const showToast = ({ message, note, actionLabel, onAction, ms = note ? 8000 : 5000 }) =>
+  show({ message, note, actionLabel, onAction, ms });
 
 /** Longer-lived message for a failed save. */
 export const showError = (message = t("favoritesSaveError")) => show({ message, ms: 10000, error: true });

@@ -6,10 +6,12 @@ import { mountToast } from "../web/src/toast.js";
 import { updateFavoriteButtons } from "../web/src/favorite-button.js";
 import { setLanguage } from "../web/src/i18n.js";
 import es from "../web/src/locales/es.json";
+import { storageNotice } from "../web/src/storage-notice.js";
 
 beforeEach(() => {
   setLanguage("es", { storage: null });
   localStorage.clear();
+  storageNotice.reset();
   favorites.list().forEach((s) => favorites.remove(s));
   document.body.replaceChildren();
   mountToast();
@@ -39,7 +41,7 @@ describe("favorite button", () => {
     expect(b.getAttribute("aria-pressed")).toBe("true");
     expect(b.getAttribute("aria-label")).toBe(es.favoriteRemove.replace("{{name}}", "Los Uno"));
     expect(b.textContent).not.toBe(off);
-    expect(document.getElementById("toast").textContent).toContain(es.favoritesStorageNote);
+    expect(document.getElementById("toast").textContent).toContain(es.favoritesNoticeLocal);
     b.click();
     expect(b.getAttribute("aria-pressed")).toBe("false");
   });
@@ -149,5 +151,54 @@ describe("favorite button", () => {
     updateFavoriteButtons();
     expect(b.getAttribute("aria-label")).toBe("Add Los Uno to favorites");
     setLanguage("es", { storage: null });
+  });
+
+  it("shows the local-storage notice only on the first successful add", () => {
+    const b = make();
+    const toast = document.getElementById("toast");
+    b.click();
+    expect(toast.textContent).toContain(es.favoritesNoticeLocal);
+    expect(toast.querySelector(".toast-action")).not.toBeNull();
+    b.click(); // remove
+    expect(toast.textContent).not.toContain(es.favoritesNoticeLocal);
+    b.click(); // add again
+    expect(toast.textContent).not.toContain(es.favoritesNoticeLocal);
+    expect(localStorage.getItem("bolometro.favorites-notice.v1")).toBe("1");
+  });
+
+  it("does not show it again after a simulated reload (seen flag persisted)", () => {
+    localStorage.setItem("bolometro.favorites-notice.v1", "1");
+    storageNotice.reset();
+    make().click();
+    expect(document.getElementById("toast").textContent).not.toContain(es.favoritesNoticeLocal);
+  });
+
+  it("removing a favorite does not consume the notice", () => {
+    favorites.add("los-uno");
+    const b = make();
+    b.click(); // remove
+    expect(storageNotice.hasSeen()).toBe(false);
+    expect(document.getElementById("toast").textContent).not.toContain(es.favoritesNoticeLocal);
+  });
+
+  it("warns once per load that favorites only last the session when saving fails", () => {
+    const spy = vi.spyOn(localStorage, "setItem").mockImplementation(() => { throw new Error("quota"); });
+    const b = make();
+    expect(() => b.click()).not.toThrow();
+    const toast = document.getElementById("toast");
+    expect(toast.textContent).toContain(es.favoritesSaveError);
+    expect(toast.textContent).not.toContain(es.favoritesNoticeLocal);
+    expect(favorites.has("los-uno")).toBe(true);
+    // second click: no repeated warning, but the button keeps fav-error
+    document.getElementById("toast").replaceChildren();
+    b.click();
+    spy.mockRestore();
+    expect(toast.textContent).not.toContain(es.favoritesSaveError);
+    expect(b.classList.contains("fav-error")).toBe(true);
+  });
+
+  it("renders the name with textContent (no HTML nodes)", () => {
+    make("x-y", "<img src=x onerror=alert(1)>").click();
+    expect(document.getElementById("toast").querySelector("img")).toBeNull();
   });
 });

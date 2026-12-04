@@ -225,4 +225,13 @@ describe("price keys", () => {
       expect(en[key]).toBe(enText);
     }
   });
+
+  it("has the favorites notice texts in both languages", () => {
+    for (const key of ["favoritesNoticeLocal", "favoritesSaveError"]) {
+      expect(es[key]).toBeTruthy();
+      expect(en[key]).toBeTruthy();
+    }
+    expect(es.favoritesNoticeLocal).toContain("Si borras los datos del navegador, se perderán.");
+    expect(es.favoritesSaveError).toContain("solo durarán esta sesión");
+  });
 });
