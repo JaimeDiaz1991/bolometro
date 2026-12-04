@@ -1,4 +1,5 @@
 // View model -> DOM nodes. Data is never parsed as HTML: everything goes through createElement/textContent.
+import { renderActionsMenu } from "./actions-menu.js";
 import { renderCalendar } from "./calendar-render.js";
 import { monthLabel } from "./calendar.js";
 import { favorites } from "./favorites.js";
@@ -81,14 +82,15 @@ function calendarActions(c) {
   } catch {
     return null;
   }
-  const label = t("addToCalendarFor", labelParams(c));
-  const button = el("button", { type: "button", class: "add-to-calendar", "aria-label": label }, t("addToCalendar"));
+  const label = t("calendarIcsFor", labelParams(c));
+  const button = el("button", { type: "button", class: "add-to-calendar", "aria-label": label }, t("calendarIcs"));
   button.addEventListener("click", () => {
     fileDownloader.download(icsFilename(concert, options.artist), buildIcs(concert, options));
   });
   const google = externalLink(googleUrl, t("googleCalendar"), "google-calendar");
   google.setAttribute("aria-label", t("googleCalendarFor", labelParams(c)));
-  return el("div", { class: "calendar-actions" }, button, google);
+  // Labelled group with both options (no nested submenu)
+  return el("div", { class: "calendar-actions", role: "group", "aria-label": t("calendarOptions") }, button, google);
 }
 
 // Price as plain text (amount, fees, box office); "price to be confirmed" if unknown (not for free/off events)
@@ -141,26 +143,33 @@ function concertItem(c, anchor, status, linkBands, pageLink = true) {
   const li = el("li", { id: anchor, tabindex: "-1", class: `concert${c.isNext ? " next" : ""}${off ? " concert--off" : ""}`, "data-date": c.date }, dateBlock, details);
   const priceNode = priceElement(c, off);
   if (priceNode) details.append(priceNode);
+  // Visible primary action: tickets, else concert page, else directions. The rest goes in the "more actions" menu
+  const primary = [];
+  const menu = [];
   const ticket = ticketAction(c);
   if (ticket) {
     const sold = ticket.kind === "soldOut";
     const link = externalLink(ticket.url, t(sold ? "ticketsSoldOut" : "tickets"), sold ? "tickets secondary" : "tickets");
     link.addEventListener("click", trackTicketClick);
-    details.append(link);
+    primary.push(link);
   }
+  let page = null;
+  if (pageLink && c.slug) {
+    page = el("a", { href: concertPath(c.slug), "data-link": "", class: "concert-link", "aria-label": t("concertPageFor", { city: c.city, date: c.fullDate ?? c.date }) }, t("concertPage"));
+  }
+  let directions = null;
   const mapLink = off ? null : mapsUrl(c); // no directions for an event that does not happen
   if (mapLink) {
-    const link = externalLink(mapLink, t("directions"), "directions");
-    link.setAttribute("aria-label", t("directionsFor", { venue: c.venue ?? "", city: c.city ?? "" }));
-    details.append(link);
+    directions = externalLink(mapLink, t("directions"), "directions");
+    directions.setAttribute("aria-label", t("directionsFor", { venue: c.venue ?? "", city: c.city ?? "" }));
   }
-  if (pageLink && c.slug) {
-    const page = el("a", { href: concertPath(c.slug), "data-link": "", class: "concert-link", "aria-label": t("concertPageFor", { city: c.city, date: c.fullDate ?? c.date }) }, t("concertPage"));
-    details.append(page);
+  if (!ticket) {
+    if (page) { primary.push(page); page = null; } else if (directions) { primary.push(directions); directions = null; }
   }
-  const actions = off ? null : calendarActions(c); // an event that does not happen is not saved to the calendar
-  if (actions) details.append(actions);
-  details.append(el("div", { class: "concert-actions" }, shareButton(c, anchor, status)));
+  const calendar = off ? null : calendarActions(c); // an event that does not happen is not saved to the calendar
+  menu.push(...[page, directions, calendar, shareButton(c, anchor, status)].filter(Boolean));
+  const menuLabel = t("moreActionsFor", labelParams(c));
+  details.append(el("div", { class: "concert-actions" }, ...primary, renderActionsMenu({ id: `${anchor}-acciones`, label: menuLabel, items: menu })));
   return li;
 }
 
@@ -205,6 +214,20 @@ function selectField(id, labelText, allText, values, selected, labelOf, onChange
 }
 
 const monthText = (value) => monthLabel({ year: Number(value.slice(0, 4)), month: Number(value.slice(5, 7)) }, currentLanguage());
+
+// With more than one month, groups concerts under a sticky heading per month; with one month, a flat list
+function groupByMonth(concerts, items) {
+  const months = new Set(concerts.map((c) => c.date.slice(0, 7)));
+  if (months.size < 2) return items;
+  const groups = new Map();
+  concerts.forEach((c, i) => {
+    const key = c.date.slice(0, 7);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(items[i]);
+  });
+  return [...groups].map(([key, nodes]) =>
+    el("li", { class: "month-group" }, el("h3", { class: "month-heading" }, monthText(key)), el("ul", { class: "month-concerts" }, ...nodes)));
+}
 
 // "Only favorites" toggle; disabled (but still usable to switch off) when there are no favorites.
 // The explanation lives in a hidden element referenced by aria-describedby, so the accessible name stays "Only favorites".
@@ -321,7 +344,8 @@ export function renderList(container, view, state = {}, opts = {}) {
     const day = state.selectedDate;
     const listed = day ? filtered.filter((c) => c.date === day) : filtered;
     count.textContent = t("concertCount", { count: listed.length });
-    list.replaceChildren(...listed.map((c) => concertItem(c, anchors.get(c), shareStatus, linkBands)));
+    const items = listed.map((c) => concertItem(c, anchors.get(c), shareStatus, linkBands));
+    list.replaceChildren(...groupByMonth(listed, items));
     dayNote.hidden = !day;
     if (!day) return dayNote.replaceChildren();
     const clear = el("button", { type: "button", class: "clear-day" }, t("clearDayFilter"));

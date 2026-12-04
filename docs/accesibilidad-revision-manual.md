@@ -22,3 +22,8 @@ Estado de la declaración (`/accesibilidad`): conformidad parcial hasta cerrar e
 
 Los hallazgos de impacto moderate o minor de axe aparecen como anotaciones en el informe de Playwright y se
 trasladan a «Limitaciones conocidas» de la declaración.
+
+## Menú «Más acciones» de la tarjeta (BOLO-67)
+- El botón «⋯» es un disclosure (`aria-expanded`, `aria-controls`), no un `role="menu"`: Tab recorre las opciones.
+- Comprobar con lector de pantalla: el nombre empieza por «Más acciones»; Escape cierra y devuelve el foco al botón; tras «Compartir» se anuncia el resultado en la región viva.
+- Comprobar que la cabecera de mes sticky no tapa el elemento enfocado (WCAG 2.4.11) y que el contraste es AA en claro y oscuro.

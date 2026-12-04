@@ -25,7 +25,7 @@ beforeEach(() => {
 
 const city = () => container.querySelector("#filter-city");
 const month = () => container.querySelector("#filter-month");
-const items = () => container.querySelectorAll("ul#concerts > li");
+const items = () => container.querySelectorAll("ul#concerts li.concert");
 function choose(select, value) {
   select.value = value;
   select.dispatchEvent(new Event("change", { bubbles: true }));

@@ -191,5 +191,10 @@
   "a11yContactHeading": "Contacto",
   "a11yContactText": "Si encuentras una barrera de accesibilidad, cuéntanoslo abriendo una incidencia (no hace falta dar datos personales):",
   "a11yContactLink": "Informar de un problema de accesibilidad",
-  "a11yDate": "Fecha de esta declaración: {{date}}"
+  "a11yDate": "Fecha de esta declaración: {{date}}",
+  "moreActions": "Más acciones",
+  "moreActionsFor": "Más acciones: concierto de {{band}} en {{place}}, {{date}}",
+  "calendarIcs": "Apple / Outlook (.ics)",
+  "calendarIcsFor": "Apple / Outlook (.ics): añadir al calendario el concierto de {{band}} en {{place}}, {{date}}",
+  "calendarOptions": "Añadir al calendario"
 }

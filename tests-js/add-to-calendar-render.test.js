@@ -26,7 +26,7 @@ describe("add to calendar", () => {
     expect(items).toHaveLength(2);
     for (const li of items) {
       const button = li.querySelector("button.add-to-calendar");
-      expect(button.textContent).toBe("A\u00f1adir al calendario");
+      expect(button.textContent).toBe("Apple / Outlook (.ics)");
       expect(button.getAttribute("aria-label")).toMatch(/Burgos|Madrid/);
       const link = li.querySelector("a.google-calendar");
       expect(link.href.startsWith("https://calendar.google.com/calendar/render?")).toBe(true);
@@ -68,6 +68,6 @@ describe("add to calendar", () => {
   it("changes language", () => {
     setLanguage("en", { storage: null });
     renderList(container, view(concert()));
-    expect(container.querySelector("button.add-to-calendar").textContent).toBe("Add to calendar");
+    expect(container.querySelector("button.add-to-calendar").textContent).toBe("Apple / Outlook (.ics)");
   });
 });
