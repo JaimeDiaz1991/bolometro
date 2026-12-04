@@ -1,5 +1,5 @@
 // Month calendar -> DOM nodes. Data goes through createElement/textContent, never as HTML.
-import { addMonths, buildMonthGrid, dayLabel, initialMonth, isIsoDate, monthLabel, weekdayLabels } from "./calendar.js";
+import { addMonths, buildMonthGrid, dayLabel, initialMonth, isIsoDate, monthLabel, monthTitle, weekdayLabels } from "./calendar.js";
 import { trackTicketClick } from "./analytics.js";
 import { currentLanguage, localHref, t } from "./i18n.js";
 import { STATUS_KEYS, ticketAction } from "./view.js";
@@ -113,7 +113,7 @@ export function mountCalendar(host, concerts, state, options = {}) {
 
   ctx.prev.setAttribute("aria-label", t("prevMonth", { month: monthLabel(addMonths(state.month, -1), locale) }));
   ctx.next.setAttribute("aria-label", t("nextMonth", { month: monthLabel(addMonths(state.month, 1), locale) }));
-  ctx.title.textContent = monthLabel(state.month, locale);
+  ctx.title.textContent = monthTitle(state.month, locale);
 
   const head = el("tr", {}, ...weekdayLabels(locale).map((name) => el("th", { scope: "col" }, name)));
   const body = grid.map((week) => el("tr", {}, ...week.map((cell) => dayCell(cell, state, locale, today, select))));

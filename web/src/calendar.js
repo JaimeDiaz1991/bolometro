@@ -67,6 +67,12 @@ export function monthLabel({ year, month }, locale = "es") {
     .format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
+/** Heading form: "Febrero de 2027", only the first letter capitalised (BOLO-53). */
+export function monthTitle(month, locale = "es") {
+  const text = monthLabel(month, locale);
+  return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+}
+
 /** Short weekday names, Monday first. 2024-01-01 was a Monday. */
 export function weekdayLabels(locale = "es") {
   const format = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });

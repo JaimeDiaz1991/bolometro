@@ -129,7 +129,7 @@ a { color: var(--link); }
 /* Calendar */
 .calendar { margin: 0 0 1.5rem; }
 .month-header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.month-title { margin: 0; font-size: 1.125rem; text-transform: capitalize; text-align: center; flex: 1; }
+.month-title { margin: 0; font-size: 1.125rem; text-align: center; flex: 1; }
 .nav {
   min-height: 44px; min-width: 44px; border: 2px solid var(--accent); border-radius: var(--radius-sm);
   background: transparent; color: var(--accent); font: inherit; font-size: 1.25rem; cursor: pointer;
@@ -342,7 +342,7 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 .month-concerts { list-style: none; margin: 0; padding: 0; }
 .month-heading {
   position: sticky; top: 0; z-index: 2; margin: 0 0 var(--space-2); padding: var(--space-2) 0;
-  background: var(--bg); color: var(--text); font-size: 1.0625rem; text-transform: capitalize; border-bottom: 2px solid var(--border);
+  background: var(--bg); color: var(--text); font-size: 1.0625rem; border-bottom: 2px solid var(--border);
 }
 .month-group .concert { scroll-margin-top: 4rem; }
 
