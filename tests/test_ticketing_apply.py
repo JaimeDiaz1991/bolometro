@@ -3,6 +3,8 @@ import copy
 import datetime as dt
 import itertools
 
+import pytest
+
 from src.ticketing import PRICE_STALE_AFTER_DAYS, TicketInfo, apply_verification
 
 TODAY = dt.date(2026, 12, 4)
@@ -143,3 +145,26 @@ def test_confirmed_and_venue_changed_status_are_kept():
         out = apply_verification(c, info(availability="on_sale"), True, TODAY)
         assert out["status"] == status and out["previous_venue"] == "Otra sala"
         assert out["ticket_check"]["state"] == "ok"
+
+
+# --- Hora y puertas (BOLO-84) ---
+
+def test_fills_doors_and_time_when_missing():
+    out = apply_verification(concert(), info(time="21:00", doors="19:30"), True, TODAY)
+    assert (out["time"], out["doors"]) == ("21:00", "19:30")
+
+
+def test_fills_only_doors_when_no_start_time():
+    out = apply_verification(concert(), info(doors="19:30"), True, TODAY)
+    assert out["doors"] == "19:30" and not out.get("time")
+
+
+def test_never_overwrites_time_or_doors():
+    out = apply_verification(concert(time="20:00", doors="19:00"), info(time="21:00", doors="19:30"), True, TODAY)
+    assert (out["time"], out["doors"]) == ("20:00", "19:00")
+
+
+@pytest.mark.parametrize("ok,extra", [(False, {}), (True, {"city": "Madrid"})])
+def test_no_time_or_doors_when_not_verified(ok, extra):
+    out = apply_verification(concert(), info(time="21:00", doors="19:30", **extra), ok, TODAY)
+    assert "doors" not in out and "time" not in out

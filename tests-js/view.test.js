@@ -43,9 +43,11 @@ describe("toViewModel", () => {
     expect(v.concerts[0].timePending).toBe(false);
   });
 
-  it("with doors and no time it shows both texts", () => {
+  it("with doors and no time it shows only the doors (no \"Hora por confirmar\")", () => {
     const v = toViewModel({ concerts: [{ date: "2027-01-15", time: null, doors: "20:00" }] });
-    expect(v.concerts[0].when).toMatch(/ · Puertas 20:00 · Hora por confirmar$/);
+    expect(v.concerts[0].when).toMatch(/ · Puertas 20:00$/);
+    expect(v.concerts[0].when).not.toMatch(/Hora por confirmar/);
+    expect(v.concerts[0].timeInfo).toBe("Puertas 20:00");
     expect(v.concerts[0].timePending).toBe(true);
   });
 
@@ -57,7 +59,8 @@ describe("toViewModel", () => {
 
   it("texts follow the given locale", () => {
     const v = toViewModel({ concerts: [{ date: "2027-01-15", time: null, doors: "20:00" }] }, "en");
-    expect(v.concerts[0].when).toMatch(/ · Doors 20:00 · Time to be confirmed$/);
+    expect(v.concerts[0].when).toMatch(/ · Doors 20:00$/);
+    expect(v.concerts[0].when).not.toMatch(/to be confirmed/);
   });
 
   it("keeps ISO date, city and venue", () => {
@@ -135,8 +138,8 @@ describe("next concert", () => {
     const en = toViewModel({ concerts: [c] }, "en", "2027-01-01").concerts[0];
     expect(es.dateParts.month).toBe("ene");
     expect(en.dateParts.month).toBe("Jan");
-    expect(es.timeInfo).toBe("Puertas 20:00 · Hora por confirmar");
-    expect(en.timeInfo).toBe("Doors 20:00 · Time to be confirmed");
+    expect(es.timeInfo).toBe("Puertas 20:00");
+    expect(en.timeInfo).toBe("Doors 20:00");
   });
 });
 

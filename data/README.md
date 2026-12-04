@@ -151,7 +151,7 @@ Plantilla del ticket: [`docs/plantilla-alta-grupo.md`](../docs/plantilla-alta-gr
 ## Horas
 
 - `time`: hora de **comienzo** del concierto, `HH:MM` en 24 h y hora local de España, o `null` si no se conoce.
-- `doors`: hora de **apertura de puertas**, mismo formato, o `null` (campo opcional).
+- `doors`: hora de **apertura de puertas**, mismo formato, o `null` (campo opcional). Si hay `doors` y no `time`, la web muestra solo «Puertas HH:MM» (sin «Hora por confirmar»). `ticket_monitor --write` rellena `doors` si falta (nunca sobrescribe), desde `doorTime` del JSON-LD o del texto visible (el texto solo se lee si la página tiene un evento en el JSON-LD) etiquetado «Puertas/Doors HH:MM» (el inicio, «Inicio/Comienzo/Show/Start HH:MM»; `00:00` no cuenta); el informe lista `doors_only` (BOLO-84).
 - Solo se guarda lo leído en una fuente; si no aparece, `null`. No se exige `doors <= time` (lo comprueba un test sobre los datos reales, no el validador).
 - Si la hora procede de una URL distinta de `source` y `ticket_url`, se añade a `sources[]` y se pone en `source`.
   Si procede de `ticket_url` (woutick, ticketvip), basta con ella.

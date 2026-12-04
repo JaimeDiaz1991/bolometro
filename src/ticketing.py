@@ -266,6 +266,33 @@ def _selector_text(text):
     return min(prices), max(prices), min(fees), availability
 
 
+# Conservative: a time only counts next to its label ("Puertas 19:30", "Inicio 21:00")
+_DOORS_TEXT = re.compile(r"\b(?:puertas|doors)\s*(?:abren\s*)?(?:a las\s*|:\s*)?([01]?\d|2[0-3])[:h]([0-5]\d)\b", re.I)
+_START_TEXT = re.compile(r"\b(?:inicio|comienzo|show|start)\s*(?:a las\s*|:\s*)?([01]?\d|2[0-3])[:h]([0-5]\d)\b", re.I)
+
+
+def _times_from_text(text):
+    """(time, doors) read from labelled visible text; None for what is not clearly written."""
+    def find(pattern):
+        match = pattern.search(text)
+        return _time(f"{int(match.group(1)):02d}:{match.group(2)}") if match else None
+
+    return find(_START_TEXT), find(_DOORS_TEXT)
+
+
+def _with_text_times(info, text):
+    """Fills time/doors from the visible text only where the JSON-LD gave none. 00:00 is not a real time."""
+    time, doors = _times_from_text(text)
+    time = info.time if info.time and info.time != "00:00" else (time if time != "00:00" else None)
+    warnings = info.warnings
+    doors = info.doors or (doors if doors != "00:00" else None)
+    # A small-hours start (< 06:00) with evening doors is valid
+    if doors and time and doors > time and time >= "06:00":
+        warnings += (f"doors {doors} later than start {time}: doors discarded",)
+        doors = None
+    return replace(info, time=time, doors=doors, warnings=warnings)
+
+
 def extract(html, url=None):
     """TicketInfo from the HTML of a ticket page. Never raises: a page without data gives an empty TicketInfo."""
     reader = _PageReader()
@@ -274,14 +301,17 @@ def extract(html, url=None):
         reader.close()
     except Exception:  # broken markup: use what was read so far
         pass
+    text = " ".join(" ".join(reader.text).split())
     info = _from_json_ld(reader)
+    if info != TicketInfo():
+        info = _with_text_times(info, text)
     if detect_provider(url) == "entradas_com" and info == TicketInfo():
         # Blocked or unreadable page: explicit warning, never a false "verified"
         return replace(info, warnings=("entradas.com page without event data (blocked or changed?)",))
     if detect_provider(url) != "hfmn_crew" or info.price_min is not None:
         return info
     # HFMN without a price in JSON-LD: try the visible text of the selector
-    low, high, fees, availability = _selector_text(" ".join(" ".join(reader.text).split()))
+    low, high, fees, availability = _selector_text(text)
     if low is None:
         return replace(info, warnings=info.warnings + ("price not found in static HTML (client-rendered?)",))
     return replace(
@@ -413,6 +443,9 @@ def apply_verification(concert, info, url_ok, today):
     # Fill the start time only when missing: an existing one is never overwritten
     if info.time and not out.get("time"):
         out["time"] = info.time
+    # Same rule for the doors time (BOLO-84): fill only if missing
+    if info.doors and not out.get("doors"):
+        out["doors"] = info.doors
     if info.price_min is not None:
         high = info.price_max if info.price_max is not None else info.price_min
         out["price"] = {

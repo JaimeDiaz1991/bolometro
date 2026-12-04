@@ -142,3 +142,53 @@ def test_entradas_com_blocked_page_gives_empty_info_without_failing():
     info = extract(load("entradas_com_blocked"), URLS["entradas_com"])
     assert info.date is None and info.price_min is None and info.availability is None
     assert info.warnings  # never a false "verified": the monitor tells the page had no data
+
+
+# --- Hora y puertas (BOLO-84) ---
+
+def test_doors_only_json_ld_keeps_time_empty():
+    info = extract(load("woutick_doors_only"), URLS["woutick"])
+    assert (info.time, info.doors) == (None, "19:30")
+
+
+def test_visible_text_gives_doors_and_time_and_midnight_is_ignored():
+    info = extract(load("universe_text_times"), URLS["universe"])
+    assert (info.time, info.doors) == ("21:00", "19:30")
+
+
+def test_text_fallback_does_not_override_json_ld():
+    html = load("universe_text_times").replace("T00:00:00", "T22:00:00")
+    assert extract(html, URLS["universe"]).time == "22:00"
+
+
+def test_text_without_labels_is_not_a_time():
+    html = load("universe_text_times").replace("Puertas 19:30", "").replace("Inicio 21:00", "") + "<p>Abierto de 10:00 a 14:00. Reserva antes de las 12:00</p>"
+    info = extract(html, URLS["universe"])
+    assert (info.time, info.doors) == (None, None)
+
+
+def test_doors_after_start_is_discarded_with_warning():
+    html = load("universe_text_times").replace("Puertas 19:30", "Puertas 22:00")
+    info = extract(html, URLS["universe"])
+    assert info.doors is None and info.time == "21:00" and info.warnings
+
+
+def test_dotted_date_is_not_a_time():
+    html = load("universe_text_times").replace("Inicio 21:00", "Inicio 12.05.2027")
+    assert extract(html, URLS["universe"]).time is None
+
+
+def test_h_separator_is_accepted():
+    html = load("universe_text_times").replace("Inicio 21:00", "Inicio 21h00")
+    assert extract(html, URLS["universe"]).time == "21:00"
+
+
+def test_midnight_doors_are_ignored():
+    html = load("universe_text_times").replace("Puertas 19:30", "Puertas 00:00")
+    assert extract(html, URLS["universe"]).doors is None
+
+
+def test_late_night_start_keeps_evening_doors():
+    html = load("universe_text_times").replace("Puertas 19:30", "Puertas 22:00").replace("Inicio 21:00", "Inicio 00:30")
+    info = extract(html, URLS["universe"])
+    assert (info.time, info.doors) == ("00:30", "22:00")
