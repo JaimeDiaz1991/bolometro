@@ -170,6 +170,23 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 /* min-width/max-width: a select with a long option must not widen the page beyond 320px (WCAG 1.4.10 reflow) */
 .filter { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 10rem; min-width: 0; }
 .filter select { max-width: 100%; }
+/* Search box (combobox): the listbox floats under the input */
+.search-box { position: relative; flex: 2 1 14rem; }
+.search-box input[type="search"] {
+  min-height: 44px; font: inherit; padding: 0 0.75rem; border-radius: var(--radius-sm); border: 2px solid var(--accent);
+  background: var(--surface); color: var(--text); max-width: 100%;
+}
+.search-list {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 20; margin: 0.25rem 0 0; padding: 0; list-style: none;
+  background: var(--surface); color: var(--text); border: 2px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-md);
+}
+.search-list[hidden] { display: none; }
+.search-list [role="option"] { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 0.75rem; cursor: pointer; overflow-wrap: anywhere; }
+.search-list [role="option"][aria-selected="true"] { background: var(--accent); color: var(--on-accent); outline: 3px solid var(--focus); outline-offset: -3px; }
+.search-type { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.search-list [role="option"]:not([aria-selected="true"]) .search-type { color: var(--text-muted); }
+/* Visually hidden, still announced */
+.search-status { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .filter select, .clear-filters {
   min-height: 44px; font: inherit; padding: 0 0.75rem; border-radius: var(--radius-sm); border: 2px solid var(--accent);
   background: transparent; color: inherit;
