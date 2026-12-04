@@ -693,3 +693,14 @@ def test_price_fees_optional_and_valid(tmp_path):
 def test_price_fees_invalid_is_rejected(tmp_path, fees):
     with pytest.raises(ValueError):
         load_price(tmp_path, dict(PRICE, fees=fees))
+
+
+@pytest.mark.parametrize("venue", ["La Riviera (segunda fecha)", "Sala Apolo [sold out]", "Festival (29 abr-1 may)"])
+def test_load_venue_rejects_notes_in_name(tmp_path, venue):
+    with pytest.raises(ValueError, match="venue"):
+        load_concerts(write_json(tmp_path, [dict(RECORD, venue=venue)]))
+
+
+def test_load_venue_clean_with_notes(tmp_path):
+    _, concerts = load_concerts(write_json(tmp_path, [dict(RECORD, venue="La Riviera", notes="Segunda fecha")]))
+    assert concerts[0].venue == "La Riviera" and concerts[0].notes == "Segunda fecha"

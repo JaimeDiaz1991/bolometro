@@ -57,7 +57,7 @@
       "time": "21:30",
       "doors": "21:00",
       "city": "Murcia",
-      "venue": "GBC (Garaje Beat Club)",
+      "venue": "GBC Garaje Beat Club",
       "ticket_url": "https://woutick.com/es/entradas/itaca-en-murcia-gbc",
       "source": "https://itacaband.com/event/itaca-band-en-murcia-gbc/",
       "checked_on": "2026-12-02",
@@ -133,7 +133,8 @@
       "time": null,
       "doors": null,
       "city": "Villarrobledo (Albacete)",
-      "venue": "Festival Viña Rock (29 abr-1 may; día de actuación sin confirmar)",
+      "venue": "Festival Viña Rock",
+      "notes": "Festival del 29 abr al 1 may; día de actuación sin confirmar",
       "ticket_url": null,
       "source": "https://www.laganzua.net/noticias/32866-el-festival-vina-rock-2027-desvela-parte-de-su-cartel-con-hard-gz-dubioza-kolektiv-o-rulo-y-la-contrabanda-a-la-cabeza",
       "confirmed_by": [

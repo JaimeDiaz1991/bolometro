@@ -205,6 +205,12 @@ def _concert_from_dict(record, position):
         if not isinstance(record[field], str):
             raise ValueError(f"Concert {position}: '{field}' must be text: {record[field]!r}")
 
+    if re.search(r"[()\[\]]", record["venue"]):
+        raise ValueError(
+            f"Concert {position}: 'venue' must be the clean venue name, without parentheses or brackets "
+            f"(put editorial remarks in 'notes'): {record['venue']!r}"
+        )
+
     time = _optional_time(record, "time", position)
     doors = _optional_time(record, "doors", position)
 
