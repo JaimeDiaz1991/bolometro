@@ -73,6 +73,7 @@ Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier
 - `notes` (opcional): aviso editorial del concierto (p. ej. fecha reprogramada), texto plano que la web muestra bajo la sala. Ausente o `null` = sin nota;
   si existe no puede ser vacío, tiene como máximo 200 caracteres y no admite `<` ni `>`. Es un dato en español, no se traduce vía i18n (igual que `venue`).
   Ejemplo: `"notes": "Fecha reprogramada: las entradas anteriores siguen siendo válidas"`
+- `venue` debe ser solo el nombre de la sala (va a Google Calendar y Maps): `python3 -m pytest -q` rechaza paréntesis o corchetes; las aclaraciones van en `notes`.
 - `ticket_check` (opcional): resultado de la verificación automática del enlace de entradas: `{"state": "ok" | "broken" | "mismatch", "checked_on": "AAAA-MM-DD", "source": "https://..."}`.
   Ausente = sin verificar (el enlace se muestra como siempre). `broken` (enlace caído) o `mismatch` (la página no coincide en fecha, ciudad o sala)
   hacen que la API y la web oculten «Entradas». Lo escribe `src/ticket_monitor.py --write`, no se rellena a mano.
