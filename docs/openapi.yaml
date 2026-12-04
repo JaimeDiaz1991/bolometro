@@ -108,7 +108,7 @@ paths:
         "404": { description: Unknown band }
   /api/bands/{slug}/related:
     get:
-      summary: Top 5 related bands
+      summary: Top 5 related bands (only with score >= 2)
       parameters:
         - { name: slug, in: path, required: true, schema: { type: string } }
       responses:

@@ -59,13 +59,18 @@ describe("rankRelated", () => {
     const out = rank([base, band("z", "jazz", [])]);
     expect(out).toEqual([]);
   });
+  it("umbral: un secundario compartido o solo la ciudad (score 1) no bastan", () => {
+    expect(rank([band("s", "jazz", ["p"]), band("c", "jazz", [], [c("2026-12-11", "Madrid")])])).toEqual([]);
+    expect(rank([band("s", "jazz", ["p"])], { minScore: 1 })).toHaveLength(1);
+    expect(rank([band("ok", "jazz", ["rock"])]).map((r) => r.score)).toEqual([2]);
+  });
   it("top 5 con 7 candidatos, por score desc", () => {
     const others = ["a", "b", "c", "d", "e", "f", "g"].map((s, i) =>
-      band(s, i === 6 ? "rock" : "jazz", i < 6 ? ["p"] : []));
+      band(s, i === 6 ? "rock" : "jazz", i < 6 ? ["rock"] : []));
     const out = rank(others);
     expect(out).toHaveLength(5);
     expect(out[0].band.slug).toBe("g");
-    expect(out.map((r) => r.score)).toEqual([3, 1, 1, 1, 1]);
+    expect(out.map((r) => r.score)).toEqual([3, 2, 2, 2, 2]);
   });
   it("desempates: mas estilos compartidos, nombre, slug", () => {
         const x = band("x", "j", ["p", "rock"], null, "Zeta"); // shared p (1) + base primary in its secondary (2) = 3

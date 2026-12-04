@@ -29,6 +29,15 @@ const get = async (path, init) => {
   expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   return res;
 };
+// Same bands, but alfa lists punk as secondary: enough affinity for "related" (min score 2)
+const relatedRepository = createRepository({
+  styles,
+  bands: bands.map((b) => (b.slug === "alfa" ? { ...b, styles: { primary: "jazz", secondary: ["punk"] } } : b)),
+});
+const getRelated = async (path) => {
+  const env = fakeEnv();
+  return handle(new Request(BASE + path), env, { now: NOW, repository: relatedRepository });
+};
 const cities = async (q) => (await (await get(`/api/concerts${q}`)).json()).concerts.map((x) => x.city);
 
 describe("notes en la API", () => {
@@ -92,23 +101,23 @@ describe("/api/bands, /api/bands/:slug, /api/styles", () => {
     ]);
   });
   it("band detail: upcoming sanitized concerts, https sources, related", async () => {
-    const body = await (await get("/api/bands/zeta")).json();
+    const body = await (await getRelated("/api/bands/zeta")).json();
     expect(Object.keys(body).sort()).toEqual(["concerts", "name", "related", "slug", "sources", "styles", "updated_on"]);
     expect(body.sources).toEqual(["https://z.org"]);
     expect(body.concerts.map((x) => x.city)).toEqual(["Sevilla", "M\u00e1laga"]);
     expect(body.concerts[0].ticket_url).toBeNull();
     // both play Malaga the same day: city bonus
-    expect(body.related).toEqual([{ slug: "alfa", name: "Alfa", styles: { primary: "jazz" } }]);
+    expect(body.related).toEqual([{ slug: "alfa", name: "Alfa", styles: { primary: "jazz", secondary: ["punk"] } }]);
   });
   it("related: forma, cabeceras y orden", async () => {
-    const res = await get("/api/bands/zeta/related");
+    const res = await getRelated("/api/bands/zeta/related");
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("application/json");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("cache-control")).toBe("public, max-age=60, s-maxage=600, stale-while-revalidate=86400");
     expect(await res.json()).toEqual({
       slug: "zeta",
-      related: [{ slug: "alfa", name: "Alfa", styles: { primary: "jazz" }, score: 1, reasons: ["same_city:M\u00e1laga"] }],
+      related: [{ slug: "alfa", name: "Alfa", styles: { primary: "jazz", secondary: ["punk"] }, score: 3, reasons: ["primary_in_secondary", "same_city:M\u00e1laga"] }],
     });
   });
   it("related: HEAD sin cuerpo, POST 405, subruta 404, desconocido 404", async () => {

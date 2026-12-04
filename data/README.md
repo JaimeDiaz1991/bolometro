@@ -126,3 +126,12 @@ Plantilla del ticket: [`docs/plantilla-alta-grupo.md`](../docs/plantilla-alta-gr
 ## Cobertura y recomprobación (BOLO-62)
 Sobre los conciertos futuros (`date_end ?? date >= hoy`) se mide: **con hora** (`time` presente), **con precio** (`price` vigente: `source` https y `checked_on` de 14 días o menos; uno más antiguo cuenta como «por confirmar»), **con entradas** (`ticket_url` presente y sin `ticket_check` `broken`/`mismatch`) y **completo** (las tres). La definición está en `src/coverage.py` y `buildCoverage` (`worker/metrics.js`), con los mismos casos de test.
 `python3 -m src.ticket_monitor` añade al informe la cobertura y la lista de campos por confirmar. El workflow semanal `.github/workflows/recomprobar-entradas.yml` ejecuta el monitor en línea y publica el informe como artefacto e issue «Informe de entradas»; solo informa (sin `--write`, sin commit ni push): los cambios en los datos se aplican con un PR. Consulta las ticketeras en línea: hay que respetar sus términos de uso y robots.txt.
+
+## Guía de etiquetado de estilos (BOLO-64)
+
+- `primary`: el estilo con el que **la mayoría de fuentes independientes** (Wikipedia, prensa musical, Spotify/Last.fm) clasifican al grupo hoy. Un solo estilo, no el de sus orígenes ni el de una canción.
+- `secondary`: máximo 2 estilos que aparezcan de forma recurrente en esas fuentes, o que sean influencia clara y reconocida. Una mención suelta («punk pop» en una noticia) no basta.
+- Contrastar al menos 2 fuentes de hosts distintos y anotarlas en `notas/investigacion.md`; si discrepan, gana el estilo más extendido y el otro va a `secondary` solo si es habitual.
+- El filtro y «Grupos relacionados» usan estas etiquetas: una etiqueta de más lleva al grupo a filtros y relaciones que no le corresponden.
+- «Grupos relacionados» exige score ≥ 2 (`MIN_SCORE` en `worker/related.js`): mismo principal (3), principal en secundarios del otro (2) o dos secundarios compartidos; un único secundario compartido o la misma ciudad no bastan.
+- Revisión BOLO-64: Ginebras pasa de `punk`/`pop` a `indie`/`pop` (fuentes: viberate.com/artist/ginebras, festapp.io/artists/ginebras, que.es/2022/09/25/indie-madrid-jovenes-musica; «punk pop» solo en laganzua.net). Los otros grupos se mantienen: coinciden con sus fuentes.

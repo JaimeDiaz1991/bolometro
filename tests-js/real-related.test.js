@@ -1,4 +1,4 @@
-// Con los datos reales: los grupos nuevos tienen relacionados (ginebras comparte estilo punk).
+// Con los datos reales: los grupos nuevos tienen relacionados (BOLO-64: ginebras ya no es punk).
 import { describe, expect, it } from "vitest";
 import { defaultRepository as repo } from "../worker/repository.js";
 
@@ -7,10 +7,10 @@ describe("related con datos reales", () => {
     const rel = await repo.related(slug, { today: "2026-01-01" });
     expect(rel.length).toBeGreaterThan(0);
   });
-  it("talco y lagwagon relacionan con ginebras (estilo punk)", async () => {
-    for (const slug of ["talco", "lagwagon"]) {
-      const rel = await repo.related(slug, { today: "2026-01-01" });
-      expect(JSON.stringify(rel)).toContain("ginebras");
-    }
+  it("ginebras es indie/pop (BOLO-64): is not related to lagwagon but is related to viva-suecia", async () => {
+    const lag = await repo.related("lagwagon", { today: "2026-01-01" });
+    expect(JSON.stringify(lag)).not.toContain("ginebras");
+    const viva = await repo.related("viva-suecia", { today: "2026-01-01" });
+    expect(JSON.stringify(viva)).toContain("ginebras");
   });
 });
