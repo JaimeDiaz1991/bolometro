@@ -147,3 +147,20 @@ describe("favorites filter", () => {
     expect(sanitizeFilters({ city: "", month: "", style: "", onlyFavorites: true }, options).onlyFavorites).toBe(true);
   });
 });
+
+describe("b\u00fasqueda q (BOLO-73)", () => {
+  it("reads and writes q", async () => {
+    const f = await import("../web/src/filters.js");
+    expect(f.readFilters("?q=bolo").q).toBe("bolo");
+    expect("q" in f.readFilters("?ciudad=Burgos")).toBe(false);
+    expect(f.writeFilters({ city: "", month: "", style: "", q: "bolo" })).toBe("?q=bolo");
+    expect(f.hasFilters({ city: "", month: "", style: "", q: "x" })).toBe(true);
+    expect(f.sanitizeFilters({ q: "x" }, { cities: [], months: [] }).q).toBe("x");
+  });
+  it("filterConcerts combines q with city", async () => {
+    const f = await import("../web/src/filters.js");
+    const cs = [{ artist: "Uno", city: "Burgos", date: "2027-03-01" }, { artist: "Uno", city: "Bilbao", date: "2027-03-01" },
+      { artist: "Dos", city: "Burgos", date: "2027-03-01" }];
+    expect(f.filterConcerts(cs, { city: "Burgos", month: "", q: "uno" })).toHaveLength(1);
+  });
+});

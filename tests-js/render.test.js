@@ -580,3 +580,14 @@ describe("renderList: price", () => {
     for (const li of items) expect(li.querySelector(".price")).toBeNull();
   });
 });
+
+describe("search without results", () => {
+  it("empty list with ?q offers the suggest-a-band link", () => {
+    renderList(container, viewModel(), { filters: { q: "zzz" } });
+    const empty = container.querySelector("#no-concerts");
+    expect(empty.hidden).toBe(false);
+    const a = empty.querySelector("a.suggest-band");
+    expect(a.href).toContain("zzz");
+    expect(a.getAttribute("rel")).toContain("noopener");
+  });
+});

@@ -15,3 +15,5 @@ Copia este texto en la descripción del ticket Jira (tipo `Tarea`, resumen «Añ
   - Reprogramaciones y avisos del concierto: campo opcional `notes` (máx. 200 caracteres, sin HTML), no en `venue`.
   - Homónimos descartados registrados en `notas/investigacion.md`.
   - Si no hay 2 fuentes para ningún concierto futuro, el ticket se bloquea sin inventar datos.
+
+Nota (BOLO-73): el buscador de la agenda enlaza «Sugiere un grupo» al formulario de issues de GitHub con el título «Band suggestion: <búsqueda>». Esos issues pueden usar esta plantilla para el alta.

@@ -3,6 +3,8 @@ import { renderActionsMenu } from "./actions-menu.js";
 import { renderCalendar } from "./calendar-render.js";
 import { monthLabel } from "./calendar.js";
 import { favorites } from "./favorites.js";
+import { renderSearchBox, suggestBandLink } from "./search-box.js";
+import { navigate } from "./router.js";
 import { renderFavoriteButton } from "./favorite-button.js";
 import { filterConcerts, filterOptions, hasFilters, NO_FILTERS, sanitizeFilters } from "./filters.js";
 import { buildIcs, googleCalendarUrl, icsFilename } from "./ics.js";
@@ -259,7 +261,7 @@ function favoritesFilterButton(filters, update) {
 }
 
 // Search form with the city and month selects and the "clear filters" button
-function renderFilters(options, filters, update, styles, styleName, withFavorites) {
+function renderFilters(options, filters, update, styles, styleName, withFavorites, concerts = []) {
   const clear = el("button", { type: "button", class: "clear-filters" }, t("clearFilters"));
   clear.disabled = !hasFilters(filters);
   clear.addEventListener("click", () => update({ ...NO_FILTERS }, styles ? "filter-style" : "filter-city"));
@@ -278,7 +280,11 @@ function renderFilters(options, filters, update, styles, styleName, withFavorite
       (slug) => (countOf(slug) === 0 ? t("styleNoConcerts") : ""))]
     : [];
   const favoritesToggle = withFavorites ? favoritesFilterButton(filters, update) : [];
+  const searchBox = withFavorites ? [renderSearchBox({ concerts, query: filters.q ?? "",
+    onQuery: (q) => update({ ...filters, q }, "search-box-input"), onCity: (city) => update({ ...filters, city, q: "" }, "filter-city"),
+    onNavigate: navigate })] : [];
   const form = el("form", { class: "filters", role: "search", "aria-label": t("filtersLabel") },
+    ...searchBox,
     ...styleField,
     selectField("filter-city", t("filterCity"), t("allCities"), options.cities, filters.city,
       (v) => (options.metro?.includes(v) ? t("metroArea", { area: v }) : v),
@@ -292,6 +298,7 @@ function renderFilters(options, filters, update, styles, styleName, withFavorite
 }
 
 function emptyText(filters, styleLabel, emptyKey = "noConcerts") {
+  if (filters.q && !filters.onlyFavorites) return t("noConcertsSearch", { q: filters.q });
   if (filters.onlyFavorites) return t(favorites.list().length ? "noConcertsFavorites" : "noFavoritesFilter");
   if (filters.style) {
     const more = filters.city || filters.month;
@@ -327,6 +334,7 @@ export function renderList(container, view, state = {}, opts = {}) {
   const filtered = filterConcerts(view.concerts, state.filters, favorites.list());
   const hasConcerts = filtered.length > 0;
   const empty = el("p", { id: "no-concerts", class: "empty" }, emptyText(state.filters, styleName(state.filters.style), emptyKey));
+  if (state.filters.q && !state.filters.onlyFavorites) empty.append(" ", suggestBandLink(state.filters.q));
   empty.hidden = hasConcerts;
   // The counter is always visible when there is data: it is the live region that announces filter changes
   const count = el("p", { class: "count", "aria-live": "polite" });
@@ -369,7 +377,7 @@ export function renderList(container, view, state = {}, opts = {}) {
   };
   // `header` is a function so each repaint builds a fresh node (and picks up the active language)
   const nodes = header ? [header()] : [];
-  if (styles || optionSource.length >= 2) nodes.push(renderFilters(options, state.filters, update, styles, styleName, Boolean(linkBands) && !hideFavoritesFilter));
+  if (styles || optionSource.length >= 2) nodes.push(renderFilters(options, state.filters, update, styles, styleName, Boolean(linkBands) && !hideFavoritesFilter, optionSource));
   // The calendar gets `filtered` so the other days stay available
   if (hasConcerts) nodes.push(renderCalendar(filtered, state, { linkBands, onSelect: paintList }));
   paintList();
