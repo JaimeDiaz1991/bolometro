@@ -64,6 +64,8 @@ class Concert:
     confirmed_by: tuple = ()  # extra https URLs that confirm the concert (other hosts)
     ticket_check: Optional[TicketCheck] = None  # None = link not verified
     notes: Optional[str] = None  # editorial note shown in the UI (max 200 chars, no HTML)
+    date_end: Optional[dt.date] = None  # last day of a multi-day event (festival); `date` is the first day
+    date_confirmed: bool = True  # False = the performance day inside date..date_end is not confirmed
 
 
 def is_https(url):
@@ -98,6 +100,21 @@ def _optional_status(record, position):
 
 
 NOTES_MAX_LENGTH = 200
+
+
+def _date_range(record, date, position):
+    """(date_end, date_confirmed). date_end must be after `date`; date_confirmed=false needs a date_end."""
+    end = record.get("date_end")
+    if end is not None:
+        end = _iso_date(end, "date_end", position)
+        if end <= date:
+            raise ValueError(f"Concert {position}: 'date_end' must be after 'date': {end} <= {date}")
+    confirmed = record.get("date_confirmed", True)
+    if not isinstance(confirmed, bool):
+        raise ValueError(f"Concert {position}: 'date_confirmed' must be true or false: {confirmed!r}")
+    if not confirmed and end is None:
+        raise ValueError(f"Concert {position}: 'date_confirmed': false needs a 'date_end' (the range of possible days)")
+    return end, confirmed
 
 
 def _optional_notes(record, position):
@@ -220,8 +237,12 @@ def _concert_from_dict(record, position):
     if not is_https(record["source"]):
         raise ValueError(f"Concert {position}: 'source' must be an https:// URL: {record['source']!r}")
 
+    date = _iso_date(record["date"], "date", position)
+    date_end, date_confirmed = _date_range(record, date, position)
     return Concert(
-        date=_iso_date(record["date"], "date", position),
+        date=date,
+        date_end=date_end,
+        date_confirmed=date_confirmed,
         city=record["city"],
         venue=record["venue"],
         ticket_url=ticket_url,

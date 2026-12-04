@@ -10,7 +10,7 @@ const secondary = (b) => [...new Set(b.styles?.secondary ?? [])];
 
 // First city (as `base` writes it) where both play within the window, or null
 function sharedCity(base, other, today, windowDays) {
-  const future = (b) => (b.concerts ?? []).filter((c) => c.date >= today);
+  const future = (b) => (b.concerts ?? []).filter((c) => (c.date_end ?? c.date) >= today);
   const theirs = future(other);
   for (const c of future(base)) {
     const key = normalizeText(c.city);

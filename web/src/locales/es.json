@@ -75,6 +75,8 @@
   "priceFeesExtra": "+ gastos de gestión",
   "priceFeesAmount": "+ {{amount}} de gastos",
   "priceDoor": "{{amount}} en taquilla",
+  "dateTbc": "día por confirmar",
+  "dateTbcCalendar": "Día de actuación por confirmar dentro del festival",
   "pricePending": "Precio por confirmar",
   "bandTitle": "Bolómetro · Próximos conciertos de {{band}}",
   "bandHeading": "Próximos conciertos de {{band}}",

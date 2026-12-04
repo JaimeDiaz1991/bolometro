@@ -1,7 +1,7 @@
 // /favorites page: favorite bands, their upcoming concerts, or an empty state with suggestions.
 import { favorites } from "./favorites.js";
 import { renderFavoriteButton } from "./favorite-button.js";
-import { formatDate } from "./format.js";
+import { formatDate, formatDateRange } from "./format.js";
 import { currentLanguage, t } from "./i18n.js";
 import { renderDirectory, renderList } from "./render.js";
 import { toViewModel } from "./view.js";
@@ -40,12 +40,12 @@ export function paintFavorites(container, { bands, data, state }) {
   // Next upcoming concert per band (dates are ISO, so string comparison works); no data: just the name
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" });
   const nextOf = (slug) => (data?.concerts ?? [])
-    .filter((c) => c.band?.slug === slug && c.date >= today && !/cancel|postpon|aplaz/i.test(c.status ?? ""))
+    .filter((c) => c.band?.slug === slug && (c.date_end ?? c.date) >= today && !/cancel|postpon|aplaz/i.test(c.status ?? ""))
     .sort((a, b) => a.date.localeCompare(b.date))[0];
   const nextText = (slug) => {
     if (!data?.concerts) return null;
     const c = nextOf(slug);
-    return c ? t(c.city ? "favoritesNext" : "favoritesNextNoCity", { date: formatDate(c.date, currentLanguage()), city: c.city }) : t("favoritesNoNext");
+    return c ? t(c.city ? "favoritesNext" : "favoritesNextNoCity", { date: c.date_end ? formatDateRange(c.date, c.date_end, currentLanguage()) : formatDate(c.date, currentLanguage()), city: c.city }) : t("favoritesNoNext");
   };
   const items = slugs.map((slug) => {
     const a = el("a", { href: `/bands/${encodeURIComponent(slug)}` }, nameOf(slug));

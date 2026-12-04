@@ -24,7 +24,7 @@
 import { defaultRepository } from "./repository.js";
 import { buildReport, durableMetrics, MAX_BODY, validateEvent } from "./metrics.js";
 export { MetricsDO } from "./metrics.js";
-import { bandNoscript, buildRobots, buildSitemap, concertNoscript, pageMeta, renderHead } from "./seo.js";
+import { bandNoscript, dateText, buildRobots, buildSitemap, concertNoscript, pageMeta, renderHead } from "./seo.js";
 import { CACHE_CONTROL } from "./cache-control.js";
 import { buildMusicEvent, jsonLdScript } from "./jsonld.js";
 import { SITE_ORIGIN } from "../web/src/site.js";
@@ -143,7 +143,7 @@ async function bandsByIds(request, ids, repository, today) {
       slug: b.slug,
       name: b.name,
       styles: b.styles,
-      nextConcert: c ? { date: c.date, time: c.time, city: c.city, venue: c.venue, price: c.price, ticket_url: c.ticket_url } : null,
+      nextConcert: c ? { date: c.date, date_end: c.date_end, date_confirmed: c.date_confirmed, time: c.time, city: c.city, venue: c.venue, price: c.price, ticket_url: c.ticket_url } : null,
     };
   }));
   return ok(request, { bands, notFound });
@@ -171,7 +171,7 @@ async function textFile(request, pathname, repository, today) {
   }
   const isMap = pathname === "/sitemap.xml";
   const text = isMap
-    ? buildSitemap({ bands: await repository.listBands().then((l) => Promise.all(l.map((b) => repository.getBand(b.slug)))), styles: await repository.listStyles(), concerts: (await repository.listAllConcerts()).filter((c) => c.date >= today) })
+    ? buildSitemap({ bands: await repository.listBands().then((l) => Promise.all(l.map((b) => repository.getBand(b.slug)))), styles: await repository.listStyles(), concerts: (await repository.listAllConcerts()).filter((c) => (c.date_end ?? c.date) >= today) })
     : buildRobots();
   const etag = await etagOf(text);
   const headers = {
@@ -196,7 +196,7 @@ async function withMeta(request, asset, kind, rawSlug, repository, today) {
   if (slug !== null && kind === "conciertos") {
     const c = await repository.getConcert(slug);
     if (c) {
-      meta = pageMeta({ route: "concert", name: c.band.name, city: c.city, date: c.date, slug });
+      meta = pageMeta({ route: "concert", name: c.band.name, city: c.city, date: dateText(c), slug });
       meta.noscript = concertNoscript(c);
       meta.jsonld = jsonLdScript(buildMusicEvent(sanitizeConcert(c), { origin: SITE_ORIGIN, today }));
     }

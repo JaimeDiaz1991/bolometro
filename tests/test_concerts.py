@@ -22,7 +22,7 @@ METADATA = {
 
 ROOT_KEYS = {"slug", "name", "styles", "updated_on", "sources", "concerts"}
 OPTIONAL_ROOT_KEYS = {"website", "social", "description"}
-CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price", "confirmed_by", "ticket_check", "notes"}
+CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price", "confirmed_by", "ticket_check", "notes", "date_end", "date_confirmed"}
 
 
 # --- Loading ---
@@ -704,3 +704,34 @@ def test_load_venue_rejects_notes_in_name(tmp_path, venue):
 def test_load_venue_clean_with_notes(tmp_path):
     _, concerts = load_concerts(write_json(tmp_path, [dict(RECORD, venue="La Riviera", notes="Segunda fecha")]))
     assert concerts[0].venue == "La Riviera" and concerts[0].notes == "Segunda fecha"
+
+
+# --- Date range / unconfirmed day (BOLO-55) ---
+
+def load_one(tmp_path, **extra):
+    return load_concerts(write_json(tmp_path, [dict(RECORD, **extra)]))[1][0]
+
+
+def test_date_range_defaults(tmp_path):
+    c = load_one(tmp_path)
+    assert c.date_end is None and c.date_confirmed is True
+
+
+def test_date_range_unconfirmed(tmp_path):
+    c = load_one(tmp_path, date_end="2027-01-17", date_confirmed=False)
+    assert c.date_end == dt.date(2027, 1, 17) and c.date_confirmed is False
+
+
+@pytest.mark.parametrize("extra", [
+    {"date_end": "2027-01-15"}, {"date_end": "2027-01-14"}, {"date_end": "x"}, {"date_end": "2027-02-30"},
+    {"date_confirmed": "no"}, {"date_confirmed": False},
+])
+def test_date_range_invalid(tmp_path, extra):
+    with pytest.raises(ValueError):
+        load_one(tmp_path, **extra)
+
+
+def test_itaca_vina_rock_is_an_unconfirmed_range():
+    _, concerts = load_band(Path("data/bands/itaca-band.json"))
+    festival = next(c for c in concerts if "Vi\u00f1a Rock" in c.venue)
+    assert festival.date_end == dt.date(2027, 5, 1) and festival.date_confirmed is False

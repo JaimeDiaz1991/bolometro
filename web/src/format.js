@@ -13,6 +13,13 @@ export function formatDate(iso, locale = "es") {
   }).format(new Date(`${iso}T00:00:00Z`));
 }
 
+/** "2027-04-29","2027-05-01" -> "29 abr - 1 may" (no weekday or year; the exact text depends on ICU). */
+export function formatDateRange(start, end, locale = "es") {
+  const format = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
+  const text = (iso) => format.format(new Date(`${iso}T00:00:00Z`)).replace(/\./g, "");
+  return `${text(start)} \u2013 ${text(end)}`;
+}
+
 /** "2027-01-15" -> { day: "15", month: "ene", weekday: "vie" } for the date block (no year). */
 export function formatDateParts(iso, locale = "es") {
   const parts = new Intl.DateTimeFormat(locale, {
