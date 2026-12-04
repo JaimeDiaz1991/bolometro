@@ -1,0 +1,99 @@
+"""Contract tests of the ticketing extractors (synthetic fixtures, no network)."""
+from pathlib import Path
+
+import pytest
+
+from src.ticketing import AVAILABILITIES, TicketInfo, detect_provider, extract
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "ticketing"
+
+
+def load(name):
+    return (FIXTURES / f"{name}.html").read_text(encoding="utf-8")
+
+
+URLS = {
+    "woutick": "https://woutick.com/es/entradas/banda-sintetica-uno",
+    "hfmn_crew": "https://hfmncrew.com/events/banda-sintetica-dos",
+    "universe": "https://www.universe.com/events/banda-sintetica-tres",
+    "ticketvip": "https://www.ticketvip.es/entradas/banda-sintetica-cuatro",
+    "dice": "https://dice.fm/event/banda-sintetica-cinco",
+    "taquilla": "https://www.taquilla.com/entradas/banda-sintetica-seis",
+}
+
+# provider -> expected fields of the happy-path fixture
+EXPECTED = {
+    "woutick": dict(date="2027-03-13", time="21:00", doors="20:00", venue="Sala Ejemplo", city="Zaragoza",
+                    price_min=18.0, price_max=18.0, fees_included=True, currency="EUR", availability="on_sale"),
+    "hfmn_crew": dict(date="2027-04-02", time="22:30", doors="21:30", venue="Club Muestra", city="Madrid",
+                      price_min=12.0, price_max=15.0, fees_included=False, currency="EUR", availability="on_sale"),
+    "universe": dict(date="2027-05-08", time="20:00", doors="19:00", venue="Teatro Ficticio", city="Valencia",
+                     price_min=25.0, price_max=25.0, fees_included=None, currency="EUR",
+                     availability="not_on_sale_yet"),
+    "ticketvip": dict(date="2027-06-11", time="21:30", doors=None, venue="Sala Prueba", city="Sevilla",
+                      price_min=10.5, price_max=10.5, fees_included=True, currency="EUR", availability="on_sale"),
+    # Not EUR: no price, but the currency is reported and there is a warning
+    "dice": dict(date="2027-07-03", time="19:00", doors="18:00", venue="Local Imaginario", city="Barcelona",
+                 price_min=None, price_max=None, fees_included=False, currency="GBP", availability="on_sale"),
+    "taquilla": dict(date="2027-09-18", time="21:00", doors="20:15", venue="Sala Muestra", city="Bilbao",
+                     price_min=15.0, price_max=40.0, fees_included=True, currency="EUR", availability="on_sale"),
+}
+
+
+@pytest.mark.parametrize("provider", sorted(EXPECTED))
+def test_extract_contract(provider):
+    info = extract(load(provider), URLS[provider])
+    assert isinstance(info, TicketInfo)
+    for field, value in EXPECTED[provider].items():
+        assert getattr(info, field) == value, field
+
+
+def test_non_eur_currency_gives_no_price_and_a_warning():
+    info = extract(load("dice"), URLS["dice"])
+    assert info.price_min is None and info.price_max is None
+    assert any("GBP" in w for w in info.warnings)
+
+
+@pytest.mark.parametrize("provider", sorted(EXPECTED))
+def test_sold_out_variant(provider):
+    assert extract(load(f"{provider}_sold_out"), URLS[provider]).availability == "sold_out"
+
+
+@pytest.mark.parametrize("provider", sorted(EXPECTED))
+def test_no_price_variant_keeps_the_rest(provider):
+    info = extract(load(f"{provider}_no_price"), URLS[provider])
+    assert info.price_min is None and info.price_max is None
+    assert info.date == EXPECTED[provider]["date"]
+    assert info.venue == EXPECTED[provider]["venue"]
+
+
+def test_event_status_cancelled_and_postponed():
+    assert extract(load("woutick_cancelled"), URLS["woutick"]).availability == "cancelled"
+    assert extract(load("woutick_postponed"), URLS["woutick"]).availability == "postponed"
+
+
+@pytest.mark.parametrize("name", ["empty", "broken"])
+def test_page_without_data_gives_empty_info(name):
+    info = extract(load(name), "https://woutick.com/x")
+    assert info == TicketInfo()
+    assert info.date is None and info.price_min is None and info.availability is None
+
+
+@pytest.mark.parametrize("html", ["", "<<<>>>", "<script type='application/ld+json'>[1, 2]</script>"])
+def test_garbage_does_not_raise(html):
+    assert extract(html, "https://dice.fm/x") == TicketInfo()
+
+
+@pytest.mark.parametrize("provider", sorted(URLS))
+def test_detect_provider_by_host(provider):
+    assert detect_provider(URLS[provider]) == provider
+
+
+def test_detect_provider_unknown_host():
+    assert detect_provider("https://unknown.example/event") is None
+    assert detect_provider("not a url") is None
+    assert detect_provider(None) is None
+
+
+def test_availability_vocabulary_is_closed():
+    assert set(AVAILABILITIES) == {"on_sale", "sold_out", "cancelled", "postponed", "not_on_sale_yet"}

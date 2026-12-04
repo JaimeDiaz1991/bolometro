@@ -19,6 +19,9 @@ STATUSES = ("sold_out", "cancelled", "postponed", "free")
 
 CURRENCIES = ("EUR",)
 
+# Result of the automatic check of the tickets link (see src/ticketing.py)
+TICKET_CHECK_STATES = ("ok", "broken", "mismatch")
+
 SLUG_PATTERN = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DEFAULT_STYLES_FILE = DATA_DIR / "styles.json"
@@ -39,6 +42,13 @@ class Price:
 
 
 @dataclass(frozen=True)
+class TicketCheck:
+    state: str  # one of TICKET_CHECK_STATES
+    checked_on: dt.date
+    source: str  # https URL that was checked
+
+
+@dataclass(frozen=True)
 class Concert:
     date: dt.date
     city: str
@@ -51,6 +61,7 @@ class Concert:
     status: Optional[str] = None  # one of STATUSES, or None (normal)
     price: Optional[Price] = None  # None = unknown
     confirmed_by: tuple = ()  # extra https URLs that confirm the concert (other hosts)
+    ticket_check: Optional[TicketCheck] = None  # None = link not verified
 
 
 def is_https(url):
@@ -124,6 +135,25 @@ def _optional_price(record, position):
     )
 
 
+def _optional_ticket_check(record, position):
+    """A TicketCheck or None (missing, null or empty string)."""
+    value = record.get("ticket_check")
+    if value is None or value == "":
+        return None
+    if not isinstance(value, dict):
+        raise ValueError(f"Concert {position}: 'ticket_check' must be an object or null: {value!r}")
+    state = value.get("state")
+    if state not in TICKET_CHECK_STATES:
+        raise ValueError(
+            f"Concert {position}: 'ticket_check.state' must be one of {', '.join(TICKET_CHECK_STATES)}: {state!r}")
+    if not is_https(value.get("source")):
+        raise ValueError(f"Concert {position}: 'ticket_check.source' must be an https:// URL: {value.get('source')!r}")
+    return TicketCheck(
+        state=state, source=value["source"],
+        checked_on=_iso_date(value.get("checked_on"), "ticket_check.checked_on", position),
+    )
+
+
 def _optional_confirmed_by(record, position):
     """Tuple of https URLs without duplicates (missing, null or empty = ())."""
     value = record.get("confirmed_by")
@@ -173,6 +203,7 @@ def _concert_from_dict(record, position):
         status=_optional_status(record, position),
         price=_optional_price(record, position),
         confirmed_by=_optional_confirmed_by(record, position),
+        ticket_check=_optional_ticket_check(record, position),
     )
 
 

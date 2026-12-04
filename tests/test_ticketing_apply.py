@@ -1,0 +1,101 @@
+"""apply_verification: pure function that returns the updated concert dict."""
+import copy
+import datetime as dt
+import itertools
+
+from src.ticketing import PRICE_STALE_AFTER_DAYS, TicketInfo, apply_verification
+
+TODAY = dt.date(2026, 12, 4)
+URL = "https://woutick.com/es/entradas/x"
+
+
+def concert(**kw):
+    base = {"date": "2027-03-13", "city": "Zaragoza", "venue": "Sala Lopez", "ticket_url": URL,
+            "source": "https://example.org/a", "checked_on": "2026-12-01"}
+    base.update(kw)
+    return base
+
+
+def info(**kw):
+    base = dict(date="2027-03-13", city="Zaragoza", venue="Sala Lopez")
+    base.update(kw)
+    return TicketInfo(**base)
+
+
+def price(checked_on="2026-12-01", **kw):
+    return {"min": 10, "max": None, "currency": "EUR", "fees_included": None, "door_min": None,
+            "source": "https://example.org/old", "checked_on": checked_on, **kw}
+
+
+def test_broken_link_marks_broken_and_keeps_price_and_status():
+    c = concert(price=price(), status="sold_out")
+    out = apply_verification(c, info(), False, TODAY)
+    assert out["ticket_check"] == {"state": "broken", "checked_on": "2026-12-04", "source": URL}
+    assert out["price"] == c["price"] and out["status"] == "sold_out"
+
+
+def test_mismatch_marks_mismatch_and_keeps_price():
+    c = concert(price=price())
+    out = apply_verification(c, info(city="Madrid", price_min=99.0, availability="sold_out"), True, TODAY)
+    assert out["ticket_check"]["state"] == "mismatch"
+    assert out["price"] == c["price"] and "status" not in out
+
+
+def test_ok_with_price_sets_source_and_checked_on():
+    out = apply_verification(concert(), info(price_min=12.0, price_max=15.0, fees_included=False), True, TODAY)
+    assert out["ticket_check"] == {"state": "ok", "checked_on": "2026-12-04", "source": URL}
+    assert out["price"] == {"min": 12.0, "max": 15.0, "currency": "EUR", "fees_included": False,
+                            "door_min": None, "source": URL, "checked_on": "2026-12-04"}
+
+
+def test_fees_included_only_if_the_page_says_so():
+    out = apply_verification(concert(), info(price_min=12.0), True, TODAY)
+    assert out["price"]["fees_included"] is None
+
+
+def test_ok_without_price_keeps_fresh_old_price():
+    c = concert(price=price(checked_on="2026-11-25"))
+    assert apply_verification(c, info(), True, TODAY)["price"] == c["price"]
+
+
+def test_ok_without_price_drops_stale_old_price():
+    old = (TODAY - dt.timedelta(days=PRICE_STALE_AFTER_DAYS + 1)).isoformat()
+    assert "price" not in apply_verification(concert(price=price(checked_on=old)), info(), True, TODAY)
+
+
+def test_availability_updates_status():
+    for availability in ("sold_out", "cancelled", "postponed"):
+        assert apply_verification(concert(), info(availability=availability), True, TODAY)["status"] == availability
+
+
+def test_on_sale_clears_a_stale_sold_out_but_keeps_free():
+    assert "status" not in apply_verification(concert(status="sold_out"), info(availability="on_sale"), True, TODAY)
+    assert apply_verification(concert(status="free"), info(availability="on_sale"), True, TODAY)["status"] == "free"
+
+
+def test_not_on_sale_yet_is_not_persisted():
+    out = apply_verification(concert(), info(availability="not_on_sale_yet"), True, TODAY)
+    assert "status" not in out
+
+
+def test_unverifiable_leaves_the_concert_untouched():
+    c = concert(price=price())
+    assert apply_verification(c, TicketInfo(), True, TODAY) == c
+
+
+def test_does_not_mutate_input():
+    c = concert(price=price())
+    before = copy.deepcopy(c)
+    apply_verification(c, info(price_min=5.0), True, TODAY)
+    assert c == before
+
+
+def test_never_a_price_without_source_and_checked_on():
+    prices = [None, price(), price(checked_on="2020-01-01"), {"min": 5}, {"min": 5, "source": URL},
+              {"min": 5, "checked_on": "2026-12-01"}]
+    infos = [info(), info(price_min=9.0), info(city="Madrid", price_min=9.0), TicketInfo(), info(availability="sold_out")]
+    for old, extracted, ok in itertools.product(prices, infos, (True, False)):
+        c = concert() if old is None else concert(price=old)
+        out = apply_verification(c, extracted, ok, TODAY)
+        if out.get("price") is not None:
+            assert out["price"].get("source") and out["price"].get("checked_on")

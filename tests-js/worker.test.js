@@ -53,7 +53,7 @@ describe("GET /api/concerts", () => {
     const body = await res.json();
     expect(Object.keys(body).sort()).toEqual(["artist", "concerts", "sources", "today", "updated_on"]);
     for (const c of body.concerts) {
-      expect(Object.keys(c).sort()).toEqual(["band", "checked_on", "city", "date", "doors", "price", "source", "status", "ticket_url", "time", "venue"]);
+      expect(Object.keys(c).sort()).toEqual(["band", "checked_on", "city", "date", "doors", "price", "source", "status", "ticket_check", "ticket_url", "time", "venue"]);
     }
   });
 

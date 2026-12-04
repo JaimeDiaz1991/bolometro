@@ -31,6 +31,17 @@ export function normalizePrice(value) {
   return { min, max, currency, fees_included, door_min, source, checked_on };
 }
 
+/** Closed list of ticket link check states (same as TICKET_CHECK_STATES in src/concerts.py). */
+export const TICKET_CHECK_STATES = ["ok", "broken", "mismatch"];
+
+/** A clean copy of the ticket check, or null if it is missing or invalid. */
+export function normalizeTicketCheck(value) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const { state, checked_on, source } = value;
+  if (!TICKET_CHECK_STATES.includes(state) || !isIsoDate(checked_on) || !isHttps(source)) return null;
+  return { state, checked_on, source };
+}
+
 /** Today's date (YYYY-MM-DD) in Europe/Madrid: the Worker runs in UTC and the concerts are in Spain. */
 export function todayInMadrid(now = new Date()) {
   // en-CA formats as YYYY-MM-DD
@@ -59,17 +70,21 @@ export function upcoming(list, today) {
 
 /** A concert as exposed by the API: non-https URLs and invalid status/price are nulled. */
 export function sanitizeConcert(c) {
+  const ticketCheck = normalizeTicketCheck(c.ticket_check);
+  // A broken or mismatching link is never exposed
+  const linkIsBad = ticketCheck !== null && ticketCheck.state !== "ok";
   const out = {
     date: c.date,
     time: c.time ?? null,
     doors: c.doors ?? null,
     city: c.city,
     venue: c.venue,
-    ticket_url: isHttps(c.ticket_url) ? c.ticket_url : null,
+    ticket_url: isHttps(c.ticket_url) && !linkIsBad ? c.ticket_url : null,
     source: isHttps(c.source) ? c.source : null,
     checked_on: c.checked_on ?? null,
     status: normalizeStatus(c.status),
     price: normalizePrice(c.price),
+    ticket_check: ticketCheck,
   };
   if (c.band) out.band = { slug: c.band.slug, name: c.band.name };
   return out;

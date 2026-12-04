@@ -1,0 +1,322 @@
+"""Ticketing verification: extract data from a ticket page, cross-check it with the concert and update it.
+
+Standard library only, no network (fetching lives in ticket_monitor.py). The extractors read the
+schema.org/Event JSON-LD that ticketing sites publish plus a few visible texts. A missing field is
+always None: nothing is invented.
+"""
+import copy
+import datetime as dt
+import json
+import re
+import unicodedata
+from dataclasses import dataclass
+from html.parser import HTMLParser
+from typing import Optional
+from urllib.parse import urlparse
+
+# Same value as PRICE_STALE_AFTER_DAYS in web/src/staleness.js
+PRICE_STALE_AFTER_DAYS = 14
+
+# Availability vocabulary of the extractor (not the same as the `status` of the data)
+AVAILABILITIES = ("on_sale", "sold_out", "cancelled", "postponed", "not_on_sale_yet")
+# Availabilities that are persisted as `status`
+PERSISTED_STATUSES = ("sold_out", "cancelled", "postponed")
+
+# host (without "www.") -> provider
+PROVIDER_HOSTS = {
+    "woutick.com": "woutick",
+    "hfmncrew.com": "hfmn_crew",
+    "universe.com": "universe",
+    "ticketvip.es": "ticketvip",
+    "dice.fm": "dice",
+    "taquilla.com": "taquilla",
+}
+
+
+@dataclass(frozen=True)
+class TicketInfo:
+    date: Optional[str] = None  # YYYY-MM-DD
+    time: Optional[str] = None  # HH:MM
+    doors: Optional[str] = None  # HH:MM
+    venue: Optional[str] = None
+    city: Optional[str] = None
+    price_min: Optional[float] = None
+    price_max: Optional[float] = None
+    fees_included: Optional[bool] = None  # None = the page does not say
+    currency: Optional[str] = None
+    availability: Optional[str] = None  # one of AVAILABILITIES
+    warnings: tuple = ()
+
+
+@dataclass(frozen=True)
+class Verdict:
+    state: str  # "ok", "mismatch" or "unverifiable"
+    alerts: tuple = ()  # dicts {field, expected, found}
+
+
+def detect_provider(url):
+    """Provider name from the URL host (subdomains included), or None."""
+    try:
+        host = (urlparse(url).hostname or "").lower()
+    except (ValueError, AttributeError):
+        return None
+    for known, provider in PROVIDER_HOSTS.items():
+        if host == known or host.endswith("." + known):
+            return provider
+    return None
+
+
+# --- HTML reading ---
+
+class _PageReader(HTMLParser):
+    """Collects the JSON-LD blocks and the visible text."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.blocks = []
+        self.text = []
+        self._ld = None
+        self._skip = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "script" and dict(attrs).get("type") == "application/ld+json":
+            self._ld = []
+        elif tag in ("script", "style"):
+            self._skip += 1
+
+    def handle_endtag(self, tag):
+        if tag == "script" and self._ld is not None:
+            self.blocks.append("".join(self._ld))
+            self._ld = None
+        elif tag in ("script", "style") and self._skip:
+            self._skip -= 1
+
+    def handle_data(self, data):
+        if self._ld is not None:
+            self._ld.append(data)
+        elif not self._skip:
+            self.text.append(data)
+
+
+def _events(blocks):
+    """Event objects found in the JSON-LD blocks (invalid JSON is ignored)."""
+    found = []
+
+    def visit(node):
+        if isinstance(node, list):
+            for item in node:
+                visit(item)
+        elif isinstance(node, dict):
+            kind = node.get("@type")
+            kinds = kind if isinstance(kind, list) else [kind]
+            if any(isinstance(k, str) and k.endswith("Event") for k in kinds):
+                found.append(node)
+            visit(node.get("@graph"))
+
+    for block in blocks:
+        try:
+            visit(json.loads(block))
+        except ValueError:
+            continue
+    return found
+
+
+def _number(value):
+    try:
+        number = float(str(value).replace(",", "."))
+    except ValueError:
+        return None
+    return number if number >= 0 and number == number and number != float("inf") else None
+
+
+def _time(value):
+    return value if isinstance(value, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value) else None
+
+
+def _split_start(value):
+    """'2027-03-13T21:00:00+01:00' -> ('2027-03-13', '21:00'); the time is the local one written in the page."""
+    match = re.match(r"(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?", value) if isinstance(value, str) else None
+    if not match:
+        return None, None
+    try:
+        dt.date.fromisoformat(match.group(1))
+    except ValueError:
+        return None, None
+    return match.group(1), _time(match.group(2))
+
+
+def _availability(event, offers):
+    """Maps eventStatus and offers.availability to AVAILABILITIES (event status first)."""
+    status = str(event.get("eventStatus") or "")
+    if status.endswith("EventCancelled"):
+        return "cancelled"
+    if status.endswith("EventPostponed"):
+        return "postponed"
+    values = [str(o.get("availability") or "").rsplit("/", 1)[-1] for o in offers]
+    if any(v in ("InStock", "LimitedAvailability", "OnlineOnly", "InStoreOnly") for v in values):
+        return "on_sale"
+    if any(v in ("PreOrder", "PreSale") for v in values):
+        return "not_on_sale_yet"
+    if any(v in ("SoldOut", "OutOfStock", "Discontinued") for v in values):
+        return "sold_out"
+    return None
+
+
+def _text_value(node, key):
+    value = node.get(key) if isinstance(node, dict) else None
+    return value.strip() or None if isinstance(value, str) else None
+
+
+# Visible texts about fees. "Not included" is checked first.
+_FEES_NOT_INCLUDED = re.compile(r"\+\s*gastos|m(?:a|\u00e1)s gastos|gastos no incluid|no incluye gastos|not included|excl\w* fees", re.I)
+_FEES_INCLUDED = re.compile(r"gastos(?: de gesti(?:o|\u00f3)n)? incluid|incluye gastos|fees included|incl\w* fees", re.I)
+
+
+def _fees(text):
+    if _FEES_NOT_INCLUDED.search(text):
+        return False
+    if _FEES_INCLUDED.search(text):
+        return True
+    return None
+
+
+def extract(html, url=None):
+    """TicketInfo from the HTML of a ticket page. Never raises: a page without data gives an empty TicketInfo."""
+    reader = _PageReader()
+    try:
+        reader.feed(html if isinstance(html, str) else "")
+        reader.close()
+    except Exception:  # broken markup: use what was read so far
+        pass
+    events = _events(reader.blocks)
+    if not events:
+        return TicketInfo()
+    event = events[0]
+
+    date, time = _split_start(event.get("startDate"))
+    raw_offers = event.get("offers")
+    offers = [o for o in (raw_offers if isinstance(raw_offers, list) else [raw_offers]) if isinstance(o, dict)]
+    location = event.get("location") if isinstance(event.get("location"), dict) else {}
+    address = location.get("address")
+
+    amounts, currencies = [], set()
+    for offer in offers:
+        for key in ("price", "lowPrice", "highPrice"):
+            amount = _number(offer.get(key))
+            if amount is not None:
+                amounts.append(amount)
+        if offer.get("priceCurrency"):
+            currencies.add(str(offer["priceCurrency"]).upper())
+    currency = sorted(currencies)[0] if len(currencies) == 1 else ("EUR" if "EUR" in currencies else None)
+
+    warnings = []
+    price_min = price_max = None
+    if amounts and currencies == {"EUR"}:
+        price_min, price_max = min(amounts), max(amounts)
+    elif amounts:
+        warnings.append(f"price ignored: currency {', '.join(sorted(currencies)) or 'unknown'} is not EUR")
+
+    return TicketInfo(
+        date=date,
+        time=time,
+        doors=_time(event.get("doorTime")),
+        venue=_text_value(location, "name"),
+        city=_text_value(address, "addressLocality") if isinstance(address, dict)
+        else (address.strip() or None if isinstance(address, str) else None),
+        price_min=price_min,
+        price_max=price_max,
+        fees_included=_fees(" ".join(reader.text)),
+        currency=currency,
+        availability=_availability(event, offers),
+        warnings=tuple(warnings),
+    )
+
+
+# --- Cross-check ---
+
+def _norm(value):
+    """Lowercase, no accents, single spaces."""
+    text = unicodedata.normalize("NFD", str(value or "")).encode("ascii", "ignore").decode()
+    return re.sub(r"\s+", " ", text.lower()).strip()
+
+
+def _same_place(expected, found):
+    a, b = _norm(expected), _norm(found)
+    return bool(a and b) and (a == b or a in b or b in a)
+
+
+def cross_check(concert, info):
+    """Compares date, city and venue of the page with the concert dict.
+
+    "mismatch" if any present field differs; "unverifiable" if the page has no date (and nothing differs);
+    "ok" otherwise. Missing page data is never a mismatch.
+    """
+    alerts = []
+    if info.date is not None and info.date != concert.get("date"):
+        alerts.append({"field": "date", "expected": concert.get("date"), "found": info.date})
+    for field in ("city", "venue"):
+        found = getattr(info, field)
+        if found is not None and not _same_place(concert.get(field), found):
+            alerts.append({"field": field, "expected": concert.get(field), "found": found})
+    if alerts:
+        return Verdict("mismatch", tuple(alerts))
+    if info.date is None:
+        return Verdict("unverifiable")
+    return Verdict("ok")
+
+
+# --- Applying the verification ---
+
+def _iso(value):
+    try:
+        return dt.date.fromisoformat(value) if isinstance(value, str) else None
+    except ValueError:
+        return None
+
+
+def is_price_fresh(price, today):
+    """A price with https source and a checked_on not older than PRICE_STALE_AFTER_DAYS."""
+    if not isinstance(price, dict) or not str(price.get("source") or "").startswith("https://"):
+        return False
+    checked = _iso(price.get("checked_on"))
+    return checked is not None and (today - checked).days <= PRICE_STALE_AFTER_DAYS
+
+
+def apply_verification(concert, info, url_ok, today):
+    """Returns a copy of the concert dict updated with the result of the verification (pure)."""
+    out = copy.deepcopy(concert)
+    url = out.get("ticket_url")
+    # Invariant: never a price without source and checked_on
+    old = out.get("price")
+    if old is not None and not (isinstance(old, dict) and old.get("source") and old.get("checked_on")):
+        out.pop("price")
+    if not url:
+        return out
+
+    def check(state):
+        out["ticket_check"] = {"state": state, "checked_on": today.isoformat(), "source": url}
+
+    if not url_ok:
+        check("broken")
+        return out
+    verdict = cross_check(out, info)
+    if verdict.state == "mismatch":
+        check("mismatch")
+        return out
+    if verdict.state == "unverifiable":
+        return out
+
+    check("ok")
+    if info.price_min is not None:
+        high = info.price_max if info.price_max is not None else info.price_min
+        out["price"] = {
+            "min": info.price_min, "max": high, "currency": "EUR", "fees_included": info.fees_included,
+            "door_min": None, "source": url, "checked_on": today.isoformat(),
+        }
+    elif "price" in out and not is_price_fresh(out["price"], today):
+        out.pop("price")
+    if info.availability in PERSISTED_STATUSES:
+        out["status"] = info.availability
+    elif info.availability == "on_sale" and out.get("status") in PERSISTED_STATUSES:
+        out.pop("status")
+    return out

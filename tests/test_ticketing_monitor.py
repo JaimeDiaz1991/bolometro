@@ -1,0 +1,145 @@
+"""Ticket monitor: report and CLI (offline, no network)."""
+import datetime as dt
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from src import ticket_monitor
+from src.ticket_monitor import build_report, render_text
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "ticketing"
+TODAY = "2026-12-04"
+
+
+def result(**kw):
+    base = dict(band="a", date="2027-03-13", ticket_url="https://woutick.com/x", url_ok=True, verdict="ok",
+                alerts=[], availability="on_sale", price_fresh=True)
+    base.update(kw)
+    return base
+
+
+def test_report_percentages_counts_and_alerts():
+    results = [
+        result(),
+        result(price_fresh=False, availability="sold_out"),
+        result(url_ok=False, verdict="unverifiable", availability=None, price_fresh=False,
+               alerts=[{"kind": "broken_link", "band": "a", "date": "2027-03-13", "detail": "unreachable"}]),
+        result(verdict="mismatch", price_fresh=False,
+               alerts=[{"kind": "mismatch", "band": "a", "date": "2027-03-13", "detail": "date"}]),
+    ]
+    report = build_report(results)
+    assert report["total"] == 4
+    assert report["link_valid_pct"] == 50.0  # broken and mismatch are not valid
+    assert report["price_verified_pct"] == 25.0
+    assert report["availability"] == {"on_sale": 2, "sold_out": 1, "unknown": 1}
+    assert [a["kind"] for a in report["alerts"]] == ["broken_link", "mismatch"]
+    assert json.loads(json.dumps(report)) == report  # JSON serializable
+
+
+def test_report_without_results():
+    report = build_report([])
+    assert report["total"] == 0 and report["link_valid_pct"] == 0.0 and report["alerts"] == []
+
+
+def test_render_text_mentions_figures_and_alerts():
+    text = render_text(build_report([result(verdict="mismatch", alerts=[
+        {"kind": "mismatch", "band": "band-x", "date": "2027-03-13", "detail": "date: expected 1, found 2"}])]))
+    assert "band-x" in text and "0.0%" in text and "mismatch" in text
+
+
+# --- CLI ---
+
+def make_data(tmp_path, ticket_url="https://woutick.com/es/entradas/banda-sintetica-uno", city="Zaragoza"):
+    bands = tmp_path / "bands"
+    bands.mkdir()
+    band = {
+        "slug": "synthetic", "name": "Synthetic", "styles": {"primary": "rock"}, "updated_on": "2026-12-01",
+        "sources": ["https://example.org/agenda"],
+        "concerts": [{"date": "2027-03-13", "time": "21:00", "city": city, "venue": "Sala Ejemplo",
+                      "ticket_url": ticket_url, "source": "https://example.org/a", "checked_on": "2026-12-01"}],
+    }
+    (bands / "synthetic.json").write_text(json.dumps(band), encoding="utf-8")
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    shutil.copy(FIXTURES / "woutick.html", pages / "synthetic_2027-03-13.html")
+    return bands, pages
+
+
+def run_cli(tmp_path, *extra, bands=None, pages=None):
+    return ticket_monitor.main(["--data-dir", str(bands), "--offline", str(pages), "--today", TODAY, *extra])
+
+
+def test_cli_reports_without_modifying_data(tmp_path, capsys):
+    bands, pages = make_data(tmp_path)
+    before = (bands / "synthetic.json").read_text(encoding="utf-8")
+    assert run_cli(tmp_path, "--json", bands=bands, pages=pages) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["total"] == 1 and report["link_valid_pct"] == 100.0 and report["price_verified_pct"] == 100.0
+    assert (bands / "synthetic.json").read_text(encoding="utf-8") == before
+
+
+def test_cli_text_output_and_report_file(tmp_path, capsys):
+    bands, pages = make_data(tmp_path)
+    out_file = tmp_path / "monitor.md"
+    assert run_cli(tmp_path, "--report", str(out_file), bands=bands, pages=pages) == 0
+    assert "100.0%" in capsys.readouterr().out
+    assert "100.0%" in out_file.read_text(encoding="utf-8")
+
+
+def test_cli_write_applies_verification(tmp_path):
+    bands, pages = make_data(tmp_path)
+    assert run_cli(tmp_path, "--write", bands=bands, pages=pages) == 0
+    concert = json.loads((bands / "synthetic.json").read_text(encoding="utf-8"))["concerts"][0]
+    assert concert["ticket_check"]["state"] == "ok"
+    assert concert["price"]["min"] == 18.0 and concert["price"]["checked_on"] == TODAY
+    assert concert["price"]["source"] == concert["ticket_url"]
+
+
+def test_cli_mismatch_is_reported_and_marked(tmp_path, capsys):
+    bands, pages = make_data(tmp_path, city="Madrid")
+    assert run_cli(tmp_path, "--json", "--write", bands=bands, pages=pages) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["link_valid_pct"] == 0.0 and report["alerts"][0]["kind"] == "mismatch"
+    concert = json.loads((bands / "synthetic.json").read_text(encoding="utf-8"))["concerts"][0]
+    assert concert["ticket_check"]["state"] == "mismatch" and "price" not in concert
+
+
+def test_cli_skips_concerts_without_saved_page_or_past(tmp_path, capsys):
+    bands, pages = make_data(tmp_path)
+    (pages / "synthetic_2027-03-13.html").unlink()
+    run_cli(tmp_path, "--json", bands=bands, pages=pages)
+    assert json.loads(capsys.readouterr().out)["total"] == 0
+
+
+def test_online_requires_a_fetcher_and_offline_is_exclusive(tmp_path):
+    with pytest.raises(SystemExit):
+        ticket_monitor.main(["--online", "--offline", str(tmp_path)])
+
+
+def test_fetch_uses_urlopen_with_timeout_and_generic_user_agent(monkeypatch):
+    seen = {}
+
+    class Response:
+        status = 200
+        def read(self): return b"<html></html>"
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    def fake_urlopen(request, timeout):
+        seen["ua"] = request.get_header("User-agent")
+        seen["timeout"] = timeout
+        return Response()
+
+    monkeypatch.setattr(ticket_monitor.urllib.request, "urlopen", fake_urlopen)
+    assert ticket_monitor.fetch("https://woutick.com/x") == (True, "<html></html>")
+    assert seen["timeout"] and "Bolometro" in seen["ua"] and "@" not in seen["ua"]
+
+
+def test_fetch_failure_is_not_ok(monkeypatch):
+    def boom(request, timeout):
+        raise OSError("down")
+
+    monkeypatch.setattr(ticket_monitor.urllib.request, "urlopen", boom)
+    assert ticket_monitor.fetch("https://woutick.com/x") == (False, "")

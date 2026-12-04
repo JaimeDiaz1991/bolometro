@@ -65,6 +65,15 @@ Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier
   `python3 -m pytest -q` rechaza importes negativos o no numéricos, `max < min`, otras monedas y URLs no `https://`.
   Ejemplo: `"price": {"min": 18, "max": 25, "currency": "EUR", "fees_included": false, "door_min": 22, "source": "https://...", "checked_on": "2026-12-03"}`
 
+- `ticket_check` (opcional): resultado de la verificación automática del enlace de entradas: `{"state": "ok" | "broken" | "mismatch", "checked_on": "AAAA-MM-DD", "source": "https://..."}`.
+  Ausente = sin verificar (el enlace se muestra como siempre). `broken` (enlace caído) o `mismatch` (la página no coincide en fecha, ciudad o sala)
+  hacen que la API y la web oculten «Entradas». Lo escribe `src/ticket_monitor.py --write`, no se rellena a mano.
+- Frescura del precio: un `price` con `checked_on` de hace más de 14 días (`PRICE_STALE_AFTER_DAYS`, en `web/src/staleness.js` y `src/ticketing.py`) o sin `source` se trata como desconocido («Precio por confirmar»).
+- Monitor de entradas (BOLO-85): `python3 -m src.ticket_monitor --offline DIR [--json] [--write] [--report notas/monitor-entradas.md]`
+  lee páginas guardadas `DIR/<slug>_<AAAA-MM-DD>.html` (`--online` hace un GET por URL, manual y opt-in), extrae fecha, hora, puertas, sala, precio y disponibilidad
+  (`src/ticketing.py`), los cruza con el concierto e informa del % de enlaces válidos, % de precios verificados y alertas. Sin `--write` solo informa.
+  Los extractores se prueban con fixtures sintéticos de `tests/fixtures/ticketing/`, no con HTML real.
+
 - `confirmed_by` (opcional): lista de URLs `https://` sin duplicados de otras páginas que confirman el concierto (p. ej. Songkick o una ticketera). No se muestra en la API.
 
 Cada registro debe llevar su fuente (URL) y la fecha en que se comprobó. Todas las URLs (`source`, `sources[]` y
