@@ -15,10 +15,13 @@
 //   /api/styles         list of styles
 // Pages: /bands/:slug and /styles/:slug come with their own title/description/canonical/og:* injected into index.html
 //        (unknown slug: 200 + noindex, the front paints the 404); /sitemap.xml and /robots.txt are generated here.
+//        POST /api/events (anonymous favorites events, 204/400/413) and GET /api/metrics (aggregated counters); /metrics is the panel page (noindex).
 //        /favorites: the same index.html with its own title and noindex (the list lives in the browser); not in the sitemap.
 // Every 200 carries a strong ETag (SHA-256 of the body) and answers 304 to If-None-Match;
 // Cache-Control: max-age for the browser, s-maxage for the edge, stale-while-revalidate. Errors are never cached.
 import { defaultRepository } from "./repository.js";
+import { buildReport, durableMetrics, MAX_BODY, validateEvent } from "./metrics.js";
+export { MetricsDO } from "./metrics.js";
 import { buildRobots, buildSitemap, pageMeta, renderHead } from "./seo.js";
 import { filterConcerts, isHttps, isValidDate, parseIds, sanitizeConcert, todayInMadrid } from "./concerts.js";
 
@@ -51,12 +54,42 @@ export function matchesEtag(header, etag) {
 }
 
 // 200 (or 304) response with ETag and cache headers; no body for HEAD
-async function ok(request, body) {
+async function ok(request, body, cacheControl = CACHE_CONTROL) {
   const text = JSON.stringify(body);
   const etag = await etagOf(text);
-  const headers = { ...JSON_HEADERS, etag, "cache-control": CACHE_CONTROL };
+  const headers = { ...JSON_HEADERS, etag, "cache-control": cacheControl };
   if (matchesEtag(request.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers });
   return new Response(request.method === "HEAD" ? null : text, { status: 200, headers });
+}
+
+// POST /api/events: anonymous favorites event, validated against an allowlist; never cached, no cookies
+async function postEvent(request, repository, metrics) {
+  const noStore = { "cache-control": "no-store" };
+  if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, { allow: "POST", ...noStore });
+  // Browsers mark requests from other sites: refuse them (cheap guard against cross-site spam)
+  if (request.headers.get("sec-fetch-site") === "cross-site") return json({ error: "Forbidden" }, 403, noStore);
+  if (!metrics) return json({ error: "Metrics unavailable" }, 503, noStore);
+  if (Number(request.headers.get("content-length")) > MAX_BODY) return json({ error: "Body too large" }, 413, noStore);
+  const text = await request.text();
+  if (new TextEncoder().encode(text).length > MAX_BODY) return json({ error: "Body too large" }, 413, noStore);
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return json({ error: "Invalid JSON" }, 400, noStore);
+  }
+  const { event, error } = await validateEvent(body, async (slug) => Boolean(await repository.getBand(slug)));
+  if (error) return json({ error }, 400, noStore);
+  await metrics.record(event);
+  return new Response(null, { status: 204, headers: noStore });
+}
+
+// GET /api/metrics: public aggregated counters, short cache
+async function getMetrics(request, repository, metrics) {
+  if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "Method not allowed" }, 405, { allow: "GET, HEAD" });
+  if (!metrics) return json({ error: "Metrics unavailable" }, 503, { "cache-control": "no-store" });
+  const report = await buildReport(await metrics.counters(), async (slug) => (await repository.getBand(slug))?.name ?? null);
+  return ok(request, report, "public, max-age=30, s-maxage=60, stale-while-revalidate=60");
 }
 
 async function concerts(request, url, repository, today) {
@@ -178,7 +211,7 @@ async function withHtml(request, asset, meta) {
 /**
  * Handles a request. `options` lets tests inject the time and the repository.
  */
-export async function handle(request, env, { now = new Date(), repository = defaultRepository } = {}) {
+export async function handle(request, env, { now = new Date(), repository = defaultRepository, metrics = durableMetrics(env) } = {}) {
   const url = new URL(request.url);
   const { pathname } = url;
 
@@ -188,14 +221,19 @@ export async function handle(request, env, { now = new Date(), repository = defa
     // Front routes (/, /bands/x, /styles/x): the SPA's index.html (asked as "/": ASSETS redirects "/index.html" to "/" with a 307); the front paints 404s for unknown slugs
     const page = pathname.match(/^\/(bands|styles)\/([^/.]+)\/?$/);
     const favorites = /^\/favorites\/?$/.test(pathname);
-    const spa = page || favorites || pathname === "/";
+    const metricsPage = /^\/metrics\/?$/.test(pathname);
+    const spa = page || favorites || metricsPage || pathname === "/";
     if (spa && (request.method === "GET" || request.method === "HEAD")) {
       const res = await env.ASSETS.fetch(new Request(new URL("/", url), request));
       if (favorites && res.status === 200) return withHtml(request, res, pageMeta({ route: "favorites" }));
+      if (metricsPage && res.status === 200) return withHtml(request, res, pageMeta({ route: "metrics" }));
       return page && res.status === 200 ? withMeta(request, res, page[1], page[2], repository) : res;
     }
     return env.ASSETS.fetch(request);
   }
+
+  if (pathname === "/api/events") return postEvent(request, repository, metrics);
+  if (pathname === "/api/metrics") return getMetrics(request, repository, metrics);
 
   const bandMatch = pathname.match(/^\/api\/bands\/([^/]+)$/);
   const relatedMatch = pathname.match(/^\/api\/bands\/([^/]+)\/related$/);

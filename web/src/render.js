@@ -5,7 +5,7 @@ import { favorites } from "./favorites.js";
 import { renderFavoriteButton } from "./favorite-button.js";
 import { filterConcerts, filterOptions, hasFilters, NO_FILTERS, sanitizeFilters } from "./filters.js";
 import { buildIcs, googleCalendarUrl, icsFilename } from "./ics.js";
-import { track } from "./analytics.js";
+import { track, trackTicketClick } from "./analytics.js";
 import { currentLanguage, t } from "./i18n.js";
 import { mapsUrl } from "./map.js";
 import { STATUS_KEYS, ticketAction } from "./view.js";
@@ -136,7 +136,9 @@ function concertItem(c, anchor, status, linkBands) {
   const ticket = ticketAction(c);
   if (ticket) {
     const sold = ticket.kind === "soldOut";
-    details.append(externalLink(ticket.url, t(sold ? "ticketsSoldOut" : "tickets"), sold ? "tickets secondary" : "tickets"));
+    const link = externalLink(ticket.url, t(sold ? "ticketsSoldOut" : "tickets"), sold ? "tickets secondary" : "tickets");
+    link.addEventListener("click", trackTicketClick);
+    details.append(link);
   }
   const mapLink = off ? null : mapsUrl(c); // no directions for an event that does not happen
   if (mapLink) {

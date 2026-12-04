@@ -7,9 +7,12 @@
   "observability": {
     "enabled": true
   },
+  // Durable Object with SQLite storage: anonymous aggregated counters of favorites events (BOLO-47)
+  "durable_objects": { "bindings": [{ "name": "METRICS", "class_name": "MetricsDO" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MetricsDO"] }],
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/bands/*", "/styles/*", "/favorites", "/favorites/", "/sitemap.xml", "/robots.txt"]
+    "run_worker_first": ["/api/*", "/bands/*", "/styles/*", "/favorites", "/favorites/", "/metrics", "/metrics/", "/sitemap.xml", "/robots.txt"]
   }
 }

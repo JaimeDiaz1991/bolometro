@@ -10,12 +10,13 @@ export function setHeadContext(next) {
 
 export const pathOf = (route) =>
   route.name === "band" ? `/bands/${encodeURIComponent(route.slug)}` : route.name === "style" ? `/styles/${encodeURIComponent(route.slug)}`
-    : route.name === "favorites" ? "/favorites" : "/";
+    : route.name === "favorites" ? "/favorites" : route.name === "metrics" ? "/metrics" : "/";
 
 function texts({ route, name }) {
   if (route.name === "band") return { title: t("bandTitle", { band: name }), heading: t("bandHeading", { band: name }), description: t("bandDescription", { band: name }) };
   if (route.name === "style") return { title: t("styleTitle", { style: name }), heading: t("styleHeading", { style: name }), description: t("styleDescription", { style: name }) };
   if (route.name === "favorites") return { title: t("favoritesTitle"), heading: t("favoritesHeading"), description: t("favoritesDescription") };
+  if (route.name === "metrics") return { title: t("metricsTitle"), heading: t("metricsHeading"), description: t("metricsDescription") };
   if (route.name === "notfound") return { title: t("notFoundTitle"), heading: t("notFoundHeading"), description: t("metaDescription") };
   return { title: t("pageTitle"), heading: t("heading"), description: t("metaDescription") };
 }
@@ -34,15 +35,16 @@ export function applyHead() {
   setContent('meta[name="twitter:title"]', title);
   setContent('meta[name="twitter:description"]', description);
   document.head.querySelector('link[rel="canonical"]')?.setAttribute("href", url);
-  // /favorites is personal: not indexable. The meta is removed on every other route.
+  // /favorites and /metrics are not indexable. The meta is removed on every other route.
   const robots = document.head.querySelector('meta[name="robots"][data-favorites]');
-  if (context.route.name === "favorites" && !robots) {
+  const noindex = context.route.name === "favorites" || context.route.name === "metrics";
+  if (noindex && !robots) {
     const meta = document.createElement("meta");
     meta.name = "robots";
     meta.content = "noindex";
     meta.dataset.favorites = "";
     document.head.append(meta);
-  } else if (context.route.name !== "favorites") robots?.remove();
+  } else if (!noindex) robots?.remove();
   const h1 = document.querySelector('[data-i18n="heading"]');
   if (h1) h1.textContent = heading;
 }

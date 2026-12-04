@@ -3,7 +3,7 @@ info:
   title: Bolómetro API
   version: "1"
   description: |
-    Concerts and bands. Read-only (GET/HEAD). Every 200 carries a strong `ETag` and answers 304 to `If-None-Match`;
+    Concerts and bands. Read-only (GET/HEAD), except POST /api/events (anonymous favorites analytics). Every 200 carries a strong `ETag` and answers 304 to `If-None-Match`;
     `Cache-Control` uses `max-age`, `s-maxage` and `stale-while-revalidate`. Errors are never cached.
 servers:
   - url: https://bolometro.agentes-lab.workers.dev
@@ -104,6 +104,77 @@ paths:
       responses:
         "200": { description: Styles }
         "304": { description: Not modified }
+  /api/events:
+    post:
+      summary: Anonymous favorites event (only sent by browsers with analytics consent)
+      description: |
+        Body up to 1 KB. Allowlist validation; unknown properties are rejected. No cookies, never cached.
+        `band_id` (known slug) is required for `favorite_added`, `favorite_removed` and `favorite_undo` (the latter also needs `undo_of`).
+        `favorites_count` (integer 0..200) is sent with every event (required on `visit`, which also requires `returning`). Requests with `Sec-Fetch-Site: cross-site` get 403.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  enum: [favorite_added, favorite_removed, favorite_undo, favorites_filter_toggled, favorites_page_viewed, ticket_click_from_favorites, visit]
+                source: { type: string, enum: [band, concert, directory, favorites] }
+                band_id: { type: string }
+                undo_of: { type: string, enum: [add, remove] }
+                favorites_count: { type: integer, minimum: 0, maximum: 200 }
+                returning: { type: boolean }
+      responses:
+        "204": { description: Counted }
+        "400": { description: Invalid event or broken JSON }
+        "405": { description: Only POST }
+        "403": { description: Cross-site request (Sec-Fetch-Site) }
+        "413": { description: Body over 1 KB }
+        "503": { description: Metrics store unavailable }
+  /api/metrics:
+    get:
+      summary: Aggregated favorites metrics (computed over visits, not people)
+      description: Public counters only. Ratios are null when their denominator is zero. Short cache with ETag.
+      responses:
+        "200":
+          description: Report
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  basis: { type: string, enum: [visits] }
+                  visits: { type: integer }
+                  indicators:
+                    type: object
+                    properties:
+                      visitsWithFavoritesRate: { type: [number, "null"] }
+                      averageFavorites: { type: [number, "null"] }
+                      returnRateWithFavorites: { type: [number, "null"] }
+                      returnRateWithoutFavorites: { type: [number, "null"] }
+                      filterUsageRate: { type: [number, "null"] }
+                  counts:
+                    type: object
+                    properties:
+                      added: { type: integer }
+                      removed: { type: integer }
+                      undo: { type: integer }
+                      filterToggled: { type: integer }
+                      favoritesPageViews: { type: integer }
+                      ticketClicksFromFavorites: { type: integer }
+                  topBands:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        slug: { type: string }
+                        name: { type: string }
+                        count: { type: integer }
+        "304": { description: Not modified }
+        "503": { description: Metrics store unavailable }
 components:
   responses:
     BadRequest:

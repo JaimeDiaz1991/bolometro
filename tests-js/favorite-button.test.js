@@ -151,3 +151,21 @@ describe("favorite button", () => {
     setLanguage("es", { storage: null });
   });
 });
+
+describe("favorite button analytics payloads", () => {
+  it("sends slug and undo direction when consent is granted", async () => {
+    const { setConsent } = await import("../web/src/consent.js");
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    setConsent("granted");
+    const b = make();
+    b.click(); // add
+    b.click(); // remove
+    document.querySelector(".toast button")?.click(); // undo of the removal
+    const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body));
+    expect(bodies[0]).toEqual({ name: "favorite_added", source: "band", band_id: "los-uno", favorites_count: 1 });
+    expect(bodies[1]).toEqual({ name: "favorite_removed", source: "band", band_id: "los-uno", favorites_count: 0 });
+    expect(bodies[2]).toEqual({ name: "favorite_undo", source: "band", band_id: "los-uno", undo_of: "remove", favorites_count: 1 });
+    vi.unstubAllGlobals();
+  });
+});

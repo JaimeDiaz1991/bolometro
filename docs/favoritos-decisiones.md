@@ -43,7 +43,7 @@ Si `localStorage` falta o lanza (cuota, modo privado), la lista vive en memoria 
 5. Decisión: aplazar la implementación. Hoy el front filtra en cliente (`?fav=1`) sobre `/api/concerts`; el contrato queda fijado para cuando el catálogo crezca.
 
 ## 8. Analítica
-Eventos locales y anónimos (`EVENTS` en `analytics.js`); se emiten como `CustomEvent` `bolometro:analytics` en `document` y al hook opcional `window.bolometroAnalytics`. No se envía nada a ningún sitio.
+Eventos locales y anónimos (`EVENTS` en `analytics.js`); se emiten como `CustomEvent` `bolometro:analytics` en `document` y al hook opcional `window.bolometroAnalytics`. Esto es el comportamiento sin consentimiento. Con consentimiento explícito (opt-in) BOLO-47 envía eventos anónimos agregados: ver `docs/analitica-favoritos.md`.
 
 | Ticket | Implementado | Dónde se emite |
 |---|---|---|
@@ -55,7 +55,7 @@ Eventos locales y anónimos (`EVENTS` en `analytics.js`); se emiten como `Custom
 
 - `favorites_view` y `favorites_filter_toggle` se emiten sin `source`; los demás eventos sí lo llevan.
 - Propiedad permitida: solo `source`, uno de `SOURCES` = `band`, `concert`, `directory`, `favorites`.
-- Divergencia con el ticket: NO se envía `band_id`/slug. Un slug por usuario es un perfil de gustos y puede reidentificarse aunque no haya cuenta. Alternativa válida, fuera de alcance: agregados por grupo solo en servidor y con consentimiento.
+- Actualización BOLO-47: con consentimiento SÍ se envía `band_id` (solo agregado por grupo en el servidor); sin consentimiento no se envía nada. Decisión original, superada:  NO se envía `band_id`/slug. Un slug por usuario es un perfil de gustos y puede reidentificarse aunque no haya cuenta. Alternativa válida, fuera de alcance: agregados por grupo solo en servidor y con consentimiento.
 - Opcional: nº de favoritos en cubos (0, 1-5, 6-20, 21+). No implementado.
 - Se mantienen los nombres implementados para no migrar nada; esta tabla da las equivalencias.
 
@@ -72,6 +72,7 @@ Planteamiento: el almacenamiento es funcional estricto, iniciado por el usuario.
 - Aprobación de producto/UX/desarrollo y validación legal/privacidad (no la puede dar un agente; confirmar en Jira).
 - Mantener los nombres divergentes con el ticket (clave, estructura, eventos): recomendado sí, para no migrar datos de usuarios reales.
 - Política de alias de slugs.
+- Validación legal/privacidad del envío de `band_id` con consentimiento (BOLO-47, `docs/analitica-favoritos.md`).
 - Cuándo implementar `?bands=` y el uso de cubos de nº de favoritos.
 
 Diseño visual: `docs/favoritos-diseno.md`.
