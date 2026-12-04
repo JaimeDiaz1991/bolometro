@@ -1,73 +1,70 @@
-# Plan BOLO-82: «Precio por confirmar» en 14 conciertos cuya ticketera sí publica el precio
+# Plan BOLO-87: Spike + ADR de arquitectura de render
 
 ## Objetivo
-Que los 14 conciertos de Lagwagon, Talco y Ginebras muestren «X €» (con gastos si se conocen) en lugar de «Precio por confirmar», con los datos verificados en navegador, y que el extractor lea el precio de HFMN Crew cuando aparezca en el texto visible.
+Dejar en `docs/adr/0001-arquitectura-render.md` una decisión razonada entre (1) Astro 6 + adaptador Cloudflare, (2) Hono JSX SSR + islas propias y (3) mantener la SPA sin framework con prerender por scripts. La decisión se apoya en medidas locales reales del build actual y en estimaciones marcadas como tales. No se toca código de `src/`, `web/` ni `worker/`.
 
-## Hallazgo clave (confirmado por el coordinador)
-`curl` a la URL de HFMN Crew (item=62957) devuelve HTML sin precio (ni «€», ni «gastos», ni JSON-LD): el selector se renderiza en cliente. Consecuencias:
-- Los datos del ticket (verificados en navegador el 2026-12-04) son la única fuente para los 14 conciertos; no se pueden reproducir con `curl`/`--online`.
-- El extractor solo puede leer precio si aparece en el texto visible del HTML recibido (p. ej. HTML renderizado o guardado desde el navegador y pasado con `--offline`). Con el HTML sin renderizar devuelve `None` y no se inventa nada.
-- El monitor nunca debe borrar un precio fresco por no encontrarlo en HFMN (ya lo cumple `apply_verification`, ver paso 3), ni sobrescribirlo con `None`.
-
-## Hallazgos del código
-- `price` ya existe en el modelo (`src/concerts.py`: `min`, `max`, `currency`, `fees_included`, `door_min`, `source`, `checked_on`), en `worker/concerts.js` y en el front (`web/src/format.js` `formatPrice`, `render.js`).
-- El front solo muestra «+ gastos de gestión» (`priceFeesExtra`), sin importe. No hay campo para el importe de los gastos; hay que añadirlo para «30 € + 3 € gastos».
-- Frescura (`PRICE_STALE_AFTER_DAYS = 14`, en `web/src/staleness.js` y `src/ticketing.py`): un precio con `checked_on` 2026-12-04 deja de contar a partir del 2026-12-19.
-- `src/ticketing.py` `extract()` solo lee JSON-LD; sin evento devuelve `TicketInfo()` vacío.
-- Defecto a corregir: `apply_verification` (~líneas 310-315) reconstruye `price` con `door_min: None`. Con `--write` borraría `door_min` (Talco Madrid 30 €) y el futuro `fees`. Debe conservarlos.
-- Fixtures actuales de HFMN (`hfmn_crew*.html`) son sintéticos con JSON-LD.
+## Realidad del código (equivalentes de los nombres del ticket)
+- `web/src/vista.js`, `render.js` y `mensajes.js` se corresponden con `web/src/view.js`, `render.js` e `i18n.js` más `locales/{es,en}.json`.
+- La SPA arranca en `main.js`, enruta con `router.js` (History API) y compone con `app.js`.
+- Cada ruta carga `/api/*` desde el cliente.
+- El Worker inyecta metas SEO por ruta en `worker/seo.js` y sirve `index.html` en `/bands/*`, `/styles/*`, `/favorites` y `/metrics` (`run_worker_first`).
+- El i18n actual es i18next en cliente, con selector de idioma y sin rutas por idioma.
+- Dependencias: solo `i18next` en runtime; Vite 8, vitest y wrangler 4 como devDependencies.
+- `worker/repository.js` ya aísla el acceso a datos (async), y `docs/spike-d1.md` y `tests-js/d1-schema.test.js` cubren BOLO-37.
 
 ## Pasos
-1. **Modelo `fees` (opcional, mínima ampliación).** `price.fees`: número >= 0 en euros o `null`/ausente = importe desconocido.
-   - `src/concerts.py`: `Price.fees: Optional[float] = None`, validado con `_amount(..., optional=True)` como `door_min`.
-   - `worker/concerts.js`: normalizar `fees` (inválido => `null`) y devolverlo.
-   - `docs/openapi.yaml`: `fees` (number, nullable) en el esquema de precio.
-   - `web/src/format.js`: si `fees_included === false` y `fees` es número, `feesText = t("priceFeesAmount", {amount})`; si no, el texto genérico actual.
-   - `web/src/locales/{es,en}.json`: `"priceFeesAmount": "+ {{amount}} de gastos"` / `"+ {{amount}} booking fees"`.
-2. **Datos (`data/bands/*.json`).** Añadir `price` a los 14 conciertos con solo lo leído en el ticket (navegador, 2026-12-04). `min`=`max`=entrada general sin gastos, `currency` `"EUR"`, `source` = el `ticket_url` del concierto, `checked_on` `"2026-12-04"`. Subir `updated_on` del grupo si no lo está.
+1. Medir el baseline real. Con `npm ci && npm run build`, anotar en el ADR:
+   - bytes en bruto y gzip de cada `.js`/`.css` de `dist/assets/`, y el total de JS inicial de `/` y de `/bands/:slug`, que es el mismo bundle (script: `find dist -name '*.js' | xargs wc -c`, y `gzip -c | wc -c`);
+   - número de peticiones de arranque (HTML, JS, CSS, `/api/...`);
+   - tamaño de `worker/` bundle (`npm run check:worker`, salida en `.wrangler/dry-run`);
+   - tamaño de `i18next` dentro del bundle.
+   Verificable: la tabla de cifras en el ADR coincide con la salida de los comandos.
+2. Medir lo medible del flujo actual sin red externa:
+   - `npm run dev` (`wrangler dev` local) y comprobar que el HTML de `/bands/:slug` solo trae el contenedor vacío y metas. Es evidencia de que el LCP depende de JS y de la llamada a la API.
+   - Si hay Chrome o Lighthouse instalado localmente, correrlo contra `wrangler dev` y anotar LCP, INP/TBT y CLS como medida de laboratorio.
+   - Si no están, marcarlo como pendiente. No instalarlos.
+3. Comprobar la disponibilidad de red. Con `npm view astro version` y `npm view hono version` (solo lectura, sin tocar `package.json`):
+   - si responde, anotar versión y fecha para el criterio de madurez;
+   - si no, escribir «no verificado» y apoyarse en el conocimiento previo, indicándolo.
+4. Prototipos. Criterio de viabilidad: solo si se pueden crear fuera del proyecto principal (p. ej. un directorio temporal bajo `/tmp`, sin modificar `package.json` ni `package-lock.json` del repo) y hay red.
+   - Si hay red: scaffold mínimo de Astro (portada y ficha con datos de `data/*.json`) y de Hono JSX en `/tmp`, medir JS enviado y HTML inicial con `wrangler dev`, y registrar solo los resultados en el ADR. No se commitea el prototipo.
+   - Si no hay red, o la versión de Node o `wrangler` no encaja: documentar «prototipos pendientes» con los pasos exactos y el criterio de aceptación. Es el caso más probable en autónomo.
+   - El despliegue en preview queda siempre como pendiente (restricción del modo autónomo).
+5. Prototipo sin dependencias nuevas de la opción 3, que sí es viable. Estimar o medir con un script desechable en `/tmp`, o por inspección de `worker/seo.js`:
+   - cómo se prerenderizaría `/bands/:slug` reutilizando `repository.js` y `view.js` en Node con happy-dom (ya es devDependency);
+   - el coste de hidratar o repintar sobre el HTML prerenderizado.
+   Documentar la conclusión, sin dejar código en `src/` ni `web/`.
+6. Redactar el ADR (`docs/adr/0001-arquitectura-render.md`) con las secciones:
+   - Contexto y estado (Propuesto; la decisión final es del equipo).
+   - Opciones.
+   - Tabla de criterios por opción, con cada celda marcada «medido» o «estimado»: JS inicial, LCP/INP, paridad dev/prod en Workers, coste de migrar `view.js`/`render.js`/`i18n.js`, i18n ES/EN con rutas (`/es/...`, `/en/...`, hreflang, sitemap en `seo.js`), encaje con D1/BOLO-37 vía `repository.js`, curva de aprendizaje y madurez.
+   - Decisión recomendada.
+   - Consecuencias.
+   - Qué queda pendiente de medir.
+7. Plan de migración por rutas dentro del ADR, empezando por `/bands/:slug`:
+   - Fases: ficha de grupo, estilos, portada, `/favorites` y `/metrics`.
+   - `/favorites` y `/metrics` se quedan como islas cliente por usar localStorage y consentimiento.
+   - Para cada fase: criterio de salida, tests que deben seguir en verde (`tests-js/`, incluidos los de a11y y favoritos) y estrategia de reversión mediante `run_worker_first` por ruta.
+   - Qué hacer con `worker/seo.js`, la caché `ETag` y la API en cada opción.
+8. Referenciar el ADR desde `CLAUDE.md` (una línea en Estructura) y dejar el resultado en `notas/resultado.md`.
 
-   | Grupo | Conciertos | min=max | fees_included | fees | door_min |
-   |---|---|---|---|---|---|
-   | Lagwagon | Vitoria 16/02, Santiago 17/02, Madrid 20/02 (agotada), Barcelona 21/02 | 30 | false | 3 | null |
-   | Talco | Madrid 27/02 | 25 | false | 2 | 30 |
-   | Talco | Santiago 12/03, Zaragoza 22/04, Barcelona 23/04 | 25 | false | 2 | null |
-   | Ginebras | Pamplona 19/02, Bilbao 20/02, Zaragoza 26/02, Murcia 23/04 | 27.5 | `null` | `null` | null |
-   | Ginebras | Madrid 04/03 y 05/03 | 33 | `null` | `null` | null |
+## Tests y verificaciones
+- No se añade lógica nueva, así que no hay tests nuevos.
+- La regresión se comprueba con `python3 -m pytest -q` y `npm test`, que deben seguir en verde. Si se añade un test, que sea uno ligero (p. ej. que el ADR exista y tenga las secciones requeridas).
+- `npm run build` debe seguir funcionando y es la fuente de las cifras del paso 1.
 
-   - Packs de Talco Madrid (CD 40 €, vinilo 50 €) no son entrada general: no van en `price`.
-   - Ginebras (Universe): el ticket no dice si hay gastos aparte: `fees_included: null`, sin `fees`.
-   - Lagwagon Madrid agotada: comprobar si ya tiene `status: "sold_out"`; no cambiarlo si no (no lo pide el ticket), anotar la duda.
-   - Identificar cada concierto por `date` + `city` en el JSON, no por posición.
-3. **Extractor (`src/ticketing.py`).** Fallback de texto visible, solo para `hfmn_crew` (`detect_provider`; `tickets.hfmncrew.com` ya encaja por sufijo) y solo si el JSON-LD no dio precio:
-   - Regex sobre `reader.text`: línea `importe €` + `+ importe € gastos` («30 € + 3 € gastos», «25,00 € + 2,00 € gastos»). Se ignoran líneas con «pack», «cd», «vinilo». `price_min`/`price_max` = menor/mayor importe de entrada.
-   - `TicketInfo.fees: Optional[float]`; `fees_included=False` con «+ ... gastos»; «Agotado»/«Sold out» => `availability="sold_out"`.
-   - Sin precio en el texto (caso real al hacer `curl`) => `None`, sin avisos engañosos; añadir un `warning` «price not found in static HTML (client-rendered?)» solo para HFMN sin JSON-LD.
-   - `cross_check`: sin fecha ni sala da `unverifiable`, y hoy `apply_verification` no escribe precio. Cambio: si es `unverifiable` pero se leyó precio de la URL propia del concierto, escribir `price` sin tocar `ticket_check`. Si el revisor lo ve arriesgado, alternativa: dejarlo solo en el informe.
-   - `apply_verification`: conservar `door_min` previo, escribir `fees` desde `info.fees`, y no borrar un precio fresco cuando no se lee precio (ya ocurre; añadir test).
-4. **Fixtures sintéticos (`tests/fixtures/ticketing/`)**, con leyenda «SYNTHETIC»:
-   - `hfmn_crew_selector.html`: sin JSON-LD, texto «Entrada general 30 € + 3 € gastos» y «Pack con CD 40 € + 3 € gastos» (simula HTML ya renderizado).
-   - `hfmn_crew_selector_sold_out.html`: con «Agotado».
-   - `hfmn_crew_static.html`: shell sin precio (simula lo que devuelve `curl`: sin «€», sin «gastos», sin JSON-LD).
-5. **Tests Python.**
-   - Extractores: selector => `price_min=price_max=30.0`, `fees=3.0`, `fees_included=False`, `EUR`; pack ignorado; coma decimal; agotado; shell estático => todo `None` + warning; JSON-LD sigue teniendo prioridad.
-   - Apply: `door_min`/`fees` se conservan; con `unverifiable` + precio de selector se escribe `price` (`source`=URL, `checked_on`=hoy); shell estático no borra un precio fresco ni escribe nada.
-   - Datos (regresión del ticket): los 14 conciertos de la tabla tienen `price` con `source`==`ticket_url`, `checked_on` 2026-12-04 y `min` esperado; `fees` negativo/no numérico se rechaza; `fees` ausente vale.
-6. **Tests JS (`tests-js/`).**
-   - `formatPrice` con `fees` (es/en), sin `fees`, y `fees_included:null` (Ginebras) sin `feesText`.
-   - Worker: `/api/concerts` expone `price.fees` y normaliza inválidos; los 14 conciertos salen con `price` no nulo.
-   - Render: la tarjeta de Lagwagon muestra el precio y no «Precio por confirmar»; un concierto sin `price` (Ginebras Sevilla) sigue mostrándolo.
-7. **Documentación.**
-   - `data/README.md`: campo `fees`; criterio «precio mínimo de entrada general sin gastos; packs y taquilla fuera de `min`»; nota explícita: HFMN Crew pinta el precio en cliente (selector `…pagina=entradas&item=<id>&siteID=hfmncrew`), el HTML que devuelve `curl`/`--online` no lo contiene y el extractor solo lo lee de HTML renderizado/guardado (`--offline`); los precios de HFMN se mantienen a mano desde navegador y caducan a los 14 días; «Precio por confirmar» solo si la ticketera no publica precio.
-   - `CLAUDE.md` (línea BOLO-85): `fees` y el fallback de texto visible. No tocar `VERSION`.
-8. **Verificación final.** `python3 -m pytest -q`, `npm test`, `npm run build`.
+## Datos de internet (investigador)
+- Opcional. Si hay red, el investigador deja en `data/` o mejor en `notas/investigacion.md` (markdown, no JSON del dominio):
+  - versión estable y fecha de lanzamiento de Astro, `@astrojs/cloudflare` y Hono;
+  - requisitos de Node y de Workers (compatibility_date, assets);
+  - soporte de i18n por rutas en Astro;
+  - cada dato con URL https oficial y fecha de comprobación.
+- No toca los JSON del dominio (los valida `src/`).
 
-## Datos de internet
-No hace falta `investigador`: los precios vienen verificados en el ticket (navegador, 2026-12-04). Sin red; fixtures sintéticos.
-
-## Riesgos y dudas abiertas
-- Caducidad: los precios dejan de mostrarse el 2026-12-19 si nadie los recomprueba. En HFMN no se puede automatizar con `curl`, así que el refresco es manual (o con HTML renderizado). Sugerir ticket de seguimiento (¿ampliar umbral, o renderizado con navegador headless?). Decisión del orquestador; no se cambia el umbral aquí.
-- El formato del selector real es una suposición basada en el texto del ticket («30 € + 3 € gastos»); el fixture es sintético y no valida contra HTML real.
-- Ginebras: no se sabe si los 27,50 € incluyen gastos (`null`).
-- Lagwagon Madrid agotada: precio y etiqueta coexisten; confirmar `status`.
-- Talco Madrid: `min` 25 € y `door_min` 30 €; packs no modelados.
-- El cambio `unverifiable` + precio altera el comportamiento de BOLO-85.
+## Riesgos y dudas
+- Sin red no se pueden instalar Astro ni Hono, así que LCP/INP de la opción 1 y 2 serán estimaciones. Hay que etiquetarlas claramente, sin inventar cifras.
+- Los nombres del ticket (`vista.js`, `mensajes.js`) no existen; se usan los equivalentes reales y se aclara en el ADR.
+- Los tests de a11y y favoritos dependen de happy-dom y del DOM actual. Una opción SSR obligaría a replantearlos.
+- Cambiar a rutas por idioma afecta al sitemap, a la canonical y al `hreflang` de `worker/seo.js`.
+- El encaje con D1 es parecido en las tres opciones, porque `repository.js` ya abstrae los datos. La diferencia está en dónde corre: el render en el Worker permite leer D1 directamente.
+- La decisión final (ADR «Propuesto») y los prototipos desplegados en preview requieren intervención humana.
