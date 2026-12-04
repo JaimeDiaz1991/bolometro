@@ -653,3 +653,17 @@ def test_real_data_prices_have_source_and_date_and_ticket_check_is_valid(path):
         if check:
             assert check["state"] in ("ok", "broken", "mismatch")
             assert check["source"].startswith("https://") and check["checked_on"]
+
+
+# --- fees (BOLO-82) ---
+
+def test_price_fees_optional_and_valid(tmp_path):
+    assert load_price(tmp_path, PRICE).fees is None
+    assert load_price(tmp_path, dict(PRICE, fees=3)).fees == 3
+    assert load_price(tmp_path, dict(PRICE, fees=None)).fees is None
+
+
+@pytest.mark.parametrize("fees", [-1, "tres", True])
+def test_price_fees_invalid_is_rejected(tmp_path, fees):
+    with pytest.raises(ValueError):
+        load_price(tmp_path, dict(PRICE, fees=fees))

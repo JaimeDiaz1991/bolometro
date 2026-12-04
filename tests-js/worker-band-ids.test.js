@@ -85,7 +85,7 @@ describe("/api/bands?ids=", () => {
     expect(b.notFound).toEqual(["nope"]);
     expect(b.bands[0].nextConcert).toEqual({
       date: "2026-12-05", time: null, city: "Sevilla", venue: "V", ticket_url: null,
-      price: { min: 10, max: null, currency: "EUR", fees_included: null, door_min: null, source: "https://p.org", checked_on: "2026-12-01" },
+      price: { min: 10, max: null, currency: "EUR", fees_included: null, door_min: null, fees: null, source: "https://p.org", checked_on: "2026-12-01" },
     });
     expect(b.bands[1].nextConcert.city).toBe("Malaga");
     expect(b.bands[1].nextConcert.ticket_url).toBe("https://t.org");

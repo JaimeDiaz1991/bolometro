@@ -5,7 +5,7 @@
     "primary": "punk",
     "secondary": ["pop"]
   },
-  "updated_on": "2026-12-03",
+  "updated_on": "2026-12-04",
   "sources": [
     "https://www.laganzua.net/noticias/32052-ginebras-gira-donde-nada-es-para-tanto-en-febrero-de-2027-por-una-decena-de-ciudades",
     "https://www.laganzua.net/conciertos/entradas-ginebras",
@@ -35,7 +35,17 @@
       "ticket_url": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-pamplona-tickets-Z1FM2R",
       "source": "https://www.laganzua.net/conciertos/ginebras-pamplona-1015978",
       "confirmed_by": ["https://www.songkick.com/concerts/43198470-ginebras-at-zentral-kafe-teatro"],
-      "checked_on": "2026-12-03"
+      "checked_on": "2026-12-03",
+      "price": {
+        "min": 27.5,
+        "max": 27.5,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "fees": null,
+        "source": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-pamplona-tickets-Z1FM2R",
+        "checked_on": "2026-12-04"
+      }
     },
     {
       "date": "2027-02-20",
@@ -46,7 +56,17 @@
       "ticket_url": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-bilbao-tickets-9F0N5Q",
       "source": "https://www.laganzua.net/conciertos/ginebras-bilbao-1015979",
       "confirmed_by": ["https://www.songkick.com/concerts/43198472-ginebras-at-kafe-antzokia"],
-      "checked_on": "2026-12-03"
+      "checked_on": "2026-12-03",
+      "price": {
+        "min": 27.5,
+        "max": 27.5,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "fees": null,
+        "source": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-bilbao-tickets-9F0N5Q",
+        "checked_on": "2026-12-04"
+      }
     },
     {
       "date": "2027-02-26",
@@ -57,7 +77,17 @@
       "ticket_url": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-zaragoza-tickets-GVQ0B4",
       "source": "https://www.laganzua.net/conciertos/ginebras-zaragoza-1015980",
       "confirmed_by": ["https://www.songkick.com/concerts/43198473-ginebras-at-oasis-club-teatro"],
-      "checked_on": "2026-12-03"
+      "checked_on": "2026-12-03",
+      "price": {
+        "min": 27.5,
+        "max": 27.5,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "fees": null,
+        "source": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-zaragoza-tickets-GVQ0B4",
+        "checked_on": "2026-12-04"
+      }
     },
     {
       "date": "2027-02-27",
@@ -82,7 +112,17 @@
       "ticket_url": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-madrid-4-marzo-tickets-TDQW0K",
       "source": "https://www.laganzua.net/conciertos/ginebras-madrid-1015982",
       "confirmed_by": ["https://www.songkick.com/concerts/43198464-ginebras-at-la-riviera"],
-      "checked_on": "2026-12-03"
+      "checked_on": "2026-12-03",
+      "price": {
+        "min": 33,
+        "max": 33,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "fees": null,
+        "source": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-madrid-4-marzo-tickets-TDQW0K",
+        "checked_on": "2026-12-04"
+      }
     },
     {
       "date": "2027-03-05",
@@ -93,7 +133,17 @@
       "ticket_url": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-madrid-5-marzo-tickets-XZT7GS",
       "source": "https://www.laganzua.net/conciertos/ginebras-segunda-fecha-madrid-madrid-1015983",
       "confirmed_by": ["https://www.songkick.com/concerts/43198457-ginebras-at-la-riviera"],
-      "checked_on": "2026-12-03"
+      "checked_on": "2026-12-03",
+      "price": {
+        "min": 33,
+        "max": 33,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "fees": null,
+        "source": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-madrid-5-marzo-tickets-XZT7GS",
+        "checked_on": "2026-12-04"
+      }
     },
     {
       "date": "2027-03-12",
@@ -129,7 +179,17 @@
       "ticket_url": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-murcia-tickets-ZMGPYX",
       "source": "https://www.laganzua.net/conciertos/ginebras-murcia-1015986",
       "confirmed_by": ["https://www.ticketmaster.es/artist/ginebras-tickets/1404404"],
-      "checked_on": "2026-12-03"
+      "checked_on": "2026-12-03",
+      "price": {
+        "min": 27.5,
+        "max": 27.5,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "fees": null,
+        "source": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-murcia-tickets-ZMGPYX",
+        "checked_on": "2026-12-04"
+      }
     },
     {
       "date": "2027-04-24",

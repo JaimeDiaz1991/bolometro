@@ -45,7 +45,7 @@ def test_ok_with_price_sets_source_and_checked_on():
     out = apply_verification(concert(), info(price_min=12.0, price_max=15.0, fees_included=False), True, TODAY)
     assert out["ticket_check"] == {"state": "ok", "checked_on": "2026-12-04", "source": URL}
     assert out["price"] == {"min": 12.0, "max": 15.0, "currency": "EUR", "fees_included": False,
-                            "door_min": None, "source": URL, "checked_on": "2026-12-04"}
+                            "door_min": None, "fees": None, "source": URL, "checked_on": "2026-12-04"}
 
 
 def test_fees_included_only_if_the_page_says_so():
@@ -99,3 +99,25 @@ def test_never_a_price_without_source_and_checked_on():
         out = apply_verification(c, extracted, ok, TODAY)
         if out.get("price") is not None:
             assert out["price"].get("source") and out["price"].get("checked_on")
+
+
+# --- BOLO-82: door_min and fees ---
+
+def test_price_rewrite_keeps_door_min_and_writes_fees():
+    old = price(min=25, max=25, door_min=30)
+    out = apply_verification(concert(price=old), info(price_min=25.0, price_max=25.0, fees=2.0, fees_included=False),
+                             True, TODAY)
+    assert out["price"]["door_min"] == 30
+    assert out["price"]["fees"] == 2.0
+    assert out["price"]["checked_on"] == TODAY.isoformat()
+
+
+def test_price_rewrite_without_fees_does_not_invent_them():
+    out = apply_verification(concert(), info(price_min=20.0, price_max=20.0), True, TODAY)
+    assert out["price"]["fees"] is None and out["price"]["door_min"] is None
+
+
+def test_fresh_price_is_kept_when_page_has_no_price():
+    old = price(checked_on="2026-12-04", min=30, max=30, fees=3, fees_included=False)
+    out = apply_verification(concert(price=old), info(), True, TODAY)
+    assert out["price"] == old

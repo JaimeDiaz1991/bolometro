@@ -97,3 +97,36 @@ def test_detect_provider_unknown_host():
 
 def test_availability_vocabulary_is_closed():
     assert set(AVAILABILITIES) == {"on_sale", "sold_out", "cancelled", "postponed", "not_on_sale_yet"}
+
+
+# --- hfmn_crew: price from the visible text (BOLO-82) ---
+
+HFMN_URL = "https://tickets.hfmncrew.com/web/?menu=1162&pagina=entradas&item=62957&siteID=hfmncrew"
+
+
+def test_hfmn_selector_text_gives_price_and_fees():
+    info = extract(load("hfmn_crew_selector"), HFMN_URL)
+    assert (info.price_min, info.price_max, info.fees, info.currency) == (30.0, 30.0, 3.0, "EUR")
+    assert info.fees_included is False  # the pack (40 EUR) is ignored
+
+
+def test_hfmn_selector_decimal_comma_and_sold_out():
+    info = extract(load("hfmn_crew_selector_sold_out"), HFMN_URL)
+    assert (info.price_min, info.fees) == (25.0, 2.0)
+    assert info.availability == "sold_out"
+
+
+def test_hfmn_static_shell_has_no_price_and_warns():
+    info = extract(load("hfmn_crew_static"), HFMN_URL)
+    assert (info.price_min, info.price_max, info.fees, info.fees_included) == (None, None, None, None)
+    assert any("client-rendered" in w for w in info.warnings)
+
+
+def test_hfmn_json_ld_price_has_priority_over_text():
+    info = extract(load("hfmn_crew"), HFMN_URL)
+    assert (info.price_min, info.price_max) == (12.0, 15.0)
+
+
+def test_text_fallback_only_for_hfmn():
+    info = extract(load("hfmn_crew_selector"), "https://www.universe.com/events/x")
+    assert info.price_min is None and info.fees is None

@@ -223,7 +223,9 @@ components:
         source: { type: [string, "null"], format: uri }
         checked_on: { type: [string, "null"] }
         status: { type: [string, "null"] }
-        price: { type: [object, "null"] }
+        price:
+          type: [object, "null"]
+          description: Price; `fees` is the booking fees amount in EUR (number or null) when `fees_included` is false and the ticketing gives it.
         ticket_check:
           type: [object, "null"]
           description: Result of the automatic check of the tickets link; `ticket_url` is null when the state is broken or mismatch.

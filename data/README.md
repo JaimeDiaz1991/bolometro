@@ -60,10 +60,14 @@ Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier
 - `price` (opcional): precio de las entradas. Ausente, `null` o `""` = desconocido (la web muestra «Precio por confirmar»).
   Objeto con `min` (número >= 0, euros, obligatorio), `max` (número >= `min` o `null`/ausente: `max` ausente se muestra como
   «desde», `max` igual a `min` como precio único), `currency` (solo `"EUR"`), `fees_included` (`true`, `false` o `null` si la
-  fuente no lo dice), `door_min` (precio en taquilla si la fuente lo distingue, o `null`), `source` (URL `https://` donde se
+  fuente no lo dice), `door_min` (precio en taquilla si la fuente lo distingue, o `null`), `fees` (opcional: importe en euros de los gastos de gestión cuando `fees_included` es `false` y la ticketera lo da; `null`/ausente = importe desconocido), `source` (URL `https://` donde se
   leyó el precio) y `checked_on` (AAAA-MM-DD). `min`/`max` son el precio anticipado; los importes son números JSON, no texto.
   No se inventa ni se estima: si la página de venta no muestra el precio, no se pone `price`. `status: "free"` no necesita `price`.
   `python3 -m pytest -q` rechaza importes negativos o no numéricos, `max < min`, otras monedas y URLs no `https://`.
+  Criterio: `min` = precio mínimo de entrada general sin gastos; los packs (CD, vinilo) y la taquilla no entran en `min`.
+  HFMN Crew pinta el precio en el cliente (el HTML de `curl`/`--online` no lo contiene): el extractor solo lo lee de HTML
+  renderizado o guardado desde el navegador (`--offline`). Esos precios se mantienen a mano desde el navegador y caducan a los 14 días.
+  «Precio por confirmar» solo si la ticketera no publica precio.
   Ejemplo: `"price": {"min": 18, "max": 25, "currency": "EUR", "fees_included": false, "door_min": 22, "source": "https://...", "checked_on": "2026-12-03"}`
 
 - `ticket_check` (opcional): resultado de la verificación automática del enlace de entradas: `{"state": "ok" | "broken" | "mismatch", "checked_on": "AAAA-MM-DD", "source": "https://..."}`.
