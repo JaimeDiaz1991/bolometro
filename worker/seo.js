@@ -85,7 +85,7 @@ export function buildRobots() {
 /** Static HTML (shown only without JS) for a band page: name and upcoming concerts. Every value is escaped. */
 export function bandNoscript({ name, concerts }) {
   const items = concerts
-    .map((c) => `<li><time datetime="${escapeHtml(c.date)}">${escapeHtml(c.date)}</time> · ${escapeHtml(c.city)} · ${escapeHtml(c.venue)}</li>`)
+    .map((c) => `<li><time datetime="${escapeHtml(c.date)}">${escapeHtml(c.date)}</time> · ${escapeHtml(c.city ?? "")} · ${escapeHtml(c.venue ?? "")}</li>`)
     .join("");
   const list = concerts.length ? `<ul>${items}</ul>` : "<p>No hay conciertos pr\u00f3ximos. / No upcoming concerts.</p>";
   return `<h2>${escapeHtml(name)}</h2>${list}`;
