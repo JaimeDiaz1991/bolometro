@@ -9,6 +9,7 @@ import { renderConsent } from "./consent-banner.js";
 import { trackVisit } from "./analytics.js";
 import { renderSiteFooter } from "./site-footer.js";
 import { mountToast } from "./toast.js";
+import { markCurrentNav } from "./site-nav.js";
 import { updateFavoriteButtons } from "./favorite-button.js";
 
 const listing = document.getElementById("listing");
@@ -19,9 +20,9 @@ initI18n();
 applyStaticTranslations();
 mountToast();
 
-// "My favorites" link in the header: text counter (not only colour) and aria-current on its page
+// Header nav: aria-current per route and a text counter (not only colour) for favorites
 const favCount = document.getElementById("fav-count");
-const favLink = document.querySelector('.site-nav a[href="/favorites"]');
+const siteNav = document.querySelector(".site-nav");
 const paintFavCount = () => {
   const count = favorites.list().length;
   if (favCount) favCount.textContent = count ? t("favoritesCount", { count }) : "";
@@ -45,8 +46,7 @@ let currentPath = null;
 const show = (route, focus) => {
   if (location.pathname === currentPath) return;
   currentPath = location.pathname;
-  if (route.name === "favorites") favLink?.setAttribute("aria-current", "page");
-  else favLink?.removeAttribute("aria-current");
+  markCurrentNav(siteNav, route);
   renderRoute({ listing, extras }, route, undefined, { focus });
 };
 startRouter((route) => show(route, true));

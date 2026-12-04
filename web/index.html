@@ -40,11 +40,15 @@
         <option value="en" lang="en">English</option>
       </select>
     </div>
-    <nav class="site-nav" aria-label="Bolómetro">
-      <a href="/favorites" data-link data-i18n="favoritesLink">Mis favoritos</a>
-      <span id="fav-count"></span>
-    </nav>
-    <h1><span class="brand"><img class="brand-logo" src="/logo.svg" alt="" width="40" height="40"><span class="brand-name">Bolómetro</span></span><span data-i18n="heading">Próximos conciertos</span></h1>
+    <header class="site-header">
+      <a class="brand" href="/" data-link><img class="brand-logo" src="/logo.svg" alt="" width="40" height="40"><span class="brand-name">Bolómetro</span></a>
+      <nav class="site-nav" aria-label="Bolómetro">
+        <a href="/" data-link data-i18n="homeLink">Conciertos</a>
+        <a href="/favorites" data-link data-i18n="favoritesLink">Mis favoritos</a>
+        <span id="fav-count"></span>
+      </nav>
+    </header>
+    <h1 data-i18n="heading">Próximos conciertos</h1>
     <!-- Without JavaScript there is no i18n: the message is bilingual -->
     <noscript><p class="empty">Esta página necesita JavaScript para mostrar los conciertos. / This page needs JavaScript to show the concerts.</p></noscript>
     <!-- src/main.js paints here the listing returned by /api/concerts -->
