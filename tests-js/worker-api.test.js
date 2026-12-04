@@ -31,6 +31,19 @@ const get = async (path, init) => {
 };
 const cities = async (q) => (await (await get(`/api/concerts${q}`)).json()).concerts.map((x) => x.city);
 
+describe("notes en la API", () => {
+  it("/api/bands/:slug devuelve notes del concierto", async () => {
+    const repo = createRepository({
+      styles,
+      bands: [{ slug: "gin", name: "Gin", styles: { primary: "punk" }, updated_on: "2026-12-01", sources: [],
+        concerts: [c("2026-12-10", "Santiago", { notes: "Fecha reprogramada" }), c("2026-12-11", "Vigo")] }],
+    });
+    const res = await handle(new Request(`${BASE}/api/bands/gin`), fakeEnv(), { now: NOW, repository: repo });
+    const body = await res.json();
+    expect(body.concerts.map((x) => x.notes)).toEqual(["Fecha reprogramada", null]);
+  });
+});
+
 describe("/api/concerts filters", () => {
   it("all bands sorted by date, time (null last), city, with band", async () => {
     const body = await (await get("/api/concerts")).json();

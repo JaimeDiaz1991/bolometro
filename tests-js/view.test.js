@@ -23,7 +23,7 @@ describe("toViewModel", () => {
 
   it("has the agreed keys", () => {
     expect(Object.keys(view).sort()).toEqual(["artist", "concerts", "sources", "updated"]);
-    expect(Object.keys(view.concerts[0]).sort()).toEqual(["artist", "bandSlug", "city", "date", "dateParts", "daysLeft", "doors", "fullDate", "isNext", "price", "staleness", "status", "statusLabel", "ticketUrl", "time", "timeInfo", "timePending", "venue", "when"]);
+    expect(Object.keys(view.concerts[0]).sort()).toEqual(["artist", "bandSlug", "city", "date", "dateParts", "daysLeft", "doors", "fullDate", "isNext", "notes", "price", "staleness", "status", "statusLabel", "ticketUrl", "time", "timeInfo", "timePending", "venue", "when"]);
     expect(Object.keys(view.sources[0]).sort()).toEqual(["text", "url"]);
   });
 
@@ -217,6 +217,13 @@ describe("artist per concert", () => {
       { ...base, date: "2027-01-02", band: { slug: "b", name: "Band B" } },
     ] }, "en", "2026-12-03");
     expect(vm.concerts.map((c) => c.artist)).toEqual(["Band A", "Band B"]);
+  });
+});
+
+describe("notes", () => {
+  it("passes notes through, null when absent", () => {
+    const vm = toViewModel({ ...DATA, concerts: [{ ...DATA.concerts[0], notes: "Aviso" }, DATA.concerts[1]] });
+    expect(vm.concerts.map((c) => c.notes)).toEqual(["Aviso", null]);
   });
 });
 

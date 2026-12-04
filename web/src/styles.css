@@ -216,6 +216,7 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 }
 
 /* Data age notice ("Checked N weeks ago"): discreet, muted colour keeps AA contrast */
+.notes { font-size: 0.875rem; color: var(--text-muted); }
 .data-age { font-size: 0.8125rem; color: var(--text-muted); }
 
 /* Ticket price: text only, muted colour keeps AA contrast */

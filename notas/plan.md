@@ -1,70 +1,43 @@
-# Plan BOLO-87: Spike + ADR de arquitectura de render
+# Plan BOLO-83: 5 conciertos de Ginebras sin ticket_url
 
 ## Objetivo
-Dejar en `docs/adr/0001-arquitectura-render.md` una decisión razonada entre (1) Astro 6 + adaptador Cloudflare, (2) Hono JSX SSR + islas propias y (3) mantener la SPA sin framework con prerender por scripts. La decisión se apoya en medidas locales reales del build actual y en estimaciones marcadas como tales. No se toca código de `src/`, `web/` ni `worker/`.
+Enlazar la venta oficial en los 5 conciertos de `data/bands/ginebras.json` que tienen `ticket_url: null` (Barcelona Razzmatazz 1, Sevilla Sala Pandora, Málaga La Trinchera, La Zubia Industrial Copera, Santiago Sala Capitol) y añadir un campo opcional `notes` (visible en la UI) para el aviso de la fecha reprogramada de Santiago.
 
-## Realidad del código (equivalentes de los nombres del ticket)
-- `web/src/vista.js`, `render.js` y `mensajes.js` se corresponden con `web/src/view.js`, `render.js` e `i18n.js` más `locales/{es,en}.json`.
-- La SPA arranca en `main.js`, enruta con `router.js` (History API) y compone con `app.js`.
-- Cada ruta carga `/api/*` desde el cliente.
-- El Worker inyecta metas SEO por ruta en `worker/seo.js` y sirve `index.html` en `/bands/*`, `/styles/*`, `/favorites` y `/metrics` (`run_worker_first`).
-- El i18n actual es i18next en cliente, con selector de idioma y sin rutas por idioma.
-- Dependencias: solo `i18next` en runtime; Vite 8, vitest y wrangler 4 como devDependencies.
-- `worker/repository.js` ya aísla el acceso a datos (async), y `docs/spike-d1.md` y `tests-js/d1-schema.test.js` cubren BOLO-37.
+## Orden: A (investigador, datos) en paralelo con B (programador, modelo); C (datos) después de B.
 
-## Pasos
-1. Medir el baseline real. Con `npm ci && npm run build`, anotar en el ADR:
-   - bytes en bruto y gzip de cada `.js`/`.css` de `dist/assets/`, y el total de JS inicial de `/` y de `/bands/:slug`, que es el mismo bundle (script: `find dist -name '*.js' | xargs wc -c`, y `gzip -c | wc -c`);
-   - número de peticiones de arranque (HTML, JS, CSS, `/api/...`);
-   - tamaño de `worker/` bundle (`npm run check:worker`, salida en `.wrangler/dry-run`);
-   - tamaño de `i18next` dentro del bundle.
-   Verificable: la tabla de cifras en el ADR coincide con la salida de los comandos.
-2. Medir lo medible del flujo actual sin red externa:
-   - `npm run dev` (`wrangler dev` local) y comprobar que el HTML de `/bands/:slug` solo trae el contenedor vacío y metas. Es evidencia de que el LCP depende de JS y de la llamada a la API.
-   - Si hay Chrome o Lighthouse instalado localmente, correrlo contra `wrangler dev` y anotar LCP, INP/TBT y CLS como medida de laboratorio.
-   - Si no están, marcarlo como pendiente. No instalarlos.
-3. Comprobar la disponibilidad de red. Con `npm view astro version` y `npm view hono version` (solo lectura, sin tocar `package.json`):
-   - si responde, anotar versión y fecha para el criterio de madurez;
-   - si no, escribir «no verificado» y apoyarse en el conocimiento previo, indicándolo.
-4. Prototipos. Criterio de viabilidad: solo si se pueden crear fuera del proyecto principal (p. ej. un directorio temporal bajo `/tmp`, sin modificar `package.json` ni `package-lock.json` del repo) y hay red.
-   - Si hay red: scaffold mínimo de Astro (portada y ficha con datos de `data/*.json`) y de Hono JSX en `/tmp`, medir JS enviado y HTML inicial con `wrangler dev`, y registrar solo los resultados en el ADR. No se commitea el prototipo.
-   - Si no hay red, o la versión de Node o `wrangler` no encaja: documentar «prototipos pendientes» con los pasos exactos y el criterio de aceptación. Es el caso más probable en autónomo.
-   - El despliegue en preview queda siempre como pendiente (restricción del modo autónomo).
-5. Prototipo sin dependencias nuevas de la opción 3, que sí es viable. Estimar o medir con un script desechable en `/tmp`, o por inspección de `worker/seo.js`:
-   - cómo se prerenderizaría `/bands/:slug` reutilizando `repository.js` y `view.js` en Node con happy-dom (ya es devDependency);
-   - el coste de hidratar o repintar sobre el HTML prerenderizado.
-   Documentar la conclusión, sin dejar código en `src/` ni `web/`.
-6. Redactar el ADR (`docs/adr/0001-arquitectura-render.md`) con las secciones:
-   - Contexto y estado (Propuesto; la decisión final es del equipo).
-   - Opciones.
-   - Tabla de criterios por opción, con cada celda marcada «medido» o «estimado»: JS inicial, LCP/INP, paridad dev/prod en Workers, coste de migrar `view.js`/`render.js`/`i18n.js`, i18n ES/EN con rutas (`/es/...`, `/en/...`, hreflang, sitemap en `seo.js`), encaje con D1/BOLO-37 vía `repository.js`, curva de aprendizaje y madurez.
-   - Decisión recomendada.
-   - Consecuencias.
-   - Qué queda pendiente de medir.
-7. Plan de migración por rutas dentro del ADR, empezando por `/bands/:slug`:
-   - Fases: ficha de grupo, estilos, portada, `/favorites` y `/metrics`.
-   - `/favorites` y `/metrics` se quedan como islas cliente por usar localStorage y consentimiento.
-   - Para cada fase: criterio de salida, tests que deben seguir en verde (`tests-js/`, incluidos los de a11y y favoritos) y estrategia de reversión mediante `run_worker_first` por ruta.
-   - Qué hacer con `worker/seo.js`, la caché `ETag` y la API en cada opción.
-8. Referenciar el ADR desde `CLAUDE.md` (una línea en Estructura) y dejar el resultado en `notas/resultado.md`.
+## Parte A: datos reales (investigador)
+Salida: `notas/investigacion-bolo83.md` y propuesta por concierto (url, fuente, fecha de comprobación). El programador aplica el JSON en el paso C.
+Criterio: ticketera oficial o promotor antes que agregador. No usar Songkick, laganzua ni la ficha de taquilla.com como `ticket_url` si hay enlace oficial. Buscar por este orden: web de la sala, DICE, taquilla.com (si es la ticketera oficial de la sala, vale su URL de compra), Goldenbeat/promotor, web de Ginebras. Si no se encuentra venta verificable, dejar `null` y explicarlo.
+Formato por concierto: fecha, ciudad, sala, `ticket_url` (https), 2 fuentes (`source` y `confirmed_by`, hosts distintos), hora si consta (Barcelona 21:00, Sevilla 21:00, Santiago 21:00; Málaga y La Zubia pendientes), precio si lo publica la ticketera (`price` con `checked_on`), y si el enlace es de DICE/taquilla.com comprobar que abre la página del evento correcto (no un buscador).
+Santiago (05/02): confirmar la reprogramación y que las entradas anteriores valen. Debe quedar en `notes` y no en `venue`.
+Aviso de fechas: hoy es 2026-12-04; comprobar que las fechas de los 5 conciertos no han pasado. Si han pasado, `upcoming()` las oculta y no hay nada que enlazar. Avisar al orquestador.
 
-## Tests y verificaciones
-- No se añade lógica nueva, así que no hay tests nuevos.
-- La regresión se comprueba con `python3 -m pytest -q` y `npm test`, que deben seguir en verde. Si se añade un test, que sea uno ligero (p. ej. que el ADR exista y tenga las secciones requeridas).
-- `npm run build` debe seguir funcionando y es la fuente de las cifras del paso 1.
+## Parte B: campo `notes` (programador)
+Contrato: `notes` opcional, `str | null`, sin espacios sobrantes (strip), no vacío si existe, máx. 200 caracteres, sin HTML (rechazar `<` y `>`).
+1. `src/concerts.py`: añadir `notes: Optional[str] = None` a `Concert` y una función `_optional_notes(record, position)` (como `_optional_time`/`_optional_status`), llamada desde donde se construye `Concert` (junto a `ticket_check`). Error con `Concert {position}: 'notes' ...`.
+2. `tests/test_concerts.py`: caso válido, ausente y null (= None), vacío, solo espacios, no str, >200, con `<`/`>`, y 200 exactos válido.
+3. `worker/concerts.js` `sanitizeConcert`: devolver `notes` solo si es string no vacío, ≤200 y sin `<`/`>`; si no, `null`. Test en `tests-js/concerts.test.js`. `nextConcert` en `worker/index.js` línea 143 no necesita `notes`.
+4. `web/src/view.js` (mapeo línea ~91): pasar `notes: c.notes ?? null`. `web/src/render.js` (`renderConcert`, junto a `.place`/`timeInfo`, ~línea 112): si hay `c.notes`, añadir `el("span", { class: "notes" }, c.notes)` (`el` usa textContent; nada de innerHTML). Agenda y página de grupo comparten este renderizado. Si hay otro render del concierto (p. ej. calendario o favoritos), comprobarlo con grep de `venue`. CSS mínimo para `.notes` en `web/` (estilo discreto, contraste AA).
+5. Tests vitest en `tests-js/view.test.js` y `tests-js/render.test.js`: con `notes` aparece el texto (también con `<b>` en el dato, que se muestra como texto), sin `notes` no aparece el elemento. Test de worker que `/api/bands/ginebras` devuelve `notes` en el concierto de Santiago.
+6. Texto fijo: la nota es un dato en español; no se traduce vía i18n (decisión: el dato es editorial, igual que `venue`). Dejarlo anotado en `data/README.md`.
+7. Docs: `docs/openapi.yaml` (propiedad `notes` en el schema Concert, nullable string, maxLength 200), `data/README.md` (campo opcional y ejemplo), `docs/plantilla-alta-grupo.md` (mencionar `notes` para reprogramaciones y avisos). Línea breve en `CLAUDE.md` bajo Estructura.
+8. Comprobar que `src/ticketing.py` (`apply_verification`) y `src/ticket_monitor.py` conservan `notes` (si reconstruyen `Concert`/dict a mano, propagar el campo). Test o aserción de que el informe no cambia.
 
-## Datos de internet (investigador)
-- Opcional. Si hay red, el investigador deja en `data/` o mejor en `notas/investigacion.md` (markdown, no JSON del dominio):
-  - versión estable y fecha de lanzamiento de Astro, `@astrojs/cloudflare` y Hono;
-  - requisitos de Node y de Workers (compatibility_date, assets);
-  - soporte de i18n por rutas en Astro;
-  - cada dato con URL https oficial y fecha de comprobación.
-- No toca los JSON del dominio (los valida `src/`).
+## Parte C: datos (programador, tras A y B)
+1. Editar `data/bands/ginebras.json` con lo del investigador: `ticket_url`, `confirmed_by`, `time`, `price` y `checked_on` actualizados. Santiago: `"notes": "Fecha reprogramada: las entradas anteriores siguen siendo válidas"` (74 caracteres, `venue` intacto).
+2. Test de datos (nuevo `tests/test_data_ginebras.py` o ampliar uno existente): los 5 conciertos identificados por fecha y ciudad tienen `ticket_url` https del host oficial esperado (o `null` justificado en la investigación); Santiago tiene exactamente ese `notes` y su `venue` no lo contiene; ningún `ticket_url` de Ginebras apunta a songkick, laganzua o ficha de taquilla.com cuando hay oficial; el fichero valida con el cargador de `src/`.
+3. Regenerar el índice: `npm run build:data` (el archivo generado no se versiona).
+
+## Verificación
+- `python3 -m pytest -q`
+- `npm test` (incluye `build:data`) y `npm run build`
+- `python3 -m src.ticket_monitor`: el % de enlaces válidos no baja y los 5 conciertos ya no cuentan como sin enlace.
+- Manual: `npm run dev`, ver `/bands/ginebras` y la agenda: botón «Entradas» en los 5 y la nota visible en Santiago.
 
 ## Riesgos y dudas
-- Sin red no se pueden instalar Astro ni Hono, así que LCP/INP de la opción 1 y 2 serán estimaciones. Hay que etiquetarlas claramente, sin inventar cifras.
-- Los nombres del ticket (`vista.js`, `mensajes.js`) no existen; se usan los equivalentes reales y se aclara en el ADR.
-- Los tests de a11y y favoritos dependen de happy-dom y del DOM actual. Una opción SSR obligaría a replantearlos.
-- Cambiar a rutas por idioma afecta al sitemap, a la canonical y al `hreflang` de `worker/seo.js`.
-- El encaje con D1 es parecido en las tres opciones, porque `repository.js` ya abstrae los datos. La diferencia está en dónde corre: el render en el Worker permite leer D1 directamente.
-- La decisión final (ADR «Propuesto») y los prototipos desplegados en preview requieren intervención humana.
+- Fechas ya pasadas respecto a hoy (2026-12-04) o venta agotada/cerrada: no habría enlace útil. Si se agotó, usar `status: "sold_out"` solo si una fuente lo confirma.
+- Sevilla, Málaga y La Zubia solo aparecen en taquilla.com: si es la única ticketera, es la oficial y se enlaza; si la sala o el promotor venden en otro sitio, tiene prioridad ese.
+- Santiago: puede que el evento original y el reprogramado tengan URLs distintas; usar la vigente. Si la ticketera cambia el estado, `ticket_check` podría ocultar el botón (`broken`/`mismatch`).
+- Homónimos de «Ginebras»: verificar que el evento es del grupo correcto (ver plantilla de alta).
+- `notes` va a la API pública y al HTML: validar en las 3 capas (Python, Worker, front) y renderizar siempre con textContent.
+- Si los 2 requisitos de fuente distinta (`confirmed_by`) no se cumplen en algún concierto, el test de hosts existente puede fallar; revisar `src/concerts.py` línea ~172.

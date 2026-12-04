@@ -1,6 +1,6 @@
 // Pure Worker logic: filtering, ordering, time zone and URL sanitizing.
 import { describe, expect, it } from "vitest";
-import { concertsResponse, isHttps, MAX_IDS, normalizePrice, normalizeStatus, parseIds, STATUSES, todayInMadrid, upcoming } from "../worker/concerts.js";
+import { concertsResponse, isHttps, MAX_IDS, normalizeNotes, normalizePrice, normalizeStatus, parseIds, STATUSES, todayInMadrid, upcoming } from "../worker/concerts.js";
 
 const TODAY = "2026-12-02";
 
@@ -11,6 +11,21 @@ function concert(date, { time = null, doors, city = "Barcelona", url = null, sou
     ...(doors === undefined ? {} : { doors }),
   };
 }
+
+describe("normalizeNotes", () => {
+  it("keeps a clean string up to 200 characters", () => {
+    expect(normalizeNotes("Fecha reprogramada")).toBe("Fecha reprogramada");
+    expect(normalizeNotes("a".repeat(200))).toBe("a".repeat(200));
+  });
+  it.each([undefined, null, "", "   ", 5, ["x"], "a".repeat(201), "<b>x</b>", "a > b"])("%j => null", (v) => {
+    expect(normalizeNotes(v)).toBeNull();
+  });
+  it("concertsResponse exposes notes (null when absent)", () => {
+    const base = { time: null, city: "X", venue: "V", ticket_url: null, source: "https://s.org", checked_on: "2026-12-01" };
+    const r = concertsResponse({ name: "A", concerts: [{ ...base, date: "2027-01-01", notes: "Aviso" }, { ...base, date: "2027-01-02" }] }, "2026-12-02");
+    expect(r.concerts.map((c) => c.notes)).toEqual(["Aviso", null]);
+  });
+});
 
 describe("normalizeStatus", () => {
   it("keeps valid values and turns anything else into null", () => {
@@ -168,7 +183,7 @@ describe("concertsResponse", () => {
     expect(r.today).toBe(TODAY);
     expect(r.concerts.map((c) => c.date)).toEqual(["2027-01-15", "2027-01-17", "2027-01-18"]);
     for (const c of r.concerts) {
-      expect(Object.keys(c).sort()).toEqual(["checked_on", "city", "date", "doors", "price", "source", "status", "ticket_check", "ticket_url", "time", "venue"]);
+      expect(Object.keys(c).sort()).toEqual(["checked_on", "city", "date", "doors", "notes", "price", "source", "status", "ticket_check", "ticket_url", "time", "venue"]);
     }
   });
 

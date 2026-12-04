@@ -80,6 +80,12 @@ export function upcoming(list, today) {
 }
 
 /** A concert as exposed by the API: non-https URLs and invalid status/price are nulled. */
+export function normalizeNotes(value) {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return text !== "" && text.length <= 200 && !/[<>]/.test(text) ? text : null;
+}
+
 export function sanitizeConcert(c) {
   const ticketCheck = normalizeTicketCheck(c.ticket_check);
   // A broken or mismatching link is never exposed
@@ -96,6 +102,7 @@ export function sanitizeConcert(c) {
     status: normalizeStatus(c.status),
     price: normalizePrice(c.price),
     ticket_check: ticketCheck,
+    notes: normalizeNotes(c.notes),
   };
   if (c.band) out.band = { slug: c.band.slug, name: c.band.name };
   return out;
