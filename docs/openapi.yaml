@@ -32,9 +32,17 @@ paths:
                 type: object
                 properties:
                   artist: { type: [string, "null"] }
-                  updated_on: { type: [string, "null"] }
+                  updated_on:
+                    type: [string, "null"]
+                    description: |
+                      One band: its `updated_on`. Several bands: the OLDEST `updated_on` among the bands
+                      that contribute concerts (everything shown was checked at least on this date).
+                      `null` if there are no concerts.
                   today: { type: string, format: date }
-                  sources: { type: array, items: { type: string, format: uri } }
+                  sources:
+                    type: array
+                    items: { type: string, format: uri }
+                    description: https sources of the band, or the sorted union (no duplicates) of the contributing bands
                   concerts: { type: array, items: { $ref: "#/components/schemas/Concert" } }
                   notFound:
                     type: array
