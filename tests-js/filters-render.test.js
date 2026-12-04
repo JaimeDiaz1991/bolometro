@@ -209,3 +209,36 @@ describe("hearts in the list", () => {
     expect(container.querySelectorAll("ul#concerts button.fav")).toHaveLength(0);
   });
 });
+
+describe("style select with counters", () => {
+  const styles = [
+    { slug: "punk", name: { es: "Punk", en: "Punk" }, concerts: 3 },
+    { slug: "metal", name: { es: "Metal", en: "Metal" }, concerts: 0 },
+  ];
+  const style = () => container.querySelector("#filter-style");
+  const opts = () => [...style().options];
+
+  it("shows the counter and disables styles with 0", () => {
+    renderList(container, view(), {}, { styles });
+    expect(opts().map((o) => o.textContent)).toEqual([es.allStyles, "Punk (3)", "Metal (0)"]);
+    expect(opts().map((o) => o.disabled)).toEqual([false, false, true]);
+    expect(opts()[2].getAttribute("aria-label")).toBe(`Metal, ${es.styleNoConcerts}`);
+  });
+
+  it("keeps the active style selectable even with 0", () => {
+    renderList(container, view(), { filters: { city: "", month: "", style: "metal" } }, { styles });
+    expect(opts()[2].disabled).toBe(false);
+    expect(style().value).toBe("metal");
+  });
+
+  it("does not disable anything when concerts is missing", () => {
+    renderList(container, view(), {}, { styles: styles.map(({ concerts, ...s }) => s) });
+    expect(opts().map((o) => o.textContent)).toEqual([es.allStyles, "Punk", "Metal"]);
+    expect(opts().some((o) => o.disabled)).toBe(false);
+  });
+
+  it("has the text in both languages", () => {
+    expect(es.styleNoConcerts).toBeTruthy();
+    expect(en.styleNoConcerts).toBeTruthy();
+  });
+});

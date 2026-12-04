@@ -255,7 +255,7 @@ export async function handle(request, env, { now = new Date(), repository = defa
     if (error) return json({ error }, 400);
     return ids ? bandsByIds(request, ids, repository, today) : await ok(request, { bands: await repository.listBands() });
   }
-  if (pathname === "/api/styles") return await ok(request, { styles: await repository.listStyles() });
+  if (pathname === "/api/styles") return await ok(request, { styles: await stylesWithCounts(repository, today) });
 
   let slug;
   try {
@@ -268,6 +268,15 @@ export async function handle(request, env, { now = new Date(), repository = defa
     return related ? await ok(request, { slug, related }) : notFound();
   }
   return bandDetail(request, slug, repository, today);
+}
+
+// Estilos con `concerts`: nº de conciertos futuros (incluye los de los subestilos)
+async function stylesWithCounts(repository, today) {
+  const styles = await repository.listStyles();
+  return Promise.all(styles.map(async (s) => ({
+    ...s,
+    concerts: (await repository.listConcerts({ style: s.slug, from: today })).length,
+  })));
 }
 
 export default {
