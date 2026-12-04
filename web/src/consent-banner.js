@@ -11,6 +11,24 @@ export const FAVORITE_ADDED_EVENT = "bolometro:favorite-added";
 let box = null;
 let open = false;
 let trigger = null;
+let observer = null;
+let escape = null;
+document.addEventListener("keydown", (event) => {
+  if (open) escape?.(event);
+});
+
+// Reserve exactly the notice height (page padding and toast offset), not a fixed guess
+function reserveSpace(section) {
+  const apply = () => {
+    const h = section.offsetHeight;
+    if (h) document.body.style.setProperty("--consent-h", `${h + 24}px`);
+  };
+  apply();
+  if (typeof ResizeObserver === "function") {
+    observer = new ResizeObserver(apply);
+    observer.observe(section);
+  }
+}
 
 const button = (text, onClick, className = "") => {
   const b = document.createElement("button");
@@ -23,6 +41,8 @@ const button = (text, onClick, className = "") => {
 
 function close({ restoreFocus = false } = {}) {
   open = false;
+  observer?.disconnect();
+  document.body.style.removeProperty("--consent-h");
   box?.replaceChildren();
   box?.removeAttribute("data-open");
   document.body.classList.remove("consent-open");
@@ -41,6 +61,10 @@ function paint() {
   const link = document.createElement("a");
   link.href = PRIVACY_PATH;
   link.setAttribute("data-link", "");
+  link.addEventListener("click", () => {
+    trigger = null;
+    close();
+  });
   link.textContent = t("privacyLink");
   text.append(" ", link);
   section.append(text);
@@ -66,10 +90,11 @@ function paint() {
     button(decision === null ? t("consentLater") : t("consentClose"), dismiss, "secondary"),
   );
   section.append(buttons);
-  section.addEventListener("keydown", (event) => {
+  escape = (event) => {
     if (event.key === "Escape") dismiss();
-  });
+  };
   box.append(section);
+  reserveSpace(section);
   box.setAttribute("data-open", "");
   document.body.classList.add("consent-open");
 }
@@ -83,7 +108,7 @@ export function initConsent(container) {
     initConsent.listening = true;
     document.addEventListener(FAVORITE_ADDED_EVENT, () => {
       if (box && !open && getConsent() === null && !isSnoozed()) {
-        trigger = null; // the user is on the heart: do not steal focus
+        trigger = document.activeElement; // the heart: focus is not stolen and goes back there on close
         open = true;
         paint();
       }

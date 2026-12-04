@@ -294,8 +294,8 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 .consent-banner div { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .consent-banner button, .link-button { min-height: 44px; }
 /* Room so the fixed notice never hides the end of the page or the toast */
-body.consent-open { padding-bottom: 9rem; scroll-padding-bottom: 9rem; }
-body.consent-open .toast { bottom: 8.5rem; }
+body.consent-open { padding-bottom: var(--consent-h, 9rem); scroll-padding-bottom: var(--consent-h, 9rem); }
+body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 .link-button { background: none; border: 0; padding: 0 0.25rem; color: inherit; text-decoration: underline; cursor: pointer; font-size: 0.875rem; }
 .metrics-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.75rem; margin: 1rem 0; }
 .metrics-cards > div { padding: 0.75rem 1rem; border: 1px solid var(--text-muted); border-radius: var(--radius-md); }

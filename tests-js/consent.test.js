@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CONSENT_KEY, getConsent, hasConsent, isSnoozed, setConsent, snooze, SNOOZE_DAYS, SNOOZE_KEY, VISITED_KEY } from "../web/src/consent.js";
+import { _resetSnoozeForTests, CONSENT_KEY, getConsent, hasConsent, isSnoozed, setConsent, snooze, SNOOZE_DAYS, SNOOZE_KEY, VISITED_KEY } from "../web/src/consent.js";
 import { FAVORITE_ADDED_EVENT, initConsent, openConsentSettings } from "../web/src/consent-banner.js";
 import { setLanguage } from "../web/src/i18n.js";
 
 beforeEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
+  _resetSnoozeForTests();
   sessionStorage.clear();
   setLanguage("es", { storage: null });
 });
@@ -74,6 +75,7 @@ describe("consent notice", () => {
     ask();
     expect(box.querySelector("button")).toBeNull();
     expect(isSnoozed(Date.now() + (SNOOZE_DAYS + 1) * 86400000)).toBe(false);
+    _resetSnoozeForTests();
     localStorage.setItem(SNOOZE_KEY, String(Date.now() - (SNOOZE_DAYS + 1) * 86400000));
     ask();
     expect(box.querySelectorAll("button")).toHaveLength(3);
@@ -101,5 +103,30 @@ describe("consent notice", () => {
     expect(document.body.classList.contains("consent-open")).toBe(true);
     box.querySelectorAll("button")[2].click();
     expect(document.body.classList.contains("consent-open")).toBe(false);
+  });
+  it("returns focus to the heart after closing an automatic notice", () => {
+    document.body.insertAdjacentHTML("afterbegin", '<button id="h">h</button>');
+    document.getElementById("h").focus();
+    ask();
+    box.querySelectorAll("button")[2].click();
+    expect(document.activeElement.id).toBe("h");
+  });
+  it("Escape works from anywhere while open", () => {
+    ask();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(box.querySelector("button")).toBeNull();
+  });
+  it("follows the privacy link: closes without a decision", () => {
+    ask();
+    box.querySelector("a").click();
+    expect(box.querySelector("button")).toBeNull();
+    expect(getConsent()).toBeNull();
+  });
+  it("without storage it does not ask again in the same session", () => {
+    vi.stubGlobal("localStorage", { getItem: () => { throw new Error("x"); }, setItem: () => { throw new Error("x"); }, removeItem: () => {} });
+    ask();
+    box.querySelectorAll("button")[2].click();
+    ask();
+    expect(box.querySelector("button")).toBeNull();
   });
 });
