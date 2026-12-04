@@ -106,4 +106,15 @@ describe("css rules", () => {
     expect(CSS).not.toMatch(/url\(\s*["']?http/);
     expect(CSS).not.toMatch(/@font-face/);
   });
+
+  it("styles disabled controls with solid colors, not opacity, and a muted text that passes AA", () => {
+    const rule = CSS.match(/\.clear-filters:disabled[^{]*\{([^}]*)\}/)[1];
+    expect(rule).not.toMatch(/opacity/);
+    expect(rule).toContain("var(--text-muted)");
+    const light = parseVars(blockAfter(CSS, CSS.indexOf(":root")));
+    expect(contrast(light["--text-muted"], light["--surface"])).toBeGreaterThanOrEqual(4.5);
+    const dark = { ...light, ...parseVars(blockAfter(CSS, CSS.indexOf(":root", CSS.indexOf("prefers-color-scheme: dark")))) };
+    expect(dark["--surface"]).toBe("#1f1a17");
+    expect(contrast(dark["--text-muted"], dark["--surface"])).toBeGreaterThanOrEqual(4.5);
+  });
 });

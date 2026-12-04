@@ -105,6 +105,24 @@ describe("/robots.txt", () => {
   });
 });
 
+describe("accessibility page", () => {
+  it.each(["/accesibilidad", "/accesibilidad/"])("%s serves index.html with its title and canonical, indexable", async (path) => {
+    const res = await get(path);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(title(html)).toContain("accesibilidad");
+    expect(canonical(html)).toMatch(/\/accesibilidad$/);
+    expect(html).not.toContain("noindex");
+  });
+
+  it("is in the sitemap and wrangler runs the Worker first for it", async () => {
+    expect(await (await get("/sitemap.xml")).text()).toMatch(/<loc>https:\/\/[^<]+\/accesibilidad<\/loc>/);
+    const wrangler = readFileSync("wrangler.jsonc", "utf8");
+    expect(wrangler).toContain('"/accesibilidad"');
+    expect(wrangler).toContain('"/accesibilidad/"');
+  });
+});
+
 describe("favorites page", () => {
   it.each(["/favorites", "/favorites/"])("%s serves index.html with its title, canonical and noindex", async (path) => {
     const res = await get(path);

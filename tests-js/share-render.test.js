@@ -38,6 +38,23 @@ describe("share button", () => {
     }
   });
 
+  it("names band, venue, city and date in the accessible name", () => {
+    renderList(container, view(concert({ artist: "Ginebras", venue: "La Riviera", city: "Madrid", fullDate: "jueves 4 de marzo de 2027" })));
+    expect(container.querySelector("button.share").getAttribute("aria-label"))
+      .toBe("Compartir concierto de Ginebras en La Riviera, Madrid, jueves 4 de marzo de 2027");
+    expect(container.querySelector("button.add-to-calendar").getAttribute("aria-label"))
+      .toBe("A\u00f1adir al calendario: concierto de Ginebras en La Riviera, Madrid, jueves 4 de marzo de 2027");
+    expect(container.querySelector("a.google-calendar").getAttribute("aria-label"))
+      .toBe("A\u00f1adir a Google Calendar: concierto de Ginebras en La Riviera, Madrid, jueves 4 de marzo de 2027");
+  });
+
+  it("falls back to the city without a venue and keeps the visible text in the name (WCAG 2.5.3)", () => {
+    renderList(container, view(concert({ venue: "" })));
+    const label = container.querySelector("button.share").getAttribute("aria-label");
+    expect(label).toBe("Compartir concierto de Itaca Band en Burgos, 5 feb 2027");
+    expect(label).toContain(container.querySelector("button.share").textContent);
+  });
+
   it("keeps ids unique with duplicates", () => {
     renderList(container, view(concert(), concert()));
     const ids = [...container.querySelectorAll("li.concert")].map((li) => li.id);

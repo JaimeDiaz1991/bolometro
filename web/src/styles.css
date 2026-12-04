@@ -167,7 +167,9 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 }
 
 .filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; margin: 1rem 0; }
-.filter { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 10rem; }
+/* min-width/max-width: a select with a long option must not widen the page beyond 320px (WCAG 1.4.10 reflow) */
+.filter { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 10rem; min-width: 0; }
+.filter select { max-width: 100%; }
 .filter select, .clear-filters {
   min-height: 44px; font: inherit; padding: 0 0.75rem; border-radius: var(--radius-sm); border: 2px solid var(--accent);
   background: transparent; color: inherit;
@@ -180,7 +182,8 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 .clear-day:hover { background: var(--accent); color: var(--on-accent); }
 .day-filter-note { margin: 0.5rem 0; }
 .detail-band { font-weight: 700; }
-.clear-filters:disabled { opacity: 0.5; cursor: default; }
+/* Disabled controls: solid theme colors (no opacity, which would drop the contrast below 4.5:1) */
+.clear-filters:disabled, .filter-fav:disabled { color: var(--text-muted); background: var(--surface); border-color: var(--border); cursor: default; }
 .calendar-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.25rem; }
 .add-to-calendar, .google-calendar, .directions {
   display: inline-flex; align-items: center; justify-content: center;
@@ -266,6 +269,10 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 .concert .band { display: inline-flex; align-items: center; gap: 0.5rem; }
 .filter-fav { min-height: 44px; }
 .filter-fav[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+/* Standalone links in the extras block (e.g. "all concerts of the band", statement links) are controls, not inline text */
+#extras p > a:only-child, #listing p > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }
+/* Footer link: its own control, so it needs a 44px target (not inline text) */
+.build-info a { display: inline-flex; align-items: center; min-height: 44px; }
 .favorites-note { font-size: 0.875rem; color: var(--text-muted); }
 
 /* Header link to the favorites page */

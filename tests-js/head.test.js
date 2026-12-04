@@ -58,6 +58,16 @@ describe("head per route", () => {
   });
 });
 
+describe("accessibility head", () => {
+  it("sets title, canonical and no noindex", () => {
+    setHeadContext({ route: { name: "accessibility" } });
+    applyHead();
+    expect(document.title).toBe(es.accessibilityTitle);
+    expect(document.head.querySelector('link[rel="canonical"]').getAttribute("href")).toMatch(/\/accesibilidad$/);
+    expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
+  });
+});
+
 describe("favorites head", () => {
   it("sets title, canonical and noindex, and removes the noindex on other routes", () => {
     setHeadContext({ route: { name: "favorites" } });

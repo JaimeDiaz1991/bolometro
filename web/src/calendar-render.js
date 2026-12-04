@@ -111,8 +111,8 @@ export function mountCalendar(host, concerts, state, options = {}) {
     onSelect?.(state.selectedDate);
   };
 
-  ctx.prev.setAttribute("aria-label", t("prevMonth"));
-  ctx.next.setAttribute("aria-label", t("nextMonth"));
+  ctx.prev.setAttribute("aria-label", t("prevMonth", { month: monthLabel(addMonths(state.month, -1), locale) }));
+  ctx.next.setAttribute("aria-label", t("nextMonth", { month: monthLabel(addMonths(state.month, 1), locale) }));
   ctx.title.textContent = monthLabel(state.month, locale);
 
   const head = el("tr", {}, ...weekdayLabels(locale).map((name) => el("th", { scope: "col" }, name)));

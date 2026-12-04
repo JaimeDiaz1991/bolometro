@@ -1,6 +1,7 @@
 // Versioned edge cache: ETag, 304 and Cache-Control on /api/* 200 responses.
 import { describe, expect, it, vi } from "vitest";
-import { CACHE_CONTROL, etagOf, handle, matchesEtag } from "../worker/index.js";
+import { etagOf, handle, matchesEtag } from "../worker/index.js";
+import { CACHE_CONTROL } from "../worker/cache-control.js";
 import { createRepository } from "../worker/repository.js";
 
 const BASE = "https://bolometro.example";

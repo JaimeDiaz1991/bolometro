@@ -12,6 +12,8 @@ describe("parseRoute", () => {
     ["/bands/a%20b", { name: "band", slug: "a b" }],
     ["/conciertos/itaca-burgos-2027-02-05", { name: "concert", slug: "itaca-burgos-2027-02-05" }],
     ["/conciertos/x/", { name: "concert", slug: "x" }],
+    ["/accesibilidad", { name: "accessibility" }],
+    ["/accesibilidad/", { name: "accessibility" }],
   ])("%s", (path, expected) => expect(parseRoute(path)).toEqual(expected));
 
   it.each(["/bands", "/bands/", "/bands/%E0%A4%A", "/styles//x", "/otra", "/bands/a/b", "/conciertos", "/conciertos/%E0%A4%A", "/conciertos/a/b", "/api/bands/x"])(
