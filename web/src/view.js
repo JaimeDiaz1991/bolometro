@@ -14,12 +14,12 @@ function rangeText(c, locale) {
   return isUnconfirmed(c) ? `${range} \u00b7 ${t("dateTbc", { lng: locale })}` : range;
 }
 
-// "date · [time] · [Doors HH:MM] · [Time to be confirmed]"; the texts follow `locale` too
+// "date · [time] · [Doors HH:MM] · [Time to be confirmed, only without time or doors]"; the texts follow `locale` too
 function when(c, locale) {
   const parts = [isRange(c) ? rangeText(c, locale) : formatDate(c.date, locale)];
   if (c.time) parts.push(c.time);
   if (c.doors) parts.push(t("doors", { time: c.doors, lng: locale }));
-  if (!c.time) parts.push(t("timeTbc", { lng: locale }));
+  if (!c.time && !c.doors) parts.push(t("timeTbc", { lng: locale }));
   return parts.join(" · ");
 }
 
@@ -29,7 +29,7 @@ function timeInfo(c, locale) {
   if (isRange(c)) parts.push(rangeText(c, locale));
   if (c.time) parts.push(c.time);
   if (c.doors) parts.push(t("doors", { time: c.doors, lng: locale }));
-  if (!c.time) parts.push(t("timeTbc", { lng: locale }));
+  if (!c.time && !c.doors) parts.push(t("timeTbc", { lng: locale }));
   return parts.join(" · ");
 }
 

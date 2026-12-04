@@ -103,6 +103,12 @@ def no_price_info(bands, today):
             and c.get("ticket_note") not in NO_PRICE_NOTES and c.get("status") not in NO_PRICE_STATUSES]
 
 
+def doors_only(bands, today):
+    """Upcoming concerts with doors but no start time (the front shows only «Puertas HH:MM»): [{band, date, doors}]."""
+    return [{"band": b["slug"], "date": c["date"], "doors": c["doors"]} for b, c in _upcoming(bands, today)
+            if c.get("doors") and not c.get("time")]
+
+
 def build_report(results, bands=None, today=None):
     """Aggregates the per-concert results into the monitor report (a JSON-serializable dict).
 
@@ -118,7 +124,8 @@ def build_report(results, bands=None, today=None):
     if bands is not None and today is not None:
         extra = {"coverage": compute_coverage(bands, today), "pending": pending_fields(bands, today),
                  "no_ticket_info": no_ticket_info(bands, today),
-                 "expiring_prices": expiring_prices(bands, today), "no_price": no_price_info(bands, today)}
+                 "expiring_prices": expiring_prices(bands, today), "no_price": no_price_info(bands, today),
+                 "doors_only": doors_only(bands, today)}
     return {
         **extra,
         "total": total,

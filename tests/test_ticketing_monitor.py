@@ -345,3 +345,12 @@ def test_real_data_toledo_has_price_and_report_is_consistent():
     assert build_report([], bands, today)["no_price"] == missing
     toledo = next(c for b in bands if b["slug"] == "raimundo-amador" for c in b["concerts"] if c["city"] == "Toledo")
     assert toledo["price"]["min"] == 44 and toledo["price"]["source"].startswith("https://www.laganzua.net/")
+
+
+def test_report_lists_doors_only_concerts():
+    bands = [{"slug": "a", "concerts": [
+        {"date": "2027-03-13", "doors": "19:30"},
+        {"date": "2027-03-14", "time": "21:00", "doors": "19:30"},
+        {"date": "2027-03-15"}]}]
+    report = build_report([result()], bands, dt.date(2026, 12, 4))
+    assert report["doors_only"] == [{"band": "a", "date": "2027-03-13", "doors": "19:30"}]
