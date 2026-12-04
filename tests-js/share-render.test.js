@@ -43,7 +43,7 @@ describe("share button", () => {
     expect(container.querySelector("button.share").getAttribute("aria-label"))
       .toBe("Compartir concierto de Ginebras en La Riviera, Madrid, jueves 4 de marzo de 2027");
     expect(container.querySelector("button.add-to-calendar").getAttribute("aria-label"))
-      .toBe("A\u00f1adir al calendario: concierto de Ginebras en La Riviera, Madrid, jueves 4 de marzo de 2027");
+      .toBe("Apple / Outlook (.ics): a\u00f1adir al calendario el concierto de Ginebras en La Riviera, Madrid, jueves 4 de marzo de 2027");
     expect(container.querySelector("a.google-calendar").getAttribute("aria-label"))
       .toBe("A\u00f1adir a Google Calendar: concierto de Ginebras en La Riviera, Madrid, jueves 4 de marzo de 2027");
   });

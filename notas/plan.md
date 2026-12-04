@@ -1,46 +1,42 @@
-# Plan BOLO-62: completar hora, precio y entradas
+# Plan BOLO-67: compactar la tarjeta de concierto en móvil (375x812)
 
 ## Objetivo
-Subir la cobertura de hora, precio y enlace de entradas de los conciertos (hoy 20/28 sin hora ni precio y 8 sin `ticket_url`) usando solo fuentes oficiales, y hacerla medible y vigilada de forma periódica.
+Reducir >=50 % la altura de cada tarjeta en móvil: acción principal visible («Entradas» o «Ficha» si no hay entradas), menú «⋯» con Cómo llegar, Añadir al calendario (Apple/Outlook .ics o Google) y Compartir, y conciertos agrupados por mes con cabeceras sticky.
 
-## Reglas
-- No inventar datos: solo lo publicado en la venta oficial o la web oficial, con enlace. Si no se publica, se deja vacío (`time: null`, sin `price`, sin `ticket_url`).
-- Repo público: sin correos ni datos personales. No tocar `VERSION`. Sin push a `main` desde automatismos.
-- Sin `status` (ningún concierto lo usa): no se introduce.
+## Decisiones de diseño
+- Los elementos de acción siguen en el DOM dentro del menú (`hidden` al cerrar), con las mismas clases clave (`.share`, `.add-to-calendar`, `.google-calendar`, `.directions`) y los mismos `aria-label` actuales (grupo, sala, ciudad, fecha; empiezan por el texto visible, WCAG 2.5.3). Así los tests actuales siguen valiendo casi sin cambios.
+- Escritorio (>=640px): se mantiene el diseño actual (menú desplegado en línea vía CSS), para no alterar el escritorio. Solo en móvil el botón «⋯» muestra/oculta el menú. Alternativa más simple: «⋯» en todos los anchos; decidir en la implementación y documentarlo.
+- Tocar la tarjeta para expandirla: NO se implementa (valorado y descartado: añade un patrón táctil sin nombre accesible claro y choca con enlaces/favoritos). Quedará anotado en el ticket.
+- «Añadir al calendario» pasa a ser un submenú con 2 entradas: «Apple / Outlook (.ics)» (botón, descarga) y «Google Calendar» (enlace externo). Se evita el submenú anidado real: dentro del mismo panel, con un grupo etiquetado `role="group"`, para simplificar teclado.
+- Patrón de menú: botón disclosure (NO `role="menu"`, que exige gestión compleja de flechas): `button.more-actions` con `aria-expanded`, `aria-controls` al panel `ul.actions-menu`, y los elementos como `<li>` con botones/enlaces normales. Tab recorre las opciones.
+- Eventos fuera de `innerHTML`; sin script inline.
 
-## A. Investigador (datos en `data/bands/*.json`)
-Grupos afectados: `ginebras`, `lagwagon`, `talco` (hora y precio), más los 8 sin `ticket_url` (Ginebras en Santiago, Barcelona, Sevilla, Málaga y La Zubia; Itaca Band en Viña Rock; resto por identificar).
-1. Inventario inicial en `notas/investigacion.md`: tabla por concierto (slug, fecha, ciudad, falta hora/precio/entradas). Recuento de partida contra el ticket.
-2. Por cada concierto, buscar en la ticketera oficial (universe.com, hfmncrew, ticketvip, bringthenoise, web oficial del grupo o la sala) y completar:
-   - `time` (HH:MM, hora de inicio del concierto, no de apertura de puertas salvo que sea la única; anotarlo en `notes` si hay dudas, máx. 200).
-   - `ticket_url` (https, de la ticketera oficial).
-   - `price` según `data/README.md`: `min`, `max`, `currency: "EUR"`, `fees_included`, `door_min`, `fees` si se publican, `source` (URL https) y `checked_on` (fecha real de hoy).
-3. Dos fuentes por concierto cuando existan (regla de `docs/plantilla-alta-grupo.md`); si solo hay una, decirlo en `notas/investigacion.md`.
-4. Si la fuente no publica hora o precio, o el concierto no tiene venta aún, dejarlo como está y anotar el motivo (p. ej. «entradas no a la venta») y la fuente consultada.
-5. Guardar páginas de ticketera como fixtures offline solo si se necesitan para probar el monitor, ya sintetizadas y sin datos personales, en `tests/fixtures/ticketing/` (el programador decide si hacen falta).
-6. Validar con `python3 -m pytest -q` (valida `data/*.json`) y ejecutar `python3 -m src.ticket_monitor --online --report notas/monitor-entradas.md` (manual, respetando robots.txt y pausas); no usar `--write` sin revisar el diff.
-7. Entregable: JSON actualizado, `notas/investigacion.md` con fuente y fecha por dato y recuento final (conciertos con hora, precio y entradas).
+## Pasos
+1. Nuevo `web/src/actions-menu.js`: `renderActionsMenu({ id, label, items })` -> botón «⋯» + panel. Comportamiento: clic alterna `aria-expanded` y `hidden`; Escape cierra y devuelve foco al botón; clic fuera o foco que sale (`focusout`) cierra; al abrir un menú se cierra el otro abierto (un único listener global, como en `favorites`); tras activar una opción: se cierra y el foco vuelve al botón (la acción de compartir anuncia en `.share-status`).
+2. `web/src/render.js` `concertItem`: estructura `details` -> fila de acciones `.concert-actions` con [Entradas | Ficha] primaria + botón «⋯»; mover Cómo llegar, calendario (.ics + Google) y Compartir al panel. Si `off` (cancelado/aplazado): sin Cómo llegar ni calendario; si solo queda Compartir, el menú sigue. `calendarActions` devuelve las dos opciones (o null si fecha inválida). Si no hay `ticket` y no hay `slug` (ficha de concierto, `pageLink=false`), la primaria cae a Cómo llegar. Ids únicos del panel derivados de `anchor`.
+3. `render.js` `renderList`: agrupar `listed` por mes (`c.date.slice(0,7)`): `<li class="month-group">` con `<h3 class="month-heading">` (texto `monthText`) + `<ul>`; o, para no romper `ul#concerts > li.concert`, insertar `<li class="month-heading" role="presentation">`... Preferido: `h3` sticky dentro de `<li class="month-group">` con `ul` anidada; actualizar selectores de tests que cuenten `#concerts > li`. Solo con >1 mes en la lista; `renderConcertCard` no agrupa. `top` de la sticky debe respetar la altura de cabecera; `scroll-margin-top` para anclas.
+4. `web/src/styles.css`: compactar padding/gaps en `@media (max-width: 639px)`, acciones en una sola fila con objetivos táctiles >=44x44 px (24 px mínimo WCAG 2.5.8; ver `e2e/target-size.spec.js`), panel absoluto/en flujo bajo la fila, `.month-heading { position: sticky; top: 0 }` con fondo opaco y contraste en claro/oscuro; foco visible; ocultar texto repetido (notas largas siguen visibles). Objetivo medible: altura de tarjeta en 375px <=50 % de la actual.
+5. Locales `es.json` y `en.json`: `moreActions` («Más acciones»), `moreActionsFor` («Más acciones: concierto de {{band}} en {{place}}, {{date}}»; debe empezar por el texto visible «Más»/«More»; el glifo «⋯» con `aria-hidden`), `calendarIcs` («Apple / Outlook (.ics)») y `calendarIcsFor`, `monthGroupHeading` si procede; mantener `addToCalendarFor`/`googleCalendarFor`. Test de paridad de claves existente debe pasar.
+6. Revisar `calendar-render.js`/`view.js` solo si el agrupado choca con la selección de día (`paintList` rehace la lista; el foco no cambia).
+7. Documentar en `CLAUDE.md` (línea de Estructura, BOLO-67) y `docs/accesibilidad-revision-manual.md` (menú disclosure).
 
-## B. Programador (código y tests)
-1. Cobertura de datos (Python), nuevo `src/coverage.py` (puro, solo stdlib):
-   - `compute_coverage(bands, today)` sobre conciertos futuros: total, `with_time`, `with_price` (precio vigente según `is_price_fresh`), `with_tickets` (`ticket_url` y `ticket_check` distinto de `broken`/`mismatch`), `complete` (las tres) y porcentajes.
-   - Tests: `tests/test_coverage.py` (casos vacío, parcial, precio caducado, `broken`). 
-2. Monitor (`src/ticket_monitor.py`): añadir al informe `coverage` (usando el módulo anterior) y una lista de «campos por confirmar» (concierto, campo que falta); `render_text` lo muestra. Añadir también conciertos sin `ticket_url` al recuento (hoy `run` los salta). Tests en `tests/test_ticketing_monitor.py`: informe con cobertura y pendientes; los existentes siguen verdes.
-3. Recomprobación periódica: `.github/workflows/recomprobar-entradas.yml` con `schedule` semanal + `workflow_dispatch`, permisos `contents: read` e `issues: write`, Python 3.12, ejecuta `python3 -m src.ticket_monitor --online --report notas/monitor-entradas.md` (sin `--write`, sin commit, sin push) y publica el informe como artefacto y como issue de GitHub (crear o actualizar una issue «Informe de entradas» con `gh issue`). Solo informa, no cambia datos. Test: `tests/test_workflows.py` comprueba que el YAML tiene `schedule`, no tiene `git push` y los permisos son mínimos. Documentar el riesgo de términos de uso/robots.txt de las ticketeras (ya recogido en el docstring del monitor).
-4. Métrica en `/metrics` (el Worker no ejecuta Python): extender `scripts/build-data-index.mjs`/`worker/repository.js` o calcular en `worker/metrics.js` una función pura `buildCoverage(concerts, today)` con la misma definición que en Python (hora, precio vigente 14 días, entradas no `broken`/`mismatch`). `getMetrics` en `worker/index.js` añade `dataCoverage: { total, withTime, withPrice, withTickets, complete, rates: {...} }` a la respuesta (independiente de los contadores del Durable Object; si falta el binding, hoy devuelve 503: que `dataCoverage` siga disponible requiere decidir el comportamiento, ver riesgos).
-   Tests: `tests-js/metrics.test.js` (`buildCoverage`: vacío, parcial, precio caducado, ticket roto) y `tests-js/worker.test.js` o equivalente para `GET /api/metrics`.
-5. Panel: `web/src/metrics-view.js` pinta una sección «Cobertura de datos» (cuatro tarjetas: con hora, con precio, con entradas, completos; `x/total (%)`), texto con `textContent`, sin `innerHTML`. Claves nuevas en `web/src/locales/es.json` y `en.json`. Tests en `tests-js/metrics-view.test.js` (con datos y sin ellos) y comprobación axe si el test de panel ya la tiene.
-6. Documentación: `docs/openapi.yaml` (campo `dataCoverage` de `/api/metrics`), `docs/analitica-favoritos.md` (sección de cobertura: no es analítica de usuarios, no requiere consentimiento), `data/README.md` (cómo se mide «completo» y cómo se recomprueba) y una línea en `CLAUDE.md` sobre `BOLO-62`.
-7. Verificación final: `python3 -m pytest -q`, `npm test` y `npm run build`.
+## Tests
+Vitest (`tests-js/`, happy-dom):
+- Nuevo `actions-menu.test.js`: abre/cierra con clic, `aria-expanded` y `hidden` sincronizados, Escape cierra y devuelve foco, clic fuera cierra, abrir uno cierra otro, activar opción cierra y devuelve foco.
+- Ajustar `render.test.js`, `share-render.test.js`, `add-to-calendar-render.test.js`, `directions-render.test.js`, `ticket-other-bands.test.js`, `favorites-*`: abrir el menú antes de pulsar, o consultar sin depender de visibilidad; aria-labels sin cambios (mantener aserciones de nombre accesible con grupo/sala/ciudad/fecha).
+- Nuevo test de agrupado por mes: cabeceras, orden, sin cabecera con un solo mes, selección de día y filtros siguen funcionando; `renderConcertCard` sin cabeceras.
+- Cancelado/aplazado: sin direcciones ni calendario; sin entradas: primaria alternativa.
+- Test de i18n: claves nuevas en es y en.
+E2E (Playwright + axe, `e2e/`): `a11y.spec.js` con menú abierto y cerrado (4 proyectos claro/oscuro x escritorio/móvil), `aria.spec.js` (nombre accesible empieza por texto visible, `aria-expanded`/`aria-controls` válidos), `target-size.spec.js` para «⋯», y una medición en 375x812: altura portada y de tarjeta (umbral <=50 % de la actual; portada ~15.236 px -> objetivo <~7.500 px). Sticky no tapa el foco (WCAG 2.4.11).
+Ejecutar: `python3 -m pytest -q`, `npm test`, `npm run test:e2e`.
 
-## Tests que demuestran que funciona
-- pytest: cobertura (`test_coverage.py`), informe del monitor, validación de `data/*.json` con los datos nuevos, workflow programado sin push.
-- vitest: `buildCoverage`, `/api/metrics` con `dataCoverage`, panel `/metrics`, paridad de la definición con Python (mismos casos en ambos).
-- Criterio de aceptación de datos: el panel y el informe muestran el nuevo % y todo dato añadido tiene `source`/enlace y `checked_on`.
+## Datos externos
+No hacen falta; no interviene el investigador.
 
 ## Riesgos y dudas
-- Puede que parte de los conciertos no tengan hora ni precio publicados todavía: el objetivo es la cobertura máxima publicable, no el 100 %.
-- Precio con más de 14 días cuenta como desconocido: la cobertura de precio caerá sola sin recomprobación; el workflow semanal no actualiza datos (solo informa), así que alguien debe aplicar los cambios con un PR.
-- `GET /api/metrics` responde 503 sin Durable Object; decidir si `dataCoverage` se devuelve igualmente (propuesta: sí, con `visits` a 0) o se separa en un endpoint propio.
-- Scraping en línea: respetar términos de uso y robots.txt de universe.com, hfmncrew y ticketvip; pausas y User-Agent genérico.
-- Definición de «con entradas»: con enlace y no `broken`/`mismatch`; confirmar con el orquestador.
+- Accesibilidad: foco al cerrar/abrir, Escape, `focusout` al tabular fuera, lector de pantalla (anuncio del compartir tras cerrar el menú, la región viva `.share-status` debe persistir), nombre accesible 2.5.3, tamaño de objetivo, contraste de cabeceras sticky, 2.4.11 foco no oculto por sticky, reflow a 320 px y zoom 400 %.
+- Panel en flujo vs. absoluto: el absoluto puede quedar recortado por `overflow` o tapado por la cabecera sticky; preferir en flujo (la tarjeta crece al abrirse).
+- Cambio de estructura `#concerts > li` por el agrupado: puede romper tests, `calendar-render` (scroll al concierto, anclas `#id`, `tabindex=-1`) y el e2e de favoritos; revisar `uniqueAnchors` y los foco-tras-repintado.
+- Ocultar acciones tras un clic extra baja la descubribilidad de calendario/compartir (análisis analítico `analytics.js` no cambia, pero los eventos `track` deben seguir disparándose).
+- Ficha `/conciertos/:slug` reutiliza `concertItem`: comprobar que no pierde acciones (ahí hay espacio; valorar mostrar todo en línea).
+- Duda para el orquestador: «⋯» solo en móvil o en todos los anchos (el plan asume solo móvil, con CSS).

@@ -300,4 +300,49 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 .metrics-top { border-collapse: collapse; }
 .metrics-top th, .metrics-top td { padding: 0.25rem 0.75rem; text-align: left; }
 
+
+/* Actions row: primary action + "more actions" menu (BOLO-67) */
+.concert-actions { align-items: center; flex-wrap: nowrap; }
+.actions-wrap { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+.more-actions {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 0.75rem;
+  border: 2px solid var(--accent); border-radius: var(--radius-sm); background: transparent; color: var(--accent);
+  font: inherit; font-size: 1.25rem; font-weight: 700; line-height: 1; cursor: pointer;
+}
+.more-actions:hover, .more-actions[aria-expanded="true"] { background: var(--accent); color: var(--on-accent); }
+/* The panel stays in the flow (the card grows when it opens): it is never clipped nor hidden under the sticky heading */
+.actions-menu { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+.actions-menu .calendar-actions { margin-top: 0; }
+.concert-actions:has(.actions-menu:not([hidden])) { flex-wrap: wrap; }
+.concert-actions .actions-wrap { flex-basis: auto; }
+
+/* Month groups with sticky headings */
+.month-group { list-style: none; }
+.month-concerts { list-style: none; margin: 0; padding: 0; }
+.month-heading {
+  position: sticky; top: 0; z-index: 2; margin: 0 0 var(--space-2); padding: var(--space-2) 0;
+  background: var(--bg); color: var(--text); font-size: 1.0625rem; text-transform: capitalize; border-bottom: 2px solid var(--border);
+}
+.month-group .concert { scroll-margin-top: 4rem; }
+
+/* Compact card on mobile: smaller date block, tighter padding, one-line action row */
+@media (max-width: 639px) {
+  .concert { gap: 0.625rem; padding: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
+  .date-block { width: 3.25rem; padding: 0.125rem; }
+  .date-day { font-size: 1.5rem; }
+  .date-month { font-size: 0.8125rem; }
+  .date-weekday { font-size: 0.75rem; }
+  .details { gap: 0; }
+  .place { font-size: 1rem; }
+  .place strong { font-size: 1.0625rem; }
+  .concert .band a { min-height: 44px; }
+  .tickets { margin-top: 0; }
+  .concert-actions { margin-top: 0.125rem; }
+}
+/* Page / directions link as primary action: same size as the other controls */
+.concert-actions > .concert-link, .concert-actions > .directions {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 1rem;
+  border: 2px solid var(--accent); border-radius: var(--radius-sm); font-weight: 600; text-decoration: none;
+}
+.concert-actions > .concert-link:hover { background: var(--accent); color: var(--on-accent); }
 }
