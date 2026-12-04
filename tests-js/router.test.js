@@ -73,3 +73,11 @@ describe("favorites route", () => {
     expect(parseRoute("/favorites/x")).toEqual({ name: "notfound" });
   });
 });
+
+describe("privacy route", () => {
+  it("/privacidad and the trailing slash", async () => {
+    const { parseRoute } = await import("../web/src/router.js");
+    expect(parseRoute("/privacidad")).toEqual({ name: "privacy" });
+    expect(parseRoute("/privacidad/")).toEqual({ name: "privacy" });
+  });
+});

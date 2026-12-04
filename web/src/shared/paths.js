@@ -3,4 +3,6 @@
 export const CONCERT_SEGMENT = "conciertos";
 // URL of the accessibility statement (Spanish, like the concert segment)
 export const ACCESSIBILITY_PATH = "/accesibilidad";
+// URL of the privacy page (analytics notice, BOLO-70)
+export const PRIVACY_PATH = "/privacidad";
 export const concertPath = (slug) => `/${CONCERT_SEGMENT}/${encodeURIComponent(slug)}`;

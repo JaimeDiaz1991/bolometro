@@ -52,6 +52,8 @@ test("reflow a 320 px sin scroll horizontal", async ({ page, request }) => {
 test("con el aviso de analítica visible, el foco por teclado no queda tapado", async ({ page }) => {
   await seedStorage(page, { consent: null });
   await open(page, "/");
+  await expect(page.locator(".consent-banner")).toHaveCount(0); // no sale al cargar
+  await page.locator("button.fav").first().click(); // primer favorito
   await expect(page.locator(".consent-banner")).toBeVisible();
   for (let i = 0; i < 60; i++) {
     await page.keyboard.press("Tab");

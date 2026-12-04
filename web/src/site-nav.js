@@ -1,6 +1,6 @@
 // Marks aria-current="page" in the main nav according to the route.
 // Only the exact page counts: band, style, 404 and metrics routes mark nothing.
-const CURRENT_HREF = { home: "/", favorites: "/favorites", accessibility: "/accesibilidad" };
+const CURRENT_HREF = { home: "/", favorites: "/favorites", accessibility: "/accesibilidad", privacy: "/privacidad" };
 
 export function markCurrentNav(nav, route) {
   if (!nav) return;

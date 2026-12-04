@@ -36,6 +36,9 @@ export function pageMeta({ route, name, slug = "", city = "", date = "" }) {
   if (route === "accessibility") {
     return { title: "Bol\u00f3metro \u00b7 Declaraci\u00f3n de accesibilidad", description: "Estado de accesibilidad de Bol\u00f3metro seg\u00fan WCAG 2.2 AA, limitaciones conocidas y c\u00f3mo informar de un problema.", url: `${SITE_ORIGIN}/accesibilidad` };
   }
+  if (route === "privacy") {
+    return { title: "Bol\u00f3metro \u00b7 Privacidad", description: "Qu\u00e9 datos guarda Bol\u00f3metro en tu navegador y qu\u00e9 mide la anal\u00edtica an\u00f3nima de favoritos, que solo se activa si la aceptas.", url: `${SITE_ORIGIN}/privacidad` };
+  }
   if (route === "metrics") {
     return { title: "Bol\u00f3metro \u00b7 M\u00e9tricas de favoritos", description: "M\u00e9tricas agregadas y an\u00f3nimas de favoritos.", url: `${SITE_ORIGIN}/metrics`, noindex: true };
   }
@@ -84,6 +87,7 @@ export function buildSitemap({ bands, styles, concerts = [] }) {
   const urls = [
     entry("/", dates.at(-1)),
     entry("/accesibilidad"),
+    entry("/privacidad"),
     ...bands.map((b) => entry(`/bands/${encodeURIComponent(b.slug)}`, b.updated_on)),
     ...styles.map((s) => entry(`/styles/${encodeURIComponent(s.slug)}`)),
     ...concerts.map((c) => entry(`/conciertos/${encodeURIComponent(c.slug)}`, c.checked_on)),

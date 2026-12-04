@@ -1,6 +1,6 @@
 // Title and <meta> tags per route and language. The context is kept to repaint when the language changes.
 import { t } from "./i18n.js";
-import { ACCESSIBILITY_PATH, concertPath } from "./shared/paths.js";
+import { ACCESSIBILITY_PATH, concertPath, PRIVACY_PATH } from "./shared/paths.js";
 import { SITE_ORIGIN } from "./site.js";
 let context = { route: { name: "home" }, name: "" };
 
@@ -12,7 +12,7 @@ export function setHeadContext(next) {
 export const pathOf = (route) =>
   route.name === "band" ? `/bands/${encodeURIComponent(route.slug)}` : route.name === "style" ? `/styles/${encodeURIComponent(route.slug)}`
     : route.name === "concert" ? concertPath(route.slug)
-    : route.name === "favorites" ? "/favorites" : route.name === "metrics" ? "/metrics" : route.name === "accessibility" ? ACCESSIBILITY_PATH : "/";
+    : route.name === "favorites" ? "/favorites" : route.name === "metrics" ? "/metrics" : route.name === "accessibility" ? ACCESSIBILITY_PATH : route.name === "privacy" ? PRIVACY_PATH : "/";
 
 function texts({ route, name }) {
   if (route.name === "band") return { title: t("bandTitle", { band: name }), heading: t("bandHeading", { band: name }), description: t("bandDescription", { band: name }) };
@@ -21,6 +21,7 @@ function texts({ route, name }) {
   if (route.name === "favorites") return { title: t("favoritesTitle"), heading: t("favoritesHeading"), description: t("favoritesDescription") };
   if (route.name === "metrics") return { title: t("metricsTitle"), heading: t("metricsHeading"), description: t("metricsDescription") };
   if (route.name === "accessibility") return { title: t("accessibilityTitle"), heading: t("accessibilityHeading"), description: t("accessibilityDescription") };
+  if (route.name === "privacy") return { title: t("privacyTitle"), heading: t("privacyHeading"), description: t("privacyDescription") };
   if (route.name === "notfound") return { title: t("notFoundTitle"), heading: t("notFoundHeading"), description: t("metaDescription") };
   return { title: t("pageTitle"), heading: t("heading"), description: t("metaDescription") };
 }

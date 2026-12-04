@@ -4,7 +4,7 @@ Estado: **propuesto, pendiente de validación legal/privacidad** (no la puede da
 
 ## Consentimiento
 - Opt-in, desactivado por defecto: clave `bolometro.analytics-consent.v1` (`granted` o `denied`; ausente = sin decidir = no se envía nada).
-- Un banner pregunta una vez (Aceptar / Rechazar). El botón «Preferencias de analítica» del pie permite cambiar la decisión. Rechazar borra `bolometro.visited.v1` y `bolometro.visit-sent.v1`.
+- BOLO-70: el aviso compacto (barra inferior, sin tapar contenido) NO sale al cargar: solo al marcar el primer favorito si no hay decisión (evento `bolometro:favorite-added`). Botones Aceptar / Rechazar / «Ahora no»; cerrar (o Esc) = «no por ahora»: guarda `bolometro.analytics-snooze.v1` y no vuelve a preguntar en 14 días. Enlaza a `/privacidad`. El botón «Preferencias de analítica» del pie permite cambiar la decisión. Rechazar borra `bolometro.visited.v1` y `bolometro.visit-sent.v1`.
 - Sin consentimiento solo queda el comportamiento local anterior (`CustomEvent` y hook, sin slug) y no se hace ninguna petición.
 
 ## Eventos
