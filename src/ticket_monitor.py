@@ -1,0 +1,152 @@
+"""Ticket monitor: checks the tickets link of every upcoming concert and reports (standard library only).
+
+    python3 -m src.ticket_monitor [--offline DIR | --online] [--json] [--write] [--report FILE]
+
+Offline (default): reads the saved page DIR/<band-slug>_<YYYY-MM-DD>.html; a concert without a saved page is skipped.
+Online: one GET per URL, with timeout, a generic User-Agent and a pause between requests. Manual and opt-in:
+check the terms of use and robots.txt of every ticketing site before automating it.
+Without --write it only reports; with --write it applies ticketing.apply_verification to the data files.
+"""
+import argparse
+import datetime as dt
+import json
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+from src.ticketing import cross_check, extract, apply_verification, is_price_fresh
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_DATA_DIR = ROOT / "data" / "bands"
+FETCH_TIMEOUT = 15  # seconds
+PAUSE_BETWEEN_REQUESTS = 2  # seconds
+USER_AGENT = "BolometroMonitor/1.0 (concert data check)"
+
+
+def fetch(url):
+    """(url_ok, html). Any network or HTTP error gives (False, "")."""
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT) as response:
+            if response.status >= 400:
+                return False, ""
+            return True, response.read().decode("utf-8", errors="replace")
+    except Exception:  # timeouts, DNS, HTTP errors, bad URLs...
+        return False, ""
+
+
+def _pct(part, total):
+    return round(100 * part / total, 1) if total else 0.0
+
+
+def build_report(results):
+    """Aggregates the per-concert results into the monitor report (a JSON-serializable dict)."""
+    total = len(results)
+    valid = sum(1 for r in results if r["url_ok"] and r["verdict"] != "mismatch")
+    fresh = sum(1 for r in results if r["price_fresh"])
+    availability = {}
+    for r in results:
+        key = r["availability"] or "unknown"
+        availability[key] = availability.get(key, 0) + 1
+    return {
+        "total": total,
+        "link_valid_pct": _pct(valid, total),
+        "price_verified_pct": _pct(fresh, total),
+        "availability": availability,
+        "alerts": [alert for r in results for alert in r["alerts"]],
+    }
+
+
+def render_text(report):
+    lines = [
+        f"Concerts checked: {report['total']}",
+        f"Valid link: {report['link_valid_pct']}%",
+        f"Verified price: {report['price_verified_pct']}%",
+        "Availability: " + (", ".join(f"{k}={v}" for k, v in sorted(report["availability"].items())) or "-"),
+        f"Alerts: {len(report['alerts'])}",
+    ]
+    lines += [f"- [{a['kind']}] {a['band']} {a['date']}: {a['detail']}" for a in report["alerts"]]
+    return "\n".join(lines) + "\n"
+
+
+def verify_concert(band, concert, url_ok, html, today):
+    """(updated concert dict, result for the report)."""
+    info = extract(html, concert["ticket_url"]) if url_ok else None
+    updated = apply_verification(concert, info, url_ok, today) if info else apply_verification(
+        concert, extract("", None), False, today)
+    verdict = cross_check(concert, info).state if info else "unverifiable"
+    alerts = []
+    where = {"band": band, "date": concert["date"]}
+    if not url_ok:
+        alerts.append({**where, "kind": "broken_link", "detail": f"unreachable: {concert['ticket_url']}"})
+    elif verdict == "mismatch":
+        for a in cross_check(concert, info).alerts:
+            alerts.append({**where, "kind": "mismatch",
+                           "detail": f"{a['field']}: expected {a['expected']}, found {a['found']}"})
+    for warning in (info.warnings if info else ()):
+        alerts.append({**where, "kind": "warning", "detail": warning})
+    result = {
+        **where, "ticket_url": concert["ticket_url"], "url_ok": url_ok, "verdict": verdict, "alerts": alerts,
+        "availability": info.availability if info else None,
+        "price_fresh": is_price_fresh(updated.get("price"), today),
+    }
+    return updated, result
+
+
+def run(data_dir, today, offline=None, write=False, fetcher=fetch, pause=PAUSE_BETWEEN_REQUESTS):
+    """Checks every upcoming concert with a ticket_url. Returns the list of results."""
+    results = []
+    requests_done = False
+    for path in sorted(Path(data_dir).glob("*.json")):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        changed = False
+        for index, concert in enumerate(data.get("concerts", [])):
+            if not concert.get("ticket_url") or concert["date"] < today.isoformat():
+                continue
+            if offline is not None:
+                page = Path(offline) / f"{data['slug']}_{concert['date']}.html"
+                if not page.exists():
+                    continue
+                url_ok, html = True, page.read_text(encoding="utf-8")
+            else:
+                if requests_done:
+                    time.sleep(pause)
+                requests_done = True
+                url_ok, html = fetcher(concert["ticket_url"])
+            updated, result = verify_concert(data["slug"], concert, url_ok, html, today)
+            results.append(result)
+            if updated != concert:
+                data["concerts"][index] = updated
+                changed = True
+        if write and changed:
+            path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return results
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Checks the tickets links of the upcoming concerts.")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--offline", metavar="DIR", help="folder with the saved pages <slug>_<date>.html")
+    source.add_argument("--online", action="store_true", help="fetch the pages (manual, opt-in)")
+    parser.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR))
+    parser.add_argument("--json", action="store_true", help="JSON output instead of text")
+    parser.add_argument("--write", action="store_true", help="apply the verification to the data files")
+    parser.add_argument("--report", metavar="FILE", help="also write the report to this file (e.g. notas/monitor-entradas.md)")
+    parser.add_argument("--today", help="YYYY-MM-DD (default: today)")
+    args = parser.parse_args(argv)
+    if not args.online and not args.offline:
+        parser.error("choose --offline DIR or --online")
+
+    today = dt.date.fromisoformat(args.today) if args.today else dt.date.today()
+    results = run(args.data_dir, today, offline=args.offline, write=args.write)
+    report = build_report(results)
+    output = json.dumps(report, indent=2, ensure_ascii=False) + "\n" if args.json else render_text(report)
+    if args.report:
+        Path(args.report).write_text(f"# Ticket monitor {today.isoformat()}\n\n{render_text(report)}", encoding="utf-8")
+    sys.stdout.write(output)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

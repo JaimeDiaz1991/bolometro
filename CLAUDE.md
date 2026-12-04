@@ -55,6 +55,7 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
 - Analítica de favoritos (BOLO-47, opt-in): `web/src/consent.js` + `consent-banner.js` (consentimiento), `analytics.js` (envía a `POST /api/events` solo con consentimiento), `worker/metrics.js` (validación, agregación y Durable Object `MetricsDO`, binding `METRICS`), `GET /api/metrics` y panel `/metrics` (`metrics-view.js`, noindex). Detalle en `docs/analitica-favoritos.md`.
 - QA de favoritos (BOLO-48): `docs/plan-pruebas-favoritos.md` (matriz y checklist manual) y tests de flujo `tests-js/favorites-{e2e,edge,a11y}.test.js` con helper `tests-js/helpers/favorites-e2e.js` (axe-core en happy-dom)
 - `docs/openapi.yaml`: contrato OpenAPI 3.1 de la API (BOLO-43)
+- Verificación de entradas (BOLO-85): `src/ticketing.py` (extractores por ticketera, validación cruzada, `apply_verification`) y `src/ticket_monitor.py` (CLI `python3 -m src.ticket_monitor`, informe de % enlaces válidos/precios verificados); campo opcional `ticket_check` por concierto (`broken`/`mismatch` ocultan «Entradas»); precio con más de 14 días = «Precio por confirmar». Fixtures sintéticos en `tests/fixtures/ticketing/`. Detalle en `data/README.md`.
 - `tests-js/` tests de JS (vitest; los del DOM con happy-dom)
 - `data/` datos recopilados por el investigador (JSON con fuente y fecha de comprobación)
 - `web/` front en ES modules (Vite, `root: web`): `index.html`, `public/` (favicon, iconos, manifest y og-image, copiados tal cual a `dist/`) + `src/` (api, view, render, format, i18n con i18next,

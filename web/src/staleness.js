@@ -5,6 +5,9 @@ import { daysUntil } from "./format.js";
 // Change this number to make the notice appear earlier or later.
 export const STALE_AFTER_DAYS = 14;
 
+// Days after which a price's own `checked_on` is too old to show (mirror of PRICE_STALE_AFTER_DAYS in src/ticketing.py)
+export const PRICE_STALE_AFTER_DAYS = 14;
+
 const WEEKS_FROM_DAYS = 14; // below this many days the age is shown in days
 const MONTHS_FROM_DAYS = 60; // from this many days on it is shown in months
 const DAYS_PER_WEEK = 7;
@@ -23,4 +26,11 @@ export function staleness(checkedOn, today, threshold = STALE_AFTER_DAYS) {
   if (days < WEEKS_FROM_DAYS) return { unit: "day", count: days };
   if (days < MONTHS_FROM_DAYS) return { unit: "week", count: Math.floor(days / DAYS_PER_WEEK) };
   return { unit: "month", count: Math.floor(days / DAYS_PER_MONTH) };
+}
+
+/** true if `checkedOn` is a valid ISO date not older than PRICE_STALE_AFTER_DAYS (a stale price is treated as unknown). */
+export function isPriceFresh(checkedOn, today, threshold = PRICE_STALE_AFTER_DAYS) {
+  if (typeof checkedOn !== "string" || !ISO_DATE.test(checkedOn)) return false;
+  const days = -daysUntil(checkedOn, today);
+  return Number.isFinite(days) && days <= threshold;
 }

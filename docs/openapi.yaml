@@ -199,6 +199,13 @@ components:
         checked_on: { type: [string, "null"] }
         status: { type: [string, "null"] }
         price: { type: [object, "null"] }
+        ticket_check:
+          type: [object, "null"]
+          description: Result of the automatic check of the tickets link; `ticket_url` is null when the state is broken or mismatch.
+          properties:
+            state: { type: string, enum: [ok, broken, mismatch] }
+            checked_on: { type: string, format: date }
+            source: { type: string, format: uri }
         band:
           type: object
           properties:

@@ -1,7 +1,7 @@
 // API data -> view model (pure, no DOM). Other renderers can reuse it.
 import { daysUntil, formatDate, formatDateParts, formatPrice, todayMadrid } from "./format.js";
 import { t } from "./i18n.js";
-import { staleness } from "./staleness.js";
+import { isPriceFresh, staleness } from "./staleness.js";
 
 const isHttps = (url) => typeof url === "string" && url.startsWith("https://");
 
@@ -39,6 +39,8 @@ export const STATUS_KEYS = {
   free: "statusFree",
 };
 const normalizeStatus = (value) => (Object.hasOwn(STATUS_KEYS, value) ? value : null);
+// A link that the automatic check found broken or pointing to another concert is never shown
+const isBadLink = (state) => state === "broken" || state === "mismatch";
 const isOff = (status) => status === "cancelled" || status === "postponed";
 
 /**
@@ -47,9 +49,13 @@ const isOff = (status) => status === "cancelled" || status === "postponed";
  */
 export function ticketAction(concert) {
   const url = concert.ticketUrl;
-  if (!isHttps(url) || isOff(concert.status)) return null;
+  if (!isHttps(url) || isOff(concert.status) || isBadLink(concert.ticketCheck)) return null;
   return { kind: concert.status === "sold_out" ? "soldOut" : "buy", url };
 }
+
+// A price needs its source and a recent checked_on; otherwise it is unknown ("Price to be confirmed")
+const trustedPrice = (price, today) =>
+  price && isHttps(price.source) && isPriceFresh(price.checked_on, today) ? price : null;
 
 const COUNTDOWN_DAYS = 30; // the countdown only shows when fewer days than this are left
 
@@ -82,10 +88,10 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       timePending: !c.time,
       city: c.city,
       venue: c.venue,
-      ticketUrl: isHttps(c.ticket_url) ? c.ticket_url : null,
+      ticketUrl: isHttps(c.ticket_url) && !isBadLink(c.ticket_check?.state) ? c.ticket_url : null,
       status,
       // Free, cancelled and postponed concerts show no price
-      price: status === "free" || isOff(status) ? null : formatPrice(c.price, locale),
+      price: status === "free" || isOff(status) ? null : formatPrice(trustedPrice(c.price, today), locale),
       statusLabel: status ? t(STATUS_KEYS[status], { lng: locale }) : null,
       staleness: staleness(c.checked_on, today),
       };

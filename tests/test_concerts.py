@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from src.concerts import Concert, Price, concert_source_hosts, load_band, load_bands, load_concerts, load_styles
+from src.concerts import Concert, Price, TicketCheck, concert_source_hosts, load_band, load_bands, load_concerts, load_styles
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_FILES = sorted((ROOT / "data" / "bands").glob("*.json"))
@@ -22,7 +22,7 @@ METADATA = {
 
 ROOT_KEYS = {"slug", "name", "styles", "updated_on", "sources", "concerts"}
 OPTIONAL_ROOT_KEYS = {"website", "social", "description"}
-CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price", "confirmed_by"}
+CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price", "confirmed_by", "ticket_check"}
 
 
 # --- Loading ---
@@ -599,3 +599,57 @@ def test_lagwagon_madrid_sold_out():
     data = json.loads((Path(__file__).resolve().parent.parent / "data/bands/lagwagon.json").read_text())
     madrid = [c for c in data["concerts"] if c["city"] == "Madrid" and c["date"] == "2027-02-20"]
     assert len(madrid) == 1 and madrid[0]["status"] == "sold_out"
+
+
+# --- ticket_check ---
+
+TICKET_CHECK = {"state": "ok", "checked_on": "2026-12-04", "source": "https://entradas.example/apolo"}
+
+
+def load_ticket_check(tmp_path, value):
+    _, concerts = load_concerts(write_json(tmp_path, [dict(RECORD, ticket_check=value)]))
+    return concerts[0].ticket_check
+
+
+def test_ticket_check_valid(tmp_path):
+    assert load_ticket_check(tmp_path, TICKET_CHECK) == TicketCheck(
+        state="ok", checked_on=dt.date(2026, 12, 4), source="https://entradas.example/apolo")
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_ticket_check_null_or_empty_is_none(tmp_path, value):
+    assert load_ticket_check(tmp_path, value) is None
+
+
+def test_ticket_check_missing_is_none(tmp_path):
+    _, concerts = load_concerts(write_json(tmp_path, [RECORD]))
+    assert concerts[0].ticket_check is None
+
+
+@pytest.mark.parametrize("value", [
+    "ok",
+    dict(TICKET_CHECK, state="unknown"),
+    dict(TICKET_CHECK, state=None),
+    dict(TICKET_CHECK, checked_on="04/12/2026"),
+    dict(TICKET_CHECK, checked_on="2026-13-40"),
+    dict(TICKET_CHECK, source="http://entradas.example/apolo"),
+    {k: v for k, v in TICKET_CHECK.items() if k != "source"},
+    {k: v for k, v in TICKET_CHECK.items() if k != "checked_on"},
+])
+def test_ticket_check_invalid(tmp_path, value):
+    with pytest.raises(ValueError, match="Concert 1: 'ticket_check"):
+        load_ticket_check(tmp_path, value)
+
+
+@pytest.mark.parametrize("path", DATA_FILES, ids=lambda p: p.stem)
+def test_real_data_prices_have_source_and_date_and_ticket_check_is_valid(path):
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    for record in raw["concerts"]:
+        price = record.get("price")
+        if price:
+            assert price.get("source") and price.get("checked_on")
+        # A broken or mismatching link stays in the data (traceability) but the API/front never expose it
+        check = record.get("ticket_check")
+        if check:
+            assert check["state"] in ("ok", "broken", "mismatch")
+            assert check["source"].startswith("https://") and check["checked_on"]

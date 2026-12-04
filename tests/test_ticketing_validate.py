@@ -1,0 +1,60 @@
+"""Cross-check of the ticketing page against the concert (pure, no network)."""
+import copy
+
+from src.ticketing import TicketInfo, cross_check
+
+CONCERT = {"date": "2027-03-13", "city": "Zaragoza", "venue": "Sala Lopez", "ticket_url": "https://woutick.com/x"}
+
+
+def info(**kw):
+    base = dict(date="2027-03-13", city="Zaragoza", venue="Sala Lopez")
+    base.update(kw)
+    return TicketInfo(**base)
+
+
+def test_matches():
+    verdict = cross_check(CONCERT, info())
+    assert verdict.state == "ok" and verdict.alerts == ()
+
+
+def test_normalizes_case_and_accents():
+    verdict = cross_check({**CONCERT, "city": "M\u00e1laga", "venue": "SALA L\u00d3PEZ"}, info(city="malaga", venue="sala lopez"))
+    assert verdict.state == "ok"
+
+
+def test_containment_tolerance():
+    assert cross_check(CONCERT, info(venue="Sala Lopez (Zaragoza)")).state == "ok"
+    assert cross_check(CONCERT, info(city="Zaragoza capital")).state == "ok"
+
+
+def test_different_date_is_mismatch_with_alert():
+    verdict = cross_check(CONCERT, info(date="2027-03-14"))
+    assert verdict.state == "mismatch"
+    alert = verdict.alerts[0]
+    assert (alert["field"], alert["expected"], alert["found"]) == ("date", "2027-03-13", "2027-03-14")
+
+
+def test_different_city_and_venue():
+    assert cross_check(CONCERT, info(city="Madrid")).state == "mismatch"
+    verdict = cross_check(CONCERT, info(venue="Otro Sitio"))
+    assert verdict.state == "mismatch" and verdict.alerts[0]["field"] == "venue"
+
+
+def test_several_mismatches_give_several_alerts():
+    verdict = cross_check(CONCERT, info(date="2027-01-01", city="Madrid"))
+    assert {a["field"] for a in verdict.alerts} == {"date", "city"}
+
+
+def test_missing_page_data_is_unverifiable_not_mismatch():
+    assert cross_check(CONCERT, TicketInfo()).state == "unverifiable"
+    assert cross_check(CONCERT, TicketInfo(city="Zaragoza")).state == "unverifiable"  # no date
+
+
+def test_missing_optional_fields_still_ok_with_date():
+    assert cross_check(CONCERT, TicketInfo(date="2027-03-13")).state == "ok"
+
+
+def test_does_not_mutate_the_concert():
+    before = copy.deepcopy(CONCERT)
+    cross_check(CONCERT, info(date="2000-01-01"))
+    assert CONCERT == before
