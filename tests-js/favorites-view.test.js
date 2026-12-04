@@ -54,3 +54,19 @@ describe("favorites view", () => {
     expect(paint().textContent).toContain(es.noConcertsFavorites);
   });
 });
+
+describe("favorites view: BOLO-75 states", () => {
+  it("skips cancelled and postponed concerts but not venue_changed", () => {
+    const statusData = { concerts: [
+      { band: { slug: "los-uno", name: "Los Uno" }, date: "2099-01-01", city: "Cancelada", status: "cancelled" },
+      { band: { slug: "los-uno", name: "Los Uno" }, date: "2099-01-02", city: "Aplazada", status: "postponed" },
+      { band: { slug: "los-uno", name: "Los Uno" }, date: "2099-01-03", city: "Nueva sala", status: "venue_changed" },
+    ] };
+    favorites.add("los-uno");
+    const c = document.createElement("div");
+    document.body.replaceChildren(c);
+    paintFavorites(c, { bands, data: statusData, state: {} });
+    const text = c.querySelector(".favorite-next").textContent;
+    expect(text).toContain("Nueva sala");
+  });
+});

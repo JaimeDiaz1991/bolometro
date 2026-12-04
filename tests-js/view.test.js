@@ -23,7 +23,7 @@ describe("toViewModel", () => {
 
   it("has the agreed keys", () => {
     expect(Object.keys(view).sort()).toEqual(["artist", "concerts", "sources", "updated"]);
-    expect(Object.keys(view.concerts[0]).sort()).toEqual(["area", "artist", "bandSlug", "city", "date", "dateConfirmed", "dateEnd", "dateParts", "daysLeft", "doors", "fullDate", "isNext", "notes", "price", "slug", "staleness", "status", "statusLabel", "ticketUrl", "time", "timeInfo", "timePending", "venue", "when"]);
+    expect(Object.keys(view.concerts[0]).sort()).toEqual(["area", "artist", "bandSlug", "city", "date", "dateConfirmed", "dateEnd", "dateParts", "daysLeft", "doors", "fullDate", "history", "isNext", "notes", "previousVenue", "price", "slug", "staleness", "status", "statusLabel", "ticketUrl", "time", "timeInfo", "timePending", "updatedOn", "updatedOnText", "venue", "when"]);
     expect(Object.keys(view.sources[0]).sort()).toEqual(["text", "url"]);
   });
 
@@ -231,5 +231,40 @@ describe("bandSlug", () => {
   it("is carried to each concert", () => {
     const vm = toViewModel({ concerts: [{ date: "2027-01-01", city: "X", venue: "Y", band: { slug: "a", name: "A" } }] }, "es", "2026-12-01");
     expect(vm.concerts[0].bandSlug).toBe("a");
+  });
+});
+
+describe("BOLO-75: new states and history in the view model", () => {
+  const base = { time: null, city: "Bilbao", venue: "Sala Nueva", ticket_url: "https://t.example/x", source: "https://example.org/a", checked_on: "2026-11-20" };
+  const build = (concerts, locale = "es") => {
+    setLanguage(locale, { storage: null });
+    return toViewModel({ artist: "X", updated_on: "2026-12-02", sources: [], concerts }, locale, "2026-12-02").concerts;
+  };
+
+  it("labels of confirmed and venue_changed (es and en)", () => {
+    const list = build([{ ...base, date: "2027-01-01", status: "confirmed" }, { ...base, date: "2027-01-02", status: "venue_changed", previous_venue: "Sala Vieja" }]);
+    expect(list.map((c) => c.statusLabel)).toEqual(["Confirmado", "Cambio de sala"]);
+    expect(list[1].previousVenue).toBe("Sala Vieja");
+    expect(build([{ ...base, date: "2027-01-02", status: "venue_changed" }], "en")[0].statusLabel).toBe("Venue changed");
+    setLanguage("es", { storage: null });
+  });
+
+  it("venue_changed and confirmed can be the next concert and keep the tickets link", () => {
+    const list = build([{ ...base, date: "2027-01-01", status: "venue_changed" }, { ...base, date: "2027-01-02", status: "confirmed" }]);
+    expect(list[0].isNext).toBe(true);
+    expect(list.every((c) => ticketAction(c)?.kind === "buy")).toBe(true);
+  });
+
+  it("previousVenue only with venue_changed", () => {
+    expect(build([{ ...base, date: "2027-01-01", previous_venue: "Sala Vieja" }])[0].previousVenue).toBeNull();
+  });
+
+  it("updatedOn: latest history entry, else checked_on; history is passed through", () => {
+    const entry = { on: "2026-12-01", change: "venue", from: "A", to: "B" };
+    const [withHistory, without] = build([{ ...base, date: "2027-01-01", history: [entry] }, { ...base, date: "2027-01-02" }]);
+    expect(withHistory.updatedOn).toBe("2026-12-01");
+    expect(withHistory.history).toEqual([entry]);
+    expect(without.updatedOn).toBe("2026-11-20");
+    expect(without.history).toEqual([]);
   });
 });

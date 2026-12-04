@@ -2,7 +2,7 @@
 import { addMonths, buildMonthGrid, dayLabel, initialMonth, isIsoDate, monthLabel, monthTitle, weekdayLabels } from "./calendar.js";
 import { trackTicketClick } from "./analytics.js";
 import { currentLanguage, localHref, t } from "./i18n.js";
-import { STATUS_KEYS, ticketAction } from "./view.js";
+import { STATUS_KEYS, statusText, ticketAction } from "./view.js";
 
 function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -26,7 +26,7 @@ function detailItem(concert, linkBands) {
   li.append(el("strong", {}, concert.city), ` · ${concert.venue}`);
   if (concert.time) li.append(el("span", { class: "detail-time" }, ` · ${t("time")}: ${concert.time}`));
   if (Object.hasOwn(STATUS_KEYS, concert.status)) {
-    li.append(" ", el("span", { class: `status status-${concert.status}` }, concert.statusLabel ?? t(STATUS_KEYS[concert.status])));
+    li.append(" ", el("span", { class: `status status-${concert.status}` }, statusText(concert)));
   }
   // ticketAction only accepts https links
   const ticket = ticketAction(concert);

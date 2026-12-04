@@ -11,7 +11,8 @@ import { buildIcs, googleCalendarUrl, icsFilename } from "./ics.js";
 import { track, trackTicketClick } from "./analytics.js";
 import { currentLanguage, localHref, t } from "./i18n.js";
 import { mapsUrl } from "./map.js";
-import { STATUS_KEYS, ticketAction } from "./view.js";
+import { STATUS_KEYS, statusText, ticketAction } from "./view.js";
+import { formatDate } from "./format.js";
 import { concertPath } from "./shared/paths.js";
 import { shareConcert, shareUrl, uniqueAnchors } from "./share.js";
 
@@ -129,12 +130,14 @@ function concertItem(c, anchor, status, linkBands, pageLink = true) {
     const key = `stale${unit[0].toUpperCase()}${unit.slice(1)}s`; // staleDays / staleWeeks / staleMonths
     details.append(el("span", { class: "data-age" }, t(key, { count })));
   }
+  // Discreet "Updated on" line: last change of the history, else the check date
+  if (c.updatedOn) details.append(el("span", { class: "updated-on" }, t("updatedOn", { date: c.updatedOnText ?? formatDate(c.updatedOn, currentLanguage()) })));
   const off = c.status === "cancelled" || c.status === "postponed";
   if (c.isNext || Object.hasOwn(STATUS_KEYS, c.status)) {
     const labels = el("span", { class: "labels" });
     if (c.isNext) labels.append(el("span", { class: "badge" }, t("next")));
     if (Object.hasOwn(STATUS_KEYS, c.status)) {
-      labels.append(el("span", { class: `status status-${c.status}` }, c.statusLabel ?? t(STATUS_KEYS[c.status])));
+      labels.append(el("span", { class: `status status-${c.status}` }, statusText(c)));
     }
     if (c.isNext && c.daysLeft !== null && c.daysLeft !== undefined) {
       const text = c.daysLeft === 0 ? t("today") : t("daysLeft", { count: c.daysLeft });
@@ -460,4 +463,22 @@ export function renderConcertCard(container, c) {
   const status = el("p", { class: "list-status", role: "status", "aria-live": "polite" });
   const list = el("ul", { class: "concerts", id: "concerts" }, concertItem(c, "concert", status, false, false));
   container.replaceChildren(list, status);
+  const history = historySection(c.history ?? []);
+  if (history) container.append(history);
+}
+
+// Text of a value of the history: states are translated, the rest is shown as is (always as text)
+function historyValue(change, value) {
+  if (value === null || value === undefined) return t("historyNone");
+  return change === "status" && Object.hasOwn(STATUS_KEYS, value) ? t(STATUS_KEYS[value]) : value;
+}
+
+const HISTORY_KEYS = { status: "historyChangeStatus", date: "historyChangeDate", venue: "historyChangeVenue", time: "historyChangeTime", ticket_url: "historyChangeTicketUrl" };
+
+function historySection(history) {
+  if (history.length === 0) return null;
+  const items = history.filter((h) => Object.hasOwn(HISTORY_KEYS, h.change)).map((h) =>
+    el("li", {}, `${formatDate(h.on, currentLanguage())}: ${t(HISTORY_KEYS[h.change])}: ${historyValue(h.change, h.from)} \u2192 ${historyValue(h.change, h.to)}`));
+  if (items.length === 0) return null;
+  return el("details", { class: "history" }, el("summary", {}, t("historyHeading")), el("ul", {}, ...items));
 }

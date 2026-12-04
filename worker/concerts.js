@@ -16,7 +16,11 @@ export function aggregateMeta(bands) {
 }
 
 /** Closed list of concert statuses (same as STATUSES in src/concerts.py). */
-export const STATUSES = ["sold_out", "cancelled", "postponed", "free"];
+export const STATUSES = ["confirmed", "sold_out", "cancelled", "postponed", "venue_changed", "free"];
+
+/** What a history entry can record (same as HISTORY_CHANGES in src/concerts.py). */
+export const HISTORY_CHANGES = ["status", "date", "venue", "time", "ticket_url"];
+export const HISTORY_MAX = 10;
 
 /** The status if it is one of STATUSES, otherwise null (no garbage is propagated). */
 export function normalizeStatus(value) {
@@ -106,6 +110,31 @@ export function normalizeTicketNote(value) {
   return TICKET_NOTES.includes(value) ? value : null;
 }
 
+const isPlain = (v, max) => typeof v === "string" && v.trim() !== "" && [...v].length <= max && !/[<>]/.test(v);
+
+/** Old venue: only with status venue_changed, plain text 1-100 without parentheses/HTML and different from the venue. */
+export function normalizePreviousVenue(value, status, venue) {
+  if (status !== "venue_changed" || typeof value !== "string") return null;
+  const text = value.trim();
+  return text !== "" && [...text].length <= 100 && !/[<>()[\]]/.test(text) && text !== venue ? text : null;
+}
+
+/** Valid history entries (most recent first as stored), max HISTORY_MAX; always an array. */
+export function normalizeHistory(value) {
+  if (!Array.isArray(value)) return [];
+  const text = (v) => (v === null || v === undefined ? null : isPlain(v, 100) ? v : false);
+  const out = [];
+  for (const h of value) {
+    if (h === null || typeof h !== "object" || !isValidDate(h.on) || !HISTORY_CHANGES.includes(h.change)) continue;
+    const from = text(h.from);
+    const to = text(h.to);
+    if (from === false || to === false) continue;
+    out.push({ on: h.on, change: h.change, from, to });
+    if (out.length === HISTORY_MAX) break;
+  }
+  return out;
+}
+
 /** A concert as exposed by the API: non-https URLs and invalid status/price are nulled. */
 export function sanitizeConcert(c) {
   const ticketCheck = normalizeTicketCheck(c.ticket_check);
@@ -124,6 +153,8 @@ export function sanitizeConcert(c) {
     source: isHttps(c.source) ? c.source : null,
     checked_on: c.checked_on ?? null,
     status: normalizeStatus(c.status),
+    previous_venue: normalizePreviousVenue(c.previous_venue, normalizeStatus(c.status), c.venue),
+    history: normalizeHistory(c.history),
     price: normalizePrice(c.price),
     ticket_check: ticketCheck,
     notes: normalizeNotes(c.notes),

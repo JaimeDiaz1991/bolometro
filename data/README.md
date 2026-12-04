@@ -53,9 +53,29 @@ Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier
 - Concierto: `date` (AAAA-MM-DD), `time` (HH:MM o `null`), `doors` (HH:MM o `null`, opcional), `city`, `venue`, `ticket_url` (o `null`), `source`
   (URL de donde sale el dato) y `checked_on` (AAAA-MM-DD, fecha en que se comprobó).
 
-- `status` (opcional): estado del concierto. Valores cerrados: `sold_out` (agotado), `cancelled` (cancelado), `postponed` (aplazado)
-  y `free` (gratis). Ausente, `null` o `""` significa sin estado (normal). Cualquier otro valor lo rechaza `python3 -m pytest -q`.
-  La API lo expone siempre (`null` si no hay) y la web muestra una etiqueta de texto; en `cancelled` y `postponed` no hay botón de entradas.
+- `status` (opcional): estado del concierto. Valores cerrados:
+  - `confirmed`: confirmado tras una duda (rumor, aplazamiento previo...). Etiqueta «Confirmado».
+  - `sold_out`: agotado (la web muestra el enlace de entradas como secundario).
+  - `cancelled` y `postponed`: cancelado / aplazado (sin botón de entradas, sin calendario ni cómo llegar).
+  - `venue_changed`: cambio de sala (BOLO-75). Va con `previous_venue`; mantiene el botón «Entradas».
+  - `free`: gratis.
+  Ausente, `null` o `""` significa sin estado (normal). Cualquier otro valor lo rechaza `python3 -m pytest -q`.
+  La API lo expone siempre (`null` si no hay) y la web muestra una etiqueta de texto.
+  Los estados y su lista deben coincidir en `src/concerts.py` y `worker/concerts.js` (hay un test de paridad).
+- `previous_venue` (opcional, BOLO-75): sala anterior, texto plano de 1 a 100 caracteres, sin paréntesis ni HTML (mismo criterio que `venue`),
+  distinta de `venue`. Solo es válida con `status: "venue_changed"`; con cualquier otro estado es un error. La web la muestra como «Antes: …».
+  Ojo: cambiar `venue` cambia el slug y la URL de la ficha `/conciertos/<slug>`; no hay redirección (la URL antigua da 404).
+- `history` (opcional, BOLO-75): historial de cambios del concierto, de más reciente a más antiguo, máximo 10 entradas:
+  `{"on": "AAAA-MM-DD", "change": "status|date|venue|time|ticket_url", "from": texto|null, "to": texto|null}`.
+  `from`/`to` son texto plano de hasta 100 caracteres sin `<` ni `>` (en `ticket_url` se guarda sin `https://` y recortado). La API lo expone
+  siempre como lista (`[]` si no hay); la tarjeta muestra «Actualizado el …» (último cambio, o `checked_on`) y la ficha, la lista completa.
+  Se rellena con `python3 -m src.changes` (abajo); no se edita a mano salvo para corregir.
+
+- `src.changes` (BOLO-75): compara la versión actual de `data/bands/` con una anterior y detecta cambios de estado, fecha, sala, hora y enlace
+  de entradas, y altas y bajas. `python3 -m src.changes --base <ref-git|directorio> [--today AAAA-MM-DD]` solo imprime el informe;
+  con `--apply` añade las entradas a `history` (fecha = hoy, sin duplicar, máximo 10; es idempotente). Empareja por (ciudad, fecha) y,
+  si cambia la fecha, por ciudad y sala; los casos dudosos salen como `[ambiguous, NOT applied]` y se resuelven a mano. No se ejecuta en CI.
+  Ejemplo tras una pasada del investigador: `python3 -m src.changes --base HEAD --apply`.
 
 - `price` (opcional): precio de las entradas. Ausente, `null` o `""` = desconocido (la web muestra «Precio por confirmar»).
   Objeto con `min` (número >= 0, euros, obligatorio), `max` (número >= `min` o `null`/ausente: `max` ausente se muestra como

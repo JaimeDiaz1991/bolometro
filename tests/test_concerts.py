@@ -22,7 +22,7 @@ METADATA = {
 
 ROOT_KEYS = {"slug", "name", "styles", "updated_on", "sources", "concerts"}
 OPTIONAL_ROOT_KEYS = {"website", "social", "description"}
-CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price", "confirmed_by", "ticket_check", "notes", "area", "date_end", "date_confirmed", "ticket_note"}
+CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price", "confirmed_by", "ticket_check", "notes", "area", "date_end", "date_confirmed", "ticket_note", "previous_venue", "history"}
 
 
 # --- Loading ---
@@ -100,7 +100,7 @@ def test_price_missing_required_key(tmp_path, field):
 
 # --- Status ---
 
-@pytest.mark.parametrize("value", ["sold_out", "cancelled", "postponed", "free"])
+@pytest.mark.parametrize("value", ["confirmed", "sold_out", "cancelled", "postponed", "venue_changed", "free"])
 def test_status_valid_values(tmp_path, value):
     _, concerts = load_concerts(write_json(tmp_path, [dict(RECORD, status=value)]))
     assert concerts[0].status == value
@@ -823,3 +823,70 @@ def test_itaca_vina_rock_is_an_unconfirmed_range():
     _, concerts = load_band(Path("data/bands/itaca-band.json"))
     festival = next(c for c in concerts if "Vi\u00f1a Rock" in c.venue)
     assert festival.date_end == dt.date(2027, 5, 1) and festival.date_confirmed is False
+
+
+# --- BOLO-75: previous_venue and history ---
+
+def test_status_error_lists_every_value(tmp_path):
+    with pytest.raises(ValueError) as error:
+        load_concerts(write_json(tmp_path, [dict(RECORD, status="x")]))
+    for value in ("confirmed", "venue_changed", "sold_out"):
+        assert value in str(error.value)
+
+
+def test_previous_venue_with_venue_changed(tmp_path):
+    record = dict(RECORD, status="venue_changed", previous_venue="Sala Razzmatazz 2")
+    _, concerts = load_concerts(write_json(tmp_path, [record]))
+    assert concerts[0].previous_venue == "Sala Razzmatazz 2"
+
+
+def test_previous_venue_default_is_none(tmp_path):
+    _, concerts = load_concerts(write_json(tmp_path, [RECORD]))
+    assert concerts[0].previous_venue is None and concerts[0].history == ()
+
+
+@pytest.mark.parametrize("record", [
+    dict(RECORD, previous_venue="Otra sala"),  # without status
+    dict(RECORD, status="sold_out", previous_venue="Otra sala"),
+    dict(RECORD, status="venue_changed", previous_venue="Sala Apolo"),  # equal to venue
+    dict(RECORD, status="venue_changed", previous_venue="Sala (vieja)"),
+    dict(RECORD, status="venue_changed", previous_venue="<b>x</b>"),
+    dict(RECORD, status="venue_changed", previous_venue=""),
+    dict(RECORD, status="venue_changed", previous_venue="x" * 101),
+    dict(RECORD, status="venue_changed", previous_venue=3),
+])
+def test_previous_venue_invalid(tmp_path, record):
+    with pytest.raises(ValueError, match="previous_venue"):
+        load_concerts(write_json(tmp_path, [record]))
+
+
+ENTRY = {"on": "2026-12-01", "change": "status", "from": None, "to": "sold_out"}
+
+
+def test_history_valid(tmp_path):
+    entries = [ENTRY, {"on": "2026-11-01", "change": "date", "from": "2027-01-14", "to": "2027-01-15"}]
+    _, concerts = load_concerts(write_json(tmp_path, [dict(RECORD, history=entries)]))
+    assert [h.change for h in concerts[0].history] == ["status", "date"]
+    assert concerts[0].history[0].from_value is None and concerts[0].history[0].to == "sold_out"
+
+
+def test_history_accepts_ten_entries(tmp_path):
+    _, concerts = load_concerts(write_json(tmp_path, [dict(RECORD, history=[ENTRY] * 10)]))
+    assert len(concerts[0].history) == 10
+
+
+@pytest.mark.parametrize("history", [
+    [ENTRY] * 11,
+    "x",
+    [3],
+    [dict(ENTRY, on="01/12/2026")],
+    [dict(ENTRY, change="price")],
+    [dict(ENTRY, to="<b>")],
+    [dict(ENTRY, to="x" * 101)],
+    [dict(ENTRY, to=3)],
+    [{"on": "2026-12-01", "change": "status", "to": "sold_out"}],  # no 'from'
+    [ENTRY, dict(ENTRY, on="2026-12-02")],  # not most recent first
+])
+def test_history_invalid(tmp_path, history):
+    with pytest.raises(ValueError, match="history"):
+        load_concerts(write_json(tmp_path, [dict(RECORD, history=history)]))

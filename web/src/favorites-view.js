@@ -40,7 +40,7 @@ export function paintFavorites(container, { bands, data, state }) {
   // Next upcoming concert per band (dates are ISO, so string comparison works); no data: just the name
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" });
   const nextOf = (slug) => (data?.concerts ?? [])
-    .filter((c) => c.band?.slug === slug && (c.date_end ?? c.date) >= today && !/cancel|postpon|aplaz/i.test(c.status ?? ""))
+    .filter((c) => c.band?.slug === slug && (c.date_end ?? c.date) >= today && c.status !== "cancelled" && c.status !== "postponed")
     .sort((a, b) => a.date.localeCompare(b.date))[0];
   const nextText = (slug) => {
     if (!data?.concerts) return null;

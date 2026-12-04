@@ -79,3 +79,30 @@ describe("configuration", () => {
     expect(readFileSync("wrangler.jsonc", "utf8")).toContain('"/conciertos/*"');
   });
 });
+
+describe("BOLO-75: status, previous_venue and history in the API", () => {
+  const repo = createRepository({
+    styles: [],
+    bands: [{
+      slug: "itaca-band", name: "Itaca", styles: { primary: "rock" }, updated_on: "2026-12-01", sources: [],
+      concerts: [{
+        date: "2027-02-05", time: "21:00", city: "Burgos", venue: "Sala Nueva", ticket_url: "https://t.example/x", source: "https://t.example/x",
+        checked_on: "2026-12-03", status: "venue_changed", previous_venue: "Sala Vieja",
+        history: [{ on: "2026-12-03", change: "venue", from: "Sala Vieja", to: "Sala Nueva" }],
+      }],
+    }],
+  });
+  const call = (path) => handle(new Request(BASE + path), { ASSETS: assets }, { now: NOW, repository: repo });
+
+  it("/api/concerts exposes the new fields and keeps the tickets link", async () => {
+    const body = await (await call("/api/concerts?band=itaca-band")).json();
+    expect(body.concerts[0]).toMatchObject({ status: "venue_changed", previous_venue: "Sala Vieja", ticket_url: "https://t.example/x" });
+    expect(body.concerts[0].history).toHaveLength(1);
+  });
+
+  it("/api/concerts/:slug exposes them too", async () => {
+    const body = await (await call("/api/concerts/itaca-band-burgos-sala-nueva-2027-02-05")).json();
+    expect(body).toMatchObject({ status: "venue_changed", previous_venue: "Sala Vieja" });
+    expect(body.history[0]).toEqual({ on: "2026-12-03", change: "venue", from: "Sala Vieja", to: "Sala Nueva" });
+  });
+});

@@ -1,37 +1,17 @@
-# Plan BOLO-102: conciertos sin ticket_url ni precio (arreglo sistémico)
+# Plan BOLO-75: estados del concierto e historial de cambios (alertas solo como diseño)
 
-## Objetivo
-Que ningún concierto futuro quede sin enlace de entradas oficial o sin motivo explícito (`ticket_note`), que los enlaces de afiliados se normalicen a la ticketera, y que el recomprobado semanal proponga un PR con precios/hora/disponibilidad en vez de solo un informe.
+(El plan completo está comentado en el ticket BOLO-75; resumen operativo.)
 
-## Estado actual (explorado)
-- `src/concerts.py`: `_concert_from_dict` valida `ticket_url` (https o null); no hay `ticket_note`. `Concert` es dataclass con campos opcionales al final.
-- `src/ticketing.py`: `PROVIDER_HOSTS` (woutick, hfmn_crew, universe, ticketvip, dice, taquilla), `extract`, `cross_check`, `apply_verification` (pura, solo actúa si hay `ticket_url`).
-- `src/ticket_monitor.py`: `run(..., write=)` ya escribe con `--write`; `main` lo expone. Solo recorre conciertos con `ticket_url`.
-- `.github/workflows/recomprobar-entradas.yml`: solo informe + issue, `contents: read`. `tests/test_workflows.py` impone lo contrario (sin `--write`, sin `git push`, sin `pull-requests: write`): hay que reescribir esos tests.
-- `worker/concerts.js`: solo sanea (`sanitizeConcert`, `normalizeNotes`); no valida datos. `data/bands/*.json`: 10 conciertos con `"ticket_url": null` (celtas-cortos 2, estrella-morente 1, kase-o 3, meute 2, sfdk 1, the-next-movement 1).
+## Alcance
+Dentro: estados completos, historial por concierto + utilidad de diff entre versiones de datos, documento de diseño de alertas.
+Fuera: push/email, tokens, suscripciones, Durable Object de alertas. No se modifican `data/bands/`.
 
 ## Pasos
-1. **`unwrap_affiliate(url)`** en `src/ticketing.py` (pura, sin red). Reglas: host `awin1.com` (`cread.php`) -> parámetro `ued`; `*.evyy.net` / `impact.com` -> `u`; otros comunes (`tradedoubler` `url`, `effiliation`, `ad.zanox`) solo si se verifican con un caso; quitar `utm_*`, `aff*`, `clickref`, `awc`, `irclickid`, `gclid`, `fbclid`; decodificar percent-encoding (incluso doble); resultado debe ser https, si no devolver la URL original; idempotente; URL no afiliada se devuelve igual (sin tocar parámetros no-tracking). Test: `tests/test_ticketing_affiliate.py` con casos awin, evyy, anidado/doble codificado, no afiliado, no https, vacío/None, idempotencia.
-2. **`ticket_note`** en `src/concerts.py`: constante `TICKET_NOTES = ("not_on_sale_yet", "no_official_seller", "free", "door_only")`, campo `ticket_note: Optional[str] = None` en `Concert`, validación de valor cerrado, y regla: concierto futuro (`(date_end or date) >= hoy`, misma noción que `coverage.py`) con `ticket_url` null exige `ticket_note`; con `ticket_url` y `ticket_note` a la vez -> error (incoherente). Para que el test de datos sea determinista, la regla "futuro" va en un test sobre `data/bands/*.json` (con `today` inyectable) y una función `check_ticket_notes(concerts, today)` en `concerts.py`; `_concert_from_dict` solo valida el valor. Tests en `tests/test_concerts.py`: valor inválido, falta de nota en futuro (falla), pasado sin nota OK, nota con url -> error; `tests/test_data_ticket_notes.py` recorre los datos reales (debe fallar antes del backfill).
-3. **Worker**: `worker/concerts.js` `sanitizeConcert` expone `ticket_note` normalizado (solo los 4 valores, si no `null`); test en `tests-js/` (junto al de `sanitizeConcert`). Actualizar `docs/openapi.yaml` (enum `ticket_note`, nullable). Front: opcional/fuera de alcance salvo mostrar un texto en `render.js` en lugar de "Entradas" (claves nuevas en `es.json`/`en.json`, solo textos, sin innerHTML); si el programador lo ve costoso, dejarlo para otro ticket y decirlo.
-4. **Monitor**: `ticket_monitor` aplica `unwrap_affiliate` al `ticket_url` antes de fetch/guardar (con `--write` persiste la URL limpia); ampliar `PROVIDER_HOSTS`/extractor solo con lo que el investigador aporte (entradas.com, elcorteingles, ticketmaster, etc.) con fixtures sintéticos en `tests/fixtures/ticketing/` y tests en `tests/test_ticketing_extractors.py`. Confirmar que `--write` aplica precio/hora/disponibilidad (`apply_verification`; añadir hora cuando `time` es null y la página la da, sin pisar una existente: ampliar `apply_verification` y `tests/test_ticketing_apply.py`). El informe lista además los futuros sin `ticket_url` ni `ticket_note`.
-5. **Workflow**: `recomprobar-entradas.yml` ejecuta `--online --write --report`, y si `git diff --quiet data/` falla abre/actualiza un PR en rama fija `bot/recomprobar-entradas` (`git checkout -B`, commit, `git push --force-with-lease`, `gh pr create` o `gh pr edit` si ya existe). Permisos: `contents: write`, `pull-requests: write`, `issues: write`. Mantener actions fijadas por SHA, issue de informe y artifact. Nunca push a `main`. Reescribir `tests/test_workflows.py` (PR en rama propia, sin push a main, `--write` presente, permisos exactos, SHA pins). Nota para el orquestador: el repo debe permitir a GitHub Actions crear PRs (ajuste de repo, no código); documentarlo en el comentario del workflow.
-6. **Documentación**: `data/README.md` (sección `ticket_note`: significado de cada valor, regla futuro/sin url, `unwrap_affiliate`, backfill), `docs/plantilla-alta-grupo.md` (criterio: cada concierto futuro con `ticket_url` oficial sin parámetros de afiliado, o `ticket_note`, y `price` con fuente; si no se puede, justificarlo en `notes`/`notas/investigacion.md`), y la línea de CLAUDE.md sobre verificación de entradas.
-7. **Backfill (19 conciertos)** en `data/bands/*.json` con los datos del investigador (paso de investigación). Cada concierto: `ticket_url` oficial (sin afiliado) o `ticket_note`; `price` con `source`, `checked_on` = fecha real de comprobación, `min`, `max`, `fees_included`; `time` si hay. Ya conocidos: Celtas Cortos Barcelona Razzmatazz 1 2027-04-02 desde 40,70 EUR (Entradas.com); Tarragona Tarraco Arena 2027-04-17 desde 39,50 EUR (El Corte Inglés), Rock Burg 19:00; fuentes laganzua.net (…barcelona-1018176, …tarragona-1016458). Mantener 2 fuentes de hosts distintos por concierto (`test_concerts`). Tras el backfill ejecutar `python3 -m src.ticket_monitor --offline <dir de fixtures>` solo si hay páginas guardadas; no hacer red en tests.
-
-## Investigación en internet (investigador: solo WebSearch/WebFetch, escribe en `data/` y `notas/investigacion.md`)
-Salida: `data/investigacion-bolo-102.json` con una entrada por concierto: `{band, date, city, venue, ticket_url (oficial o null), ticket_note (enum o null), price {min,max,fees_included,fees,door_min}, price_source, time, doors, sources[], checked_on, evidencia}`. Reglas: `ticket_url` en la ticketera (aplicar a mano el desenvuelto de awin/evyy), nunca de afiliado; precio solo si lo publica la página de venta; si no hay vendedor oficial, `ticket_note` con justificación en `notas/investigacion.md`; homónimos descartados.
-- Sin `ticket_url` (10): celtas-cortos Barcelona 2027-04-02 y Tarragona 2027-04-17 (datos arriba, localizar URLs de Entradas.com y El Corte Inglés), estrella-morente 2027-01-09 Granada, kase-o Zaragoza/Madrid/Granada, meute (2 fechas), sfdk 2027-05-22, the-next-movement 2027-04-08.
-- Sin precio pero con URL (9): estrella-morente Madrid, ginebras Santiago, itaca-band Viña Rock, jorge-pardo Madrid, kase-o Valencia, mago-de-oz Zaragoza, raimundo-amador (2), viva-suecia Barcelona. Leer el precio de la URL ya guardada; si es un festival o la web no lo muestra, dejar sin precio y anotarlo.
-- Además: 1 ejemplo real de URL awin y otro evyy de los datos actuales (buscar `awin1.com`/`evyy.net` en `data/bands/`) para los tests, y estructura HTML/JSON-LD de Entradas.com y El Corte Inglés para extractores (guardar fragmento mínimo sintético, no páginas copiadas).
-
-## Tests que lo demuestran
-- `python3 -m pytest -q`: `test_ticketing_affiliate.py`, `test_concerts.py` (ticket_note), `test_data_ticket_notes.py` (falla si falta nota en los datos), `test_ticketing_apply.py`/`test_ticketing_extractors.py`/`test_ticketing_monitor.py`, `test_workflows.py` reescrito, `test_data_prices.py` y `test_coverage.py` sin regresiones.
-- `npm test` (vitest): `ticket_note` en `sanitizeConcert` y API; `npm run build`.
-
-## Riesgos y dudas
-- Cambiar los permisos del workflow contradice el test actual y el comentario "nunca cambia datos": es intencionado, actualizar ambos. El PR automático no se auto-fusiona.
-- "Futuro" depende de la fecha: el test de datos puede romper cuando un concierto pase de fecha sin nota; solo aplica a futuros, y el recomprobado semanal lo avisa.
-- Si un concierto no tiene vendedor verificable, usar `ticket_note` y no inventar URL ni precio. Precio de El Corte Inglés/Entradas.com puede no ser extraíble (JS); entonces se fija a mano con `source` y se acepta que caduque a los 14 días.
-- El parseo de afiliados debe ser conservador (no tocar URLs que no se reconocen).
-- Rutas: no pisar `ticket_check` existente en los 19 conciertos al reescribir los JSON (mantener el formato `indent=2`, `ensure_ascii=False`).
+1. Python (`src/concerts.py`): `STATUSES = ("confirmed","sold_out","cancelled","postponed","venue_changed","free")`; campo opcional `previous_venue` (1-100, sin paréntesis/HTML, solo con `venue_changed`, distinto de `venue`). Tests.
+2. Worker (`worker/concerts.js`): mismo `STATUSES`, `previous_venue` en `toApiConcert`; test de paridad Py/JS.
+3. JSON-LD: `venue_changed`/`confirmed` -> EventScheduled.
+4. Front: claves `statusConfirmed`, `statusVenueChanged`, `statusVenueChangedFrom` (es/en), badge con texto, estilos AA, `venue_changed` no oculta «Entradas»; `favorites-view.js` usa `status === "cancelled" || "postponed"`.
+5. `history` opcional (máx. 10, más reciente primero): `{on, change: status|date|venue|time|ticket_url, from, to}`; API `history: []`; tarjeta «Actualizado el…» y ficha con `<details>`.
+6. `src/changes.py` (`diff_band`) + CLI `python3 -m src.changes --base <ref|dir> [--apply] [--today]`.
+7. Docs: `data/README.md`, `docs/openapi.yaml`, CLAUDE.md, `docs/alertas-favoritos-propuesta.md`.
+8. Verificación: pytest, npm test, npm run build.

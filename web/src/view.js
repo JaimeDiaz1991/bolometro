@@ -42,15 +42,23 @@ function nextDate(concerts, today) {
 
 // status value -> i18n key (no keys built by concatenation)
 export const STATUS_KEYS = {
+  confirmed: "statusConfirmed",
   sold_out: "statusSoldOut",
   cancelled: "statusCancelled",
   postponed: "statusPostponed",
+  venue_changed: "statusVenueChanged",
   free: "statusFree",
 };
 const normalizeStatus = (value) => (Object.hasOwn(STATUS_KEYS, value) ? value : null);
 // A link that the automatic check found broken or pointing to another concert is never shown
 const isBadLink = (state) => state === "broken" || state === "mismatch";
 const isOff = (status) => status === "cancelled" || status === "postponed";
+
+/** Text of the status badge; venue_changed adds the previous venue as visible text (not only color). */
+export function statusText(c) {
+  const label = c.statusLabel ?? t(STATUS_KEYS[c.status]);
+  return c.status === "venue_changed" && c.previousVenue ? `${label} \u00b7 ${t("statusVenueChangedFrom", { venue: c.previousVenue })}` : label;
+}
 
 /**
  * Rule for the tickets link: null (show nothing) or { kind: "buy" | "soldOut", url }.
@@ -81,6 +89,8 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       const status = normalizeStatus(c.status);
       const isNext = c.date === next && !nextTaken && !isOff(status);
       if (isNext) nextTaken = true;
+      // Last change of the history (most recent first); without history, the check date
+      const updatedOn = (Array.isArray(c.history) && c.history[0]?.on) || c.checked_on || null;
       const days = isNext ? daysUntil(c.date, today) : null;
       return {
       slug: c.slug ?? null,
@@ -109,6 +119,10 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       // Free, cancelled and postponed concerts show no price
       price: status === "free" || isOff(status) ? null : formatPrice(trustedPrice(c.price, today), locale),
       statusLabel: status ? t(STATUS_KEYS[status], { lng: locale }) : null,
+      previousVenue: status === "venue_changed" && typeof c.previous_venue === "string" ? c.previous_venue : null,
+      updatedOn,
+      updatedOnText: updatedOn ? formatDate(updatedOn, locale) : null,
+      history: Array.isArray(c.history) ? c.history : [],
       staleness: staleness(c.checked_on, today),
       };
     }),
