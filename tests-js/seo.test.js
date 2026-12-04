@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SITE_ORIGIN } from "../web/src/site.js";
-import { buildRobots, buildSitemap, escapeHtml, pageMeta, renderHead } from "../worker/seo.js";
+import { bandNoscript as _bn, buildRobots, buildSitemap, escapeHtml, pageMeta, renderHead } from "../worker/seo.js";
 
 const html = readFileSync("web/index.html", "utf8");
 const es = JSON.parse(readFileSync("web/src/locales/es.json", "utf8"));
@@ -121,5 +121,17 @@ describe("shared origin", () => {
     const cfg = readFileSync("wrangler.jsonc", "utf8");
     expect(cfg).toContain('"/sitemap.xml"');
     expect(cfg).toContain('"/robots.txt"');
+  });
+});
+
+describe("noscript de grupo (BOLO-86)", () => {
+  it("escapa y sustituye el noscript", () => {
+    const html = renderHead("<noscript>x</noscript>", { noscript: _bn({ name: "A<b>", concerts: [{ date: "2027-01-01", city: "Madrid", venue: "Sala & Co" }] }) });
+    expect(html).toContain("A&lt;b&gt;");
+    expect(html).toContain("Sala &amp; Co");
+    expect(html).not.toContain("<b>");
+  });
+  it("sin conciertos muestra aviso", () => {
+    expect(_bn({ name: "A", concerts: [] })).toContain("No hay conciertos");
   });
 });
