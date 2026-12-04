@@ -73,8 +73,8 @@ function shareButton(c, anchor, status) {
 
 // "Add to calendar" button (.ics) + Google link; null if the concert date/time is not valid
 function calendarActions(c) {
-  const options = { artist: c.artist ?? "", doorsLabel: t("doorsLabel") };
-  const concert = { date: c.date, time: c.time, doors: c.doors, city: c.city, venue: c.venue, ticketUrl: c.ticketUrl };
+  const options = { artist: c.artist ?? "", doorsLabel: t("doorsLabel"), tbcLabel: t("dateTbcCalendar") };
+  const concert = { date: c.date, dateEnd: c.dateEnd ?? null, dateConfirmed: c.dateConfirmed, time: c.time, doors: c.doors, city: c.city, venue: c.venue, ticketUrl: c.ticketUrl };
   let googleUrl;
   try {
     googleUrl = googleCalendarUrl(concert, options);

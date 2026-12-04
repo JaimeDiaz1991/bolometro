@@ -73,6 +73,10 @@ Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier
 - `notes` (opcional): aviso editorial del concierto (p. ej. fecha reprogramada), texto plano que la web muestra bajo la sala. Ausente o `null` = sin nota;
   si existe no puede ser vacío, tiene como máximo 200 caracteres y no admite `<` ni `>`. Es un dato en español, no se traduce vía i18n (igual que `venue`).
   Ejemplo: `"notes": "Fecha reprogramada: las entradas anteriores siguen siendo válidas"`
+- `date_end` / `date_confirmed` (opcionales, BOLO-55): para festivales de varios días. `date` es el primer día y `date_end` (ISO, posterior a `date`) el último.
+  `"date_confirmed": false` indica que el día de actuación dentro del rango no está confirmado (exige `date_end`): la web muestra «29 abr - 1 may · día por confirmar»,
+  no marca ningún día en el calendario y la exportación (.ics / Google) es un evento de día completo del rango con aviso. Por defecto `true`.
+  Ejemplo: `"date": "2027-04-29", "date_end": "2027-05-01", "date_confirmed": false`
 - `venue` debe ser solo el nombre de la sala (va a Google Calendar y Maps): `python3 -m pytest -q` rechaza paréntesis o corchetes; las aclaraciones van en `notes`.
 - `ticket_check` (opcional): resultado de la verificación automática del enlace de entradas: `{"state": "ok" | "broken" | "mismatch", "checked_on": "AAAA-MM-DD", "source": "https://..."}`.
   Ausente = sin verificar (el enlace se muestra como siempre). `broken` (enlace caído) o `mismatch` (la página no coincide en fecha, ciudad o sala)

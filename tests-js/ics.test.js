@@ -94,3 +94,21 @@ describe("icsFilename", () => {
     expect(icsFilename(base, "Itaca Band")).toBe("itaca-band-burgos-2027-02-05.ics");
   });
 });
+
+describe("date range with unconfirmed day (BOLO-55)", () => {
+  const range = { date: "2027-04-29", dateEnd: "2027-05-01", dateConfirmed: false, time: null, doors: null };
+  it("exports an all-day range with exclusive end and a warning", () => {
+    const text = unfolded(buildIcs({ ...base, ...range }, { artist: "Itaca Band", now: NOW, tbcLabel: "Day TBC" }));
+    expect(text).toContain("DTSTART;VALUE=DATE:20270429");
+    expect(text).toContain("DTEND;VALUE=DATE:20270502");
+    expect(text).toContain("DESCRIPTION:Day TBC");
+  });
+  it("Google link uses the range", () => {
+    const url = new URL(googleCalendarUrl({ ...base, ...range }, { artist: "Itaca Band", tbcLabel: "TBC" }));
+    expect(url.searchParams.get("dates")).toBe("20270429/20270502");
+    expect(url.searchParams.get("details")).toContain("TBC");
+  });
+  it("rejects an end before the start", () => {
+    expect(() => googleCalendarUrl({ ...base, ...range, dateEnd: "2027-04-20" })).toThrow();
+  });
+});

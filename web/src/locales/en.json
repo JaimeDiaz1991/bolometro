@@ -75,6 +75,8 @@
   "priceFeesExtra": "+ booking fees",
   "priceFeesAmount": "+ {{amount}} booking fees",
   "priceDoor": "{{amount}} at the door",
+  "dateTbc": "day to be confirmed",
+  "dateTbcCalendar": "Performance day within the festival to be confirmed",
   "pricePending": "Price to be confirmed",
   "bandTitle": "Bolómetro · Upcoming {{band}} concerts",
   "bandHeading": "Upcoming {{band}} concerts",

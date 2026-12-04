@@ -236,6 +236,12 @@ components:
         price:
           type: [object, "null"]
           description: Price; `fees` is the booking fees amount in EUR (number or null) when `fees_included` is false and the ticketing gives it.
+        date_end:
+          type: [string, "null"]
+          description: Last day of a multi-day event (festival); `date` is the first day. Null for a single day.
+        date_confirmed:
+          type: boolean
+          description: false = the performance day within `date`..`date_end` is not confirmed (the web shows the range and "day to be confirmed").
         notes:
           type: [string, "null"]
           maxLength: 200

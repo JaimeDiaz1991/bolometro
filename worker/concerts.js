@@ -86,6 +86,12 @@ export function normalizeNotes(value) {
   return text !== "" && [...text].length <= 200 && !/[<>]/.test(text) ? text : null;
 }
 
+/** Range of a multi-day event: `date_end` only if it is a valid date after `date`; `date_confirmed` false only with a range. */
+export function normalizeDateRange(c) {
+  const end = isValidDate(c.date_end) && isValidDate(c.date) && c.date_end > c.date ? c.date_end : null;
+  return { date_end: end, date_confirmed: end === null || c.date_confirmed !== false };
+}
+
 /** A concert as exposed by the API: non-https URLs and invalid status/price are nulled. */
 export function sanitizeConcert(c) {
   const ticketCheck = normalizeTicketCheck(c.ticket_check);
@@ -94,6 +100,7 @@ export function sanitizeConcert(c) {
   const out = {
     slug: typeof c.slug === "string" ? c.slug : null,
     date: c.date,
+    ...normalizeDateRange(c),
     time: c.time ?? null,
     doors: c.doors ?? null,
     city: c.city,

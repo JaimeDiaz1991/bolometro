@@ -1,13 +1,21 @@
 // API data -> view model (pure, no DOM). Other renderers can reuse it.
-import { daysUntil, formatDate, formatDateParts, formatPrice, todayMadrid } from "./format.js";
+import { daysUntil, formatDate, formatDateParts, formatDateRange, formatPrice, todayMadrid } from "./format.js";
 import { t } from "./i18n.js";
 import { isPriceFresh, staleness } from "./staleness.js";
 
 const isHttps = (url) => typeof url === "string" && url.startsWith("https://");
 
+// Multi-day event: "29 abr - 1 may" (+ "day to be confirmed" note when the performance day is unknown)
+const isRange = (c) => typeof c.date_end === "string" && c.date_end > c.date;
+const isUnconfirmed = (c) => isRange(c) && c.date_confirmed === false;
+function rangeText(c, locale) {
+  const range = formatDateRange(c.date, c.date_end, locale);
+  return isUnconfirmed(c) ? `${range} \u00b7 ${t("dateTbc", { lng: locale })}` : range;
+}
+
 // "date · [time] · [Doors HH:MM] · [Time to be confirmed]"; the texts follow `locale` too
 function when(c, locale) {
-  const parts = [formatDate(c.date, locale)];
+  const parts = [isRange(c) ? rangeText(c, locale) : formatDate(c.date, locale)];
   if (c.time) parts.push(c.time);
   if (c.doors) parts.push(t("doors", { time: c.doors, lng: locale }));
   if (!c.time) parts.push(t("timeTbc", { lng: locale }));
@@ -17,6 +25,7 @@ function when(c, locale) {
 // "[time] · [Doors HH:MM] · [Time to be confirmed]": the same as `when` without the date
 function timeInfo(c, locale) {
   const parts = [];
+  if (isRange(c)) parts.push(rangeText(c, locale));
   if (c.time) parts.push(c.time);
   if (c.doors) parts.push(t("doors", { time: c.doors, lng: locale }));
   if (!c.time) parts.push(t("timeTbc", { lng: locale }));
@@ -76,8 +85,12 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       return {
       slug: c.slug ?? null,
       date: c.date,
-      fullDate: formatDate(c.date, locale),
-      dateParts: formatDateParts(c.date, locale),
+      dateEnd: isRange(c) ? c.date_end : null,
+      dateConfirmed: !isUnconfirmed(c),
+      fullDate: isRange(c) ? rangeText(c, locale) : formatDate(c.date, locale),
+      dateParts: isRange(c)
+        ? { ...formatDateParts(c.date, locale), weekday: `\u2013 ${formatDateRange(c.date_end, c.date_end, locale).split(" \u2013 ")[0]}` }
+        : formatDateParts(c.date, locale),
       isNext,
       daysLeft: days !== null && days < COUNTDOWN_DAYS ? days : null,
       timeInfo: timeInfo(c, locale),
@@ -86,7 +99,7 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       doors: c.doors ?? null,
       artist: c.band?.name ?? data.artist ?? "",
       bandSlug: c.band?.slug ?? null,
-      timePending: !c.time,
+      timePending: !c.time || isUnconfirmed(c),
       city: c.city,
       venue: c.venue,
       notes: c.notes ?? null,

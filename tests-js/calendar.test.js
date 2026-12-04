@@ -76,3 +76,12 @@ describe("labels", () => {
     expect(monthLabel({ year: 2027, month: 1 }, "en")).toContain("2027");
   });
 });
+
+describe("buildMonthGrid with unconfirmed day (BOLO-55)", () => {
+  it("does not mark any day for a concert with dateConfirmed=false", () => {
+    const weeks = buildMonthGrid({ year: 2027, month: 4 }, [{ ...c("2027-04-29"), dateConfirmed: false }, c("2027-04-30")]);
+    const cells = weeks.flat();
+    expect(cells.find((x) => x.date === "2027-04-29").concerts).toHaveLength(0);
+    expect(cells.find((x) => x.date === "2027-04-30").concerts).toHaveLength(1);
+  });
+});

@@ -35,6 +35,7 @@ export function addMonths({ year, month }, n) {
 export function buildMonthGrid({ year, month }, concerts = []) {
   const byDate = new Map();
   for (const concert of concerts) {
+    if (concert.dateConfirmed === false) continue; // unknown performance day: no day is marked
     if (!byDate.has(concert.date)) byDate.set(concert.date, []);
     byDate.get(concert.date).push(concert);
   }

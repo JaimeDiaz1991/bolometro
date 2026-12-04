@@ -43,6 +43,7 @@ export function buildMusicEvent(c, { origin, today }) {
     name: `${c.band.name} en ${c.city}`,
     url: `${origin}/conciertos/${encodeURIComponent(c.slug)}`,
     startDate: dateTime(c.date, c.time),
+    ...(c.date_end && { endDate: c.date_end }),
     ...(c.doors && { doorTime: dateTime(c.date, c.doors) }),
     eventStatus: `${SCHEMA}${status}`,
     eventAttendanceMode: `${SCHEMA}OfflineEventAttendanceMode`,

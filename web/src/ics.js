@@ -55,6 +55,12 @@ const utcStamp = (d) => `${dayStamp(d)}T${pad(d.getUTCHours())}${pad(d.getUTCMin
 /** Start and end of the event, formatted for both formats. `end` is exclusive for all-day events. */
 function timing(concert) {
   const start = parseStart(concert);
+  if (concert.dateEnd) {
+    // Multi-day event: all-day range, end exclusive (the day after dateEnd)
+    const last = parseStart({ date: concert.dateEnd });
+    if (last <= start) throw new Error(`Invalid date range: ${concert.date}..${concert.dateEnd}`);
+    return { allDay: true, start: dayStamp(start), end: dayStamp(new Date(last.getTime() + 86_400_000)) };
+  }
   if (concert.time) {
     const end = new Date(start.getTime() + DEFAULT_DURATION_HOURS * 3_600_000);
     return { allDay: false, start: localStamp(start), end: localStamp(end) };
@@ -101,15 +107,16 @@ function title(concert, artist) {
 
 const location = (concert) => [concert.venue, concert.city].filter(Boolean).join(", ");
 
-function description(concert, doorsLabel) {
+function description(concert, doorsLabel, tbcLabel) {
   const lines = [];
+  if (concert.dateConfirmed === false && tbcLabel) lines.push(tbcLabel);
   if (concert.doors) lines.push(doorsLabel ? `${doorsLabel} ${concert.doors}` : concert.doors);
   if (concert.ticketUrl) lines.push(concert.ticketUrl);
   return lines.join("\n");
 }
 
 /** Builds the .ics text (CRLF line endings). Throws if the date or time is invalid. */
-export function buildIcs(concert, { artist = "", now = new Date(), uid, doorsLabel = "" } = {}) {
+export function buildIcs(concert, { artist = "", now = new Date(), uid, doorsLabel = "", tbcLabel = "" } = {}) {
   const when = timing(concert);
   const eventUid = uid ?? `${concert.date}-${slug(concert.city)}-${slug(artist)}@bolometro`;
   const lines = [
@@ -126,7 +133,7 @@ export function buildIcs(concert, { artist = "", now = new Date(), uid, doorsLab
     `SUMMARY:${escapeText(title(concert, artist))}`,
     `LOCATION:${escapeText(location(concert))}`,
   ];
-  const text = description(concert, doorsLabel);
+  const text = description(concert, doorsLabel, tbcLabel);
   if (text) lines.push(`DESCRIPTION:${escapeText(text)}`);
   if (concert.ticketUrl) lines.push(`URL:${concert.ticketUrl}`);
   lines.push("END:VEVENT", "END:VCALENDAR");
@@ -134,7 +141,7 @@ export function buildIcs(concert, { artist = "", now = new Date(), uid, doorsLab
 }
 
 /** Google "create event" link. Throws if the date or time is invalid. */
-export function googleCalendarUrl(concert, { artist = "", doorsLabel = "" } = {}) {
+export function googleCalendarUrl(concert, { artist = "", doorsLabel = "", tbcLabel = "" } = {}) {
   const when = timing(concert);
   const params = new URLSearchParams({
     action: "TEMPLATE",
@@ -142,7 +149,7 @@ export function googleCalendarUrl(concert, { artist = "", doorsLabel = "" } = {}
     dates: `${when.start}/${when.end}`,
     ctz: TIMEZONE,
     location: location(concert),
-    details: description(concert, doorsLabel),
+    details: description(concert, doorsLabel, tbcLabel),
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
