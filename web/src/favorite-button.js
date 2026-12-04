@@ -1,4 +1,5 @@
 // Heart button to mark a band as favorite. State is always read from the store, never cached.
+import { FAVORITE_ADDED_EVENT } from "./consent-banner.js";
 import { track } from "./analytics.js";
 import { favorites, MAX_FAVORITES } from "./favorites.js";
 import { t } from "./i18n.js";
@@ -44,6 +45,7 @@ function onClick(button, source) {
   }
   const added = result.favorite;
   if (added) button.classList.add("fav-pop");
+  if (added) document.dispatchEvent(new CustomEvent(FAVORITE_ADDED_EVENT));
   track(added ? "favorite_add" : "favorite_remove", { source, slug });
   let message = t(added ? "favoriteAdded" : "favoriteRemoved", { name });
   if (added && !noteShown) {

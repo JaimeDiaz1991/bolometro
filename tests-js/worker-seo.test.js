@@ -142,3 +142,21 @@ describe("favorites page", () => {
     expect(readFileSync("wrangler.jsonc", "utf8")).toContain('"/favorites"');
   });
 });
+
+describe("privacy page", () => {
+  it.each(["/privacidad", "/privacidad/"])("%s serves index.html with its title and canonical, indexable", async (path) => {
+    const res = await get(path);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(title(html)).toContain("Privacidad");
+    expect(canonical(html)).toMatch(/\/privacidad$/);
+    expect(html).not.toContain("noindex");
+  });
+
+  it("is in the sitemap and wrangler runs the Worker first for it", async () => {
+    expect(await (await get("/sitemap.xml")).text()).toMatch(/<loc>https:\/\/[^<]+\/privacidad<\/loc>/);
+    const wrangler = readFileSync("wrangler.jsonc", "utf8");
+    expect(wrangler).toContain('"/privacidad"');
+    expect(wrangler).toContain('"/privacidad/"');
+  });
+});

@@ -22,9 +22,11 @@ for (const [name, index] of [["home", 0], ["band", 1], ["style", 2], ["favorites
   });
 }
 
-test("axe: home with the consent banner visible", async ({ page }, testInfo) => {
+test("axe: home with the consent notice visible (after the first favorite)", async ({ page }, testInfo) => {
   await seedStorage(page, { consent: null });
   await open(page, "/");
+  await expect(page.locator(".consent-banner")).toHaveCount(0); // no sale al cargar
+  await page.locator("button.fav").first().click(); // primer favorito
   await expect(page.locator(".consent-banner")).toBeVisible();
   await expectNoSeriousViolations(page, testInfo);
 });

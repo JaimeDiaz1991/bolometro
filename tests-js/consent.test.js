@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CONSENT_KEY, getConsent, hasConsent, setConsent, VISITED_KEY } from "../web/src/consent.js";
-import { renderConsent } from "../web/src/consent-banner.js";
+import { CONSENT_KEY, getConsent, hasConsent, isSnoozed, setConsent, snooze, SNOOZE_DAYS, SNOOZE_KEY, VISITED_KEY } from "../web/src/consent.js";
+import { FAVORITE_ADDED_EVENT, initConsent, openConsentSettings } from "../web/src/consent-banner.js";
 import { setLanguage } from "../web/src/i18n.js";
 
 beforeEach(() => {
@@ -42,19 +42,64 @@ describe("consent state", () => {
   });
 });
 
-describe("consent banner", () => {
-  it("asks once, saves the choice and then offers the preferences button", () => {
-    const box = document.createElement("div");
-    renderConsent(box);
-    const [accept] = box.querySelectorAll("button");
-    expect(accept.textContent).toBe("Aceptar");
-    expect(box.querySelectorAll("button")).toHaveLength(2);
-    accept.click();
+describe("consent notice", () => {
+  const ask = () => document.dispatchEvent(new CustomEvent(FAVORITE_ADDED_EVENT));
+  let box;
+  beforeEach(() => {
+    document.body.innerHTML = '<div id="c"></div>';
+    box = document.getElementById("c");
+    initConsent(box);
+  });
+
+  it("is not shown on load, only after the first favorite", () => {
+    expect(box.querySelector("button")).toBeNull();
+    ask();
+    expect(box.querySelectorAll("button")).toHaveLength(3);
+    expect(box.textContent).toContain("Sin cuenta");
+    expect(box.querySelector('a[href="/privacidad"]')).not.toBeNull();
+  });
+  it("saves the choice and does not ask again", () => {
+    ask();
+    box.querySelector("button").click();
     expect(getConsent()).toBe("granted");
-    expect(box.querySelectorAll("button")).toHaveLength(1);
-    box.querySelector("button").click(); // reopen
-    expect(box.querySelectorAll("button")).toHaveLength(2);
-    box.querySelectorAll("button")[1].click(); // reject
+    expect(box.querySelector("button")).toBeNull();
+    ask();
+    expect(box.querySelector("button")).toBeNull();
+  });
+  it("closing = not now: no decision, waits before asking again", () => {
+    ask();
+    box.querySelectorAll("button")[2].click();
+    expect(getConsent()).toBeNull();
+    expect(isSnoozed()).toBe(true);
+    ask();
+    expect(box.querySelector("button")).toBeNull();
+    expect(isSnoozed(Date.now() + (SNOOZE_DAYS + 1) * 86400000)).toBe(false);
+    localStorage.setItem(SNOOZE_KEY, String(Date.now() - (SNOOZE_DAYS + 1) * 86400000));
+    ask();
+    expect(box.querySelectorAll("button")).toHaveLength(3);
+  });
+  it("Escape closes it as not now", () => {
+    ask();
+    box.querySelector("section").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(box.querySelector("button")).toBeNull();
+    expect(isSnoozed()).toBe(true);
+  });
+  it("can be reopened from the footer to change the decision, even if snoozed or decided", () => {
+    setConsent("granted");
+    openConsentSettings();
+    expect(box.textContent).toContain("activada");
+    box.querySelectorAll("button")[1].click();
     expect(getConsent()).toBe("denied");
+  });
+  it("a decision clears the snooze", () => {
+    snooze();
+    setConsent("denied");
+    expect(isSnoozed()).toBe(false);
+  });
+  it("marks the body while open so the toast and the page leave room", () => {
+    ask();
+    expect(document.body.classList.contains("consent-open")).toBe(true);
+    box.querySelectorAll("button")[2].click();
+    expect(document.body.classList.contains("consent-open")).toBe(false);
   });
 });

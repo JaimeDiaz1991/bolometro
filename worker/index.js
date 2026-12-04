@@ -249,12 +249,14 @@ export async function handle(request, env, { now = new Date(), repository = defa
     const favorites = /^\/favorites\/?$/.test(pathname);
     const metricsPage = /^\/metrics\/?$/.test(pathname);
     const accessibility = /^\/accesibilidad\/?$/.test(pathname);
-    const spa = page || favorites || metricsPage || accessibility || pathname === "/";
+    const privacy = /^\/privacidad\/?$/.test(pathname);
+    const spa = page || favorites || metricsPage || accessibility || privacy || pathname === "/";
     if (spa && (request.method === "GET" || request.method === "HEAD")) {
       const res = await env.ASSETS.fetch(new Request(new URL("/", url), request));
       if (favorites && res.status === 200) return withHtml(request, res, pageMeta({ route: "favorites" }));
       if (metricsPage && res.status === 200) return withHtml(request, res, pageMeta({ route: "metrics" }));
       if (accessibility && res.status === 200) return withHtml(request, res, pageMeta({ route: "accessibility" }));
+      if (privacy && res.status === 200) return withHtml(request, res, pageMeta({ route: "privacy" }));
       return page && res.status === 200 ? withMeta(request, res, page[1], page[2], repository, todayInMadrid(now)) : res;
     }
     return env.ASSETS.fetch(request);

@@ -1,9 +1,16 @@
-// Consent banner (Accept / Reject) and the link to change the decision later. Text nodes only.
-import { getConsent, setConsent } from "./consent.js";
+// Compact analytics notice. It is NOT shown on load: it appears the first time the user marks a favorite
+// (event "bolometro:favorite-added") if there is no decision and it was not closed recently.
+// Closing it = "not for now" (waiting time in consent.js). The decision can be changed later from the footer.
+import { getConsent, isSnoozed, setConsent, snooze } from "./consent.js";
 import { trackVisit } from "./analytics.js";
 import { t } from "./i18n.js";
+import { PRIVACY_PATH } from "./shared/paths.js";
 
-let reopened = false;
+export const FAVORITE_ADDED_EVENT = "bolometro:favorite-added";
+
+let box = null;
+let open = false;
+let trigger = null;
 
 const button = (text, onClick, className = "") => {
   const b = document.createElement("button");
@@ -14,38 +21,86 @@ const button = (text, onClick, className = "") => {
   return b;
 };
 
-/** Paints the banner when undecided or reopened, otherwise a small "Analytics preferences" button. */
-export function renderConsent(container) {
+function close({ restoreFocus = false } = {}) {
+  open = false;
+  box?.replaceChildren();
+  box?.removeAttribute("data-open");
+  document.body.classList.remove("consent-open");
+  if (restoreFocus && trigger?.isConnected) trigger.focus();
+}
+
+function paint() {
+  box.replaceChildren();
+  if (!open) return;
   const decision = getConsent();
-  container.replaceChildren();
-  if (decision === null || reopened) {
-    const box = document.createElement("section");
-    box.className = "consent-banner";
-    box.setAttribute("aria-label", t("consentSettings"));
-    const text = document.createElement("p");
-    text.textContent = t("consentText");
-    const buttons = document.createElement("div");
-    const choose = (value) => () => {
-      setConsent(value);
-      reopened = false;
-      if (value === "granted") trackVisit();
-      renderConsent(container);
-      container.querySelector("button")?.focus();
-    };
-    buttons.append(button(t("consentAccept"), choose("granted")), button(t("consentReject"), choose("denied"), "secondary"));
-    box.append(text);
-    if (decision !== null) {
-      const state = document.createElement("p");
-      state.textContent = t(decision === "granted" ? "consentCurrentGranted" : "consentCurrentDenied");
-      box.append(state);
-    }
-    box.append(buttons);
-    container.append(box);
-    return;
+  const section = document.createElement("section");
+  section.className = "consent-banner";
+  section.setAttribute("aria-label", t("consentSettings"));
+  const text = document.createElement("p");
+  text.textContent = t("consentText");
+  const link = document.createElement("a");
+  link.href = PRIVACY_PATH;
+  link.setAttribute("data-link", "");
+  link.textContent = t("privacyLink");
+  text.append(" ", link);
+  section.append(text);
+  if (decision !== null) {
+    const state = document.createElement("p");
+    state.className = "consent-state";
+    state.textContent = t(decision === "granted" ? "consentCurrentGranted" : "consentCurrentDenied");
+    section.append(state);
   }
-  container.append(button(t("consentSettings"), () => {
-    reopened = true;
-    renderConsent(container);
-    container.querySelector("button")?.focus();
-  }, "link-button"));
+  const buttons = document.createElement("div");
+  const choose = (value) => () => {
+    setConsent(value);
+    if (value === "granted") trackVisit();
+    close({ restoreFocus: true });
+  };
+  const dismiss = () => {
+    if (decision === null) snooze();
+    close({ restoreFocus: true });
+  };
+  buttons.append(
+    button(t("consentAccept"), choose("granted")),
+    button(t("consentReject"), choose("denied"), "secondary"),
+    button(decision === null ? t("consentLater") : t("consentClose"), dismiss, "secondary"),
+  );
+  section.append(buttons);
+  section.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") dismiss();
+  });
+  box.append(section);
+  box.setAttribute("data-open", "");
+  document.body.classList.add("consent-open");
+}
+
+/** Mounts the notice in `container` and starts listening for the first favorite. */
+export function initConsent(container) {
+  box = container;
+  open = false;
+  box.replaceChildren();
+  if (!initConsent.listening) {
+    initConsent.listening = true;
+    document.addEventListener(FAVORITE_ADDED_EVENT, () => {
+      if (box && !open && getConsent() === null && !isSnoozed()) {
+        trigger = null; // the user is on the heart: do not steal focus
+        open = true;
+        paint();
+      }
+    });
+  }
+}
+
+/** Opens the notice from the footer to see or change the decision. */
+export function openConsentSettings(from = null) {
+  if (!box) return;
+  trigger = from;
+  open = true;
+  paint();
+  box.querySelector("button")?.focus();
+}
+
+/** Repaints (language change). */
+export function refreshConsent() {
+  if (box && open) paint();
 }

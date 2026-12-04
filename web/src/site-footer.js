@@ -1,7 +1,8 @@
 // Site footer: build date, deployed version (text only) and the link to the accessibility statement.
 import { BUILD_INFO } from "./build-info.js";
 import { t } from "./i18n.js";
-import { ACCESSIBILITY_PATH } from "./shared/paths.js";
+import { openConsentSettings } from "./consent-banner.js";
+import { ACCESSIBILITY_PATH, PRIVACY_PATH } from "./shared/paths.js";
 
 export function renderSiteFooter(container, info = BUILD_INFO) {
   container.replaceChildren();
@@ -17,7 +18,16 @@ export function renderSiteFooter(container, info = BUILD_INFO) {
   link.href = ACCESSIBILITY_PATH;
   link.setAttribute("data-link", "");
   link.textContent = t("accessibilityLink");
+  const privacy = document.createElement("a");
+  privacy.href = PRIVACY_PATH;
+  privacy.setAttribute("data-link", "");
+  privacy.textContent = t("privacyFooterLink");
+  const prefs = document.createElement("button");
+  prefs.type = "button";
+  prefs.className = "link-button";
+  prefs.textContent = t("consentSettings");
+  prefs.addEventListener("click", () => openConsentSettings(prefs));
   const p = document.createElement("p");
-  p.append(link);
+  p.append(link, " · ", privacy, " · ", prefs);
   container.append(p);
 }

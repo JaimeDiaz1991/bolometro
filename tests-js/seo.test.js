@@ -91,7 +91,7 @@ describe("buildSitemap", () => {
       expect(xml).toContain(`<loc>${SITE_ORIGIN}${p}</loc>`);
     }
     expect(xml).not.toContain("b&c");
-    expect(count(xml, "<url>")).toBe(7);
+    expect(count(xml, "<url>")).toBe(8);
   });
 
   it("uses updated_on as lastmod (home: the latest)", () => {
