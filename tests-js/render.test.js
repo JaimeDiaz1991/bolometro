@@ -47,6 +47,16 @@ describe("renderList", () => {
     expect(items[0].querySelector(".place").textContent).toBe("Bilbao · Stage Live");
   });
 
+  it("shows notes as plain text and omits the element without notes", () => {
+    const vm = viewModel();
+    vm.concerts[0].notes = "Fecha <b>reprogramada</b>";
+    renderList(container, vm);
+    const items = container.querySelectorAll("li.concert");
+    expect(items[0].querySelector(".notes").textContent).toBe("Fecha <b>reprogramada</b>");
+    expect(items[0].querySelector(".notes b")).toBeNull();
+    expect(items[1].querySelector(".notes")).toBeNull();
+  });
+
   it("the date block shows day, month and weekday", () => {
     renderList(container, viewModel());
     const block = container.querySelector("li.concert time.date-block");

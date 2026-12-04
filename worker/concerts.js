@@ -79,6 +79,13 @@ export function upcoming(list, today) {
       String(a.city).localeCompare(String(b.city), "es"));
 }
 
+/** Optional free text: trimmed, 1-200 code points, no HTML; otherwise null. */
+export function normalizeNotes(value) {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return text !== "" && [...text].length <= 200 && !/[<>]/.test(text) ? text : null;
+}
+
 /** A concert as exposed by the API: non-https URLs and invalid status/price are nulled. */
 export function sanitizeConcert(c) {
   const ticketCheck = normalizeTicketCheck(c.ticket_check);
@@ -96,6 +103,7 @@ export function sanitizeConcert(c) {
     status: normalizeStatus(c.status),
     price: normalizePrice(c.price),
     ticket_check: ticketCheck,
+    notes: normalizeNotes(c.notes),
   };
   if (c.band) out.band = { slug: c.band.slug, name: c.band.name };
   return out;

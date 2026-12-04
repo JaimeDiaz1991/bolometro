@@ -22,7 +22,7 @@ METADATA = {
 
 ROOT_KEYS = {"slug", "name", "styles", "updated_on", "sources", "concerts"}
 OPTIONAL_ROOT_KEYS = {"website", "social", "description"}
-CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price", "confirmed_by", "ticket_check"}
+CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price", "confirmed_by", "ticket_check", "notes"}
 
 
 # --- Loading ---
@@ -133,6 +133,32 @@ def test_load_sample_json(tmp_path):
             time="21:00",
         )
     ]
+
+
+# --- Notes ---
+
+def load_notes(tmp_path, record_extra):
+    _, concerts = load_concerts(write_json(tmp_path, [dict(RECORD, **record_extra)]))
+    return concerts[0].notes
+
+
+def test_notes_valid_and_stripped(tmp_path):
+    assert load_notes(tmp_path, {"notes": "  Fecha reprogramada  "}) == "Fecha reprogramada"
+
+
+def test_notes_absent_or_null_is_none(tmp_path):
+    assert load_notes(tmp_path, {}) is None
+    assert load_notes(tmp_path, {"notes": None}) is None
+
+
+def test_notes_200_chars_is_valid(tmp_path):
+    assert load_notes(tmp_path, {"notes": "a" * 200}) == "a" * 200
+
+
+@pytest.mark.parametrize("value", ["", "   ", 5, ["x"], "a" * 201, "<b>hola</b>", "a > b"])
+def test_notes_invalid(tmp_path, value):
+    with pytest.raises(ValueError, match="Concert 1: 'notes'"):
+        load_notes(tmp_path, {"notes": value})
 
 
 def test_load_optional_fields_missing(tmp_path):

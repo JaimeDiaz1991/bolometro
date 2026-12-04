@@ -63,6 +63,7 @@ class Concert:
     price: Optional[Price] = None  # None = unknown
     confirmed_by: tuple = ()  # extra https URLs that confirm the concert (other hosts)
     ticket_check: Optional[TicketCheck] = None  # None = link not verified
+    notes: Optional[str] = None  # editorial note shown in the UI (max 200 chars, no HTML)
 
 
 def is_https(url):
@@ -94,6 +95,26 @@ def _optional_status(record, position):
     if not isinstance(value, str) or value not in STATUSES:
         raise ValueError(f"Concert {position}: 'status' must be one of {', '.join(STATUSES)} or null: {value!r}")
     return value
+
+
+NOTES_MAX_LENGTH = 200
+
+
+def _optional_notes(record, position):
+    """Stripped text (1..200 chars, no < or >) or None (missing or null)."""
+    value = record.get("notes")
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f"Concert {position}: 'notes' must be text or null: {value!r}")
+    text = value.strip()
+    if not text:
+        raise ValueError(f"Concert {position}: 'notes' must not be empty")
+    if len(text) > NOTES_MAX_LENGTH:
+        raise ValueError(f"Concert {position}: 'notes' must be at most {NOTES_MAX_LENGTH} characters")
+    if "<" in text or ">" in text:
+        raise ValueError(f"Concert {position}: 'notes' must not contain HTML (< or >)")
+    return text
 
 
 def _amount(value, field, position, optional=False):
@@ -206,6 +227,7 @@ def _concert_from_dict(record, position):
         price=_optional_price(record, position),
         confirmed_by=_optional_confirmed_by(record, position),
         ticket_check=_optional_ticket_check(record, position),
+        notes=_optional_notes(record, position),
     )
 
 

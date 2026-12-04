@@ -112,6 +112,8 @@ function concertItem(c, anchor, status, linkBands) {
   details.append(
     el("span", { class: "place" }, el("strong", {}, c.city), ` · ${c.venue}`),
     timeInfo);
+  // Editorial note (text only, never HTML)
+  if (c.notes) details.append(el("span", { class: "notes" }, c.notes));
   if (c.staleness) {
     const { unit, count } = c.staleness;
     const key = `stale${unit[0].toUpperCase()}${unit.slice(1)}s`; // staleDays / staleWeeks / staleMonths

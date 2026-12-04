@@ -12,5 +12,6 @@ Copia este texto en la descripción del ticket Jira (tipo `Tarea`, resumen «Añ
 - **Criterio de aceptación**:
   - `data/bands/<slug>.json` válido (`python3 -m pytest -q` en verde).
   - Solo conciertos futuros, cada uno con 2 fuentes de hosts distintos (`source` + `ticket_url` o `confirmed_by`).
+  - Reprogramaciones y avisos del concierto: campo opcional `notes` (máx. 200 caracteres, sin HTML), no en `venue`.
   - Homónimos descartados registrados en `notas/investigacion.md`.
   - Si no hay 2 fuentes para ningún concierto futuro, el ticket se bloquea sin inventar datos.

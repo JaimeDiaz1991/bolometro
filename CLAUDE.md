@@ -59,6 +59,7 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
 - Estilos con conciertos (BOLO-61): `/api/styles` añade `concerts` (futuros, con subestilos) a cada estilo; el filtro de la agenda muestra «Metal (0)» deshabilitado.
 - `docs/openapi.yaml`: contrato OpenAPI 3.1 de la API (BOLO-43)
 - Verificación de entradas (BOLO-85): `src/ticketing.py` (extractores por ticketera, validación cruzada, `apply_verification`) y `src/ticket_monitor.py` (CLI `python3 -m src.ticket_monitor`, informe de % enlaces válidos/precios verificados); campo opcional `ticket_check` por concierto (`broken`/`mismatch` ocultan «Entradas»); campo opcional `price.fees` (importe de gastos) y, solo para HFMN Crew, lectura del precio del texto visible si no hay JSON-LD; precio con más de 14 días = «Precio por confirmar». Fixtures sintéticos en `tests/fixtures/ticketing/`. Detalle en `data/README.md`.
+- Notas de concierto (BOLO-83): campo opcional `notes` (texto plano, máx. 200, sin `<`/`>`) validado en `src/concerts.py` y `worker/concerts.js` y pintado en `render.js` (`.notes`); ver `data/README.md`.
 - `tests-js/` tests de JS (vitest; los del DOM con happy-dom)
 - `data/` datos recopilados por el investigador (JSON con fuente y fecha de comprobación)
 - `web/` front en ES modules (Vite, `root: web`): `index.html`, `public/` (favicon, iconos, manifest y og-image, copiados tal cual a `dist/`) + `src/` (api, view, render, format, i18n con i18next,
