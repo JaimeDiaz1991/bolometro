@@ -5,6 +5,8 @@ import { refreshRoute, renderRoute } from "./app.js";
 import { applyStaticTranslations, initI18n, t } from "./i18n.js";
 import { mountLanguageSwitcher } from "./language-switcher.js";
 import { parseRoute, startRouter } from "./router.js";
+import { renderConsent } from "./consent-banner.js";
+import { trackVisit } from "./analytics.js";
 import { renderSiteFooter } from "./site-footer.js";
 import { mountToast } from "./toast.js";
 import { updateFavoriteButtons } from "./favorite-button.js";
@@ -27,9 +29,13 @@ const paintFavCount = () => {
 paintFavCount();
 favorites.subscribe(paintFavCount);
 renderSiteFooter(siteFooter);
+const consentBox = document.getElementById("consent");
+renderConsent(consentBox);
+trackVisit();
 mountLanguageSwitcher(document.getElementById("lang-select"), { onChange: () => {
   refreshRoute({ listing, extras });
   renderSiteFooter(siteFooter);
+  renderConsent(consentBox);
   paintFavCount();
   updateFavoriteButtons();
 } });

@@ -5,6 +5,7 @@ import { bandsWithStyle, NO_FILTERS, readFilters, writeFilters } from "./filters
 import { track } from "./analytics.js";
 import { favorites } from "./favorites.js";
 import { paintFavorites } from "./favorites-view.js";
+import { paintMetrics } from "./metrics-view.js";
 import { applyHead, setHeadContext } from "./head.js";
 import { renderFavoriteButton } from "./favorite-button.js";
 import { currentLanguage, t } from "./i18n.js";
@@ -244,6 +245,28 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   };
   if (route.name === "notfound") return showNotFound();
   if (route.name === "favorites") return renderFavoritesRoute();
+  if (route.name === "metrics") return renderMetricsRoute();
+
+  // Metrics page: one fetch of the aggregated report
+  async function renderMetricsRoute() {
+    listing.setAttribute("aria-busy", "true");
+    redraws.set(listing, () => renderLoading(listing));
+    refresh(listing);
+    try {
+      const report = await api.fetchMetrics();
+      if (superseded()) return;
+      redraws.set(listing, () => paintMetrics(listing, report));
+    } catch (error) {
+      if (superseded()) return;
+      console.error(error);
+      redraws.set(listing, () => renderError(listing, () => renderRoute({ listing, extras }, route, api, { focus: true }), error?.kind));
+    }
+    headNames.set(listing, { route });
+    refresh(listing);
+    applyRouteHead(listing, route);
+    listing.setAttribute("aria-busy", "false");
+    finish();
+  }
 
   // Favorites page: bands (to prune and name them) and concerts are fetched once; the page repaints when the store changes
   async function renderFavoritesRoute() {

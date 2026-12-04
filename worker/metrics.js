@@ -1,0 +1,144 @@
+// Anonymous favorites metrics: validation of incoming events and pure aggregation into counters.
+// No visitor identifier exists: every ratio is computed over visits, not over people.
+export const EVENT_NAMES = [
+  "favorite_added", "favorite_removed", "favorite_undo", "favorites_filter_toggled",
+  "favorites_page_viewed", "ticket_click_from_favorites", "visit",
+];
+export const SOURCES = ["band", "concert", "directory", "favorites"];
+export const MAX_BODY = 1024;
+export const MAX_FAVORITES = 200;
+const BAND_EVENTS = ["favorite_added", "favorite_removed", "favorite_undo"];
+const KEYS = ["name", "source", "band_id", "favorites_count", "returning", "undo_of"];
+
+export const emptyCounters = () => ({
+  visits: 0, visitsWithFavorites: 0, sumFavorites: 0,
+  returningWithFavorites: 0, returningWithoutFavorites: 0, visitsWithoutFavorites: 0,
+  filterToggled: 0, ticketClicksFromFavorites: 0, favoritesPageViews: 0,
+  added: 0, removed: 0, undo: 0,
+  bands: {}, // slug -> { added, removed }
+});
+
+/** Parsed JSON -> { event } or { error }. `knownSlug(slug)` says whether a band exists. Unknown keys are rejected. */
+export async function validateEvent(body, knownSlug) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return { error: "Invalid event" };
+  if (Object.keys(body).some((k) => !KEYS.includes(k))) return { error: "Unknown property" };
+  const { name, source, band_id: bandId, favorites_count: count, returning, undo_of: undoOf } = body;
+  if (!EVENT_NAMES.includes(name)) return { error: "Invalid name" };
+  if (source !== undefined && !SOURCES.includes(source)) return { error: "Invalid source" };
+  const event = { name };
+  if (BAND_EVENTS.includes(name)) {
+    if (typeof bandId !== "string" || !(await knownSlug(bandId))) return { error: "Invalid band_id" };
+    event.band_id = bandId;
+    if (name === "favorite_undo") {
+      if (undoOf !== "add" && undoOf !== "remove") return { error: "Invalid undo_of" };
+      event.undo_of = undoOf;
+    }
+  } else if (bandId !== undefined || undoOf !== undefined) return { error: "Unexpected property" };
+  // favorites_count is required on visit and optional (but validated) on every other event
+  if (name === "visit" || count !== undefined) {
+    if (!Number.isInteger(count) || count < 0 || count > MAX_FAVORITES) return { error: "Invalid favorites_count" };
+    event.favorites_count = count;
+  }
+  if (name === "visit") {
+    if (typeof returning !== "boolean") return { error: "Invalid returning" };
+    event.returning = returning;
+  } else if (returning !== undefined) return { error: "Unexpected property" };
+  return { event };
+}
+
+/** Returns new counters with the event applied (input is not mutated). */
+export function applyEvent(counters, event) {
+  const c = { ...emptyCounters(), ...counters, bands: { ...counters?.bands } };
+  const band = (slug, key) => {
+    c.bands[slug] = { added: 0, removed: 0, ...c.bands[slug] };
+    c.bands[slug][key]++;
+  };
+  switch (event.name) {
+    case "favorite_added": c.added++; band(event.band_id, "added"); break;
+    case "favorite_removed": c.removed++; band(event.band_id, "removed"); break;
+    case "favorite_undo":
+      c.undo++;
+      // Undoing an add removes the band again, and the other way round
+      if (event.undo_of === "add") band(event.band_id, "removed");
+      else band(event.band_id, "added");
+      break;
+    case "favorites_filter_toggled": c.filterToggled++; break;
+    case "favorites_page_viewed": c.favoritesPageViews++; break;
+    case "ticket_click_from_favorites": c.ticketClicksFromFavorites++; break;
+    case "visit":
+      c.visits++;
+      c.sumFavorites += event.favorites_count;
+      if (event.favorites_count > 0) {
+        c.visitsWithFavorites++;
+        if (event.returning) c.returningWithFavorites++;
+      } else {
+        c.visitsWithoutFavorites++;
+        if (event.returning) c.returningWithoutFavorites++;
+      }
+      break;
+  }
+  return c;
+}
+
+const ratio = (a, b) => (b > 0 ? a / b : null);
+
+/** Counters -> public report. `nameOf(slug)` gives the band name or null (unknown bands are left out). */
+export async function buildReport(counters, nameOf, limit = 10) {
+  const c = { ...emptyCounters(), ...counters };
+  const ranked = Object.entries(c.bands)
+    .map(([slug, { added = 0, removed = 0 }]) => ({ slug, count: Math.max(0, added - removed) }))
+    .filter((b) => b.count > 0)
+    .sort((a, b) => b.count - a.count || a.slug.localeCompare(b.slug));
+  const topBands = [];
+  for (const b of ranked) {
+    const name = await nameOf(b.slug);
+    if (name) topBands.push({ ...b, name });
+    if (topBands.length === limit) break;
+  }
+  return {
+    basis: "visits",
+    visits: c.visits,
+    indicators: {
+      visitsWithFavoritesRate: ratio(c.visitsWithFavorites, c.visits),
+      averageFavorites: ratio(c.sumFavorites, c.visits),
+      returnRateWithFavorites: ratio(c.returningWithFavorites, c.visitsWithFavorites),
+      returnRateWithoutFavorites: ratio(c.returningWithoutFavorites, c.visitsWithoutFavorites),
+      filterUsageRate: ratio(c.filterToggled, c.visits),
+    },
+    counts: {
+      added: c.added, removed: c.removed, undo: c.undo, filterToggled: c.filterToggled,
+      favoritesPageViews: c.favoritesPageViews, ticketClicksFromFavorites: c.ticketClicksFromFavorites,
+    },
+    topBands,
+  };
+}
+
+/** Durable Object: one instance keeps all counters. Only counters are stored: no IP, no user agent, no timestamps. */
+export class MetricsDO {
+  constructor(state) {
+    this.storage = state.storage;
+  }
+
+  async fetch(request) {
+    const counters = (await this.storage.get("counters")) ?? emptyCounters();
+    if (request.method === "POST") {
+      await this.storage.put("counters", applyEvent(counters, await request.json()));
+      return new Response(null, { status: 204 });
+    }
+    return Response.json(counters);
+  }
+}
+
+/** Store backed by the METRICS Durable Object binding, or null if the binding is missing. */
+export function durableMetrics(env) {
+  if (!env?.METRICS) return null;
+  const stub = () => env.METRICS.get(env.METRICS.idFromName("global"));
+  return {
+    async record(event) {
+      await stub().fetch("https://metrics/record", { method: "POST", body: JSON.stringify(event) });
+    },
+    async counters() {
+      return (await stub().fetch("https://metrics/counters")).json();
+    },
+  };
+}

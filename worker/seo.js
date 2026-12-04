@@ -26,6 +26,9 @@ export function pageMeta({ route, name, slug = "" }) {
   if (route === "favorites") {
     return { title: "Bol\u00f3metro \u00b7 Mis favoritos", description: "Tus grupos favoritos y sus pr\u00f3ximos conciertos.", url: `${SITE_ORIGIN}/favorites`, noindex: true };
   }
+  if (route === "metrics") {
+    return { title: "Bol\u00f3metro \u00b7 M\u00e9tricas de favoritos", description: "M\u00e9tricas agregadas y an\u00f3nimas de favoritos.", url: `${SITE_ORIGIN}/metrics`, noindex: true };
+  }
   const tpl = TEMPLATES[route];
   const fill = (text) => text.replace("{name}", () => name);
   return {

@@ -44,7 +44,7 @@ function onClick(button, source) {
   }
   const added = result.favorite;
   if (added) button.classList.add("fav-pop");
-  track(added ? "favorite_add" : "favorite_remove", { source });
+  track(added ? "favorite_add" : "favorite_remove", { source, slug });
   let message = t(added ? "favoriteAdded" : "favoriteRemoved", { name });
   if (added && !noteShown) {
     noteShown = true;
@@ -56,7 +56,7 @@ function onClick(button, source) {
     onAction: () => {
       const undone = added ? favorites.remove(slug) : favorites.add(slug);
       if (!undone.ok) showError();
-      track("favorite_undo", { source });
+      track("favorite_undo", { source, slug, undoOf: added ? "add" : "remove" });
     },
   });
 }

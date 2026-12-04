@@ -44,7 +44,7 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
 ## Estructura
 - `src/` código Python: modelo y validación de `data/*.json` (fechas, horas, campos, URLs https)
 - `tests/` tests de Python (pytest)
-- `worker/` Cloudflare Worker: `GET /api/concerts?band=&bandIds=&style=&city=&from=&to=`, `/api/bands` (con `?ids=a,b`: esos grupos con `nextConcert` y `notFound`; `bandIds` vacío => `[]`, máx. 100 slugs, 400 si son inválidos), `/api/bands/:slug`, `/api/bands/:slug/related`, `/api/styles`
+- `worker/` Cloudflare Worker: `GET /api/concerts?band=&bandIds=&style=&city=&from=&to=`, `/api/bands` (con `?ids=a,b`: esos grupos con `nextConcert` y `notFound`; `bandIds` vacío => `[]`, máx. 100 slugs, 400 si son inválidos), `/api/bands/:slug`, `/api/bands/:slug/related`, `/api/styles`, `POST /api/events` y `GET /api/metrics`
   (próximos conciertos filtrados y ordenados en el servidor, «hoy» en Europe/Madrid; `related.js` calcula los grupos relacionados) y delegación del resto en los assets (`env.ASSETS`)
   Las respuestas 200 de `/api/*` llevan `ETag` (SHA-256 del cuerpo), responden 304 a `If-None-Match` y usan `s-maxage` + `stale-while-revalidate`; los errores no se cachean.
   El Worker no conoce ningún grupo: lee de `worker/repository.js` (listBands, getBand, listConcerts, listStyles, related; async),
@@ -52,6 +52,7 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
 - SEO: `worker/seo.js` (puro) inyecta en el HTML de `/bands/:slug` y `/styles/:slug` title, description, canonical y og:*/twitter:* (slug desconocido: 200 + `noindex`; el front pinta el 404) y genera `/sitemap.xml` y `/robots.txt` desde `repository.js` (en `run_worker_first`). El origen vive en `web/src/site.js` (`SITE_ORIGIN`), compartido con `head.js`.
 - Favoritos (BOLO-39, solo cliente, sin login): `web/src/favorites.js` (localStorage `bolometro.favorites.v1`), `favorite-button.js`, `toast.js`, `analytics.js` (eventos locales anónimos, sin slug) y `favorites-view.js` (ruta `/favorites`, noindex, fuera del sitemap; el Worker la sirve con `run_worker_first`). Filtro «Solo favoritos» en la agenda: `?fav=1`.
 - Decisiones de favoritos (BOLO-40, propuesto, pendiente de revisión y validación legal/privacidad): `docs/favoritos-decisiones.md`
+- Analítica de favoritos (BOLO-47, opt-in): `web/src/consent.js` + `consent-banner.js` (consentimiento), `analytics.js` (envía a `POST /api/events` solo con consentimiento), `worker/metrics.js` (validación, agregación y Durable Object `MetricsDO`, binding `METRICS`), `GET /api/metrics` y panel `/metrics` (`metrics-view.js`, noindex). Detalle en `docs/analitica-favoritos.md`.
 - `docs/openapi.yaml`: contrato OpenAPI 3.1 de la API (BOLO-43)
 - `tests-js/` tests de JS (vitest; los del DOM con happy-dom)
 - `data/` datos recopilados por el investigador (JSON con fuente y fecha de comprobación)

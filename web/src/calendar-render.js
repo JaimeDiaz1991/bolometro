@@ -1,5 +1,6 @@
 // Month calendar -> DOM nodes. Data goes through createElement/textContent, never as HTML.
 import { addMonths, buildMonthGrid, dayLabel, initialMonth, isIsoDate, monthLabel, weekdayLabels } from "./calendar.js";
+import { trackTicketClick } from "./analytics.js";
 import { currentLanguage, t } from "./i18n.js";
 import { STATUS_KEYS, ticketAction } from "./view.js";
 
@@ -24,8 +25,10 @@ function detailItem(concert) {
   const ticket = ticketAction(concert);
   if (ticket) {
     const sold = ticket.kind === "soldOut";
-    li.append(" ", el("a", { class: sold ? "tickets secondary" : "tickets", href: ticket.url, rel: "noopener noreferrer", target: "_blank" },
-      t(sold ? "ticketsSoldOut" : "tickets")));
+    const link = el("a", { class: sold ? "tickets secondary" : "tickets", href: ticket.url, rel: "noopener noreferrer", target: "_blank" },
+      t(sold ? "ticketsSoldOut" : "tickets"));
+    link.addEventListener("click", trackTicketClick);
+    li.append(" ", link);
   }
   return li;
 }

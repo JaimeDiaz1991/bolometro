@@ -1,0 +1,50 @@
+# Analítica de favoritos (BOLO-47)
+
+Estado: **propuesto, pendiente de validación legal/privacidad** (no la puede dar un agente). Sustituye al §8 de `favoritos-decisiones.md` en lo que se refiere al envío de datos.
+
+## Consentimiento
+- Opt-in, desactivado por defecto: clave `bolometro.analytics-consent.v1` (`granted` o `denied`; ausente = sin decidir = no se envía nada).
+- Un banner pregunta una vez (Aceptar / Rechazar). El botón «Preferencias de analítica» del pie permite cambiar la decisión. Rechazar borra `bolometro.visited.v1` y `bolometro.visit-sent.v1`.
+- Sin consentimiento solo queda el comportamiento local anterior (`CustomEvent` y hook, sin slug) y no se hace ninguna petición.
+
+## Eventos
+| Interno (front) | Enviado a `POST /api/events` | Propiedades |
+|---|---|---|
+| `favorite_add` | `favorite_added` | `source`, `band_id`, `favorites_count` |
+| `favorite_remove` | `favorite_removed` | `source`, `band_id`, `favorites_count` |
+| `favorite_undo` | `favorite_undo` | `source`, `band_id`, `undo_of` (`add`/`remove`), `favorites_count` |
+| `favorites_filter_toggle` | `favorites_filter_toggled` | `favorites_count` |
+| `favorites_view` | `favorites_page_viewed` | `favorites_count` |
+| `ticket_click_from_favorites` | `ticket_click_from_favorites` | `favorites_count` (solo en `/favorites` o con `?fav=1`) |
+| (al cargar, 1 por sesión) | `visit` | `returning`, `favorites_count` (0..200) |
+
+`favorites_count` es el nº de favoritos tras la acción (entero 0..200).
+`source`: ficha = `band`, tarjeta = `concert`, búsqueda/directorio = `directory`, y `favorites`.
+No se envía ningún identificador de visitante ni de sesión, ni IP, ni user agent se guardan. `band_id` es el único dato sensible: solo se envía con consentimiento y el servidor únicamente incrementa un contador por grupo.
+
+## Almacenamiento
+Durable Object `MetricsDO` (SQLite, instancia única `global`, binding `METRICS` en `wrangler.jsonc`). Guarda solo contadores agregados, sin marcas de tiempo por evento. Se descartó Analytics Engine porque leerlo exige un API token (secreto).
+
+## API y panel
+- `POST /api/events`: allowlist estricta (nombre, `source`, slug conocido, `favorites_count` entero 0..200, propiedades desconocidas rechazadas). 204, 400, 405, 413 (cuerpo > 1 KB) o 503. `Cache-Control: no-store`, sin cookies.
+- `GET /api/metrics`: informe público de contadores, con ETag y caché corta. Contrato en `docs/openapi.yaml`.
+- Panel `/metrics` (noindex, fuera del sitemap).
+
+## Definición de las métricas
+Todo se calcula sobre **visitas**, no sobre personas únicas (no hay identificador).
+- % de visitas con favoritos = visitas con ≥1 favorito / visitas.
+- Media de favoritos = suma de `favorites_count` / visitas.
+- Tasa de retorno con (o sin) favoritos = visitas de quien ya había visitado / visitas de ese grupo.
+- Uso del filtro = `favorites_filter_toggled` / visitas (más el contador bruto).
+- Top de grupos = `band_id` añadidos − quitados (deshacer cuenta en sentido contrario), mínimo 0, top 10.
+- Clics en entradas desde favoritos = contador.
+Con cero visitas los porcentajes son `null` (el panel muestra «n/d»).
+
+## Limitaciones y riesgos
+- **Las cifras no son fiables como medida exacta ni como defensa frente a abuso:** el endpoint es público y sin autenticación, así que cualquiera puede inflar contadores. Solo se rechazan peticiones con `Sec-Fetch-Site: cross-site` (403), que un cliente no navegador puede omitir. Úsense como orientación.
+- Sesgo de muestra: solo se mide a quien acepta; las cifras serán menores que el uso real.
+- Un visitante que borra datos del navegador cuenta como nuevo.
+- Sin rate limit: la mitigación es la validación estricta y el tope de cuerpo. Un rate limit de Cloudflare queda como mejora.
+- Instancia única del Durable Object: techo de rendimiento aceptable al volumen actual.
+- El panel es público (solo agregados). Alternativa: protegerlo con Cloudflare Access (configuración externa).
+- `band_id` contradice la decisión previa de BOLO-40 (§8); se resuelve con consentimiento y agregación, y debe confirmarlo una persona.
