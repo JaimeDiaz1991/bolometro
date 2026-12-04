@@ -16,12 +16,20 @@ import urllib.request
 from pathlib import Path
 
 from src.coverage import compute_coverage, pending_fields
-from src.ticketing import cross_check, extract, apply_verification, is_price_fresh, unwrap_affiliate
+from urllib.parse import urlparse
+
+from src.ticketing import (PRICE_STALE_AFTER_DAYS, apply_verification, cross_check, detect_provider, extract,
+                           is_price_fresh, unwrap_affiliate)
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DATA_DIR = ROOT / "data" / "bands"
 FETCH_TIMEOUT = 15  # seconds
 PAUSE_BETWEEN_REQUESTS = 2  # seconds
+PRICE_EXPIRY_WARN_DAYS = 7  # warn this many days before a price stops being "current"
+MANUAL_PROVIDERS = ("hfmn_crew", "entradas_com")  # prices that need a hand-saved page or an aggregator
+# Reasons that explain a missing price (besides a sold out / cancelled / postponed status)
+NO_PRICE_NOTES = ("free", "door_only", "not_on_sale_yet")
+NO_PRICE_STATUSES = ("sold_out", "cancelled", "postponed")
 USER_AGENT = "BolometroMonitor/1.0 (concert data check)"
 
 
@@ -53,6 +61,48 @@ def no_ticket_info(bands, today):
             if (c.get("date_end") or c["date"]) >= iso and not c.get("ticket_url") and not c.get("ticket_note")]
 
 
+def _host(url):
+    host = (urlparse(str(url or "")).hostname or "").lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+def _upcoming(bands, today):
+    iso = today.isoformat()
+    return [(b, c) for b in bands for c in b.get("concerts", []) if (c.get("date_end") or c["date"]) >= iso]
+
+
+def expiring_prices(bands, today):
+    """Upcoming concerts whose price stops being current within PRICE_EXPIRY_WARN_DAYS (or already did).
+
+    Aggregator/manual prices (source host different from the ticket_url, or a manual provider) come first."""
+    found = []
+    for band, c in _upcoming(bands, today):
+        p = c.get("price")
+        try:
+            checked = dt.date.fromisoformat(p["checked_on"]) if isinstance(p, dict) else None
+        except (KeyError, TypeError, ValueError):
+            checked = None
+        if checked is None:
+            continue
+        expires = checked + dt.timedelta(days=PRICE_STALE_AFTER_DAYS)
+        days_left = (expires - today).days
+        if days_left > PRICE_EXPIRY_WARN_DAYS:
+            continue
+        provider = detect_provider(c.get("ticket_url"))
+        aggregator = _host(p.get("source")) != _host(c.get("ticket_url")) or provider in MANUAL_PROVIDERS
+        found.append({"band": band["slug"], "date": c["date"], "provider": provider, "source": p.get("source"),
+                      "expires_on": expires.isoformat(), "days_left": days_left,
+                      "expired": not is_price_fresh(p, today), "aggregator": aggregator})
+    return sorted(found, key=lambda e: (not e["aggregator"], e["days_left"], e["band"], e["date"]))
+
+
+def no_price_info(bands, today):
+    """Upcoming concerts with ticket_url but no price and no reason (ticket_note or status): [{band, date}]."""
+    return [{"band": b["slug"], "date": c["date"]} for b, c in _upcoming(bands, today)
+            if c.get("ticket_url") and not c.get("price")
+            and c.get("ticket_note") not in NO_PRICE_NOTES and c.get("status") not in NO_PRICE_STATUSES]
+
+
 def build_report(results, bands=None, today=None):
     """Aggregates the per-concert results into the monitor report (a JSON-serializable dict).
 
@@ -67,7 +117,8 @@ def build_report(results, bands=None, today=None):
     extra = {}
     if bands is not None and today is not None:
         extra = {"coverage": compute_coverage(bands, today), "pending": pending_fields(bands, today),
-                 "no_ticket_info": no_ticket_info(bands, today)}
+                 "no_ticket_info": no_ticket_info(bands, today),
+                 "expiring_prices": expiring_prices(bands, today), "no_price": no_price_info(bands, today)}
     return {
         **extra,
         "total": total,
@@ -100,6 +151,15 @@ def render_text(report):
     if missing:
         lines.append(f"Without ticket_url or ticket_note: {len(missing)}")
         lines += [f"- {m['band']} {m['date']}" for m in missing]
+    expiring = report.get("expiring_prices")
+    if expiring is not None:
+        lines.append(f"Prices expiring within {PRICE_EXPIRY_WARN_DAYS} days: {len(expiring)}")
+        lines += [f"- {e['band']} {e['date']}: {'expired' if e['expired'] else 'expires'} {e['expires_on']}"
+                  f" ({e['days_left']} days){' [aggregator/manual]' if e['aggregator'] else ''}" for e in expiring]
+    no_price = report.get("no_price")
+    if no_price is not None:
+        lines.append(f"Upcoming without price or reason: {len(no_price)}")
+        lines += [f"- {m['band']} {m['date']}" for m in no_price]
     lines += [f"- [{a['kind']}] {a['band']} {a['date']}: {a['detail']}" for a in report["alerts"]]
     return "\n".join(lines) + "\n"
 

@@ -19,6 +19,8 @@ URLS = {
     "ticketvip": "https://www.ticketvip.es/entradas/banda-sintetica-cuatro",
     "dice": "https://dice.fm/event/banda-sintetica-cinco",
     "taquilla": "https://www.taquilla.com/entradas/banda-sintetica-seis",
+    # Manual provider (BOLO-103): only saved pages, the real site blocks automated reads
+    "entradas_com": "https://www.entradas.com/event/banda-sintetica-dos-auditorio-el-greco-21343580/",
 }
 
 # provider -> expected fields of the happy-path fixture
@@ -37,6 +39,8 @@ EXPECTED = {
                  price_min=None, price_max=None, fees_included=False, currency="GBP", availability="on_sale"),
     "taquilla": dict(date="2027-09-18", time="21:00", doors="20:15", venue="Sala Muestra", city="Bilbao",
                      price_min=15.0, price_max=40.0, fees_included=True, currency="EUR", availability="on_sale"),
+    "entradas_com": dict(date="2026-12-23", time="20:30", doors=None, venue="Auditorio El Greco", city="Toledo",
+                         price_min=44.0, price_max=44.0, fees_included=None, currency="EUR", availability="on_sale"),
 }
 
 
@@ -130,3 +134,11 @@ def test_hfmn_json_ld_price_has_priority_over_text():
 def test_text_fallback_only_for_hfmn():
     info = extract(load("hfmn_crew_selector"), "https://www.universe.com/events/x")
     assert info.price_min is None and info.fees is None
+
+
+# --- entradas.com: provider "manual" (BOLO-103) ---
+
+def test_entradas_com_blocked_page_gives_empty_info_without_failing():
+    info = extract(load("entradas_com_blocked"), URLS["entradas_com"])
+    assert info.date is None and info.price_min is None and info.availability is None
+    assert info.warnings  # never a false "verified": the monitor tells the page had no data
