@@ -486,12 +486,62 @@ describe("web/src modules", () => {
       expect(notice()).toBe("Checked 1 day ago");
     });
 
+    it("the notice lives inside the provenance line, marked stale", () => {
+      renderList(container, aged({ unit: "week", count: 3 }));
+      expect(container.querySelector(".provenance.stale .data-age")).not.toBeNull();
+    });
+
     it("no notice without staleness", () => {
       renderList(container, aged(null));
       expect(container.querySelector(".data-age")).toBeNull();
       renderList(container, viewModel());
       expect(container.querySelector(".data-age")).toBeNull();
     });
+  });
+});
+
+describe("provenance line (BOLO-78)", () => {
+  const one = (changes) => {
+    renderList(container, viewModel({ concerts: [{ ...viewModel().concerts[0], isNext: false, daysLeft: null, artist: "Banda", ...changes }] }));
+    return container.querySelector(".provenance");
+  };
+  const src = { source: "https://laganzua.net/a", sourceHost: "laganzua.net", sourceKind: "aggregator", checkedOn: "2026-12-03", checkedOnText: "3 dic" };
+
+  it("date + source link + aggregator label", () => {
+    const p = one(src);
+    expect(p.textContent).toBe("Comprobado el 3 dic \u00b7 Fuente: laganzua.net (agregador)");
+    const a = p.querySelector("a");
+    expect(a.getAttribute("href")).toBe("https://laganzua.net/a");
+    expect(a.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(a.getAttribute("target")).toBe("_blank");
+    expect(a.getAttribute("aria-label").startsWith(a.textContent)).toBe(true);
+  });
+  it("direct source label", () => {
+    expect(one({ ...src, sourceKind: "official" }).textContent).toContain("(fuente directa)");
+  });
+  it("without source only the date; without date only the source; neither: no line", () => {
+    expect(one({ checkedOn: "2026-12-03", checkedOnText: "3 dic" }).textContent).toBe("Comprobado el 3 dic");
+    expect(one({ source: src.source, sourceHost: src.sourceHost, sourceKind: "aggregator" }).textContent).toBe("Fuente: laganzua.net (agregador)");
+    expect(one({})).toBeNull();
+  });
+  it("stale: notice and class; fresh: none", () => {
+    const p = one({ ...src, staleness: { unit: "week", count: 3 } });
+    expect(p.classList.contains("stale")).toBe(true);
+    expect(p.textContent).toContain("Comprobado hace 3 semanas");
+    expect(one(src).classList.contains("stale")).toBe(false);
+  });
+  it("english", async () => {
+    await setLanguage("en", { storage: null });
+    expect(one({ ...src, sourceKind: "official" }).textContent).toBe("Checked on 3 dic \u00b7 Source: laganzua.net (direct source)");
+  });
+  it("hostile text is never parsed as HTML", () => {
+    const p = one({ ...src, sourceHost: '"><img src=x onerror=alert(1)>', artist: "<b>x</b>" });
+    expect(p.querySelector("img")).toBeNull();
+    expect(p.querySelector("b")).toBeNull();
+  });
+  it("the concert page shows it too", () => {
+    renderConcertCard(container, { ...viewModel().concerts[0], isNext: false, ...src });
+    expect(container.querySelector(".provenance a").textContent).toBe("laganzua.net");
   });
 });
 
@@ -617,11 +667,10 @@ describe("BOLO-75: venue_changed, confirmed, updated line and history", () => {
     expect(badge.querySelector("img")).toBeNull();
   });
 
-  it("card shows a discreet 'Actualizado el' line when there is a date", () => {
-    expect(one({ updatedOn: "2026-12-01" }).querySelector(".updated-on").textContent).toMatch(/^Actualizado el .*2026/);
-    expect(one({}).querySelector(".updated-on")).toBeNull();
-    setLanguage("en", { storage: null });
-    expect(one({ updatedOn: "2026-12-01" }).querySelector(".updated-on").textContent).toMatch(/^Updated on /);
+  it("'Actualizado el' needs a history", () => {
+    const history = [{ on: "2026-12-01", change: "venue", from: "A", to: "B" }];
+    expect(one({ updatedOn: "2026-12-01", history }).querySelector(".updated-on").textContent).toMatch(/^Actualizado el .*2026/);
+    expect(one({ updatedOn: "2026-12-01" }).querySelector(".updated-on")).toBeNull();
   });
 
   it("the card in the listing has no history list", () => {

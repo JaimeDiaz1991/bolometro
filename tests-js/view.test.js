@@ -23,7 +23,7 @@ describe("toViewModel", () => {
 
   it("has the agreed keys", () => {
     expect(Object.keys(view).sort()).toEqual(["artist", "concerts", "sources", "updated"]);
-    expect(Object.keys(view.concerts[0]).sort()).toEqual(["area", "artist", "bandSlug", "city", "date", "dateConfirmed", "dateEnd", "dateParts", "daysLeft", "doors", "fullDate", "history", "isNext", "notes", "previousVenue", "price", "slug", "staleness", "status", "statusLabel", "ticketUrl", "time", "timeInfo", "timePending", "updatedOn", "updatedOnText", "venue", "when"]);
+    expect(Object.keys(view.concerts[0]).sort()).toEqual(["area", "artist", "bandSlug", "checkedOn", "checkedOnText", "city", "date", "dateConfirmed", "dateEnd", "dateParts", "daysLeft", "doors", "fullDate", "history", "isNext", "notes", "previousVenue", "price", "slug", "source", "sourceHost", "sourceKind", "staleness", "status", "statusLabel", "ticketUrl", "time", "timeInfo", "timePending", "updatedOn", "updatedOnText", "venue", "when"]);
     expect(Object.keys(view.sources[0]).sort()).toEqual(["text", "url"]);
   });
 
@@ -266,5 +266,17 @@ describe("BOLO-75: new states and history in the view model", () => {
     expect(withHistory.history).toEqual([entry]);
     expect(without.updatedOn).toBe("2026-11-20");
     expect(without.history).toEqual([]);
+  });
+
+  it("provenance: source only if https, host, kind and check date", () => {
+    const [ok, bad, none] = build([
+      { ...base, date: "2027-01-01", source: "https://www.laganzua.net/x" },
+      { ...base, date: "2027-01-02", source: "http://laganzua.net/x" },
+      { ...base, date: "2027-01-03", source: undefined, checked_on: undefined },
+    ]);
+    expect([ok.source, ok.sourceHost, ok.sourceKind, ok.checkedOn]).toEqual(["https://www.laganzua.net/x", "laganzua.net", "aggregator", "2026-11-20"]);
+    expect(ok.checkedOnText).toBeTruthy();
+    expect([bad.source, bad.sourceHost, bad.sourceKind]).toEqual([null, null, null]);
+    expect([none.checkedOn, none.checkedOnText]).toEqual([null, null]);
   });
 });

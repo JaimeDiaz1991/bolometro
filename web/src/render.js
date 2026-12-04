@@ -106,6 +106,28 @@ function priceElement(c, off) {
   return el("span", { class: "price price-pending" }, t("pricePending"));
 }
 
+// "Checked on 3 Dec · Checked 5 weeks ago · Source: laganzua.net (aggregator)"; null if there is nothing to say
+function provenanceLine(c) {
+  const parts = [];
+  if (c.checkedOn) parts.push(t("checkedOn", { date: c.checkedOnText ?? formatDate(c.checkedOn, currentLanguage()) }));
+  if (c.staleness) {
+    const { unit, count } = c.staleness;
+    const key = `stale${unit[0].toUpperCase()}${unit.slice(1)}s`; // staleDays / staleWeeks / staleMonths
+    parts.push(el("span", { class: "data-age" }, t(key, { count })));
+  }
+  if (c.source && c.sourceHost) {
+    const label = t("sourceLinkFor", { host: c.sourceHost, band: c.artist ?? "", city: c.city, date: c.fullDate ?? c.date });
+    const link = externalLink(c.source, c.sourceHost);
+    link.setAttribute("aria-label", label);
+    parts.push(el("span", { class: "source" }, `${t("sourceLabel")} `, link,
+      c.sourceKind ? ` (${t(c.sourceKind === "aggregator" ? "sourceAggregator" : "sourceDirect")})` : ""));
+  }
+  if (!parts.length) return null;
+  const line = el("span", { class: c.staleness ? "provenance stale" : "provenance" });
+  parts.forEach((part, i) => line.append(...(i ? [" \u00b7 ", part] : [part])));
+  return line;
+}
+
 function concertItem(c, anchor, status, linkBands, pageLink = true) {
   const parts = c.dateParts ?? { day: "", month: "", weekday: "" };
   // The visual block is split in three; aria-label gives screen readers the full date (role=group: aria-label is not allowed on a bare <time>)
@@ -125,13 +147,11 @@ function concertItem(c, anchor, status, linkBands, pageLink = true) {
     timeInfo);
   // Editorial note (text only, never HTML)
   if (c.notes) details.append(el("span", { class: "notes" }, c.notes));
-  if (c.staleness) {
-    const { unit, count } = c.staleness;
-    const key = `stale${unit[0].toUpperCase()}${unit.slice(1)}s`; // staleDays / staleWeeks / staleMonths
-    details.append(el("span", { class: "data-age" }, t(key, { count })));
-  }
-  // Discreet "Updated on" line: last change of the history, else the check date
-  if (c.updatedOn) details.append(el("span", { class: "updated-on" }, t("updatedOn", { date: c.updatedOnText ?? formatDate(c.updatedOn, currentLanguage()) })));
+  // BOLO-78: when it was checked, how old, and where the data comes from
+  const provenance = provenanceLine(c);
+  if (provenance) details.append(provenance);
+  // Last change of the history ("Updated on"); only when there is a history
+  if (c.updatedOn && c.history?.length) details.append(el("span", { class: "updated-on" }, t("updatedOn", { date: c.updatedOnText ?? formatDate(c.updatedOn, currentLanguage()) })));
   const off = c.status === "cancelled" || c.status === "postponed";
   if (c.isNext || Object.hasOwn(STATUS_KEYS, c.status)) {
     const labels = el("span", { class: "labels" });

@@ -1,6 +1,7 @@
 // API data -> view model (pure, no DOM). Other renderers can reuse it.
 import { daysUntil, formatDate, formatDateParts, formatDateRange, formatPrice, todayMadrid } from "./format.js";
 import { t } from "./i18n.js";
+import { sourceHost, sourceKind } from "./source-kind.js";
 import { isPriceFresh, staleness } from "./staleness.js";
 
 const isHttps = (url) => typeof url === "string" && url.startsWith("https://");
@@ -123,6 +124,11 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       updatedOn,
       updatedOnText: updatedOn ? formatDate(updatedOn, locale) : null,
       history: Array.isArray(c.history) ? c.history : [],
+      source: isHttps(c.source) && sourceHost(c.source) ? c.source : null,
+      sourceHost: sourceHost(c.source),
+      sourceKind: sourceKind(c.source),
+      checkedOn: c.checked_on ?? null,
+      checkedOnText: c.checked_on ? formatDate(c.checked_on, locale) : null,
       staleness: staleness(c.checked_on, today),
       };
     }),
