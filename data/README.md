@@ -87,6 +87,14 @@ Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier
 Cada registro debe llevar su fuente (URL) y la fecha en que se comprobó. Todas las URLs (`source`, `sources[]` y
 `ticket_url`) deben ser `https://` (`ticket_url` puede ser `null`); `python3 -m pytest -q` lo valida.
 
+## Ficha de concierto y JSON-LD (BOLO-89)
+
+Cada concierto tiene URL propia `/conciertos/<slug>`; el slug se calcula (no se guarda en `data/`) como
+`{slug del grupo}-{ciudad}-{sala}-{AAAA-MM-DD}` (minúsculas, sin acentos, guiones); si dos pases coinciden se añade `-2`, `-3` por hora.
+Si se corrige `venue`, `city` o la fecha, el slug cambia (no hay redirecciones todavía). El Worker genera el JSON-LD `MusicEvent`:
+`offers` solo con `ticket_url` válido; `price`/`priceCurrency` solo con precio verificado de menos de 14 días; `sold_out` -> `SoldOut`;
+sin calle (no hay dirección en los datos, solo localidad y país); no se emite `validFrom`.
+
 ## Alta de grupo
 
 Plantilla del ticket: [`docs/plantilla-alta-grupo.md`](../docs/plantilla-alta-grupo.md). Checklist:

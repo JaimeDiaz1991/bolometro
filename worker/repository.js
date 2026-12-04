@@ -1,12 +1,16 @@
 // Data access layer. Async API so it can be swapped for D1 without touching callers.
 import { todayInMadrid, upcoming } from "./concerts.js";
+import { assignConcertSlugs } from "./concert-slug.js";
 import { rankRelated } from "./related.js";
 import { bands as indexBands, styles as indexStyles } from "./data-index.generated.js";
 
 const summary = ({ slug, name, styles }) => ({ slug, name, styles });
 const byName = (a, b) => a.name.localeCompare(b.name, "es");
 
-export function createRepository({ bands, styles }) {
+export function createRepository({ bands: rawBands, styles }) {
+  // Every concert carries its stable slug (see concert-slug.js)
+  const bands = rawBands.map((b) => ({ ...b, concerts: assignConcertSlugs(b) }));
+  const withBand = (b) => b.concerts.map((c) => ({ ...c, band: { slug: b.slug, name: b.name } }));
   const parentOf = new Map(styles.map((s) => [s.slug, s.parent]));
   const own = (b) => [b.styles?.primary, ...(b.styles?.secondary ?? [])].filter(Boolean);
   const ancestors = (slug) => {
@@ -32,8 +36,16 @@ export function createRepository({ bands, styles }) {
     async listConcerts({ from, band, style, bandIds } = {}) {
       const all = bands
         .filter((b) => (!bandIds || bandIds.includes(b.slug)) && (!band || b.slug === band) && (!style || hasStyle(b, style)))
-        .flatMap((b) => (b.concerts ?? []).map((c) => ({ ...c, band: { slug: b.slug, name: b.name } })));
+        .flatMap(withBand);
       return from ? upcoming(all, from) : upcoming(all, "0000-00-00");
+    },
+    // One concert by slug (past ones too: the URL is stable) or null
+    async getConcert(slug) {
+      return bands.flatMap(withBand).find((c) => c.slug === slug) ?? null;
+    },
+    // Every concert, past ones too (the sitemap keeps the future ones)
+    async listAllConcerts() {
+      return bands.flatMap(withBand);
     },
     async listStyles() {
       return styles;

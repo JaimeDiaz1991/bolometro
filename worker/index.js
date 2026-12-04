@@ -12,17 +12,21 @@
 //   /api/bands/:slug/related  top 5 related bands {slug,name,styles,score,reasons}; 404 if unknown.
 //        score = 3 same primary style + 2 per primary found in the other's secondary + 1 per shared
 //        secondary + 1 if both play the same city within 90 days (future concerts); ties: shared styles, name, slug
+//   /api/concerts/:slug one concert (any date) with band:{slug,name}; 404 if unknown (BOLO-89)
 //   /api/styles         list of styles
 // Pages: /bands/:slug and /styles/:slug come with their own title/description/canonical/og:* injected into index.html
 //        (unknown slug: 200 + noindex, the front paints the 404); /sitemap.xml and /robots.txt are generated here.
 //        POST /api/events (anonymous favorites events, 204/400/413) and GET /api/metrics (aggregated counters); /metrics is the panel page (noindex).
+//        /conciertos/:slug: concert page with title/canonical/og:* and JSON-LD MusicEvent (unknown: 200 + noindex); future ones go in the sitemap (lastmod = checked_on).
 //        /favorites: the same index.html with its own title and noindex (the list lives in the browser); not in the sitemap.
 // Every 200 carries a strong ETag (SHA-256 of the body) and answers 304 to If-None-Match;
 // Cache-Control: max-age for the browser, s-maxage for the edge, stale-while-revalidate. Errors are never cached.
 import { defaultRepository } from "./repository.js";
 import { buildReport, durableMetrics, MAX_BODY, validateEvent } from "./metrics.js";
 export { MetricsDO } from "./metrics.js";
-import { bandNoscript, buildRobots, buildSitemap, pageMeta, renderHead } from "./seo.js";
+import { bandNoscript, buildRobots, buildSitemap, concertNoscript, pageMeta, renderHead } from "./seo.js";
+import { buildMusicEvent, jsonLdScript } from "./jsonld.js";
+import { SITE_ORIGIN } from "../web/src/site.js";
 import { aggregateMeta, filterConcerts, isHttps, isValidDate, parseIds, sanitizeConcert, todayInMadrid } from "./concerts.js";
 
 // Every JSON response carries nosniff so the browser does not reinterpret the content
@@ -162,13 +166,13 @@ async function bandDetail(request, slug, repository, today) {
 }
 
 // sitemap.xml and robots.txt: generated from the repository, with ETag like the API
-async function textFile(request, pathname, repository) {
+async function textFile(request, pathname, repository, today) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
   }
   const isMap = pathname === "/sitemap.xml";
   const text = isMap
-    ? buildSitemap({ bands: await repository.listBands().then((l) => Promise.all(l.map((b) => repository.getBand(b.slug)))), styles: await repository.listStyles() })
+    ? buildSitemap({ bands: await repository.listBands().then((l) => Promise.all(l.map((b) => repository.getBand(b.slug)))), styles: await repository.listStyles(), concerts: (await repository.listAllConcerts()).filter((c) => c.date >= today) })
     : buildRobots();
   const etag = await etagOf(text);
   const headers = {
@@ -190,7 +194,14 @@ async function withMeta(request, asset, kind, rawSlug, repository, today) {
     // malformed: treated as unknown
   }
   let meta = { noindex: true };
-  if (slug !== null && kind === "bands") {
+  if (slug !== null && kind === "conciertos") {
+    const c = await repository.getConcert(slug);
+    if (c) {
+      meta = pageMeta({ route: "concert", name: c.band.name, city: c.city, date: c.date, slug });
+      meta.noscript = concertNoscript(c);
+      meta.jsonld = jsonLdScript(buildMusicEvent(sanitizeConcert(c), { origin: SITE_ORIGIN, today }));
+    }
+  } else if (slug !== null && kind === "bands") {
     const band = await repository.getBand(slug);
     if (band) {
       meta = pageMeta({ route: "band", name: band.name, slug });
@@ -223,11 +234,11 @@ export async function handle(request, env, { now = new Date(), repository = defa
   const url = new URL(request.url);
   const { pathname } = url;
 
-  if (pathname === "/sitemap.xml" || pathname === "/robots.txt") return textFile(request, pathname, repository);
+  if (pathname === "/sitemap.xml" || pathname === "/robots.txt") return textFile(request, pathname, repository, todayInMadrid(now));
 
   if (!pathname.startsWith("/api/")) {
     // Front routes (/, /bands/x, /styles/x): the SPA's index.html (asked as "/": ASSETS redirects "/index.html" to "/" with a 307); the front paints 404s for unknown slugs
-    const page = pathname.match(/^\/(bands|styles)\/([^/.]+)\/?$/);
+    const page = pathname.match(/^\/(bands|styles|conciertos)\/([^/.]+)\/?$/);
     const favorites = /^\/favorites\/?$/.test(pathname);
     const metricsPage = /^\/metrics\/?$/.test(pathname);
     const spa = page || favorites || metricsPage || pathname === "/";
@@ -245,7 +256,8 @@ export async function handle(request, env, { now = new Date(), repository = defa
 
   const bandMatch = pathname.match(/^\/api\/bands\/([^/]+)$/);
   const relatedMatch = pathname.match(/^\/api\/bands\/([^/]+)\/related$/);
-  const known = ["/api/concerts", "/api/bands", "/api/styles"].includes(pathname) || bandMatch || relatedMatch;
+  const concertMatch = pathname.match(/^\/api\/concerts\/([^/]+)$/);
+  const known = ["/api/concerts", "/api/bands", "/api/styles"].includes(pathname) || bandMatch || relatedMatch || concertMatch;
   if (!known) return notFound();
 
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -263,9 +275,13 @@ export async function handle(request, env, { now = new Date(), repository = defa
 
   let slug;
   try {
-    slug = decodeURIComponent((relatedMatch ?? bandMatch)[1]);
+    slug = decodeURIComponent((relatedMatch ?? bandMatch ?? concertMatch)[1]);
   } catch {
     return notFound();
+  }
+  if (concertMatch) {
+    const c = await repository.getConcert(slug);
+    return c ? ok(request, sanitizeConcert(c)) : notFound();
   }
   if (relatedMatch) {
     const related = await repository.related(slug, { today });

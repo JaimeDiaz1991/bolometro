@@ -23,7 +23,7 @@ describe("toViewModel", () => {
 
   it("has the agreed keys", () => {
     expect(Object.keys(view).sort()).toEqual(["artist", "concerts", "sources", "updated"]);
-    expect(Object.keys(view.concerts[0]).sort()).toEqual(["artist", "bandSlug", "city", "date", "dateParts", "daysLeft", "doors", "fullDate", "isNext", "notes", "price", "staleness", "status", "statusLabel", "ticketUrl", "time", "timeInfo", "timePending", "venue", "when"]);
+    expect(Object.keys(view.concerts[0]).sort()).toEqual(["artist", "bandSlug", "city", "date", "dateParts", "daysLeft", "doors", "fullDate", "isNext", "notes", "price", "slug", "staleness", "status", "statusLabel", "ticketUrl", "time", "timeInfo", "timePending", "venue", "when"]);
     expect(Object.keys(view.sources[0]).sort()).toEqual(["text", "url"]);
   });
 

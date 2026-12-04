@@ -33,6 +33,18 @@ beforeEach(() => {
   document.body.append(container);
 });
 
+describe("link to the concert page", () => {
+  it("each concert with a slug links to /conciertos/:slug", () => {
+    const vm = viewModel();
+    vm.concerts[0].slug = "banda-bilbao-stage-live-2027-01-15";
+    renderList(container, vm, { filters: {} });
+    const links = container.querySelectorAll("li.concert a.concert-link[data-link]");
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute("href")).toBe("/conciertos/banda-bilbao-stage-live-2027-01-15");
+    expect(links[0].getAttribute("aria-label")).toContain("Bilbao");
+  });
+});
+
 describe("renderList", () => {
   it("renders an <li class=concert data-date> with <time datetime> per concert", () => {
     renderList(container, viewModel());

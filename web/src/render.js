@@ -9,6 +9,7 @@ import { track, trackTicketClick } from "./analytics.js";
 import { currentLanguage, t } from "./i18n.js";
 import { mapsUrl } from "./map.js";
 import { STATUS_KEYS, ticketAction } from "./view.js";
+import { concertPath } from "./shared/paths.js";
 import { shareConcert, shareUrl, uniqueAnchors } from "./share.js";
 
 function el(tag, attributes = {}, ...children) {
@@ -95,7 +96,7 @@ function priceElement(c, off) {
   return el("span", { class: "price price-pending" }, t("pricePending"));
 }
 
-function concertItem(c, anchor, status, linkBands) {
+function concertItem(c, anchor, status, linkBands, pageLink = true) {
   const parts = c.dateParts ?? { day: "", month: "", weekday: "" };
   // The visual block is split in three; aria-label gives screen readers the full date (role=group: aria-label is not allowed on a bare <time>)
   const dateBlock = el("time", { class: "date-block", datetime: c.date, role: "group", "aria-label": c.fullDate ?? c.date },
@@ -147,6 +148,10 @@ function concertItem(c, anchor, status, linkBands) {
     const link = externalLink(mapLink, t("directions"), "directions");
     link.setAttribute("aria-label", t("directionsFor", { venue: c.venue ?? "", city: c.city ?? "" }));
     details.append(link);
+  }
+  if (pageLink && c.slug) {
+    const page = el("a", { href: concertPath(c.slug), "data-link": "", class: "concert-link", "aria-label": t("concertPageFor", { city: c.city, date: c.fullDate ?? c.date }) }, t("concertPage"));
+    details.append(page);
   }
   const actions = off ? null : calendarActions(c); // an event that does not happen is not saved to the calendar
   if (actions) details.append(actions);
@@ -408,4 +413,11 @@ export function renderBandCard(band, styles) {
     card.append(el("p", { class: "band-card-label" }, t("bandCardStyles")), el("ul", { class: "band-card-styles" }, ...items));
   }
   return card;
+}
+
+/** Concert page: the same card as the listing, without the link to itself. `status` is the live region. */
+export function renderConcertCard(container, c) {
+  const status = el("p", { class: "list-status", role: "status", "aria-live": "polite" });
+  const list = el("ul", { class: "concerts", id: "concerts" }, concertItem(c, "concert", status, false, false));
+  container.replaceChildren(list, status);
 }

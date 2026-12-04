@@ -22,7 +22,14 @@ export function escapeHtml(s) {
 
 /** { route: "band"|"style", name, slug } -> { title, description, url } (plain text, not escaped).
  *  route "favorites": fixed Spanish texts, canonical /favorites and noindex (personal page). */
-export function pageMeta({ route, name, slug = "" }) {
+export function pageMeta({ route, name, slug = "", city = "", date = "" }) {
+  if (route === "concert") {
+    return {
+      title: `Bol\u00f3metro \u00b7 ${name} en ${city} (${date})`,
+      description: `Fecha, sala y entradas del concierto de ${name} en ${city} el ${date}.`,
+      url: `${SITE_ORIGIN}/conciertos/${encodeURIComponent(slug)}`,
+    };
+  }
   if (route === "favorites") {
     return { title: "Bol\u00f3metro \u00b7 Mis favoritos", description: "Tus grupos favoritos y sus pr\u00f3ximos conciertos.", url: `${SITE_ORIGIN}/favorites`, noindex: true };
   }
@@ -45,7 +52,7 @@ function setMeta(html, key, value) {
 }
 
 /** Rewrites the head of index.html. Every field is optional; `noindex` adds the robots meta once. */
-export function renderHead(html, { title, description, url, noindex = false, noscript }) {
+export function renderHead(html, { title, description, url, noindex = false, noscript, jsonld }) {
   let out = html;
   if (noscript !== undefined) out = out.replace(/<noscript>[\s\S]*?<\/noscript>/, () => `<noscript>${noscript}</noscript>`);
   if (title !== undefined) {
@@ -62,11 +69,12 @@ export function renderHead(html, { title, description, url, noindex = false, nos
   if (noindex && !out.includes('name="robots"')) {
     out = out.replace("</head>", '  <meta name="robots" content="noindex">\n</head>');
   }
+  if (jsonld !== undefined) out = out.replace("</head>", () => `  ${jsonld}\n</head>`);
   return out;
 }
 
 /** sitemap.xml with the home, every band and every style (lastmod from the band's updated_on) */
-export function buildSitemap({ bands, styles }) {
+export function buildSitemap({ bands, styles, concerts = [] }) {
   const entry = (path, lastmod) =>
     `  <url>\n    <loc>${escapeHtml(SITE_ORIGIN + path)}</loc>\n${lastmod ? `    <lastmod>${lastmod}</lastmod>\n` : ""}  </url>`;
   const dates = bands.map((b) => b.updated_on).filter(Boolean).sort();
@@ -74,6 +82,7 @@ export function buildSitemap({ bands, styles }) {
     entry("/", dates.at(-1)),
     ...bands.map((b) => entry(`/bands/${encodeURIComponent(b.slug)}`, b.updated_on)),
     ...styles.map((s) => entry(`/styles/${encodeURIComponent(s.slug)}`)),
+    ...concerts.map((c) => entry(`/conciertos/${encodeURIComponent(c.slug)}`, c.checked_on)),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
 }
@@ -89,4 +98,10 @@ export function bandNoscript({ name, concerts }) {
     .join("");
   const list = concerts.length ? `<ul>${items}</ul>` : "<p>No hay conciertos pr\u00f3ximos. / No upcoming concerts.</p>";
   return `<h2>${escapeHtml(name)}</h2>${list}`;
+}
+
+/** Plain text (shown only without JS) of a concert page. Everything escaped. */
+export function concertNoscript({ band, date, time, city, venue }) {
+  const when = [date, time].filter(Boolean).join(" ");
+  return `<h2>${escapeHtml(band.name)}</h2><p>${escapeHtml(when)} \u00b7 ${escapeHtml(city ?? "")} \u00b7 ${escapeHtml(venue ?? "")}</p>`;
 }

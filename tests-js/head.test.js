@@ -25,6 +25,14 @@ describe("head per route", () => {
     expect(document.querySelector("h1 span").textContent).toBe(es.heading);
   });
 
+  it("concert: title, canonical and h1 from the name", () => {
+    setHeadContext({ route: { name: "concert", slug: "a-b" }, name: "Banda en Cadiz (2027-03-01)" });
+    applyHead();
+    expect(document.title).toContain("Banda en Cadiz");
+    expect(document.head.querySelector('link[rel="canonical"]').getAttribute("href")).toMatch(/\/conciertos\/a-b$/);
+    expect(document.querySelector("h1 span").textContent).toContain("Banda en Cadiz");
+  });
+
   it("band interpolates the name in es and en and keeps it when switching language", () => {
     setHeadContext({ route: { name: "band", slug: "otra-banda" }, name: "Otra Banda" });
     applyHead();

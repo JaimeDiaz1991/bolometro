@@ -1,5 +1,6 @@
 // Title and <meta> tags per route and language. The context is kept to repaint when the language changes.
 import { t } from "./i18n.js";
+import { concertPath } from "./shared/paths.js";
 import { SITE_ORIGIN } from "./site.js";
 let context = { route: { name: "home" }, name: "" };
 
@@ -10,11 +11,13 @@ export function setHeadContext(next) {
 
 export const pathOf = (route) =>
   route.name === "band" ? `/bands/${encodeURIComponent(route.slug)}` : route.name === "style" ? `/styles/${encodeURIComponent(route.slug)}`
+    : route.name === "concert" ? concertPath(route.slug)
     : route.name === "favorites" ? "/favorites" : route.name === "metrics" ? "/metrics" : "/";
 
 function texts({ route, name }) {
   if (route.name === "band") return { title: t("bandTitle", { band: name }), heading: t("bandHeading", { band: name }), description: t("bandDescription", { band: name }) };
   if (route.name === "style") return { title: t("styleTitle", { style: name }), heading: t("styleHeading", { style: name }), description: t("styleDescription", { style: name }) };
+  if (route.name === "concert") return { title: t("concertTitle", { name }), heading: name, description: t("concertDescription", { name }) };
   if (route.name === "favorites") return { title: t("favoritesTitle"), heading: t("favoritesHeading"), description: t("favoritesDescription") };
   if (route.name === "metrics") return { title: t("metricsTitle"), heading: t("metricsHeading"), description: t("metricsDescription") };
   if (route.name === "notfound") return { title: t("notFoundTitle"), heading: t("notFoundHeading"), description: t("metaDescription") };
