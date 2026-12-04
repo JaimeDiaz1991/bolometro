@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { favorites } from "../web/src/favorites.js";
+import { favorites, MAX_FAVORITES } from "../web/src/favorites.js";
 import { renderFavoriteButton } from "../web/src/favorite-button.js";
 import { mountToast } from "../web/src/toast.js";
+import { updateFavoriteButtons } from "../web/src/favorite-button.js";
 import { setLanguage } from "../web/src/i18n.js";
 import es from "../web/src/locales/es.json";
 
@@ -92,5 +93,61 @@ describe("favorite button", () => {
     b.dispatchEvent(new Event("animationend"));
     expect(b.classList.contains("fav-pop")).toBe(false);
     expect(b.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("shows its own message when the limit is reached, not the save error", () => {
+    for (let i = 0; i < MAX_FAVORITES; i++) favorites.add(`g-${i}`);
+    const b = make();
+    b.click();
+    const toast = document.getElementById("toast");
+    expect(favorites.has("los-uno")).toBe(false);
+    expect(toast.textContent).toContain(es.favoritesLimit);
+    expect(toast.textContent).not.toContain(es.favoritesSaveError);
+    expect(b.classList.contains("fav-error")).toBe(true);
+  });
+
+  it("applies the action in memory and keeps Undo when the save fails", () => {
+    const spy = vi.spyOn(localStorage, "setItem").mockImplementation(() => { throw new Error("quota"); });
+    const b = make();
+    b.click();
+    spy.mockRestore();
+    expect(favorites.has("los-uno")).toBe(true);
+    expect(b.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("shows the error when Undo fails to save", () => {
+    const b = make();
+    b.click();
+    const spy = vi.spyOn(localStorage, "setItem").mockImplementation(() => { throw new Error("quota"); });
+    document.querySelector(".toast-action").click();
+    spy.mockRestore();
+    expect(favorites.has("los-uno")).toBe(false);
+    expect(document.getElementById("toast").getAttribute("role")).toBe("alert");
+    expect(document.getElementById("toast").textContent).toContain(es.favoritesSaveError);
+  });
+
+  it("keeps focus on the button after clicking and after Undo", () => {
+    const b = make();
+    b.focus();
+    b.click();
+    expect(document.activeElement).toBe(b);
+    document.querySelector(".toast-action").click();
+    expect(document.activeElement).toBe(b);
+  });
+
+  it("repaints mounted buttons on a storage event from another tab", () => {
+    const b = make();
+    localStorage.setItem("bolometro.favorites.v1", JSON.stringify({ v: 1, slugs: ["los-uno"] }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "bolometro.favorites.v1" }));
+    updateFavoriteButtons();
+    expect(b.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("uses the English label after changing language", () => {
+    const b = make();
+    setLanguage("en", { storage: null });
+    updateFavoriteButtons();
+    expect(b.getAttribute("aria-label")).toBe("Add Los Uno to favorites");
+    setLanguage("es", { storage: null });
   });
 });
