@@ -1,6 +1,6 @@
 // Heart button to mark a band as favorite. State is always read from the store, never cached.
 import { track } from "./analytics.js";
-import { favorites } from "./favorites.js";
+import { favorites, MAX_FAVORITES } from "./favorites.js";
 import { t } from "./i18n.js";
 import { showError, showToast } from "./toast.js";
 
@@ -37,7 +37,9 @@ function onClick(button, source) {
     // Visible error state on the button too, not only the toast
     button.classList.add("fav-error");
     errorTimers.set(button, setTimeout(() => button.classList.remove("fav-error"), 3000));
-    showError();
+    // Cupo lleno (almacenamiento sano) es distinto de fallo al guardar
+    const full = !favorites.has(slug) && favorites.list().length >= MAX_FAVORITES;
+    showError(full ? t("favoritesLimit") : undefined);
     return;
   }
   const added = result.favorite;
@@ -52,8 +54,8 @@ function onClick(button, source) {
     message,
     actionLabel: t("undo"),
     onAction: () => {
-      if (added) favorites.remove(slug);
-      else favorites.add(slug);
+      const undone = added ? favorites.remove(slug) : favorites.add(slug);
+      if (!undone.ok) showError();
       track("favorite_undo", { source });
     },
   });

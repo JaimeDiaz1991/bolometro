@@ -109,6 +109,7 @@
   "favoriteRemoved": "{{name}} quitado de favoritos.",
   "undo": "Deshacer",
   "favoritesStorageNote": "Los favoritos se guardan en este dispositivo y navegador.",
+  "favoritesLimit": "Has alcanzado el límite de 200 favoritos. Quita alguno para añadir otro.",
   "favoritesSaveError": "No se pudieron guardar los favoritos en este navegador. Seguirán solo mientras la página esté abierta.",
   "favoritesEmpty": "Aún no tienes favoritos. Pulsa el corazón de un grupo para añadirlo.",
   "favoritesSuggestions": "Algunos grupos para empezar",

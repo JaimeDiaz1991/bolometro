@@ -109,6 +109,7 @@
   "favoriteRemoved": "{{name}} removed from favorites.",
   "undo": "Undo",
   "favoritesStorageNote": "Favorites are saved on this device and browser.",
+  "favoritesLimit": "You have reached the limit of 200 favorites. Remove one to add another.",
   "favoritesSaveError": "Favorites could not be saved in this browser. They will last only while the page is open.",
   "favoritesEmpty": "You have no favorites yet. Press the heart on a band to add it.",
   "favoritesSuggestions": "Some bands to start with",
