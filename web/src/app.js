@@ -22,7 +22,7 @@ function decodeURIComponentSafe(text) {
   }
 }
 
-const matchesFilters = (c, { city, month }) => (!city || c.city.toLowerCase() === city.toLowerCase()) && (!month || c.date.startsWith(month));
+const matchesFilters = (c, { city, month }) => (!city || (c.area ?? c.city).toLowerCase() === city.toLowerCase()) && (!month || c.date.startsWith(month));
 
 // Last thing painted in each container, to repaint it in another language without calling the API
 const redraws = new WeakMap();

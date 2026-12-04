@@ -34,6 +34,7 @@
   "filtersLabel": "Filter concerts",
   "filterCity": "City",
   "filterMonth": "Month",
+  "metroArea": "{{area}} and metropolitan area",
   "allCities": "All cities",
   "allMonths": "All months",
   "clearFilters": "Clear filters",

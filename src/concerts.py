@@ -65,6 +65,7 @@ class Concert:
     ticket_check: Optional[TicketCheck] = None  # None = link not verified
     notes: Optional[str] = None  # editorial note shown in the UI (max 200 chars, no HTML)
     date_end: Optional[dt.date] = None  # last day of a multi-day event (festival); `date` is the first day
+    area: Optional[str] = None  # province / metropolitan area the city filter groups by (default: city)
     date_confirmed: bool = True  # False = the performance day inside date..date_end is not confirmed
 
 
@@ -131,6 +132,19 @@ def _optional_notes(record, position):
         raise ValueError(f"Concert {position}: 'notes' must be at most {NOTES_MAX_LENGTH} characters")
     if "<" in text or ">" in text:
         raise ValueError(f"Concert {position}: 'notes' must not contain HTML (< or >)")
+    return text
+
+
+def _optional_area(record, position):
+    """Stripped text (1..100 chars, no < or >, no parentheses) or None (missing or null)."""
+    value = record.get("area")
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f"Concert {position}: 'area' must be text or null: {value!r}")
+    text = value.strip()
+    if not text or len(text) > 100 or re.search(r"[<>()\[\]]", text):
+        raise ValueError(f"Concert {position}: 'area' must be 1-100 chars of plain text, without parentheses, brackets or HTML: {value!r}")
     return text
 
 
@@ -255,6 +269,7 @@ def _concert_from_dict(record, position):
         confirmed_by=_optional_confirmed_by(record, position),
         ticket_check=_optional_ticket_check(record, position),
         notes=_optional_notes(record, position),
+        area=_optional_area(record, position),
     )
 
 

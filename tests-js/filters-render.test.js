@@ -31,6 +31,25 @@ function choose(select, value) {
   select.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+describe("metropolitan area label (BOLO-58)", () => {
+  const metroView = () => ({ updated: "2026-12-02", sources: [], concerts: [
+    concert("2027-03-05", "Barcelona", { isNext: true }),
+    concert("2027-03-20", "L'Hospitalet de Llobregat (Barcelona)", { area: "Barcelona" }),
+    concert("2027-04-02", "Burgos")] });
+  const labels = () => [...city().options].map((o) => o.textContent);
+  it("labels only the grouping area and groups its concerts", () => {
+    renderList(container, metroView(), {});
+    expect(labels()).toEqual(["Todas las ciudades", "Barcelona y \u00e1rea metropolitana", "Burgos"]);
+    choose(city(), "Barcelona");
+    expect(items()).toHaveLength(2);
+  });
+  it("is translated to English", () => {
+    setLanguage("en", { storage: null });
+    renderList(container, metroView(), {});
+    expect(labels()).toContain("Barcelona and metropolitan area");
+  });
+});
+
 describe("filters in renderList", () => {
   it("has two selects with an associated label", () => {
     renderList(container, view(), {});

@@ -257,7 +257,8 @@ function renderFilters(options, filters, update, styles, styleName, withFavorite
   const favoritesToggle = withFavorites ? favoritesFilterButton(filters, update) : [];
   const form = el("form", { class: "filters", role: "search", "aria-label": t("filtersLabel") },
     ...styleField,
-    selectField("filter-city", t("filterCity"), t("allCities"), options.cities, filters.city, (v) => v,
+    selectField("filter-city", t("filterCity"), t("allCities"), options.cities, filters.city,
+      (v) => (options.metro?.includes(v) ? t("metroArea", { area: v }) : v),
       (city) => update({ ...filters, city }, "filter-city")),
     selectField("filter-month", t("filterMonth"), t("allMonths"), options.months, filters.month, monthText,
       (month) => update({ ...filters, month }, "filter-month")),

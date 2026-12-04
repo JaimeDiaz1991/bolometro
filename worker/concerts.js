@@ -86,6 +86,13 @@ export function normalizeNotes(value) {
   return text !== "" && [...text].length <= 200 && !/[<>]/.test(text) ? text : null;
 }
 
+/** Optional area (province / metropolitan area): 1-100 chars of plain text, no HTML or parentheses; otherwise null. */
+export function normalizeArea(value) {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return text !== "" && [...text].length <= 100 && !/[<>()[\]]/.test(text) ? text : null;
+}
+
 /** Range of a multi-day event: `date_end` only if it is a valid date after `date`; `date_confirmed` false only with a range. */
 export function normalizeDateRange(c) {
   const end = isValidDate(c.date_end) && isValidDate(c.date) && c.date_end > c.date ? c.date_end : null;
@@ -104,6 +111,7 @@ export function sanitizeConcert(c) {
     time: c.time ?? null,
     doors: c.doors ?? null,
     city: c.city,
+    area: normalizeArea(c.area),
     venue: c.venue,
     ticket_url: isHttps(c.ticket_url) && !linkIsBad ? c.ticket_url : null,
     source: isHttps(c.source) ? c.source : null,
@@ -126,10 +134,16 @@ export function normalizeText(value) {
 export const isValidDate = (d) =>
   isIsoDate(d) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d);
 
-/** Filters by city (exact match ignoring case and accents), inclusive date range `to`. Empty filters do nothing. */
+/**
+ * Filters by city (ignoring case and accents) and by inclusive date range `to`. The city matches the effective
+ * area (`area ?? city`); if no concert has that area, it falls back to the exact municipality. Empty filters do nothing.
+ */
 export function filterConcerts(list, { city, to } = {}) {
   const wanted = city ? normalizeText(city) : null;
-  return list.filter((c) => (!wanted || normalizeText(c.city) === wanted) && (!to || c.date <= to));
+  const areaOf = (c) => normalizeText(normalizeArea(c.area) ?? c.city);
+  const byArea = wanted && list.some((c) => areaOf(c) === wanted);
+  const matches = (c) => !wanted || (byArea ? areaOf(c) === wanted : normalizeText(c.city) === wanted);
+  return list.filter((c) => matches(c) && (!to || c.date <= to));
 }
 
 /** Body of GET /api/concerts: upcoming concerts with non-https URLs sanitized. */
