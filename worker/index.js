@@ -15,9 +15,9 @@
 //   /api/concerts/:slug one concert (any date) with band:{slug,name}; 404 if unknown (BOLO-89)
 //   /api/styles         list of styles
 // Pages: /bands/:slug and /styles/:slug come with their own title/description/canonical/og:* injected into index.html
-//        (unknown slug: 200 + noindex, the front paints the 404); /sitemap.xml and /robots.txt are generated here.
+//        (unknown slug: 404 + noindex, the front paints the page; unknown routes: dist/404.html with 404, BOLO-56); /sitemap.xml and /robots.txt are generated here.
 //        POST /api/events (anonymous favorites events, 204/400/413) and GET /api/metrics (aggregated counters); /metrics is the panel page (noindex).
-//        /conciertos/:slug: concert page with title/canonical/og:* and JSON-LD MusicEvent (unknown: 200 + noindex); future ones go in the sitemap (lastmod = checked_on).
+//        /conciertos/:slug: concert page with title/canonical/og:* and JSON-LD MusicEvent (unknown: 404 + noindex); future ones go in the sitemap (lastmod = checked_on).
 //        /favorites: the same index.html with its own title and noindex (the list lives in the browser); not in the sitemap.
 // Every 200 carries a strong ETag (SHA-256 of the body) and answers 304 to If-None-Match;
 // Cache-Control: max-age for the browser, s-maxage for the edge, stale-while-revalidate. Errors are never cached.
@@ -193,12 +193,14 @@ async function withMeta(request, asset, kind, rawSlug, repository, today) {
     // malformed: treated as unknown
   }
   let meta = { noindex: true };
+  let status = 404; // unknown/malformed slug: real 404 (no soft 404); the front paints the page
   if (slug !== null && kind === "conciertos") {
     const c = await repository.getConcert(slug);
     if (c) {
       meta = pageMeta({ route: "concert", name: c.band.name, city: c.city, date: dateText(c), slug });
       meta.noscript = concertNoscript(c);
       meta.jsonld = jsonLdScript(buildMusicEvent(sanitizeConcert(c), { origin: SITE_ORIGIN, today }));
+      status = 200;
     }
   } else if (slug !== null && kind === "bands") {
     const band = await repository.getBand(slug);
@@ -206,24 +208,28 @@ async function withMeta(request, asset, kind, rawSlug, repository, today) {
       meta = pageMeta({ route: "band", name: band.name, slug });
       const list = await repository.listConcerts({ from: today, band: slug });
       meta.noscript = bandNoscript({ name: band.name, concerts: list });
+      status = 200;
     }
   } else if (slug !== null) {
     const style = (await repository.listStyles()).find((s) => s.slug === slug);
-    if (style) meta = pageMeta({ route: "style", name: style.name?.es ?? style.slug, slug });
+    if (style) {
+      meta = pageMeta({ route: "style", name: style.name?.es ?? style.slug, slug });
+      status = 200;
+    }
   }
-  return withHtml(request, asset, meta);
+  return withHtml(request, asset, meta, status);
 }
 
 // index.html with the given metas, ETag and revalidation headers
-async function withHtml(request, asset, meta) {
+async function withHtml(request, asset, meta, status = 200) {
   const html = renderHead(await asset.text(), meta);
   const etag = await etagOf(html);
   const headers = new Headers(asset.headers);
   headers.delete("content-length");
   headers.set("etag", etag);
   headers.set("cache-control", "public, max-age=0, must-revalidate");
-  if (matchesEtag(request.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers });
-  return new Response(request.method === "HEAD" ? null : html, { status: 200, headers });
+  if (status === 200 && matchesEtag(request.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers });
+  return new Response(request.method === "HEAD" ? null : html, { status, headers });
 }
 
 /**

@@ -53,10 +53,10 @@ describe("band and style pages", () => {
     expect(again.status).toBe(304);
   });
 
-  it("unknown slug: 200 with home metas and noindex (the front paints the 404)", async () => {
+  it("unknown slug: 404 with home metas and noindex (the front paints the page; no soft 404)", async () => {
     for (const path of ["/bands/nope", "/styles/nope", "/bands/%E0%A4%A"]) {
       const res = await get(path);
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(404);
       const h = await res.text();
       expect(h).toContain('name="robots" content="noindex"');
       expect(title(h)).not.toContain("nope");
