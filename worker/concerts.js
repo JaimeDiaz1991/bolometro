@@ -70,7 +70,7 @@ export function upcoming(list, today) {
   const compare = (a, b) =>
     a < b ? -1 : a > b ? 1 : 0;
   return list
-    .filter((c) => c.date >= today)
+    .filter((c) => (c.date_end ?? c.date) >= today) // an event in progress is still upcoming
     .sort((a, b) =>
       compare(a.date, b.date) ||
       (a.time == null) - (b.time == null) ||

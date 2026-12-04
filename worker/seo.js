@@ -95,17 +95,23 @@ export function buildRobots() {
   return `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`;
 }
 
+/** "2027-04-29" or, for a multi-day event, "2027-04-29 / 2027-05-01 (d\u00eda por confirmar)" when the day is unconfirmed. */
+export function dateText(c) {
+  if (!c.date_end) return c.date;
+  return `${c.date} / ${c.date_end}${c.date_confirmed === false ? " (d\u00eda por confirmar)" : ""}`;
+}
+
 /** Static HTML (shown only without JS) for a band page: name and upcoming concerts. Every value is escaped. */
 export function bandNoscript({ name, concerts }) {
   const items = concerts
-    .map((c) => `<li><time datetime="${escapeHtml(c.date)}">${escapeHtml(c.date)}</time> · ${escapeHtml(c.city ?? "")} · ${escapeHtml(c.venue ?? "")}</li>`)
+    .map((c) => `<li><time datetime="${escapeHtml(c.date)}">${escapeHtml(dateText(c))}</time> · ${escapeHtml(c.city ?? "")} · ${escapeHtml(c.venue ?? "")}</li>`)
     .join("");
   const list = concerts.length ? `<ul>${items}</ul>` : "<p>No hay conciertos pr\u00f3ximos. / No upcoming concerts.</p>";
   return `<h2>${escapeHtml(name)}</h2>${list}`;
 }
 
 /** Plain text (shown only without JS) of a concert page. Everything escaped. */
-export function concertNoscript({ band, date, time, city, venue }) {
-  const when = [date, time].filter(Boolean).join(" ");
+export function concertNoscript({ band, date, date_end, date_confirmed, time, city, venue }) {
+  const when = [dateText({ date, date_end, date_confirmed }), time].filter(Boolean).join(" ");
   return `<h2>${escapeHtml(band.name)}</h2><p>${escapeHtml(when)} \u00b7 ${escapeHtml(city ?? "")} \u00b7 ${escapeHtml(venue ?? "")}</p>`;
 }

@@ -46,3 +46,19 @@ describe("view model", () => {
     expect(formatDateRange("2027-04-29", "2027-05-01", "es")).toBe("29 abr \u2013 1 may");
   });
 });
+
+describe("events in progress and SEO text", () => {
+  const fest = { ...base, date_end: "2027-05-01", date_confirmed: false };
+  it("upcoming keeps a festival in progress and drops a finished one", async () => {
+    const { upcoming } = await import("../worker/concerts.js");
+    expect(upcoming([fest], "2027-04-30")).toHaveLength(1);
+    expect(upcoming([fest], "2027-05-01")).toHaveLength(1);
+    expect(upcoming([fest], "2027-05-02")).toHaveLength(0);
+  });
+  it("dateText shows the range and the TBC note", async () => {
+    const { dateText } = await import("../worker/seo.js");
+    expect(dateText(base)).toBe("2027-04-29");
+    expect(dateText({ ...base, date_end: "2027-05-01" })).toBe("2027-04-29 / 2027-05-01");
+    expect(dateText(fest)).toContain("por confirmar");
+  });
+});
