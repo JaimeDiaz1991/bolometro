@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { concertsResponse } from "../worker/concerts.js";
 
 const band = (slug) => JSON.parse(readFileSync(new URL(`../data/bands/${slug}.json`, import.meta.url), "utf8"));
-const NOT_PRICED = { ginebras: ["Santiago de Compostela", "Barcelona", "Sevilla", "M\u00e1laga", "La Zubia (Granada)"] };
+const NOT_PRICED = { ginebras: ["Santiago de Compostela"] } // sin precio publicado por sala ni promotor (BOLO-83);
 
 describe("real prices (BOLO-82)", () => {
   for (const slug of ["lagwagon", "talco", "ginebras"]) {
@@ -13,7 +13,7 @@ describe("real prices (BOLO-82)", () => {
       const res = concertsResponse(data, "2026-12-04");
       const withUrl = res.concerts.filter((c) => c.ticket_url);
       expect(withUrl.length).toBeGreaterThan(0);
-      for (const c of withUrl) expect(c.price, `${slug} ${c.date} ${c.city}`).not.toBeNull();
+      for (const c of withUrl.filter((x) => !(NOT_PRICED[slug] ?? []).includes(x.city))) expect(c.price, `${slug} ${c.date} ${c.city}`).not.toBeNull();
       for (const c of res.concerts.filter((x) => (NOT_PRICED[slug] ?? []).includes(x.city))) expect(c.price).toBeNull();
     });
   }

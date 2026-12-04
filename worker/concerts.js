@@ -79,13 +79,14 @@ export function upcoming(list, today) {
       String(a.city).localeCompare(String(b.city), "es"));
 }
 
-/** A concert as exposed by the API: non-https URLs and invalid status/price are nulled. */
+/** Optional free text: trimmed, 1-200 code points, no HTML; otherwise null. */
 export function normalizeNotes(value) {
   if (typeof value !== "string") return null;
   const text = value.trim();
-  return text !== "" && text.length <= 200 && !/[<>]/.test(text) ? text : null;
+  return text !== "" && [...text].length <= 200 && !/[<>]/.test(text) ? text : null;
 }
 
+/** A concert as exposed by the API: non-https URLs and invalid status/price are nulled. */
 export function sanitizeConcert(c) {
   const ticketCheck = normalizeTicketCheck(c.ticket_check);
   // A broken or mismatching link is never exposed
