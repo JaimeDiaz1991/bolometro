@@ -73,6 +73,7 @@
   "priceRange": "{{min}} – {{max}}",
   "priceFeesIncluded": "gastos de gestión incluidos",
   "priceFeesExtra": "+ gastos de gestión",
+  "priceFeesAmount": "+ {{amount}} de gastos",
   "priceDoor": "{{amount}} en taquilla",
   "pricePending": "Precio por confirmar",
   "bandTitle": "Bolómetro · Próximos conciertos de {{band}}",

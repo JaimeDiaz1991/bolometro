@@ -32,13 +32,14 @@ const isIsoDate = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) 
 /** A clean copy of the price, or null if it is missing or invalid (same rules as the Python validator). */
 export function normalizePrice(value) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
-  const { min, max = null, currency = "EUR", fees_included = null, door_min = null, source, checked_on } = value;
+  const { min, max = null, currency = "EUR", fees_included = null, door_min = null, fees = null, source, checked_on } = value;
   if (!isAmount(min) || (max !== null && (!isAmount(max) || max < min))) return null;
   if (door_min !== null && !isAmount(door_min)) return null;
+  if (fees !== null && !isAmount(fees)) return null;
   if (!CURRENCIES.includes(currency)) return null;
   if (fees_included !== null && typeof fees_included !== "boolean") return null;
   if (!isHttps(source) || !isIsoDate(checked_on)) return null;
-  return { min, max, currency, fees_included, door_min, source, checked_on };
+  return { min, max, currency, fees_included, door_min, fees, source, checked_on };
 }
 
 /** Closed list of ticket link check states (same as TICKET_CHECK_STATES in src/concerts.py). */

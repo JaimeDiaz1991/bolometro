@@ -1,51 +1,73 @@
-# Plan BOLO-66: navegación de vuelta a la portada
+# Plan BOLO-82: «Precio por confirmar» en 14 conciertos cuya ticketera sí publica el precio
 
 ## Objetivo
-Dar al sitio una cabecera con marca enlazada a «/», navegación principal «Conciertos» + «Mis favoritos» con `aria-current="page"`, y un `<h1>` que no se lea pegado a «Bolómetro».
+Que los 14 conciertos de Lagwagon, Talco y Ginebras muestren «X €» (con gastos si se conocen) en lugar de «Precio por confirmar», con los datos verificados en navegador, y que el extractor lea el precio de HFMN Crew cuando aparezca en el texto visible.
 
-## Estado actual
-- `web/index.html`: `<nav class="site-nav">` solo con «Mis favoritos» (+ `#fav-count`); `<h1>` contiene `.brand` (logo + «Bolómetro») y `<span data-i18n="heading">`.
-- `web/src/main.js`: `favLink` = `.site-nav a[href="/favorites"]`, `aria-current` solo en la ruta `favorites`.
-- `web/src/head.js` (`applyHead`) escribe el título de ruta en `[data-i18n="heading"]` (el span). Hay que conservar ese selector.
-- `web/src/styles.css`: `.brand` (flex, 2rem), `.brand-logo`, `.site-nav` (flex, justify end, enlaces min-height 44px, `[aria-current]` en negrita).
-- Los enlaces con `data-link` los intercepta `router.js` (navegación SPA).
+## Hallazgo clave (confirmado por el coordinador)
+`curl` a la URL de HFMN Crew (item=62957) devuelve HTML sin precio (ni «€», ni «gastos», ni JSON-LD): el selector se renderiza en cliente. Consecuencias:
+- Los datos del ticket (verificados en navegador el 2026-12-04) son la única fuente para los 14 conciertos; no se pueden reproducir con `curl`/`--online`.
+- El extractor solo puede leer precio si aparece en el texto visible del HTML recibido (p. ej. HTML renderizado o guardado desde el navegador y pasado con `--offline`). Con el HTML sin renderizar devuelve `None` y no se inventa nada.
+- El monitor nunca debe borrar un precio fresco por no encontrarlo en HFMN (ya lo cumple `apply_verification`, ver paso 3), ni sobrescribirlo con `None`.
+
+## Hallazgos del código
+- `price` ya existe en el modelo (`src/concerts.py`: `min`, `max`, `currency`, `fees_included`, `door_min`, `source`, `checked_on`), en `worker/concerts.js` y en el front (`web/src/format.js` `formatPrice`, `render.js`).
+- El front solo muestra «+ gastos de gestión» (`priceFeesExtra`), sin importe. No hay campo para el importe de los gastos; hay que añadirlo para «30 € + 3 € gastos».
+- Frescura (`PRICE_STALE_AFTER_DAYS = 14`, en `web/src/staleness.js` y `src/ticketing.py`): un precio con `checked_on` 2026-12-04 deja de contar a partir del 2026-12-19.
+- `src/ticketing.py` `extract()` solo lee JSON-LD; sin evento devuelve `TicketInfo()` vacío.
+- Defecto a corregir: `apply_verification` (~líneas 310-315) reconstruye `price` con `door_min: None`. Con `--write` borraría `door_min` (Talco Madrid 30 €) y el futuro `fees`. Debe conservarlos.
+- Fixtures actuales de HFMN (`hfmn_crew*.html`) son sintéticos con JSON-LD.
 
 ## Pasos
-1. `web/index.html`: nueva cabecera dentro de `<main>`, antes del `<h1>`:
-   - `<a class="brand" href="/" data-link>` con `<img class="brand-logo" src="/logo.svg" alt="" width="40" height="40">` y `<span class="brand-name">Bolómetro</span>`. El texto visible da el nombre accesible; el logo sigue decorativo (`alt=""`). Debe quedar FUERA del `<h1>`.
-   - `<nav class="site-nav" aria-label="Bolómetro">` con `<a href="/" data-link data-i18n="homeLink">Conciertos</a>` y `<a href="/favorites" data-link data-i18n="favoritesLink">Mis favoritos</a><span id="fav-count"></span>`.
-   - `<h1 data-i18n="heading">Próximos conciertos</h1>` (sin span ni marca dentro). `head.js` sigue funcionando sin cambios porque el selector es `[data-i18n="heading"]`.
-   - Mantener el atributo exacto del `<img>` (lo comprueba `header.test.js`).
-2. `web/src/locales/es.json` y `en.json`: añadir `homeLink` (es «Conciertos», en «Concerts»). Opcional: `brandHomeLabel` no hace falta; el texto visible basta (WCAG 2.5.3). `favoritesLink` ya existe.
-3. `web/src/main.js`: sustituir `favLink` por la lista `.site-nav a[data-link]` y marcar `aria-current="page"` según la ruta:
-   - `home` -> enlace `href="/"` de la nav; `favorites` -> `/favorites`; resto de rutas (band, style, notfound, metrics) -> ninguno (la ruta no es ni agenda ni favoritos). Quitar el atributo de los demás.
-   - Opcional: el enlace de marca nunca lleva `aria-current` (evitar duplicado).
-   - Revisar que `applyStaticTranslations` traduce `homeLink` y que el cambio de idioma lo repinta (ya recorre `data-i18n`).
-4. `web/src/styles.css`: reponer lo que perdía el `.brand` dentro del h1: `a.brand { text-decoration: none; display:flex; min-height:44px; }`, foco visible (ya hay `:focus-visible` global). Cabecera con marca a la izquierda y nav a la derecha (`.site-header`, o mantener bloques apilados). `.site-nav` `justify-content` según diseño; `#fav-count` sin cambios. Comprobar contraste del color accent del enlace de marca (no subrayado pero claramente enlace por el logo; hover/focus con subrayado).
-5. Foco tras navegar (`app.js` mueve el foco al `h1`): no cambia; el h1 sigue existiendo y tiene tabindex.
-6. Docs: una línea en `CLAUDE.md` (sección Estructura, front) sobre cabecera/nav. Subida de `VERSION` no (la hace el despachador).
+1. **Modelo `fees` (opcional, mínima ampliación).** `price.fees`: número >= 0 en euros o `null`/ausente = importe desconocido.
+   - `src/concerts.py`: `Price.fees: Optional[float] = None`, validado con `_amount(..., optional=True)` como `door_min`.
+   - `worker/concerts.js`: normalizar `fees` (inválido => `null`) y devolverlo.
+   - `docs/openapi.yaml`: `fees` (number, nullable) en el esquema de precio.
+   - `web/src/format.js`: si `fees_included === false` y `fees` es número, `feesText = t("priceFeesAmount", {amount})`; si no, el texto genérico actual.
+   - `web/src/locales/{es,en}.json`: `"priceFeesAmount": "+ {{amount}} de gastos"` / `"+ {{amount}} booking fees"`.
+2. **Datos (`data/bands/*.json`).** Añadir `price` a los 14 conciertos con solo lo leído en el ticket (navegador, 2026-12-04). `min`=`max`=entrada general sin gastos, `currency` `"EUR"`, `source` = el `ticket_url` del concierto, `checked_on` `"2026-12-04"`. Subir `updated_on` del grupo si no lo está.
 
-## Tests (vitest, `tests-js/`)
-Ajustar:
-- `tests-js/header.test.js`: «keeps the brand and the translated heading» sigue pasando (`class="brand"`, `data-i18n="heading"`); el regex del `<img>` no se toca.
-Nuevos (en `header.test.js` o un nuevo `site-nav.test.js`):
-- HTML estático: `a.brand` con `href="/"` y `data-link`; el `<h1>` no contiene `.brand` ni la imagen ni el texto «Bolómetro» (`h1.querySelector(".brand")` es null); hay un único `<h1>`.
-- Nav tiene enlaces `/` y `/favorites` con `data-i18n` `homeLink`/`favoritesLink`; las claves `homeLink` existen en `es.json` y `en.json` (paridad de claves, hay ya un test de i18n que lo comprueba: verificar que no se rompe).
-- Test de integración de `main.js`/función extraída: dado `route.name` home/favorites/band/style/notfound, `aria-current="page"` solo en el enlace correcto. Recomendado extraer una función pura/exportable `markCurrentNav(navRoot, route)` (p. ej. en `web/src/site-nav.js`) para poder testearla sin importar `main.js`.
-- Clic en el enlace de marca desde `/bands/x` o `/favorites` navega a `/` (router con `data-link`), usando el helper `tests-js/helpers/favorites-e2e.js` (que monta `<h1>Bolometro</h1>`; no depende de la cabecera real).
-- A11y: axe-core en happy-dom sobre el HTML de `index.html` (patrón de `favorites-a11y.test.js`), sin violaciones; nombre accesible del enlace de marca = «Bolómetro».
-Tests existentes que mencionan h1: `app-routes`, `band-card`, `head`, `metrics-view`, `i18n`, `language-switcher`, `navigation-flow`, `favorites-a11y`, `head-meta` construyen su propio DOM de prueba (`<h1><span data-i18n="heading">`), así que NO dependen del `index.html` nuevo; no hay que tocarlos si `head.js` conserva el selector. `head-meta.test.js:67` (un solo h1) sí lee HTML real: debe seguir con 1 h1.
-Ejecutar: `npm test` y `python3 -m pytest -q`.
+   | Grupo | Conciertos | min=max | fees_included | fees | door_min |
+   |---|---|---|---|---|---|
+   | Lagwagon | Vitoria 16/02, Santiago 17/02, Madrid 20/02 (agotada), Barcelona 21/02 | 30 | false | 3 | null |
+   | Talco | Madrid 27/02 | 25 | false | 2 | 30 |
+   | Talco | Santiago 12/03, Zaragoza 22/04, Barcelona 23/04 | 25 | false | 2 | null |
+   | Ginebras | Pamplona 19/02, Bilbao 20/02, Zaragoza 26/02, Murcia 23/04 | 27.5 | `null` | `null` | null |
+   | Ginebras | Madrid 04/03 y 05/03 | 33 | `null` | `null` | null |
 
-## Datos externos
-No hacen falta; no interviene el investigador.
+   - Packs de Talco Madrid (CD 40 €, vinilo 50 €) no son entrada general: no van en `price`.
+   - Ginebras (Universe): el ticket no dice si hay gastos aparte: `fees_included: null`, sin `fees`.
+   - Lagwagon Madrid agotada: comprobar si ya tiene `status: "sold_out"`; no cambiarlo si no (no lo pide el ticket), anotar la duda.
+   - Identificar cada concierto por `date` + `city` en el JSON, no por posición.
+3. **Extractor (`src/ticketing.py`).** Fallback de texto visible, solo para `hfmn_crew` (`detect_provider`; `tickets.hfmncrew.com` ya encaja por sufijo) y solo si el JSON-LD no dio precio:
+   - Regex sobre `reader.text`: línea `importe €` + `+ importe € gastos` («30 € + 3 € gastos», «25,00 € + 2,00 € gastos»). Se ignoran líneas con «pack», «cd», «vinilo». `price_min`/`price_max` = menor/mayor importe de entrada.
+   - `TicketInfo.fees: Optional[float]`; `fees_included=False` con «+ ... gastos»; «Agotado»/«Sold out» => `availability="sold_out"`.
+   - Sin precio en el texto (caso real al hacer `curl`) => `None`, sin avisos engañosos; añadir un `warning` «price not found in static HTML (client-rendered?)» solo para HFMN sin JSON-LD.
+   - `cross_check`: sin fecha ni sala da `unverifiable`, y hoy `apply_verification` no escribe precio. Cambio: si es `unverifiable` pero se leyó precio de la URL propia del concierto, escribir `price` sin tocar `ticket_check`. Si el revisor lo ve arriesgado, alternativa: dejarlo solo en el informe.
+   - `apply_verification`: conservar `door_min` previo, escribir `fees` desde `info.fees`, y no borrar un precio fresco cuando no se lee precio (ya ocurre; añadir test).
+4. **Fixtures sintéticos (`tests/fixtures/ticketing/`)**, con leyenda «SYNTHETIC»:
+   - `hfmn_crew_selector.html`: sin JSON-LD, texto «Entrada general 30 € + 3 € gastos» y «Pack con CD 40 € + 3 € gastos» (simula HTML ya renderizado).
+   - `hfmn_crew_selector_sold_out.html`: con «Agotado».
+   - `hfmn_crew_static.html`: shell sin precio (simula lo que devuelve `curl`: sin «€», sin «gastos», sin JSON-LD).
+5. **Tests Python.**
+   - Extractores: selector => `price_min=price_max=30.0`, `fees=3.0`, `fees_included=False`, `EUR`; pack ignorado; coma decimal; agotado; shell estático => todo `None` + warning; JSON-LD sigue teniendo prioridad.
+   - Apply: `door_min`/`fees` se conservan; con `unverifiable` + precio de selector se escribe `price` (`source`=URL, `checked_on`=hoy); shell estático no borra un precio fresco ni escribe nada.
+   - Datos (regresión del ticket): los 14 conciertos de la tabla tienen `price` con `source`==`ticket_url`, `checked_on` 2026-12-04 y `min` esperado; `fees` negativo/no numérico se rechaza; `fees` ausente vale.
+6. **Tests JS (`tests-js/`).**
+   - `formatPrice` con `fees` (es/en), sin `fees`, y `fees_included:null` (Ginebras) sin `feesText`.
+   - Worker: `/api/concerts` expone `price.fees` y normaliza inválidos; los 14 conciertos salen con `price` no nulo.
+   - Render: la tarjeta de Lagwagon muestra el precio y no «Precio por confirmar»; un concierto sin `price` (Ginebras Sevilla) sigue mostrándolo.
+7. **Documentación.**
+   - `data/README.md`: campo `fees`; criterio «precio mínimo de entrada general sin gastos; packs y taquilla fuera de `min`»; nota explícita: HFMN Crew pinta el precio en cliente (selector `…pagina=entradas&item=<id>&siteID=hfmncrew`), el HTML que devuelve `curl`/`--online` no lo contiene y el extractor solo lo lee de HTML renderizado/guardado (`--offline`); los precios de HFMN se mantienen a mano desde navegador y caducan a los 14 días; «Precio por confirmar» solo si la ticketera no publica precio.
+   - `CLAUDE.md` (línea BOLO-85): `fees` y el fallback de texto visible. No tocar `VERSION`.
+8. **Verificación final.** `python3 -m pytest -q`, `npm test`, `npm run build`.
 
-## Worker / SEO
-`worker/seo.js` inyecta title/meta sobre el HTML y no toca la cabecera (grep sin coincidencias de `brand`/`site-nav` en `worker/`); verificar con `npm test` que sus tests de HTML siguen verdes.
+## Datos de internet
+No hace falta `investigador`: los precios vienen verificados en el ticket (navegador, 2026-12-04). Sin red; fixtures sintéticos.
 
-## Riesgos y dudas
-- «Conciertos» vs «Agenda»: se propone «Conciertos» (en: «Concerts»); confirmar.
-- En `/bands/:slug` y `/styles/:slug` ningún elemento de la nav está «actual»; es intencionado (la página actual no es una de las dos). Alternativa: marcar «Conciertos» como padre, pero `aria-current="page"` debería señalar solo la página exacta.
-- Dos enlaces a «/» (marca y «Conciertos») son redundantes pero habituales; el de marca no lleva `aria-current`.
-- Estilo móvil: con marca + 2 enlaces + contador puede desbordar; usar `flex-wrap` y revisar a 320 px.
-- Sin JS (`noscript`), los enlaces funcionan como enlaces normales y el Worker sirve `index.html` en `/` y `/favorites`.
+## Riesgos y dudas abiertas
+- Caducidad: los precios dejan de mostrarse el 2026-12-19 si nadie los recomprueba. En HFMN no se puede automatizar con `curl`, así que el refresco es manual (o con HTML renderizado). Sugerir ticket de seguimiento (¿ampliar umbral, o renderizado con navegador headless?). Decisión del orquestador; no se cambia el umbral aquí.
+- El formato del selector real es una suposición basada en el texto del ticket («30 € + 3 € gastos»); el fixture es sintético y no valida contra HTML real.
+- Ginebras: no se sabe si los 27,50 € incluyen gastos (`null`).
+- Lagwagon Madrid agotada: precio y etiqueta coexisten; confirmar `status`.
+- Talco Madrid: `min` 25 € y `door_min` 30 €; packs no modelados.
+- El cambio `unverifiable` + precio altera el comportamiento de BOLO-85.

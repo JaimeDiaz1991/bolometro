@@ -20,7 +20,17 @@
       "ticket_url": "https://tickets.hfmncrew.com/web/?menu=1162&pagina=entradas&item=62957&siteID=hfmncrew",
       "source": "https://www.dodmagazine.es/conciertos-lagwagon/",
       "confirmed_by": ["https://conciertos.club/alava-vitoria-gasteiz/conciertos/127627-lagwagon"],
-      "checked_on": "2026-12-03"
+      "checked_on": "2026-12-03",
+      "price": {
+        "min": 30,
+        "max": 30,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "fees": 3,
+        "source": "https://tickets.hfmncrew.com/web/?menu=1162&pagina=entradas&item=62957&siteID=hfmncrew",
+        "checked_on": "2026-12-04"
+      }
     },
     {
       "date": "2027-02-17",
@@ -31,7 +41,17 @@
       "ticket_url": "https://tickets.hfmncrew.com/web/?menu=1162&pagina=entradas&item=62958&siteID=hfmncrew",
       "source": "https://www.dodmagazine.es/conciertos-lagwagon/",
       "confirmed_by": ["https://conciertos.club/a-coruna/conciertos/127626-lagwagon"],
-      "checked_on": "2026-12-03"
+      "checked_on": "2026-12-03",
+      "price": {
+        "min": 30,
+        "max": 30,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "fees": 3,
+        "source": "https://tickets.hfmncrew.com/web/?menu=1162&pagina=entradas&item=62958&siteID=hfmncrew",
+        "checked_on": "2026-12-04"
+      }
     },
     {
       "date": "2027-02-20",
@@ -43,7 +63,17 @@
       "status": "sold_out",
       "source": "https://www.dodmagazine.es/conciertos-lagwagon/",
       "confirmed_by": ["https://conciertos.club/madrid/conciertos/127625-lagwagon"],
-      "checked_on": "2026-12-04"
+      "checked_on": "2026-12-04",
+      "price": {
+        "min": 30,
+        "max": 30,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "fees": 3,
+        "source": "https://tickets.hfmncrew.com/web/?menu=1162&pagina=entradas&item=62959&siteID=hfmncrew",
+        "checked_on": "2026-12-04"
+      }
     },
     {
       "date": "2027-02-21",
@@ -54,7 +84,17 @@
       "ticket_url": "https://tickets.hfmncrew.com/web/?menu=1162&pagina=entradas&item=62960&siteID=hfmncrew",
       "source": "https://www.dodmagazine.es/conciertos-lagwagon/",
       "confirmed_by": ["https://conciertos.club/barcelona/conciertos/127624-lagwagon"],
-      "checked_on": "2026-12-03"
+      "checked_on": "2026-12-03",
+      "price": {
+        "min": 30,
+        "max": 30,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "fees": 3,
+        "source": "https://tickets.hfmncrew.com/web/?menu=1162&pagina=entradas&item=62960&siteID=hfmncrew",
+        "checked_on": "2026-12-04"
+      }
     }
   ]
 }

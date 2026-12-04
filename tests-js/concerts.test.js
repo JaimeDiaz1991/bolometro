@@ -23,8 +23,16 @@ describe("normalizeStatus", () => {
 
 const PRICE = {
   min: 18, max: 25, currency: "EUR", fees_included: false, door_min: 22,
-  source: "https://tickets.example/x", checked_on: "2026-12-03",
+  fees: null, source: "https://tickets.example/x", checked_on: "2026-12-03",
 };
+
+describe("normalizePrice fees (BOLO-82)", () => {
+  it("keeps a numeric fees amount and rejects invalid ones", () => {
+    expect(normalizePrice({ ...PRICE, fees: 3 }).fees).toBe(3);
+    expect(normalizePrice({ ...PRICE, fees: 0 }).fees).toBe(0);
+    for (const fees of [-1, "3", true, NaN]) expect(normalizePrice({ ...PRICE, fees })).toBeNull();
+  });
+});
 
 describe("normalizePrice", () => {
   it("keeps a valid price with only the known keys", () => {
@@ -34,7 +42,7 @@ describe("normalizePrice", () => {
   it("fills in the optional keys with null and EUR", () => {
     const minimal = { min: 10, source: "https://tickets.example/x", checked_on: "2026-12-03" };
     expect(normalizePrice(minimal)).toEqual({
-      min: 10, max: null, currency: "EUR", fees_included: null, door_min: null,
+      min: 10, max: null, currency: "EUR", fees_included: null, door_min: null, fees: null,
       source: "https://tickets.example/x", checked_on: "2026-12-03",
     });
   });

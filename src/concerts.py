@@ -39,6 +39,7 @@ class Price:
     door_min: Optional[float]  # box office price, if the source distinguishes it
     source: str
     checked_on: dt.date
+    fees: Optional[float] = None  # booking fees in EUR when charged apart and the source gives the amount
 
 
 @dataclass(frozen=True)
@@ -130,6 +131,7 @@ def _optional_price(record, position):
     return Price(
         min=low, max=high, currency=currency, fees_included=fees,
         door_min=_amount(value.get("door_min"), "door_min", position, optional=True),
+        fees=_amount(value.get("fees"), "fees", position, optional=True),
         source=value["source"],
         checked_on=_iso_date(value["checked_on"], "price.checked_on", position),
     )

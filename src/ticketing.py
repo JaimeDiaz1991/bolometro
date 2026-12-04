@@ -9,7 +9,7 @@ import datetime as dt
 import json
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html.parser import HTMLParser
 from typing import Optional
 from urllib.parse import urlparse
@@ -43,6 +43,7 @@ class TicketInfo:
     price_min: Optional[float] = None
     price_max: Optional[float] = None
     fees_included: Optional[bool] = None  # None = the page does not say
+    fees: Optional[float] = None  # booking fees in EUR, when the page gives the amount
     currency: Optional[str] = None
     availability: Optional[str] = None  # one of AVAILABILITIES
     warnings: tuple = ()
@@ -180,6 +181,31 @@ def _fees(text):
     return None
 
 
+# HFMN Crew paints the ticket selector on the client: "Entrada general 30 € + 3 € gastos"
+_SELECTOR_LINE = re.compile(r"(\d+(?:[.,]\d+)?)\s*€\s*\+\s*(\d+(?:[.,]\d+)?)\s*€\s*gastos", re.I)
+_NOT_A_TICKET = re.compile(r"pack|\bcd\b|vinilo", re.I)
+_SOLD_OUT_TEXT = re.compile(r"\bagotad[oa]s?\b|\bsold out\b", re.I)
+
+
+def _selector_text(text):
+    """(price_min, price_max, fees, availability) read from the visible text of an HFMN selector.
+
+    Lines of packs (pack, cd, vinilo) are not tickets and are ignored. Everything is None if nothing matches.
+    """
+    prices, fees, previous_end = [], [], 0
+    for match in _SELECTOR_LINE.finditer(text):
+        label = text[previous_end:match.start()][-40:]
+        previous_end = match.end()
+        if _NOT_A_TICKET.search(label):
+            continue
+        prices.append(_number(match.group(1)))
+        fees.append(_number(match.group(2)))
+    if not prices:
+        return None, None, None, None
+    availability = "sold_out" if _SOLD_OUT_TEXT.search(text) else None
+    return min(prices), max(prices), min(fees), availability
+
+
 def extract(html, url=None):
     """TicketInfo from the HTML of a ticket page. Never raises: a page without data gives an empty TicketInfo."""
     reader = _PageReader()
@@ -188,6 +214,20 @@ def extract(html, url=None):
         reader.close()
     except Exception:  # broken markup: use what was read so far
         pass
+    info = _from_json_ld(reader)
+    if detect_provider(url) != "hfmn_crew" or info.price_min is not None:
+        return info
+    # HFMN without a price in JSON-LD: try the visible text of the selector
+    low, high, fees, availability = _selector_text(" ".join(" ".join(reader.text).split()))
+    if low is None:
+        return replace(info, warnings=info.warnings + ("price not found in static HTML (client-rendered?)",))
+    return replace(
+        info, price_min=low, price_max=high, fees=fees, fees_included=False, currency="EUR",
+        availability=info.availability or availability,
+    )
+
+
+def _from_json_ld(reader):
     events = _events(reader.blocks)
     if not events:
         return TicketInfo()
@@ -311,7 +351,7 @@ def apply_verification(concert, info, url_ok, today):
         high = info.price_max if info.price_max is not None else info.price_min
         out["price"] = {
             "min": info.price_min, "max": high, "currency": "EUR", "fees_included": info.fees_included,
-            "door_min": None, "source": url, "checked_on": today.isoformat(),
+            "door_min": (out.get("price") or {}).get("door_min"), "fees": info.fees, "source": url, "checked_on": today.isoformat(),
         }
     elif "price" in out and not is_price_fresh(out["price"], today):
         out.pop("price")

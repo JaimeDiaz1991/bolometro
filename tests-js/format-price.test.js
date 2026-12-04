@@ -46,6 +46,16 @@ describe("formatPrice", () => {
     expect(formatPrice({ ...base, min: 10, fees_included: null }, "en").feesText).toBeNull();
   });
 
+  it("fees amount (BOLO-82)", () => {
+    const p = { ...base, min: 30, max: 30, fees_included: false, fees: 3 };
+    expect(flat(formatPrice(p, "en").feesText)).toBe("+ €3 booking fees");
+    setLanguage("es", { storage: null });
+    expect(flat(formatPrice(p, "es").feesText)).toBe("+ 3 € de gastos");
+    // without amount, or with unknown fees_included, nothing changes
+    expect(formatPrice({ ...p, fees: null }, "es").feesText).toBe("+ gastos de gesti\u00f3n");
+    expect(formatPrice({ ...p, fees_included: null, fees: null }, "es").feesText).toBeNull();
+  });
+
   it("box office price", () => {
     expect(flat(formatPrice({ ...base, min: 10, door_min: 12 }, "en").doorText)).toBe("€12 at the door");
   });

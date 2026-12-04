@@ -73,6 +73,7 @@
   "priceRange": "{{min}} – {{max}}",
   "priceFeesIncluded": "booking fees included",
   "priceFeesExtra": "+ booking fees",
+  "priceFeesAmount": "+ {{amount}} booking fees",
   "priceDoor": "{{amount}} at the door",
   "pricePending": "Price to be confirmed",
   "bandTitle": "Bolómetro · Upcoming {{band}} concerts",

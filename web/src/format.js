@@ -62,7 +62,11 @@ export function formatPrice(price, locale = "es") {
   else if (price.max > price.min) text = t("priceRange", { min: amount(price.min), max: amount(price.max), lng: locale });
   else text = amount(price.min);
   const feesText = price.fees_included === true ? t("priceFeesIncluded", { lng: locale })
-    : price.fees_included === false ? t("priceFeesExtra", { lng: locale }) : null;
+    : price.fees_included === false
+      ? (typeof price.fees === "number"
+        ? t("priceFeesAmount", { amount: amount(price.fees), lng: locale })
+        : t("priceFeesExtra", { lng: locale }))
+      : null;
   const doorText = typeof price.door_min === "number" ? t("priceDoor", { amount: amount(price.door_min), lng: locale }) : null;
   return { text, feesText, doorText };
 }
