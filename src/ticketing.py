@@ -30,6 +30,8 @@ PROVIDER_HOSTS = {
     "ticketvip.es": "ticketvip",
     "dice.fm": "dice",
     "taquilla.com": "taquilla",
+    # Manual (BOLO-103): the site blocks automated reads; only pages saved by hand (--offline)
+    "entradas.com": "entradas_com",
 }
 
 
@@ -273,6 +275,9 @@ def extract(html, url=None):
     except Exception:  # broken markup: use what was read so far
         pass
     info = _from_json_ld(reader)
+    if detect_provider(url) == "entradas_com" and info == TicketInfo():
+        # Blocked or unreadable page: explicit warning, never a false "verified"
+        return replace(info, warnings=("entradas.com page without event data (blocked or changed?)",))
     if detect_provider(url) != "hfmn_crew" or info.price_min is not None:
         return info
     # HFMN without a price in JSON-LD: try the visible text of the selector

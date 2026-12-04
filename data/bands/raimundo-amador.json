@@ -7,10 +7,11 @@
       "flamenco"
     ]
   },
-  "updated_on": "2026-12-04",
+  "updated_on": "2026-12-05",
   "sources": [
     "https://www.laganzua.net/conciertos/entradas-raimundo-amador",
-    "https://www.roigarena.com/en/event/raimundoamador-20261205"
+    "https://www.roigarena.com/en/event/raimundoamador-20261205",
+    "https://www.laganzua.net/conciertos/raimundo-amador-toledo-1017037"
   ],
   "concerts": [
     {
@@ -46,7 +47,16 @@
       "confirmed_by": [
         "https://conciertos.club/toledo/conciertos/128916-raimundo-amador"
       ],
-      "checked_on": "2026-12-04"
+      "checked_on": "2026-12-04",
+      "price": {
+        "min": 44,
+        "max": null,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "source": "https://www.laganzua.net/conciertos/raimundo-amador-toledo-1017037",
+        "checked_on": "2026-12-05"
+      }
     }
   ]
 }

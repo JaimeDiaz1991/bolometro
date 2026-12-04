@@ -118,6 +118,12 @@ Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier
   lee páginas guardadas `DIR/<slug>_<AAAA-MM-DD>.html` (`--online` hace un GET por URL, manual y opt-in), extrae fecha, hora, puertas, sala, precio y disponibilidad
   (`src/ticketing.py`), los cruza con el concierto e informa del % de enlaces válidos, % de precios verificados y alertas. Sin `--write` solo informa.
   Los extractores se prueban con fixtures sintéticos de `tests/fixtures/ticketing/`, no con HTML real.
+  Entradas.com (BOLO-103) es un proveedor **manual**: bloquea las lecturas automáticas y no se intenta saltar el bloqueo. Se guarda a mano la página
+  del evento como `DIR/<slug>_<AAAA-MM-DD>.html` (fuera del repo) y se ejecuta el monitor con `--offline`; una página bloqueada o sin datos da un aviso y nunca toca `price`.
+  Mientras no haya página guardada, el precio viene de un agregador (p. ej. laganzua.net, indicado en `price.source`) y caduca a los 14 días.
+  El informe añade «Prices expiring within 7 days» (precios que dejan de ser vigentes en 7 días o ya caducados, primero los de agregador/manuales)
+  y «Upcoming without price or reason» (futuros con `ticket_url` sin `price` y sin `ticket_note` free/door_only/not_on_sale_yet ni `status` agotado/cancelado/aplazado);
+  ambos salen también en `--json` (`expiring_prices`, `no_price`).
 
 - `confirmed_by` (opcional): lista de URLs `https://` sin duplicados de otras páginas que confirman el concierto (p. ej. Songkick o una ticketera). No se muestra en la API.
 

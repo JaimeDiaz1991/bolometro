@@ -226,3 +226,122 @@ def test_run_checks_a_multiday_concert_that_has_started_but_not_ended(tmp_path):
     seen.clear()
     ticket_monitor.run(tmp_path, dt.date(2027, 1, 4), fetcher=lambda u: seen.append(u) or (True, ""), pause=0)
     assert seen == []
+
+
+# --- BOLO-103: entradas.com manual, caducidad de precios y huecos de precio ---
+
+def band_with(*concerts, slug="synthetic"):
+    return {"slug": slug, "concerts": list(concerts)}
+
+
+def concert(date="2027-03-13", ticket_url="https://www.entradas.com/event/x-1/", price=None, **kw):
+    c = {"date": date, "city": "Toledo", "venue": "Auditorio", "ticket_url": ticket_url, **kw}
+    if price is not None:
+        c["price"] = price
+    return c
+
+
+def price(checked_on, source="https://www.laganzua.net/conciertos/x-1"):
+    return {"min": 44, "max": None, "currency": "EUR", "fees_included": None, "door_min": None,
+            "source": source, "checked_on": checked_on}
+
+
+TODAY_D = dt.date(2026, 12, 5)
+
+
+def test_expiring_prices_border_7_days_and_expired():
+    # checked_on + 14 days: 12-12 (7 left), 12-13 (8 left), 11-20 (expired 1 day ago)
+    bands = [band_with(
+        concert("2027-01-01", price=price("2026-11-28")),
+        concert("2027-01-02", price=price("2026-11-29")),
+        concert("2027-01-03", price=price("2026-11-20")),
+    )]
+    found = {e["date"]: e for e in ticket_monitor.expiring_prices(bands, TODAY_D)}
+    assert set(found) == {"2027-01-01", "2027-01-03"}
+    assert found["2027-01-01"]["days_left"] == 7 and found["2027-01-01"]["expired"] is False
+    assert found["2027-01-01"]["expires_on"] == "2026-12-12"
+    assert found["2027-01-03"]["days_left"] < 0 and found["2027-01-03"]["expired"] is True
+
+
+def test_expiring_prices_ignores_past_and_no_price_and_marks_aggregator():
+    bands = [band_with(
+        concert("2026-12-01", price=price("2026-11-20")),  # past
+        concert("2027-01-01"),  # no price
+        concert("2027-01-02", price=price("2026-11-25")),  # aggregator source (other host than the ticket_url)
+        concert("2027-01-03", ticket_url="https://woutick.com/e/1",
+                price=price("2026-11-25", source="https://woutick.com/e/1")),
+    )]
+    found = ticket_monitor.expiring_prices(bands, TODAY_D)
+    assert [e["date"] for e in found] == ["2027-01-02", "2027-01-03"]  # aggregator/manual first
+    assert found[0]["provider"] == "entradas_com" and found[0]["aggregator"] is True
+    assert found[1]["aggregator"] is False
+
+
+def test_no_price_info_needs_ticket_url_without_price_or_reason():
+    bands = [band_with(
+        concert("2027-01-01"),  # listed
+        concert("2027-01-02", price=price("2026-12-04")),
+        concert("2027-01-03", status="sold_out"),
+        concert("2027-01-04", status="cancelled"),
+        concert("2027-01-05", ticket_note="free"),
+        concert("2027-01-06", ticket_note="door_only"),
+        concert("2027-01-07", ticket_url=None, ticket_note="no_official_seller"),
+        concert("2026-11-01"),  # past
+        concert("2027-01-08", price=""),  # empty price = unknown
+    )]
+    assert ticket_monitor.no_price_info(bands, TODAY_D) == [
+        {"band": "synthetic", "date": "2027-01-01"}, {"band": "synthetic", "date": "2027-01-08"}]
+
+
+def test_report_has_expiring_prices_and_no_price_and_text_shows_them():
+    bands = [band_with(concert("2027-01-01"), concert("2027-01-02", price=price("2026-11-25")))]
+    report = build_report([], bands, TODAY_D)
+    assert [e["date"] for e in report["expiring_prices"]] == ["2027-01-02"]
+    assert report["no_price"] == [{"band": "synthetic", "date": "2027-01-01"}]
+    text = render_text(report)
+    assert "Prices expiring within 7 days: 1" in text and "Upcoming without price or reason: 1" in text
+    assert "synthetic 2027-01-02" in text
+
+
+def test_cli_json_and_report_file_include_new_sections(tmp_path, capsys):
+    bands, pages = make_data(tmp_path)
+    data = json.loads((bands / "synthetic.json").read_text(encoding="utf-8"))
+    data["concerts"].append(concert("2027-03-20", ticket_url="https://example.org/t"))
+    (bands / "synthetic.json").write_text(json.dumps(data), encoding="utf-8")
+    out_file = tmp_path / "monitor.md"
+    run_cli(tmp_path, "--json", "--report", str(out_file), bands=bands, pages=pages)
+    report = json.loads(capsys.readouterr().out)
+    assert report["expiring_prices"] == [] and [m["date"] for m in report["no_price"]] == ["2027-03-13", "2027-03-20"]
+    assert "Upcoming without price or reason: 2" in out_file.read_text(encoding="utf-8")
+
+
+def test_cli_entradas_com_offline_fixture_and_write_keeps_missing_price(tmp_path):
+    bands, pages = make_data(tmp_path, ticket_url="https://www.entradas.com/event/x-21343580/", city="Toledo")
+    data = json.loads((bands / "synthetic.json").read_text(encoding="utf-8"))
+    data["concerts"][0].update(date="2026-12-23", venue="Auditorio El Greco", time="20:30")
+    (bands / "synthetic.json").write_text(json.dumps(data), encoding="utf-8")
+    (pages / "synthetic_2027-03-13.html").unlink()
+    shutil.copy(FIXTURES / "entradas_com.html", pages / "synthetic_2026-12-23.html")
+    assert run_cli(tmp_path, "--write", bands=bands, pages=pages) == 0
+    c = json.loads((bands / "synthetic.json").read_text(encoding="utf-8"))["concerts"][0]
+    assert c["ticket_check"]["state"] == "ok" and c["price"]["min"] == 44.0
+
+
+def test_cli_entradas_com_blocked_page_does_not_touch_price(tmp_path, capsys):
+    bands, pages = make_data(tmp_path, ticket_url="https://www.entradas.com/event/x-21343580/")
+    shutil.copy(FIXTURES / "entradas_com_blocked.html", pages / "synthetic_2027-03-13.html")
+    run_cli(tmp_path, "--json", "--write", bands=bands, pages=pages)
+    report = json.loads(capsys.readouterr().out)
+    assert any(a["kind"] == "warning" for a in report["alerts"])
+    c = json.loads((bands / "synthetic.json").read_text(encoding="utf-8"))["concerts"][0]
+    assert "price" not in c
+
+
+def test_real_data_toledo_has_price_and_report_is_consistent():
+    today = dt.date(2026, 12, 5)
+    bands = ticket_monitor.load_bands(ticket_monitor.DEFAULT_DATA_DIR)
+    missing = ticket_monitor.no_price_info(bands, today)
+    assert {"band": "raimundo-amador", "date": "2026-12-23"} not in missing
+    assert build_report([], bands, today)["no_price"] == missing
+    toledo = next(c for b in bands if b["slug"] == "raimundo-amador" for c in b["concerts"] if c["city"] == "Toledo")
+    assert toledo["price"]["min"] == 44 and toledo["price"]["source"].startswith("https://www.laganzua.net/")
