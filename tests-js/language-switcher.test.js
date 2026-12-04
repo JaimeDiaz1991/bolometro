@@ -103,8 +103,8 @@ describe("language switcher", () => {
     expect(footer.textContent).toContain("Versi\u00f3n 1.2.3");
     mountLanguageSwitcher(select, { storage, onChange: () => renderSiteFooter(footer, info) });
     change("en");
-    expect(footer.textContent).toBe("Site deployed: 2026-12-03Version 1.2.3");
-    expect(footer.querySelectorAll("p")).toHaveLength(2);
+    expect(footer.textContent).toBe("Site deployed: 2026-12-03Version 1.2.3Accessibility");
+    expect(footer.querySelectorAll("p")).toHaveLength(3);
   });
 
   it("re-renders the error state with a working retry button", async () => {

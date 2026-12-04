@@ -149,8 +149,29 @@ describe("renderCalendar", () => {
     const state = mount();
     setLanguage("en", { storage: null });
     mount(concerts, state);
-    expect(section.querySelector("[data-nav=next]").getAttribute("aria-label")).toBe("Next month");
+    expect(section.querySelector("[data-nav=next]").getAttribute("aria-label")).toMatch(/^Next month: \w+ 20\d\d$/);
+    expect(section.querySelector("[data-nav=prev]").getAttribute("aria-label")).toMatch(/^Previous month: /);
     expect(section.querySelector(".day-detail").textContent).toContain("Choose");
+  });
+});
+
+describe("calendar accessible names", () => {
+  it("prev/next name the destination month", () => {
+    const state = { month: { year: 2027, month: 1 } };
+    mount(concerts, state);
+    expect(section.querySelector("[data-nav=prev]").getAttribute("aria-label")).toBe("Mes anterior: diciembre de 2026");
+    expect(section.querySelector("[data-nav=next]").getAttribute("aria-label")).toBe("Mes siguiente: febrero de 2027");
+  });
+
+  it("aria-pressed only on day buttons and aria-current on today", () => {
+    const state = { month: { year: 2027, month: 2 } };
+    section = renderCalendar(concerts, state, { today: "2027-02-10" });
+    document.body.replaceChildren(section);
+    for (const node of section.querySelectorAll("[aria-pressed]")) expect(node.tagName).toBe("BUTTON");
+    const current = section.querySelectorAll("[aria-current]");
+    expect(current).toHaveLength(1);
+    expect(current[0].getAttribute("aria-current")).toBe("date");
+    expect(current[0].textContent).toBe("10");
   });
 });
 

@@ -14,9 +14,13 @@
     "build": "vite build",
     "dev": "npm run build && wrangler dev",
     "precheck:worker": "npm run build:data",
-    "check:worker": "wrangler deploy --dry-run --outdir .wrangler/dry-run"
+    "check:worker": "wrangler deploy --dry-run --outdir .wrangler/dry-run",
+    "test:e2e": "playwright test",
+    "test:e2e:install": "playwright install --with-deps chromium"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
     "axe-core": "4.14.1",
     "happy-dom": "21.0.4",
     "vite": "8.4.1",

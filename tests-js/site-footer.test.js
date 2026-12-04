@@ -12,7 +12,7 @@ beforeEach(() => {
   footer = document.getElementById("site-footer");
 });
 
-const lines = () => [...footer.querySelectorAll("p")].map((p) => p.textContent);
+const lines = () => [...footer.querySelectorAll("p")].filter((p) => !p.querySelector("a")).map((p) => p.textContent);
 
 describe("renderSiteFooter", () => {
   it("paints the build date and the version in Spanish", () => {
@@ -27,9 +27,20 @@ describe("renderSiteFooter", () => {
     expect(lines()).toEqual(["Site deployed: 2026-12-03", "Version 1.2.3"]);
   });
 
+  it("links to the accessibility statement as a client-side route", () => {
+    renderSiteFooter(footer, INFO);
+    const link = footer.querySelector('a[href="/accesibilidad"]');
+    expect(link.textContent).toBe("Accesibilidad");
+    expect(link.hasAttribute("data-link")).toBe(true);
+    setLanguage("en", { storage: null });
+    renderSiteFooter(footer, INFO);
+    expect(footer.querySelector('a[href="/accesibilidad"]').textContent).toBe("Accessibility");
+    expect(footer.querySelectorAll("a")).toHaveLength(1);
+  });
+
   it("only inserts text, never elements", () => {
     renderSiteFooter(footer, { version: "<b>x</b>", date: "<i>y</i>" });
-    expect(footer.querySelector("b, i")).toBeNull();
+    expect(footer.querySelector("b, i, script")).toBeNull();
     expect(footer.textContent).toContain("<b>x</b>");
   });
 
@@ -40,8 +51,9 @@ describe("renderSiteFooter", () => {
     expect(lines()).toEqual(["Versi\u00f3n publicada el 2026-12-03"]);
   });
 
-  it("paints nothing when both are missing", () => {
+  it("paints only the link when both are missing", () => {
     renderSiteFooter(footer, { version: "", date: "" });
-    expect(footer.children).toHaveLength(0);
+    expect(footer.children).toHaveLength(1);
+    expect(lines()).toEqual([]);
   });
 });

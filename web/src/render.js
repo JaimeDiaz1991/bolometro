@@ -44,10 +44,15 @@ export const sharer = {
 
 const STATUS_CLEAR_MS = 4000;
 
+// Accessible-name parameters: each concert action names its band, venue (if any), city and date
+function labelParams(c) {
+  return { band: c.artist ?? "", place: [c.venue, c.city].filter(Boolean).join(", "), date: c.fullDate ?? c.date };
+}
+
 // Share button; the result is announced in the list's live region (`status`)
 function shareButton(c, anchor, status) {
   const date = c.fullDate ?? c.date;
-  const button = el("button", { type: "button", class: "share", "aria-label": t("shareFor", { city: c.city, date }) }, t("share"));
+  const button = el("button", { type: "button", class: "share", "aria-label": t("shareFor", labelParams(c)) }, t("share"));
   let timer;
   button.addEventListener("click", async () => {
     const artist = c.artist ?? "";
@@ -76,13 +81,13 @@ function calendarActions(c) {
   } catch {
     return null;
   }
-  const label = t("addToCalendarFor", { city: c.city, date: c.fullDate ?? c.date });
+  const label = t("addToCalendarFor", labelParams(c));
   const button = el("button", { type: "button", class: "add-to-calendar", "aria-label": label }, t("addToCalendar"));
   button.addEventListener("click", () => {
     fileDownloader.download(icsFilename(concert, options.artist), buildIcs(concert, options));
   });
   const google = externalLink(googleUrl, t("googleCalendar"), "google-calendar");
-  google.setAttribute("aria-label", t("googleCalendarFor", { city: c.city, date: c.fullDate ?? c.date }));
+  google.setAttribute("aria-label", t("googleCalendarFor", labelParams(c)));
   return el("div", { class: "calendar-actions" }, button, google);
 }
 

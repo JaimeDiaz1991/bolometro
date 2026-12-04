@@ -37,6 +37,17 @@ describe("static header", () => {
   });
 });
 
+describe("footer link", () => {
+  it("markCurrentNav marks /accesibilidad in the footer on its route", () => {
+    document.body.innerHTML = '<footer><a href="/accesibilidad">x</a></footer>';
+    const footer = document.querySelector("footer");
+    markCurrentNav(footer, { name: "accessibility" });
+    expect(footer.querySelector("a").getAttribute("aria-current")).toBe("page");
+    markCurrentNav(footer, { name: "home" });
+    expect(footer.querySelector("a").hasAttribute("aria-current")).toBe(false);
+  });
+});
+
 describe("markCurrentNav", () => {
   const current = (nav) => [...nav.querySelectorAll("a")].filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.getAttribute("href"));
 

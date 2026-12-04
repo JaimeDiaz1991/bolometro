@@ -1,0 +1,24 @@
+# Revisión manual de accesibilidad (WCAG 2.2 AA)
+
+Complementa los tests automáticos (`npm run test:e2e`: axe, áreas táctiles, reflow y foco). Cada punto indica
+rutas, pasos y resultado esperado. Rellena la fecha y el revisor (un alias, sin datos personales).
+
+Rutas a revisar: `/`, `/bands/<slug>`, `/styles/<slug>`, `/conciertos/<slug>`, `/favorites`, `/accesibilidad`.
+Estado de la declaración (`/accesibilidad`): conformidad parcial hasta cerrar esta lista.
+
+| # | Punto | Pasos | Resultado esperado | Automático | Fecha | Revisor |
+|---|-------|-------|--------------------|------------|-------|---------|
+| 1 | Foco visible y orden | Recorrer con Tab cada ruta | Siempre hay un anillo de foco visible; el orden sigue la lectura | Parcial: foco no tapado (`e2e/target-size.spec.js`) | | |
+| 2 | VoiceOver, Safari macOS | Cmd+F5; navegar por encabezados, regiones y botones | Un solo h1; los botones de cada concierto dicen grupo, sala, ciudad y fecha; el aviso «Enlace copiado» se anuncia | Nombres: `e2e/aria.spec.js` | | |
+| 3 | VoiceOver, iOS | Ajustes > Accesibilidad; rotor de encabezados y enlaces | Igual que en macOS; el calendario se maneja por días | No | | |
+| 4 | NVDA, Firefox y Chrome (Windows) | Lista de encabezados (H), botones (B), formularios (F) | Filtros etiquetados; el calendario anuncia mes y día pulsado | Parcial: `e2e/aria.spec.js` | | |
+| 5 | Zoom 400 % y reflow | Zoom 400 % o ventana de 320 px | Sin scroll horizontal ni contenido cortado | Sí: reflow 320 px | | |
+| 6 | Áreas táctiles 24x24 | Móvil real, pulsar botones y enlaces | Sin pulsaciones erróneas | Sí: `target-size.spec.js` y axe | | |
+| 7 | Foco no tapado por el aviso de analítica | Borrar el almacenamiento, tabular con el aviso abierto | El elemento enfocado siempre se ve | Sí: `target-size.spec.js` | | |
+| 8 | Claro y oscuro | Cambiar el tema del sistema | Texto legible, controles deshabilitados incluidos | Sí: axe en 4 proyectos | | |
+| 9 | `prefers-reduced-motion` | Activar «Reducir movimiento» | Sin animaciones ni transiciones | Config (`reducedMotion`) | | |
+| 10 | Idioma ES/EN | Cambiar el idioma en el selector | `lang` de la página, título y textos cambian a la vez | Parcial: axe «home in English» | | |
+| 11 | Teclado sin trampas | Usar solo teclado, incluido el calendario | Se puede entrar y salir de todo; Escape cierra lo que se abra. Hoy no hay menú «⋯» ni diálogos | Parcial | | |
+
+Los hallazgos de impacto moderate o minor de axe aparecen como anotaciones en el informe de Playwright y se
+trasladan a «Limitaciones conocidas» de la declaración.

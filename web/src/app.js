@@ -5,6 +5,7 @@ import { bandsWithStyle, NO_FILTERS, readFilters, writeFilters } from "./filters
 import { track } from "./analytics.js";
 import { favorites } from "./favorites.js";
 import { paintFavorites } from "./favorites-view.js";
+import { paintAccessibility } from "./accessibility-view.js";
 import { paintMetrics } from "./metrics-view.js";
 import { applyHead, setHeadContext } from "./head.js";
 import { renderFavoriteButton } from "./favorite-button.js";
@@ -247,6 +248,7 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   if (route.name === "favorites") return renderFavoritesRoute();
   if (route.name === "metrics") return renderMetricsRoute();
   if (route.name === "concert") return renderConcertRoute();
+  if (route.name === "accessibility") return renderAccessibilityRoute();
 
   // Concert page: one concert by slug plus a link to its band
   async function renderConcertRoute() {
@@ -268,6 +270,16 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
       headNames.set(listing, { route });
       redraws.set(listing, () => renderError(listing, () => renderRoute({ listing, extras }, route, api, { focus: true }), error?.kind));
     }
+    refresh(listing);
+    applyRouteHead(listing, route);
+    listing.setAttribute("aria-busy", "false");
+    finish();
+  }
+
+  // Accessibility statement: static text, no API call
+  function renderAccessibilityRoute() {
+    headNames.set(listing, { route });
+    redraws.set(listing, () => paintAccessibility(listing));
     refresh(listing);
     applyRouteHead(listing, route);
     listing.setAttribute("aria-busy", "false");

@@ -73,6 +73,8 @@ npm test               # Worker y front (vitest)
 npm run build          # front en dist/
 npm run dev            # build + wrangler dev en http://localhost:8787
 npm run check:worker   # empaqueta el Worker sin desplegar (lo mismo que el CI)
+npm run test:e2e:install  # una vez: descarga Chromium para Playwright
+npm run test:e2e       # accesibilidad: Playwright + axe (WCAG 2.2 AA) contra wrangler dev --local
 ```
 
 ## Agentes

@@ -47,6 +47,7 @@ const show = (route, focus) => {
   if (location.pathname === currentPath) return;
   currentPath = location.pathname;
   markCurrentNav(siteNav, route);
+  markCurrentNav(siteFooter, route);
   renderRoute({ listing, extras }, route, undefined, { focus });
 };
 startRouter((route) => show(route, true));

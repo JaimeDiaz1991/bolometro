@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "bolometro",
-  // Worker: sirve /api/*, el fallback SPA de /bands/* y /styles/* y /conciertos/* con metas por grupo, /favorites (noindex), /sitemap.xml, /robots.txt y delega el resto en los assets de dist/ (salida de `npm run build`)
+  // Worker: sirve /api/*, el fallback SPA de /bands/* y /styles/* y /conciertos/* con metas por grupo, /favorites (noindex), /accesibilidad (statement, indexable), /sitemap.xml, /robots.txt y delega el resto en los assets de dist/ (salida de `npm run build`)
   "main": "worker/index.js",
   "compatibility_date": "2026-12-02",
   "observability": {
@@ -13,6 +13,6 @@
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/bands/*", "/styles/*", "/conciertos/*", "/favorites", "/favorites/", "/metrics", "/metrics/", "/sitemap.xml", "/robots.txt"]
+    "run_worker_first": ["/api/*", "/bands/*", "/styles/*", "/conciertos/*", "/favorites", "/favorites/", "/metrics", "/metrics/", "/accesibilidad", "/accesibilidad/", "/sitemap.xml", "/robots.txt"]
   }
 }

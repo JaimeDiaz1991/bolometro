@@ -21,3 +21,7 @@ node_modules/
 
 # índice de datos generado en build
 worker/data-index.generated.js
+
+# playwright
+playwright-report/
+test-results/

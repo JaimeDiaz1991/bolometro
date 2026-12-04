@@ -25,6 +25,7 @@ import { defaultRepository } from "./repository.js";
 import { buildReport, durableMetrics, MAX_BODY, validateEvent } from "./metrics.js";
 export { MetricsDO } from "./metrics.js";
 import { bandNoscript, buildRobots, buildSitemap, concertNoscript, pageMeta, renderHead } from "./seo.js";
+import { CACHE_CONTROL } from "./cache-control.js";
 import { buildMusicEvent, jsonLdScript } from "./jsonld.js";
 import { SITE_ORIGIN } from "../web/src/site.js";
 import { aggregateMeta, filterConcerts, isHttps, isValidDate, parseIds, sanitizeConcert, todayInMadrid } from "./concerts.js";
@@ -41,8 +42,6 @@ function json(body, status, headers = {}) {
 
 const notFound = () => json({ error: "Not found" }, 404);
 
-// Browser 1 min, edge 10 min (the body changes at Madrid midnight), serve stale for a day while revalidating
-export const CACHE_CONTROL = "public, max-age=60, s-maxage=600, stale-while-revalidate=86400";
 
 // Strong ETag: first 16 hex chars of SHA-256 of the JSON text
 export async function etagOf(text) {
@@ -241,11 +240,13 @@ export async function handle(request, env, { now = new Date(), repository = defa
     const page = pathname.match(/^\/(bands|styles|conciertos)\/([^/.]+)\/?$/);
     const favorites = /^\/favorites\/?$/.test(pathname);
     const metricsPage = /^\/metrics\/?$/.test(pathname);
-    const spa = page || favorites || metricsPage || pathname === "/";
+    const accessibility = /^\/accesibilidad\/?$/.test(pathname);
+    const spa = page || favorites || metricsPage || accessibility || pathname === "/";
     if (spa && (request.method === "GET" || request.method === "HEAD")) {
       const res = await env.ASSETS.fetch(new Request(new URL("/", url), request));
       if (favorites && res.status === 200) return withHtml(request, res, pageMeta({ route: "favorites" }));
       if (metricsPage && res.status === 200) return withHtml(request, res, pageMeta({ route: "metrics" }));
+      if (accessibility && res.status === 200) return withHtml(request, res, pageMeta({ route: "accessibility" }));
       return page && res.status === 200 ? withMeta(request, res, page[1], page[2], repository, todayInMadrid(now)) : res;
     }
     return env.ASSETS.fetch(request);
