@@ -99,6 +99,13 @@ export function normalizeDateRange(c) {
   return { date_end: end, date_confirmed: end === null || c.date_confirmed !== false };
 }
 
+export const TICKET_NOTES = ["not_on_sale_yet", "no_official_seller", "free", "door_only"];
+
+/** Why a concert has no tickets link: one of TICKET_NOTES, else null. */
+export function normalizeTicketNote(value) {
+  return TICKET_NOTES.includes(value) ? value : null;
+}
+
 /** A concert as exposed by the API: non-https URLs and invalid status/price are nulled. */
 export function sanitizeConcert(c) {
   const ticketCheck = normalizeTicketCheck(c.ticket_check);
@@ -120,6 +127,7 @@ export function sanitizeConcert(c) {
     price: normalizePrice(c.price),
     ticket_check: ticketCheck,
     notes: normalizeNotes(c.notes),
+    ticket_note: isHttps(c.ticket_url) ? null : normalizeTicketNote(c.ticket_note),
   };
   if (c.band) out.band = { slug: c.band.slug, name: c.band.name };
   return out;

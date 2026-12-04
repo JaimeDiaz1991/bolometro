@@ -264,6 +264,10 @@ components:
           type: [string, "null"]
           maxLength: 200
           description: Editorial note in Spanish (e.g. rescheduled date). Plain text, no HTML.
+        ticket_note:
+          type: [string, "null"]
+          enum: [not_on_sale_yet, no_official_seller, free, door_only, null]
+          description: Why the concert has no `ticket_url` (not on sale yet, no official seller, free entry, tickets only at the door). Always null when `ticket_url` is present.
         ticket_check:
           type: [object, "null"]
           description: Result of the automatic check of the tickets link; `ticket_url` is null when the state is broken or mismatch.

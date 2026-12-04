@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from src.concerts import Concert, Price, TicketCheck, concert_source_hosts, load_band, load_bands, load_concerts, load_styles
+from src.concerts import TICKET_NOTES, check_ticket_notes, Concert, Price, TicketCheck, concert_source_hosts, load_band, load_bands, load_concerts, load_styles
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_FILES = sorted((ROOT / "data" / "bands").glob("*.json"))
@@ -22,7 +22,7 @@ METADATA = {
 
 ROOT_KEYS = {"slug", "name", "styles", "updated_on", "sources", "concerts"}
 OPTIONAL_ROOT_KEYS = {"website", "social", "description"}
-CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price", "confirmed_by", "ticket_check", "notes", "area", "date_end", "date_confirmed"}
+CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price", "confirmed_by", "ticket_check", "notes", "area", "date_end", "date_confirmed", "ticket_note"}
 
 
 # --- Loading ---
@@ -159,6 +159,62 @@ def test_notes_200_chars_is_valid(tmp_path):
 def test_notes_invalid(tmp_path, value):
     with pytest.raises(ValueError, match="Concert 1: 'notes'"):
         load_notes(tmp_path, {"notes": value})
+
+
+# --- ticket_note (BOLO-102) ---
+
+def load_ticket_note(tmp_path, **extra):
+    _, concerts = load_concerts(write_json(tmp_path, [dict(RECORD, **extra)]))
+    return concerts[0]
+
+
+@pytest.mark.parametrize("value", TICKET_NOTES)
+def test_ticket_note_valid_values_without_url(tmp_path, value):
+    assert load_ticket_note(tmp_path, ticket_url=None, ticket_note=value).ticket_note == value
+
+
+def test_ticket_note_absent_or_null_is_none(tmp_path):
+    assert load_ticket_note(tmp_path).ticket_note is None
+    assert load_ticket_note(tmp_path, ticket_url=None, ticket_note=None).ticket_note is None
+
+
+@pytest.mark.parametrize("value", ["", "other", 5, ["free"], "FREE"])
+def test_ticket_note_invalid_value(tmp_path, value):
+    with pytest.raises(ValueError, match="Concert 1: 'ticket_note'"):
+        load_ticket_note(tmp_path, ticket_url=None, ticket_note=value)
+
+
+def test_ticket_note_with_ticket_url_is_incoherent(tmp_path):
+    with pytest.raises(ValueError, match="Concert 1: 'ticket_note'"):
+        load_ticket_note(tmp_path, ticket_note="free")
+
+
+def _concert(**kw):
+    base = dict(date=dt.date(2027, 1, 15), city="X", venue="V", ticket_url=None, source="https://s.org",
+                checked_on=dt.date(2026, 12, 1))
+    return Concert(**{**base, **kw})
+
+
+TODAY = dt.date(2026, 12, 4)
+
+
+def test_check_ticket_notes_future_without_url_or_note_fails():
+    with pytest.raises(ValueError, match="2027-01-15"):
+        check_ticket_notes([("band", _concert())], TODAY)
+
+
+def test_check_ticket_notes_ok_cases():
+    check_ticket_notes([
+        ("a", _concert(ticket_note="free")),
+        ("b", _concert(ticket_url="https://t.example/e")),
+        ("c", _concert(date=dt.date(2026, 12, 3))),  # past, no note needed
+    ], TODAY)
+
+
+def test_check_ticket_notes_uses_date_end_for_future():
+    festival = _concert(date=dt.date(2026, 12, 1), date_end=dt.date(2026, 12, 5))
+    with pytest.raises(ValueError):
+        check_ticket_notes([("f", festival)], TODAY)
 
 
 # --- Area (BOLO-58) ---

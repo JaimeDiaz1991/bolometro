@@ -16,10 +16,21 @@
       "doors": null,
       "city": "Barcelona",
       "venue": "Sala Jamboree",
-      "ticket_url": null,
+      "ticket_url": "https://www.entradas.com/event/the-next-movement-jamboree-jazz-dance-club-21996633/",
       "source": "https://www.laganzua.net/conciertos/the-next-movement-barcelona-1016865",
-      "confirmed_by": ["https://jamboreejazz.com/en/event/the-next-movement/"],
-      "checked_on": "2026-12-04"
+      "confirmed_by": [
+        "https://jamboreejazz.com/en/event/the-next-movement/"
+      ],
+      "checked_on": "2026-12-04",
+      "price": {
+        "min": 25.34,
+        "max": null,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "source": "https://www.laganzua.net/conciertos/the-next-movement-barcelona-1016865",
+        "checked_on": "2026-12-04"
+      }
     }
   ]
 }

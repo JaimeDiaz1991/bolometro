@@ -12,13 +12,15 @@
   "concerts": [
     {
       "date": "2027-02-06",
-      "time": null,
+      "time": "20:30",
       "doors": null,
       "city": "Valencia",
       "venue": "Roig Arena",
       "ticket_url": "https://www.roigarena.com/en/event/KaseO-2027-06022027/",
       "source": "https://www.laganzua.net/conciertos/kase-o-valencia-1017154",
-      "confirmed_by": ["https://www.taquilla.com/entradas/kase-o"],
+      "confirmed_by": [
+        "https://www.taquilla.com/entradas/kase-o"
+      ],
       "checked_on": "2026-12-04"
     },
     {
@@ -27,7 +29,7 @@
       "doors": null,
       "city": "Zaragoza",
       "venue": "Pabellón Príncipe Felipe",
-      "ticket_url": null,
+      "ticket_url": "https://www.enterticket.es/eventos/kase-o-camisa-de-fuerza-zaragoza-304028",
       "source": "https://www.laganzua.net/conciertos/kase-o-zaragoza-1017155",
       "confirmed_by": [
         "https://zaragozala.com/conciertos/kase-o-anuncia-camisa-de-fuerza-su-nuevo-disco-y-confirma-concierto-en-zaragoza-el-20-de-febrero-de-2027/",
@@ -41,9 +43,11 @@
       "doors": null,
       "city": "Madrid",
       "venue": "Movistar Arena",
-      "ticket_url": null,
+      "ticket_url": "https://www.enterticket.es/eventos/kase-o-camisa-de-fuerza-madrid-711336",
       "source": "https://www.laganzua.net/conciertos/kase-o-madrid-1017156",
-      "confirmed_by": ["https://www.taquilla.com/entradas/kase-o"],
+      "confirmed_by": [
+        "https://www.taquilla.com/entradas/kase-o"
+      ],
       "checked_on": "2026-12-04"
     },
     {
@@ -52,9 +56,11 @@
       "doors": null,
       "city": "Granada",
       "venue": "Plaza de Toros de Granada",
-      "ticket_url": null,
+      "ticket_url": "https://www.enterticket.es/eventos/kase-o-camisa-de-fuerza-granada-174107",
       "source": "https://www.laganzua.net/conciertos/kase-o-granada-1017158",
-      "confirmed_by": ["https://www.taquilla.com/entradas/kase-o"],
+      "confirmed_by": [
+        "https://www.taquilla.com/entradas/kase-o"
+      ],
       "checked_on": "2026-12-04"
     }
   ]

@@ -1,45 +1,37 @@
-# Plan BOLO-73: Buscador de grupos, salas y ciudades
+# Plan BOLO-102: conciertos sin ticket_url ni precio (arreglo sistémico)
 
 ## Objetivo
-Campo de búsqueda con autocompletado (combobox ARIA) sobre grupos, salas y ciudades, tolerante a tildes y mayúsculas, con `?q=` compartible y enlace a «Sugiere un grupo» cuando no hay resultados. Solo front (`web/src`), sin cambios en Worker ni `data/`.
+Que ningún concierto futuro quede sin enlace de entradas oficial o sin motivo explícito (`ticket_note`), que los enlaces de afiliados se normalicen a la ticketera, y que el recomprobado semanal proponga un PR con precios/hora/disponibilidad en vez de solo un informe.
 
-## Hallazgos
-- Los filtros viven en `web/src/filters.js` (`readFilters`/`writeFilters`, params `ciudad`, `mes`, `estilo`, `fav`) y se pintan en `render.js` (`renderFilters`, form `role="search"`). `app.js` guarda los filtros en la URL con `replaceState` y relee en `popstate`.
-- «Sugiere un grupo» NO existe en el código. Destino más simple: `ISSUES_URL` de `web/src/shared/accessibility.js` (`https://github.com/JaimeDiaz1991/bolometro/issues/new`), con `?title=` prerrellenado ("Sugerencia de grupo: <q>"). Sin correos ni datos personales. Enlace con `target="_blank" rel="noopener"`.
-- Datos disponibles en cliente: conciertos (`band`, `bandSlug`, `venue`, `city`, `area`) y el directorio de grupos (`linkBands`). No hace falta API nueva.
+## Estado actual (explorado)
+- `src/concerts.py`: `_concert_from_dict` valida `ticket_url` (https o null); no hay `ticket_note`. `Concert` es dataclass con campos opcionales al final.
+- `src/ticketing.py`: `PROVIDER_HOSTS` (woutick, hfmn_crew, universe, ticketvip, dice, taquilla), `extract`, `cross_check`, `apply_verification` (pura, solo actúa si hay `ticket_url`).
+- `src/ticket_monitor.py`: `run(..., write=)` ya escribe con `--write`; `main` lo expone. Solo recorre conciertos con `ticket_url`.
+- `.github/workflows/recomprobar-entradas.yml`: solo informe + issue, `contents: read`. `tests/test_workflows.py` impone lo contrario (sin `--write`, sin `git push`, sin `pull-requests: write`): hay que reescribir esos tests.
+- `worker/concerts.js`: solo sanea (`sanitizeConcert`, `normalizeNotes`); no valida datos. `data/bands/*.json`: 10 conciertos con `"ticket_url": null` (celtas-cortos 2, estrella-morente 1, kase-o 3, meute 2, sfdk 1, the-next-movement 1).
 
 ## Pasos
-1. Módulo puro `web/src/search.js`:
-   - `normalize(s)`: NFD, quita diacríticos, minúsculas, colapsa espacios.
-   - `buildIndex(concerts, bands)`: entradas únicas `{type: "band"|"venue"|"city", label, slug?, key}`. Grupos de `bands` (incluye los sin concierto) y de conciertos; salas y ciudades (`areaOf`) deduplicadas.
-   - `search(index, query, limit=8)`: coincidencia por prefijo de palabra antes que por subcadena; orden: tipo (grupo, sala, ciudad), luego posición, luego alfabético (`localeCompare("es")`). Consulta vacía o de menos de 2 caracteres devuelve `[]`.
-   - `matchesQuery(concert, q)`: true si `q` normalizado está en grupo, sala, ciudad o área.
-   - `readQuery(search)`: valida `q` (trim, máx. 80 caracteres). `writeQuery` se integra en `writeFilters`.
-2. `filters.js`: añadir `q` a `NO_FILTERS`, `readFilters` (solo presente si no está vacío, para no cambiar la forma actual), `writeFilters`, `hasFilters`, `filterConcerts` (usa `matchesQuery`) y `sanitizeFilters` (conserva `q`). «Quitar filtros» también limpia `q`.
-3. Componente `web/src/search-box.js` (DOM sin `innerHTML`; todo con `el()`/`textContent`):
-   - `<input type="search" role="combobox" aria-autocomplete="list" aria-expanded aria-controls aria-activedescendant autocomplete="off">` con `<label>` visible, y `ul role="listbox"` con `li role="option"` e ids únicos. Cada opción lleva un texto de tipo («Grupo», «Sala», «Ciudad»).
-   - Teclado: flecha abajo/arriba, Enter selecciona, Escape cierra (y, si ya está cerrado, limpia), Home/End. Región `aria-live="polite"` con «N resultados» / «Sin resultados».
-   - Selección: grupo -> navega a `/bands/:slug` con `localHref` (i18n); ciudad -> aplica filtro `ciudad`; sala -> fija `q` con el nombre de la sala. Enter sin opción activa aplica `q` libre.
-   - Sin resultados: mensaje con enlace «Sugiere un grupo» (`ISSUES_URL` + title). Se muestra también en el listado vacío cuando `q` no encuentra conciertos (`emptyText` en `render.js`).
-   - Debounce no necesario (índice en memoria); cerrar al perder el foco con `focusout` comprobando `relatedTarget`.
-4. Integrar en `render.js` (`renderFilters`, primer campo del form `role="search"`) y repintar con `update({...filters, q}, "search-q")`, devolviendo el foco al input. `app.js` ya persiste y relee la URL, así que `?q=` funciona en `popstate` y al compartir.
-5. i18n `es.json` y `en.json`: `searchLabel`, `searchPlaceholder`, `searchType{Band,Venue,City}`, `searchResults` (plural), `searchNoResults`, `suggestBand`, `suggestBandHint`. Misma estructura en ambos idiomas (hay un test de paridad de claves).
-6. CSS en la hoja actual: combobox, listbox con foco visible, contraste claro/oscuro y `min-height` 44 px en móvil (375 px) para no romper la tarjeta compacta.
-7. SEO: `?q=` no cambia canonical (el Worker ya ignora la query); comprobar que no se inyecta `q` en metas. No tocar `docs/openapi.yaml` (no hay API nueva).
-8. Docs: línea en `CLAUDE.md` (Buscador BOLO-73) y nota breve de «Sugiere un grupo» -> issues en `docs/plantilla-alta-grupo.md`.
+1. **`unwrap_affiliate(url)`** en `src/ticketing.py` (pura, sin red). Reglas: host `awin1.com` (`cread.php`) -> parámetro `ued`; `*.evyy.net` / `impact.com` -> `u`; otros comunes (`tradedoubler` `url`, `effiliation`, `ad.zanox`) solo si se verifican con un caso; quitar `utm_*`, `aff*`, `clickref`, `awc`, `irclickid`, `gclid`, `fbclid`; decodificar percent-encoding (incluso doble); resultado debe ser https, si no devolver la URL original; idempotente; URL no afiliada se devuelve igual (sin tocar parámetros no-tracking). Test: `tests/test_ticketing_affiliate.py` con casos awin, evyy, anidado/doble codificado, no afiliado, no https, vacío/None, idempotencia.
+2. **`ticket_note`** en `src/concerts.py`: constante `TICKET_NOTES = ("not_on_sale_yet", "no_official_seller", "free", "door_only")`, campo `ticket_note: Optional[str] = None` en `Concert`, validación de valor cerrado, y regla: concierto futuro (`(date_end or date) >= hoy`, misma noción que `coverage.py`) con `ticket_url` null exige `ticket_note`; con `ticket_url` y `ticket_note` a la vez -> error (incoherente). Para que el test de datos sea determinista, la regla "futuro" va en un test sobre `data/bands/*.json` (con `today` inyectable) y una función `check_ticket_notes(concerts, today)` en `concerts.py`; `_concert_from_dict` solo valida el valor. Tests en `tests/test_concerts.py`: valor inválido, falta de nota en futuro (falla), pasado sin nota OK, nota con url -> error; `tests/test_data_ticket_notes.py` recorre los datos reales (debe fallar antes del backfill).
+3. **Worker**: `worker/concerts.js` `sanitizeConcert` expone `ticket_note` normalizado (solo los 4 valores, si no `null`); test en `tests-js/` (junto al de `sanitizeConcert`). Actualizar `docs/openapi.yaml` (enum `ticket_note`, nullable). Front: opcional/fuera de alcance salvo mostrar un texto en `render.js` en lugar de "Entradas" (claves nuevas en `es.json`/`en.json`, solo textos, sin innerHTML); si el programador lo ve costoso, dejarlo para otro ticket y decirlo.
+4. **Monitor**: `ticket_monitor` aplica `unwrap_affiliate` al `ticket_url` antes de fetch/guardar (con `--write` persiste la URL limpia); ampliar `PROVIDER_HOSTS`/extractor solo con lo que el investigador aporte (entradas.com, elcorteingles, ticketmaster, etc.) con fixtures sintéticos en `tests/fixtures/ticketing/` y tests en `tests/test_ticketing_extractors.py`. Confirmar que `--write` aplica precio/hora/disponibilidad (`apply_verification`; añadir hora cuando `time` es null y la página la da, sin pisar una existente: ampliar `apply_verification` y `tests/test_ticketing_apply.py`). El informe lista además los futuros sin `ticket_url` ni `ticket_note`.
+5. **Workflow**: `recomprobar-entradas.yml` ejecuta `--online --write --report`, y si `git diff --quiet data/` falla abre/actualiza un PR en rama fija `bot/recomprobar-entradas` (`git checkout -B`, commit, `git push --force-with-lease`, `gh pr create` o `gh pr edit` si ya existe). Permisos: `contents: write`, `pull-requests: write`, `issues: write`. Mantener actions fijadas por SHA, issue de informe y artifact. Nunca push a `main`. Reescribir `tests/test_workflows.py` (PR en rama propia, sin push a main, `--write` presente, permisos exactos, SHA pins). Nota para el orquestador: el repo debe permitir a GitHub Actions crear PRs (ajuste de repo, no código); documentarlo en el comentario del workflow.
+6. **Documentación**: `data/README.md` (sección `ticket_note`: significado de cada valor, regla futuro/sin url, `unwrap_affiliate`, backfill), `docs/plantilla-alta-grupo.md` (criterio: cada concierto futuro con `ticket_url` oficial sin parámetros de afiliado, o `ticket_note`, y `price` con fuente; si no se puede, justificarlo en `notes`/`notas/investigacion.md`), y la línea de CLAUDE.md sobre verificación de entradas.
+7. **Backfill (19 conciertos)** en `data/bands/*.json` con los datos del investigador (paso de investigación). Cada concierto: `ticket_url` oficial (sin afiliado) o `ticket_note`; `price` con `source`, `checked_on` = fecha real de comprobación, `min`, `max`, `fees_included`; `time` si hay. Ya conocidos: Celtas Cortos Barcelona Razzmatazz 1 2027-04-02 desde 40,70 EUR (Entradas.com); Tarragona Tarraco Arena 2027-04-17 desde 39,50 EUR (El Corte Inglés), Rock Burg 19:00; fuentes laganzua.net (…barcelona-1018176, …tarragona-1016458). Mantener 2 fuentes de hosts distintos por concierto (`test_concerts`). Tras el backfill ejecutar `python3 -m src.ticket_monitor --offline <dir de fixtures>` solo si hay páginas guardadas; no hacer red en tests.
 
-## Tests (vitest, happy-dom, en `tests-js/`)
-- `search.test.js` (puro): tildes («bolometro» -> «Bolómetro»), mayúsculas, ñ, prefijo antes que subcadena, deduplicación de salas y ciudades, límite, consulta corta, `matchesQuery`, orden estable.
-- `filters.test.js` (ampliar): lectura y escritura de `q`, `hasFilters`, `filterConcerts` combinado con ciudad y mes, `q` demasiado largo.
-- `search-box.test.js`: roles y atributos ARIA, navegación con teclado y `aria-activedescendant`, selección de cada tipo, Escape, estado sin resultados con enlace correcto (`rel`, `href` de issues), sin `innerHTML` (un grupo con `<img onerror>` se pinta como texto).
-- Ampliar `tests-js/` a11y con axe-core en happy-dom para el combobox abierto y vacío. Ejecutar `npm test` y `python3 -m pytest -q` sin regresiones. Opcional (no entra en `npm test`): un caso en `e2e/` de `?q=bolometro`.
+## Investigación en internet (investigador: solo WebSearch/WebFetch, escribe en `data/` y `notas/investigacion.md`)
+Salida: `data/investigacion-bolo-102.json` con una entrada por concierto: `{band, date, city, venue, ticket_url (oficial o null), ticket_note (enum o null), price {min,max,fees_included,fees,door_min}, price_source, time, doors, sources[], checked_on, evidencia}`. Reglas: `ticket_url` en la ticketera (aplicar a mano el desenvuelto de awin/evyy), nunca de afiliado; precio solo si lo publica la página de venta; si no hay vendedor oficial, `ticket_note` con justificación en `notas/investigacion.md`; homónimos descartados.
+- Sin `ticket_url` (10): celtas-cortos Barcelona 2027-04-02 y Tarragona 2027-04-17 (datos arriba, localizar URLs de Entradas.com y El Corte Inglés), estrella-morente 2027-01-09 Granada, kase-o Zaragoza/Madrid/Granada, meute (2 fechas), sfdk 2027-05-22, the-next-movement 2027-04-08.
+- Sin precio pero con URL (9): estrella-morente Madrid, ginebras Santiago, itaca-band Viña Rock, jorge-pardo Madrid, kase-o Valencia, mago-de-oz Zaragoza, raimundo-amador (2), viva-suecia Barcelona. Leer el precio de la URL ya guardada; si es un festival o la web no lo muestra, dejar sin precio y anotarlo.
+- Además: 1 ejemplo real de URL awin y otro evyy de los datos actuales (buscar `awin1.com`/`evyy.net` en `data/bands/`) para los tests, y estructura HTML/JSON-LD de Entradas.com y El Corte Inglés para extractores (guardar fragmento mínimo sintético, no páginas copiadas).
 
-## Datos
-No hacen falta datos reales ni investigador.
+## Tests que lo demuestran
+- `python3 -m pytest -q`: `test_ticketing_affiliate.py`, `test_concerts.py` (ticket_note), `test_data_ticket_notes.py` (falla si falta nota en los datos), `test_ticketing_apply.py`/`test_ticketing_extractors.py`/`test_ticketing_monitor.py`, `test_workflows.py` reescrito, `test_data_prices.py` y `test_coverage.py` sin regresiones.
+- `npm test` (vitest): `ticket_note` en `sanitizeConcert` y API; `npm run build`.
 
 ## Riesgos y dudas
-- «Sugiere un grupo» no existe: se usa el formulario de issues de GitHub. Si producto prefiere otro canal, solo cambia la constante.
-- Si el catálogo crece, el índice en cliente puede quedar corto: ahora hay pocos grupos y el directorio ya viene completo. Reevaluar con un endpoint si supera cientos.
-- Que una sala fije `q` (y no un filtro propio) es simple y compartible, pero no es un select. Se acepta.
-- El `?q=` con búsqueda en `/bands/:slug` se ignora (solo aplica en la agenda); confirmar que no confunde.
-- Conflicto de foco/teclado con el menú «⋯» y los toasts: probar que Escape no cierra otros elementos.
+- Cambiar los permisos del workflow contradice el test actual y el comentario "nunca cambia datos": es intencionado, actualizar ambos. El PR automático no se auto-fusiona.
+- "Futuro" depende de la fecha: el test de datos puede romper cuando un concierto pase de fecha sin nota; solo aplica a futuros, y el recomprobado semanal lo avisa.
+- Si un concierto no tiene vendedor verificable, usar `ticket_note` y no inventar URL ni precio. Precio de El Corte Inglés/Entradas.com puede no ser extraíble (JS); entonces se fija a mano con `source` y se acepta que caduque a los 14 días.
+- El parseo de afiliados debe ser conservador (no tocar URLs que no se reconocen).
+- Rutas: no pisar `ticket_check` existente en los 19 conciertos al reescribir los JSON (mantener el formato `indent=2`, `ensure_ascii=False`).

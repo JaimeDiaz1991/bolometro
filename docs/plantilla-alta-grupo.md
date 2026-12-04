@@ -13,6 +13,9 @@ Copia este texto en la descripción del ticket Jira (tipo `Tarea`, resumen «Añ
   - `data/bands/<slug>.json` válido (`python3 -m pytest -q` en verde).
   - Solo conciertos futuros, cada uno con 2 fuentes de hosts distintos (`source` + `ticket_url` o `confirmed_by`).
   - Reprogramaciones y avisos del concierto: campo opcional `notes` (máx. 200 caracteres, sin HTML), no en `venue`.
+  - Cada concierto futuro lleva `ticket_url` oficial de la ticketera (sin enlaces de afiliado ni parámetros de seguimiento) o `ticket_note`
+    (`not_on_sale_yet`, `no_official_seller`, `free`, `door_only`), y `price` con `source` si la página de venta lo publica.
+    Si no se puede, se justifica en `notes` o en `notas/investigacion.md`.
   - Homónimos descartados registrados en `notas/investigacion.md`.
   - Si no hay 2 fuentes para ningún concierto futuro, el ticket se bloquea sin inventar datos.
 

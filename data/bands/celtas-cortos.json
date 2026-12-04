@@ -3,7 +3,9 @@
   "name": "Celtas Cortos",
   "styles": {
     "primary": "folk",
-    "secondary": ["rock"]
+    "secondary": [
+      "rock"
+    ]
   },
   "updated_on": "2026-12-04",
   "sources": [
@@ -16,21 +18,43 @@
       "doors": null,
       "city": "Barcelona",
       "venue": "Sala Razzmatazz 1",
-      "ticket_url": null,
+      "ticket_url": "https://www.entradas.com/event/celtas-cortos-empremtes-27-sala-razzmatazz-22371379/",
       "source": "https://conciertos.club/barcelona/conciertos/130659-celtas-cortos",
-      "confirmed_by": ["https://www.laganzua.net/conciertos/celtas-cortos-barcelona-1018176"],
-      "checked_on": "2026-12-04"
+      "confirmed_by": [
+        "https://www.laganzua.net/conciertos/celtas-cortos-barcelona-1018176"
+      ],
+      "checked_on": "2026-12-04",
+      "price": {
+        "min": 40.7,
+        "max": null,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "source": "https://www.laganzua.net/conciertos/celtas-cortos-barcelona-1018176",
+        "checked_on": "2026-12-04"
+      }
     },
     {
       "date": "2027-04-17",
-      "time": null,
+      "time": "19:00",
       "doors": null,
       "city": "Tarragona",
       "venue": "Tarraco Arena",
-      "ticket_url": null,
+      "ticket_url": "https://www.elcorteingles.es/entradas/conciertos/entradas-rock-burg-17-abril-2027-tarragona-565505655032/",
       "source": "https://www.laganzua.net/conciertos/celtas-cortos-tarragona-1016458",
-      "confirmed_by": ["https://www.eventworld.com/celtas-cortos-tarragona-bilety-17-04-2027/event/542316"],
-      "checked_on": "2026-12-04"
+      "confirmed_by": [
+        "https://www.eventworld.com/celtas-cortos-tarragona-bilety-17-04-2027/event/542316"
+      ],
+      "checked_on": "2026-12-04",
+      "price": {
+        "min": 39.5,
+        "max": null,
+        "currency": "EUR",
+        "fees_included": null,
+        "door_min": null,
+        "source": "https://www.laganzua.net/conciertos/celtas-cortos-tarragona-1016458",
+        "checked_on": "2026-12-04"
+      }
     }
   ]
 }

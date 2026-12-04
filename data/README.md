@@ -61,7 +61,7 @@ Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier
   Objeto con `min` (número >= 0, euros, obligatorio), `max` (número >= `min` o `null`/ausente: `max` ausente se muestra como
   «desde», `max` igual a `min` como precio único), `currency` (solo `"EUR"`), `fees_included` (`true`, `false` o `null` si la
   fuente no lo dice), `door_min` (precio en taquilla si la fuente lo distingue, o `null`), `fees` (opcional: importe en euros de los gastos de gestión cuando `fees_included` es `false` y la ticketera lo da; `null`/ausente = importe desconocido), `source` (URL `https://` donde se
-  leyó el precio) y `checked_on` (AAAA-MM-DD). `min`/`max` son el precio anticipado; los importes son números JSON, no texto.
+  leyó el precio; si solo lo da un agregador como laganzua, esa es la `source` honesta y el monitor la sustituye por la de la ticketera al verificarlo) y `checked_on` (AAAA-MM-DD). `min`/`max` son el precio anticipado; los importes son números JSON, no texto.
   No se inventa ni se estima: si la página de venta no muestra el precio, no se pone `price`. `status: "free"` no necesita `price`.
   `python3 -m pytest -q` rechaza importes negativos o no numéricos, `max < min`, otras monedas y URLs no `https://`.
   Criterio: `min` = precio mínimo de entrada general sin gastos; los packs (CD, vinilo) y la taquilla no entran en `min`.
@@ -73,6 +73,15 @@ Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier
 - `notes` (opcional): aviso editorial del concierto (p. ej. fecha reprogramada), texto plano que la web muestra bajo la sala. Ausente o `null` = sin nota;
   si existe no puede ser vacío, tiene como máximo 200 caracteres y no admite `<` ni `>`. Es un dato en español, no se traduce vía i18n (igual que `venue`).
   Ejemplo: `"notes": "Fecha reprogramada: las entradas anteriores siguen siendo válidas"`
+- `ticket_note` (opcional, BOLO-102): motivo por el que un concierto no tiene `ticket_url`. Valores: `not_on_sale_yet` (entradas aún sin
+  salir a la venta), `no_official_seller` (no hay vendedor oficial verificable), `free` (entrada libre) y `door_only` (solo en taquilla).
+  Regla (`check_ticket_notes` en `src/concerts.py`, `tests/test_data_ticket_notes.py`): todo concierto futuro (`date_end ?? date >= hoy`) lleva
+  `ticket_url` oficial o `ticket_note`; ambos a la vez es un error. Ausente o `null` = sin nota. No se inventa una URL para evitar la nota.
+  El Worker lo expone en `/api/concerts` (`null` si hay `ticket_url`).
+  `ticket_url` debe ser la URL de la ticketera, nunca un enlace de afiliado (awin, evyy, impact, tradedoubler) ni llevar parámetros de seguimiento
+  (`utm_*`, `aff*`, `clickref`, `awc`, `irclickid`, `gclid`, `fbclid`): `unwrap_affiliate` (`src/ticketing.py`) los limpia y el monitor
+  (`python3 -m src.ticket_monitor --online --write`) guarda la URL ya limpia. El recomprobado semanal abre un PR en `bot/recomprobar-entradas`
+  con los precios, horas (solo si faltan) y disponibilidad verificados; el informe lista los futuros sin `ticket_url` ni `ticket_note`.
 - `area` (opcional, BOLO-58): provincia o área metropolitana por la que agrupa el filtro de ciudad, con el mismo formato que `city` (p. ej. `"city": "Mislata (Valencia)", "area": "Valencia"`).
   Texto plano de 1 a 100 caracteres, sin paréntesis, corchetes ni HTML. Sin `area`, el área es `city`. `city` no cambia (el slug del concierto depende de ella).
   `GET /api/concerts?city=Valencia` y el filtro de la agenda incluyen los conciertos de toda el área; la opción se muestra como «Valencia y área metropolitana» si agrupa municipios distintos.

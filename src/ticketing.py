@@ -12,7 +12,7 @@ import unicodedata
 from dataclasses import dataclass, replace
 from html.parser import HTMLParser
 from typing import Optional
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, unquote, urlparse, urlsplit, urlunsplit
 
 # Same value as PRICE_STALE_AFTER_DAYS in web/src/staleness.js
 PRICE_STALE_AFTER_DAYS = 14
@@ -31,6 +31,64 @@ PROVIDER_HOSTS = {
     "dice.fm": "dice",
     "taquilla.com": "taquilla",
 }
+
+
+# Affiliate wrappers: (host suffix, query parameter holding the real URL)
+AFFILIATE_WRAPPERS = (
+    ("awin1.com", "ued"),
+    ("evyy.net", "u"),
+    ("impact.com", "u"),
+    ("tradedoubler.com", "url"),
+)
+_TRACKING_PARAM = re.compile(r"(utm_.*|affid|aff_id|affiliate|affiliate_id|aff_sub|clickref|awc|irclickid|gclid|fbclid)", re.I)
+_MAX_UNWRAP_DEPTH = 5
+
+
+def _strip_tracking(url):
+    """Removes tracking parameters keeping the rest of the query byte for byte."""
+    parts = urlsplit(url)
+    if not parts.query:
+        return url
+    kept = [p for p in parts.query.split("&") if not _TRACKING_PARAM.fullmatch(unquote(p.split("=", 1)[0]))]
+    return urlunsplit(parts._replace(query="&".join(kept)))
+
+
+def _wrapped_target(url):
+    """Real URL inside an affiliate link (percent-decoded), or None if it is not one we recognize."""
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    for suffix, param in AFFILIATE_WRAPPERS:
+        if host == suffix or host.endswith("." + suffix):
+            values = parse_qs(parts.query).get(param)
+            if not values:
+                return None
+            target = values[0]
+            # parse_qs decoded once; decode again while it still looks encoded
+            while re.match(r"https?%3a", target, re.I):
+                target = unquote(target)
+            return target
+    return None
+
+
+def unwrap_affiliate(url):
+    """Real ticketing URL behind an affiliate link, without tracking parameters (pure, no network).
+
+    Conservative: anything not recognized, not https or without a usable target is returned unchanged.
+    Idempotent.
+    """
+    if not isinstance(url, str) or not url.strip() or not url.startswith("https://"):
+        return url
+    current = url
+    for _ in range(_MAX_UNWRAP_DEPTH):
+        target = _wrapped_target(current)
+        if target is None:
+            break
+        if not target[:8].lower() == "https://":
+            return url
+        current = "https://" + target[8:]  # HTTPS%3A... in capitals is the same scheme
+    else:
+        return url
+    return _strip_tracking(current)
 
 
 @dataclass(frozen=True)
@@ -347,6 +405,9 @@ def apply_verification(concert, info, url_ok, today):
         return out
 
     check("ok")
+    # Fill the start time only when missing: an existing one is never overwritten
+    if info.time and not out.get("time"):
+        out["time"] = info.time
     if info.price_min is not None:
         high = info.price_max if info.price_max is not None else info.price_min
         out["price"] = {

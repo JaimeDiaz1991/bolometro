@@ -1,0 +1,41 @@
+{
+  "checked_on": "2026-12-04",
+  "concerts": [
+    {
+      "band": "kase-o", "date": "2027-02-20", "city": "Zaragoza", "venue": "Pabellon Principe Felipe",
+      "ticket_url": "https://www.enterticket.es/eventos/kase-o-camisa-de-fuerza-zaragoza-304028",
+      "ticket_url_alt_official_entry": "https://enterticket.net/girakaseo2027/queue.php?id_evento=57425",
+      "sources": ["https://www.kaseoreal.com/tour-completo", "https://zaragozala.com/conciertos/kase-o-anuncia-camisa-de-fuerza-su-nuevo-disco-y-confirma-concierto-en-zaragoza-el-20-de-febrero-de-2027/"],
+      "evidencia": "La web oficial del artista (tour-completo) enlaza la fecha 20 feb 2027 Zaragoza a enterticket.net/girakaseo2027/queue.php?id_evento=57425. WebFetch de ese enlace devuelve 302 a la URL limpia de enterticket.es (eventos/...-304028). El contenido de enterticket.es no se pudo leer (WebFetch lo recibe vacio, pagina JS): existencia confirmada solo por la redireccion del servidor, no se vio precio ni estado de venta."
+    },
+    {
+      "band": "kase-o", "date": "2027-02-27", "city": "Madrid", "venue": "Movistar Arena",
+      "ticket_url": "https://www.enterticket.es/eventos/kase-o-camisa-de-fuerza-madrid-711336",
+      "ticket_url_alt_official_entry": "https://enterticket.net/girakaseo2027/queue.php?id_evento=57427",
+      "sources": ["https://www.kaseoreal.com/tour-completo"],
+      "evidencia": "Misma mecánica: web oficial del artista enlaza enterticket.net id_evento=57427 (27 feb 2027, Movistar Arena, Madrid) y responde 302 a la URL de enterticket.es. Contenido no legible. Solo una fuente de host distinto a la ticketera (el artista); la segunda fuente es la propia ticketera. Movistararena.es no lista este evento (comprobado)."
+    },
+    {
+      "band": "kase-o", "date": "2027-04-24", "city": "Granada", "venue": "Plaza de Toros de Granada",
+      "ticket_url": "https://www.enterticket.es/eventos/kase-o-camisa-de-fuerza-granada-174107",
+      "ticket_url_alt_official_entry": "https://enterticket.net/girakaseo2027/queue.php?id_evento=57445",
+      "sources": ["https://www.kaseoreal.com/tour-completo"],
+      "evidencia": "Web oficial del artista enlaza enterticket.net id_evento=57445 (24 abr 2027, Plaza de Toros, Granada); 302 a enterticket.es. Contenido no legible."
+    },
+    {
+      "band": "sfdk", "date": "2027-05-22", "city": "Madrid", "venue": "Movistar Arena",
+      "ticket_url": "https://tickets.baila.fm/sfdk-en-madrid-2027",
+      "sources": ["https://sfdkoficial.com/", "https://sfdkoficial.com/event/gira-sfdk-madrid-movistar-arena/", "https://donporque.com/entradas-sfdk-2027-gira-espana/"],
+      "evidencia": "Web oficial sfdkoficial.com (ficha del evento, 22 mayo 2027, Movistar Arena) enlaza Tickets a tickets.baila.fm/sfdk-en-madrid-2027 (ticketera Baila, sin afiliados). WebFetch a esa URL devuelve contenido vacio (JS), asi que su existencia no se pudo comprobar en el cuerpo; el enlace procede de la web oficial. Precio no visible (donporque/laganzua: desde 33 EUR)."
+    }
+  ],
+  "descartado": [
+    "www.sfdkoficial.com falla el certificado (usar sfdkoficial.com sin www).",
+    "eventworld, hellotickets, concerts50: reventa o agregadores, descartados.",
+    "movistararena.es/ portada no lista Kase.O ni SFDK; no se probo /programacion."
+  ],
+  "sin_resolver": [
+    "Las 4 URLs de ticketera (enterticket.es x3, baila.fm x1) no se pudieron leer con WebFetch (cuerpo vacio). Enterticket: confirmadas por 302 desde enlaces de la web oficial; baila.fm: solo por enlace oficial. Sin precios ni gastos verificados.",
+    "Segunda fuente de host distinto: kaseoreal.com (artista) + enterticket.es para Kase.O; sfdkoficial.com + baila.fm para SFDK."
+  ]
+}
