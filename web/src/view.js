@@ -126,7 +126,7 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       history: Array.isArray(c.history) ? c.history : [],
       source: isHttps(c.source) && sourceHost(c.source) ? c.source : null,
       sourceHost: sourceHost(c.source),
-      sourceKind: sourceKind(c.source, c.ticket_url),
+      sourceKind: sourceKind(c.source),
       checkedOn: c.checked_on ?? null,
       checkedOnText: c.checked_on ? formatDate(c.checked_on, locale) : null,
       staleness: staleness(c.checked_on, today),
