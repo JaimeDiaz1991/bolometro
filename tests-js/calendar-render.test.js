@@ -179,3 +179,64 @@ describe("concert states in the day detail", () => {
     expect(none.querySelector("a.tickets").textContent).toBe("Entradas");
   });
 });
+
+describe("BOLO-52: band in the detail and deselection", () => {
+  const day = [
+    { date: "2027-02-05", time: null, city: "Burgos", venue: "Anden", artist: "Itaca Band", bandSlug: "itaca-band" },
+    { date: "2027-02-05", time: null, city: "Santiago", venue: "Sala", artist: "Ginebras", bandSlug: "ginebras" },
+  ];
+  const mountWith = (options, state = {}, list = day) => {
+    section = renderCalendar(list, state, { today: "2026-12-03", ...options });
+    document.body.replaceChildren(section);
+    return state;
+  };
+
+  it("with linkBands each line has the band as a link", () => {
+    mountWith({ linkBands: true });
+    section.querySelector("button.has-concert").click();
+    const links = [...section.querySelectorAll(".day-detail a.detail-band")];
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/bands/itaca-band", "/bands/ginebras"]);
+    expect(links.map((a) => a.textContent)).toEqual(["Itaca Band", "Ginebras"]);
+    expect(links.every((a) => a.hasAttribute("data-link"))).toBe(true);
+  });
+
+  it("without linkBands there is no band link", () => {
+    mountWith({});
+    section.querySelector("button.has-concert").click();
+    expect(section.querySelector(".day-detail a.detail-band")).toBeNull();
+  });
+
+  it("without a slug it is plain text and a malicious name is not parsed", () => {
+    mountWith({ linkBands: true }, {}, [
+      { date: "2027-02-05", city: "A", venue: "B", artist: "Plain Text" },
+      { date: "2027-02-05", city: "C", venue: "D", artist: "<img src=x onerror=alert(1)>", bandSlug: "x" },
+    ]);
+    section.querySelector("button.has-concert").click();
+    const detail = section.querySelector(".day-detail");
+    expect(detail.textContent).toContain("Plain Text");
+    expect(detail.querySelectorAll("a")).toHaveLength(1);
+    expect(detail.querySelector("img")).toBeNull();
+    expect(detail.querySelector("a.detail-band").textContent).toBe("<img src=x onerror=alert(1)>");
+  });
+
+  it("pressing the same day twice deselects it", () => {
+    const calls = [];
+    const state = mountWith({ onSelect: (d) => calls.push(d) });
+    section.querySelector("button.has-concert").click();
+    section.querySelector("button.has-concert").click();
+    const button = section.querySelector("button.has-concert");
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    expect(state.selectedDate).toBeNull();
+    expect(section.querySelector(".day-detail").textContent).toBe(es.selectDay);
+    expect(document.activeElement).toBe(button);
+    expect(calls).toEqual(["2027-02-05", null]);
+  });
+
+  it("onSelect gets null when the month changes with a day selected", () => {
+    const calls = [];
+    mountWith({ onSelect: (d) => calls.push(d) }, {}, [...day, { date: "2027-03-05", city: "X", venue: "Y" }]);
+    section.querySelector("button.has-concert").click();
+    section.querySelector("[data-nav=next]").click();
+    expect(calls).toEqual(["2027-02-05", null]);
+  });
+});
