@@ -53,6 +53,7 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
 - Favoritos (BOLO-39, solo cliente, sin login): `web/src/favorites.js` (localStorage `bolometro.favorites.v1`), `favorite-button.js`, `toast.js`, `analytics.js` (eventos locales anónimos, sin slug) y `favorites-view.js` (ruta `/favorites`, noindex, fuera del sitemap; el Worker la sirve con `run_worker_first`). Filtro «Solo favoritos» en la agenda: `?fav=1`.
 - Decisiones de favoritos (BOLO-40, propuesto, pendiente de revisión y validación legal/privacidad): `docs/favoritos-decisiones.md`
 - Analítica de favoritos (BOLO-47, opt-in): `web/src/consent.js` + `consent-banner.js` (consentimiento), `analytics.js` (envía a `POST /api/events` solo con consentimiento), `worker/metrics.js` (validación, agregación y Durable Object `MetricsDO`, binding `METRICS`), `GET /api/metrics` y panel `/metrics` (`metrics-view.js`, noindex). Detalle en `docs/analitica-favoritos.md`.
+- QA de favoritos (BOLO-48): `docs/plan-pruebas-favoritos.md` (matriz y checklist manual) y tests de flujo `tests-js/favorites-{e2e,edge,a11y}.test.js` con helper `tests-js/helpers/favorites-e2e.js` (axe-core en happy-dom)
 - `docs/openapi.yaml`: contrato OpenAPI 3.1 de la API (BOLO-43)
 - `tests-js/` tests de JS (vitest; los del DOM con happy-dom)
 - `data/` datos recopilados por el investigador (JSON con fuente y fecha de comprobación)

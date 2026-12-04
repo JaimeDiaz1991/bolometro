@@ -97,8 +97,8 @@ function priceElement(c, off) {
 
 function concertItem(c, anchor, status, linkBands) {
   const parts = c.dateParts ?? { day: "", month: "", weekday: "" };
-  // The visual block is split in three; aria-label gives screen readers the full date
-  const dateBlock = el("time", { class: "date-block", datetime: c.date, "aria-label": c.fullDate ?? c.date },
+  // The visual block is split in three; aria-label gives screen readers the full date (role=group: aria-label is not allowed on a bare <time>)
+  const dateBlock = el("time", { class: "date-block", datetime: c.date, role: "group", "aria-label": c.fullDate ?? c.date },
     el("span", { class: "date-day", "aria-hidden": "true" }, parts.day),
     el("span", { class: "date-month", "aria-hidden": "true" }, parts.month),
     el("span", { class: "date-weekday", "aria-hidden": "true" }, parts.weekday),

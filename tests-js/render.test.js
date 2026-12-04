@@ -55,6 +55,13 @@ describe("renderList", () => {
     expect(block.querySelector(".date-weekday").textContent).toBe("vie");
   });
 
+  it("the date block has a role that allows its aria-label (axe: aria-prohibited-attr)", () => {
+    renderList(container, viewModel());
+    const block = container.querySelector("li.concert time.date-block");
+    expect(block.getAttribute("role")).toBe("group");
+    expect(block.getAttribute("aria-label")).toBeTruthy();
+  });
+
   it("only the next concert has .next, the Next badge and the countdown", () => {
     renderList(container, viewModel());
     const items = container.querySelectorAll("li.concert");
