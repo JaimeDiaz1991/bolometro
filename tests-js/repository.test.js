@@ -72,3 +72,19 @@ describe("repository", () => {
     expect(await r.related("g0", { today: "2026-12-02" })).toHaveLength(5);
   });
 });
+
+describe("repository by ids", () => {
+  it("listConcerts filters by bandIds", async () => {
+    const list = await repo.listConcerts({ from: "2026-12-01", bandIds: ["zeta", "beta"] });
+    expect(list.map((x) => x.band.slug).sort()).toEqual(["beta", "zeta"]);
+    expect(await repo.listConcerts({ bandIds: [] })).toEqual([]);
+  });
+  it("bandIds and band intersect", async () => {
+    expect(await repo.listConcerts({ band: "alfa", bandIds: ["zeta"] })).toEqual([]);
+  });
+  it("getBands returns found in order and notFound", async () => {
+    const { found, notFound } = await repo.getBands(["beta", "nope", "alfa"]);
+    expect(found.map((b) => b.slug)).toEqual(["beta", "alfa"]);
+    expect(notFound).toEqual(["nope"]);
+  });
+});

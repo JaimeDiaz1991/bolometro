@@ -24,9 +24,14 @@ export function createRepository({ bands, styles }) {
     async getBand(slug) {
       return bands.find((b) => b.slug === slug) ?? null;
     },
-    async listConcerts({ from, band, style } = {}) {
+    // Found bands in the order of `ids`, plus the unknown ones
+    async getBands(ids) {
+      const found = ids.map((id) => bands.find((b) => b.slug === id)).filter(Boolean);
+      return { found, notFound: ids.filter((id) => !bands.some((b) => b.slug === id)) };
+    },
+    async listConcerts({ from, band, style, bandIds } = {}) {
       const all = bands
-        .filter((b) => (!band || b.slug === band) && (!style || hasStyle(b, style)))
+        .filter((b) => (!bandIds || bandIds.includes(b.slug)) && (!band || b.slug === band) && (!style || hasStyle(b, style)))
         .flatMap((b) => (b.concerts ?? []).map((c) => ({ ...c, band: { slug: b.slug, name: b.name } })));
       return from ? upcoming(all, from) : upcoming(all, "0000-00-00");
     },
