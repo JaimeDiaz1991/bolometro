@@ -14,9 +14,16 @@ function el(tag, attributes = {}, ...children) {
 // "Today" in Madrid (the same zone the Worker uses); en-CA formats as YYYY-MM-DD
 const todayIso = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date());
 
-function detailItem(concert) {
-  const li = el("li", { class: "detail-item" },
-    el("strong", {}, concert.city), ` · ${concert.venue}`);
+function detailItem(concert, linkBands) {
+  const li = el("li", { class: "detail-item" });
+  // Band: a link only with a slug and when the caller asks for it (redundant on the band page)
+  if (linkBands && concert.artist) {
+    const name = concert.bandSlug
+      ? el("a", { class: "detail-band", href: `/bands/${encodeURIComponent(concert.bandSlug)}`, "data-link": "" }, concert.artist)
+      : el("span", { class: "detail-band" }, concert.artist);
+    li.append(name, " · ");
+  }
+  li.append(el("strong", {}, concert.city), ` · ${concert.venue}`);
   if (concert.time) li.append(el("span", { class: "detail-time" }, ` · ${t("time")}: ${concert.time}`));
   if (Object.hasOwn(STATUS_KEYS, concert.status)) {
     li.append(" ", el("span", { class: `status status-${concert.status}` }, concert.statusLabel ?? t(STATUS_KEYS[concert.status])));
@@ -80,7 +87,8 @@ function buildParts(host) {
  * Paints the calendar in `host`. `state` ({ month, selectedDate }) is filled in and updated here.
  * Navigating or selecting repaints only the calendar (no API call).
  */
-export function mountCalendar(host, concerts, state, { today = todayIso() } = {}) {
+export function mountCalendar(host, concerts, state, options = {}) {
+  const { today = todayIso(), linkBands = false, onSelect } = options;
   const ctx = parts.get(host) ?? buildParts(host);
   parts.set(host, ctx);
   const locale = currentLanguage();
@@ -89,13 +97,18 @@ export function mountCalendar(host, concerts, state, { today = todayIso() } = {}
   const grid = buildMonthGrid(state.month, valid);
   // A selected day outside the shown month is dropped
   const shown = new Set(grid.flat().filter((cell) => cell.inMonth && cell.concerts.length > 0).map((c) => c.date));
-  if (!shown.has(state.selectedDate)) state.selectedDate = null;
+  if (state.selectedDate && !shown.has(state.selectedDate)) {
+    state.selectedDate = null;
+    onSelect?.(null);
+  }
 
-  Object.assign(ctx, { state, paint: () => mountCalendar(host, concerts, state, { today }) });
+  Object.assign(ctx, { state, paint: () => mountCalendar(host, concerts, state, options) });
   const select = (date) => {
-    state.selectedDate = date;
+    // Pressing the selected day again deselects it
+    state.selectedDate = state.selectedDate === date ? null : date;
     ctx.paint();
     host.querySelector(`button[data-date="${date}"]`)?.focus();
+    onSelect?.(state.selectedDate);
   };
 
   ctx.prev.setAttribute("aria-label", t("prevMonth"));
@@ -111,7 +124,7 @@ export function mountCalendar(host, concerts, state, { today = todayIso() } = {}
   const selected = grid.flat().find((cell) => cell.inMonth && cell.date === state.selectedDate);
   if (selected) {
     ctx.detail.replaceChildren(el("h3", {}, dayLabel(selected.date, locale)),
-      el("ul", { class: "detail-list" }, ...selected.concerts.map(detailItem)));
+      el("ul", { class: "detail-list" }, ...selected.concerts.map((c) => detailItem(c, linkBands))));
   } else {
     ctx.detail.replaceChildren(el("p", { class: "hint" }, t(shown.size > 0 ? "selectDay" : "noConcertsThisMonth")));
   }

@@ -263,7 +263,8 @@ function styleNameIn(styles, slug, lang) {
  * to the caller so it survives repaints (for example a language change). `onFilters(filters)` is called when
  * the user changes the filters (the caller syncs the URL).
  */
-export function renderList(container, view, state = {}, { onFilters, styles: styleList, onStyleChange, linkBands, header, emptyKey, hideFavoritesFilter } = {}) {
+export function renderList(container, view, state = {}, opts = {}) {
+  const { onFilters, styles: styleList, onStyleChange, linkBands, header, emptyKey, hideFavoritesFilter } = opts;
   const styles = styleList?.length ? styleList : undefined;
   // With a style filter the city/month options come from the unfiltered list, so they do not disappear
   const optionSource = view.optionConcerts ?? view.concerts;
@@ -276,10 +277,32 @@ export function renderList(container, view, state = {}, { onFilters, styles: sty
   const empty = el("p", { id: "no-concerts", class: "empty" }, emptyText(state.filters, styleName(state.filters.style), emptyKey));
   empty.hidden = hasConcerts;
   // The counter is always visible when there is data: it is the live region that announces filter changes
-  const count = el("p", { class: "count", "aria-live": "polite" }, t("concertCount", { count: filtered.length }));
+  const count = el("p", { class: "count", "aria-live": "polite" });
   count.hidden = view.concerts.length === 0;
   const heading = el("h2", { class: "list-heading" }, t("listHeading"));
   heading.hidden = !hasConcerts;
+  // Calendar day filter: repaints only the counter, note and list (the calendar keeps focus)
+  const dayNote = el("p", { class: "day-filter-note" });
+  const list = el("ul", { id: "concerts", class: "concerts" });
+  // Anchors are computed over all the concerts so they do not change with the filters
+  const anchors = new Map(view.concerts.map((c, i) => [c, uniqueAnchors(view.concerts)[i]]));
+  // Live region: it must exist before its text changes
+  const shareStatus = el("p", { class: "share-status", role: "status", "aria-live": "polite" });
+  const paintList = () => {
+    const day = state.selectedDate;
+    const listed = day ? filtered.filter((c) => c.date === day) : filtered;
+    count.textContent = t("concertCount", { count: listed.length });
+    list.replaceChildren(...listed.map((c) => concertItem(c, anchors.get(c), shareStatus, linkBands)));
+    dayNote.hidden = !day;
+    if (!day) return dayNote.replaceChildren();
+    const clear = el("button", { type: "button", class: "clear-day" }, t("clearDayFilter"));
+    clear.addEventListener("click", () => {
+      state.selectedDate = null;
+      renderList(container, view, state, opts);
+      container.querySelector(`button.has-concert[data-date="${day}"]`)?.focus();
+    });
+    dayNote.replaceChildren(t("showingDay", { date: filtered.find((c) => c.date === day)?.fullDate ?? day }), " ", clear);
+  };
   const update = (filters, focusId) => {
     const styleChanged = filters.style !== state.filters.style;
     state.filters = filters;
@@ -288,19 +311,16 @@ export function renderList(container, view, state = {}, { onFilters, styles: sty
     if (styleChanged && onStyleChange) return onStyleChange(filters);
     delete state.month; // the calendar starts again from the filtered data
     state.selectedDate = null;
-    renderList(container, view, state, { onFilters, styles, onStyleChange, linkBands, header, emptyKey, hideFavoritesFilter });
+    renderList(container, view, state, opts);
     container.querySelector(`#${focusId}`)?.focus(); // the repaint replaced the DOM
   };
-  // Anchors are computed over all the concerts so they do not change with the filters
-  const anchors = new Map(view.concerts.map((c, i) => [c, uniqueAnchors(view.concerts)[i]]));
-  // Live region: it must exist before its text changes
-  const shareStatus = el("p", { class: "share-status", role: "status", "aria-live": "polite" });
   // `header` is a function so each repaint builds a fresh node (and picks up the active language)
   const nodes = header ? [header()] : [];
   if (styles || optionSource.length >= 2) nodes.push(renderFilters(options, state.filters, update, styles, styleName, Boolean(linkBands) && !hideFavoritesFilter));
-  if (hasConcerts) nodes.push(renderCalendar(filtered, state, {}));
-  nodes.push(count, heading,
-    el("ul", { id: "concerts", class: "concerts" }, ...filtered.map((c) => concertItem(c, anchors.get(c), shareStatus, linkBands))),
+  // The calendar gets `filtered` so the other days stay available
+  if (hasConcerts) nodes.push(renderCalendar(filtered, state, { linkBands, onSelect: paintList }));
+  paintList();
+  nodes.push(count, dayNote, heading, list,
     shareStatus,
     empty,
     sourcesFooter(view));
