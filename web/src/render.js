@@ -7,7 +7,7 @@ import { renderFavoriteButton } from "./favorite-button.js";
 import { filterConcerts, filterOptions, hasFilters, NO_FILTERS, sanitizeFilters } from "./filters.js";
 import { buildIcs, googleCalendarUrl, icsFilename } from "./ics.js";
 import { track, trackTicketClick } from "./analytics.js";
-import { currentLanguage, t } from "./i18n.js";
+import { currentLanguage, localHref, t } from "./i18n.js";
 import { mapsUrl } from "./map.js";
 import { STATUS_KEYS, ticketAction } from "./view.js";
 import { concertPath } from "./shared/paths.js";
@@ -114,7 +114,7 @@ function concertItem(c, anchor, status, linkBands, pageLink = true) {
   const timeInfo = el("span", { class: c.timePending ? "time-info time-pending" : "time-info" }, c.timeInfo ?? c.when);
   const details = el("div", { class: "details" });
   if (linkBands && c.bandSlug && c.artist) {
-    const a = el("a", { href: `/bands/${encodeURIComponent(c.bandSlug)}`, "data-link": "" }, c.artist);
+    const a = el("a", { href: localHref(`/bands/${encodeURIComponent(c.bandSlug)}`), "data-link": "" }, c.artist);
     details.append(el("span", { class: "band" }, a, renderFavoriteButton({ slug: c.bandSlug, name: c.artist, source: "concert" })));
   }
   details.append(
@@ -155,7 +155,7 @@ function concertItem(c, anchor, status, linkBands, pageLink = true) {
   }
   let page = null;
   if (pageLink && c.slug) {
-    page = el("a", { href: concertPath(c.slug), "data-link": "", class: "concert-link", "aria-label": t("concertPageFor", { city: c.city, date: c.fullDate ?? c.date }) }, t("concertPage"));
+    page = el("a", { href: localHref(concertPath(c.slug)), "data-link": "", class: "concert-link", "aria-label": t("concertPageFor", { city: c.city, date: c.fullDate ?? c.date }) }, t("concertPage"));
   }
   let directions = null;
   const mapLink = off ? null : mapsUrl(c); // no directions for an event that does not happen
@@ -419,7 +419,7 @@ export function renderDirectory(bands, styles, heading = t("bandsHeading"), sour
   const nameOf = (slug) => styleNameIn(styles, slug, lang);
   const items = bands.map((b) => {
     const slugs = [b.styles?.primary, ...(b.styles?.secondary ?? [])].filter(Boolean);
-    const a = el("a", { href: `/bands/${encodeURIComponent(b.slug)}`, "data-link": "" }, b.name);
+    const a = el("a", { href: localHref(`/bands/${encodeURIComponent(b.slug)}`), "data-link": "" }, b.name);
     const li = el("li", {}, a, renderFavoriteButton({ slug: b.slug, name: b.name, source }));
     if (slugs.length) li.append(el("span", { class: "band-styles" }, t("bandStyles", { styles: slugs.map(nameOf).join(", ") })));
     return li;
@@ -439,7 +439,7 @@ export function renderBandCard(band, styles) {
       renderFavoriteButton({ slug: band.slug, name: band.name, source: "band" })));
   if (slugs.length) {
     const items = slugs.map((slug) =>
-      el("li", {}, el("a", { href: `/styles/${encodeURIComponent(slug)}`, "data-link": "" }, styleNameIn(styles, slug, lang))));
+      el("li", {}, el("a", { href: localHref(`/styles/${encodeURIComponent(slug)}`), "data-link": "" }, styleNameIn(styles, slug, lang))));
     card.append(el("p", { class: "band-card-label" }, t("bandCardStyles")), el("ul", { class: "band-card-styles" }, ...items));
   }
   return card;

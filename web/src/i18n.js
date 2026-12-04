@@ -3,6 +3,7 @@
 import i18next from "i18next";
 import en from "./locales/en.json";
 import es from "./locales/es.json";
+import { localizePath, stripLangPrefix } from "./shared/paths.js";
 
 export const SUPPORTED = ["es", "en"];
 export const DEFAULT_LANGUAGE = "es";
@@ -21,7 +22,13 @@ i18next.init({
 
 export const t = (key, options) => i18next.t(key, options);
 
+/** Text in a given language without changing the active one (suggestion notice). */
+export const i18nFor = (lng, key) => i18next.t(key, { lng });
+
 export const currentLanguage = () => i18next.language;
+
+/** Internal path (unprefixed) -> href in the current language. */
+export const localHref = (path) => localizePath(path, i18next.language);
 
 /** localStorage can be missing or throw (private mode, blocked cookies): fall back to nothing. */
 function defaultStorage() {
@@ -51,6 +58,17 @@ export function detectLanguage({ storage = defaultStorage(), navigatorLanguage =
   return supported(readStored(storage)) ?? supported(navigatorLanguage) ?? DEFAULT_LANGUAGE;
 }
 
+/** The URL decides the language: /en and /en/... => "en", anything else => "es" (BOLO-72). */
+export function languageFromPath(pathname) {
+  return stripLangPrefix(pathname).lang;
+}
+
+/** Browser language when supported and no choice is stored: used for the home suggestion. */
+export function suggestedLanguage({ storage = defaultStorage(), navigatorLanguage = globalThis.navigator?.language } = {}) {
+  if (supported(readStored(storage))) return null;
+  return supported(navigatorLanguage);
+}
+
 /** Switches the language, remembers it and updates <html lang>. Unsupported languages are ignored. */
 export function setLanguage(lang, { storage = defaultStorage() } = {}) {
   const language = supported(lang);
@@ -64,8 +82,10 @@ export function setLanguage(lang, { storage = defaultStorage() } = {}) {
   }
 }
 
+/** The URL wins over localStorage and the browser: each URL always has the same language. */
 export function initI18n(options = {}) {
-  setLanguage(detectLanguage(options), options);
+  const pathname = options.pathname ?? globalThis.location?.pathname ?? "/";
+  setLanguage(languageFromPath(pathname), options);
 }
 
 /** Translates the [data-i18n] elements (text only) and the document title. */

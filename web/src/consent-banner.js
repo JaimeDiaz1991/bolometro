@@ -3,7 +3,7 @@
 // Closing it = "not for now" (waiting time in consent.js). The decision can be changed later from the footer.
 import { getConsent, isSnoozed, setConsent, snooze } from "./consent.js";
 import { trackVisit } from "./analytics.js";
-import { t } from "./i18n.js";
+import { localHref, t } from "./i18n.js";
 import { PRIVACY_PATH } from "./shared/paths.js";
 
 export const FAVORITE_ADDED_EVENT = "bolometro:favorite-added";
@@ -59,7 +59,7 @@ function paint() {
   const text = document.createElement("p");
   text.textContent = t("consentText");
   const link = document.createElement("a");
-  link.href = PRIVACY_PATH;
+  link.href = localHref(PRIVACY_PATH);
   link.setAttribute("data-link", "");
   link.addEventListener("click", () => {
     trigger = null;

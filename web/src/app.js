@@ -10,7 +10,7 @@ import { paintPrivacy } from "./privacy-view.js";
 import { paintMetrics } from "./metrics-view.js";
 import { applyHead, setHeadContext } from "./head.js";
 import { renderFavoriteButton } from "./favorite-button.js";
-import { currentLanguage, t } from "./i18n.js";
+import { currentLanguage, localHref, t } from "./i18n.js";
 import { renderBandCard, renderConcertCard, renderDirectory, renderError, renderList, renderLoading, renderStaleNotice } from "./render.js";
 import { highlightFromHash, uniqueAnchors } from "./share.js";
 import { toViewModel } from "./view.js";
@@ -136,7 +136,7 @@ const el = (tag, props = {}, ...children) => {
   return node;
 };
 const link = (href, text) => {
-  const a = el("a", { href, textContent: text });
+  const a = el("a", { href: localHref(href), textContent: text });
   a.dataset.link = "";
   return a;
 };

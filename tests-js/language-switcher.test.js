@@ -144,3 +144,29 @@ describe("language switcher", () => {
     expect(document.querySelector("h1").textContent).toBe("Próximos conciertos");
   });
 });
+
+describe("language in the URL (BOLO-72)", () => {
+  it("changing to en navigates to /en/... keeping search and hash, and back to es drops the prefix", () => {
+    history.replaceState(null, "", "/bands/x?fav=1#top");
+    mountLanguageSwitcher(select, { storage });
+    change("en");
+    expect(location.pathname + location.search + location.hash).toBe("/en/bands/x?fav=1#top");
+    change("es");
+    expect(location.pathname + location.search + location.hash).toBe("/bands/x?fav=1#top");
+    history.replaceState(null, "", "/");
+    change("en");
+    expect(location.pathname).toBe("/en");
+  });
+
+  it("popstate to another language updates the selector and the page language", () => {
+    history.replaceState(null, "", "/en/bands/x");
+    mountLanguageSwitcher(select, { storage });
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(select.value).toBe("en");
+    expect(currentLanguage()).toBe("en");
+    history.replaceState(null, "", "/bands/x");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(select.value).toBe("es");
+    history.replaceState(null, "", "/");
+  });
+});

@@ -1,6 +1,6 @@
 // Title and <meta> tags per route and language. The context is kept to repaint when the language changes.
-import { t } from "./i18n.js";
-import { ACCESSIBILITY_PATH, concertPath, PRIVACY_PATH } from "./shared/paths.js";
+import { currentLanguage, localHref, t } from "./i18n.js";
+import { ACCESSIBILITY_PATH, concertPath, localizePath, PRIVACY_PATH } from "./shared/paths.js";
 import { SITE_ORIGIN } from "./site.js";
 let context = { route: { name: "home" }, name: "" };
 
@@ -13,6 +13,13 @@ export const pathOf = (route) =>
   route.name === "band" ? `/bands/${encodeURIComponent(route.slug)}` : route.name === "style" ? `/styles/${encodeURIComponent(route.slug)}`
     : route.name === "concert" ? concertPath(route.slug)
     : route.name === "favorites" ? "/favorites" : route.name === "metrics" ? "/metrics" : route.name === "accessibility" ? ACCESSIBILITY_PATH : route.name === "privacy" ? PRIVACY_PATH : "/";
+
+/** hreflang of indexable pages: es, en and x-default (the Spanish version). Same order as the Worker. */
+export const alternatesOf = (route) => [
+  { hreflang: "es", href: SITE_ORIGIN + localizePath(pathOf(route), "es") },
+  { hreflang: "en", href: SITE_ORIGIN + localizePath(pathOf(route), "en") },
+  { hreflang: "x-default", href: SITE_ORIGIN + pathOf(route) },
+];
 
 function texts({ route, name }) {
   if (route.name === "band") return { title: t("bandTitle", { band: name }), heading: t("bandHeading", { band: name }), description: t("bandDescription", { band: name }) };
@@ -31,7 +38,7 @@ const setContent = (selector, value) => document.head.querySelector(selector)?.s
 /** Applies the current context to document.title, metas, canonical and the h1 text. */
 export function applyHead() {
   const { title, heading, description } = texts(context);
-  const url = SITE_ORIGIN + pathOf(context.route);
+  const url = SITE_ORIGIN + localHref(pathOf(context.route));
   document.title = title;
   setContent('meta[name="description"]', description);
   setContent('meta[property="og:title"]', title);
@@ -50,6 +57,18 @@ export function applyHead() {
     meta.dataset.favorites = "";
     document.head.append(meta);
   } else if (!noindex) robots?.remove();
+  // hreflang: once per language, none on noindex pages or the 404
+  for (const link of document.head.querySelectorAll('link[rel="alternate"][hreflang]')) link.remove();
+  if (!noindex && context.route.name !== "notfound") {
+    for (const { hreflang, href } of alternatesOf(context.route)) {
+      const link = document.createElement("link");
+      link.rel = "alternate";
+      link.hreflang = hreflang;
+      link.href = href;
+      document.head.append(link);
+    }
+  }
+  setContent('meta[property="og:locale"]', currentLanguage() === "en" ? "en_GB" : "es_ES");
   const h1 = document.querySelector('[data-i18n="heading"]');
   if (h1) h1.textContent = heading;
 }

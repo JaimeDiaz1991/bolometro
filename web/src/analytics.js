@@ -2,6 +2,7 @@
 // Only with explicit consent (consent.js) the event is also sent, anonymously, to POST /api/events.
 import { hasConsent, SESSION_KEY, VISITED_KEY } from "./consent.js";
 import { favorites } from "./favorites.js";
+import { stripLangPrefix } from "./shared/paths.js";
 
 export const EVENTS = [
   "favorite_add", "favorite_remove", "favorite_undo", "favorites_view", "favorites_filter_toggle", "ticket_click_from_favorites",
@@ -63,7 +64,7 @@ export function track(name, props = {}) {
 
 /** Click on "Buy tickets": only counts on the favorites page or with the "only favorites" filter on. */
 export function trackTicketClick() {
-  const onFavorites = location.pathname.replace(/\/+$/, "") === "/favorites" || new URLSearchParams(location.search).get("fav") === "1";
+  const onFavorites = stripLangPrefix(location.pathname).path.replace(/\/+$/, "") === "/favorites" || new URLSearchParams(location.search).get("fav") === "1";
   if (onFavorites) track("ticket_click_from_favorites");
 }
 

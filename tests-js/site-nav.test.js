@@ -71,3 +71,20 @@ describe("markCurrentNav", () => {
     expect(current(nav)).toEqual(["/favorites"]);
   });
 });
+
+describe("nav links per language (BOLO-72)", () => {
+  it("localizeLinks and markCurrentNav use /en in English and keep aria-current", async () => {
+    const { setLanguage } = await import("../web/src/i18n.js");
+    const { localizeLinks } = await import("../web/src/site-nav.js");
+    const nav = mount();
+    setLanguage("en", { storage: null });
+    localizeLinks(nav.parentElement);
+    markCurrentNav(nav, { name: "favorites" });
+    expect(document.querySelector("a.brand").getAttribute("href")).toBe("/en");
+    expect(nav.querySelector('a[href="/en/favorites"]').getAttribute("aria-current")).toBe("page");
+    expect(nav.querySelector('a[href="/en"]').hasAttribute("aria-current")).toBe(false);
+    setLanguage("es", { storage: null });
+    markCurrentNav(nav, { name: "home" });
+    expect(nav.querySelector('a[href="/"]').getAttribute("aria-current")).toBe("page");
+  });
+});

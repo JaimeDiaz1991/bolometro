@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  applyStaticTranslations, currentLanguage, detectLanguage, initI18n, setLanguage, STORAGE_KEY, SUPPORTED, t,
+  applyStaticTranslations, currentLanguage, detectLanguage, initI18n, languageFromPath, suggestedLanguage, setLanguage, STORAGE_KEY, SUPPORTED, t,
 } from "../web/src/i18n.js";
 import es from "../web/src/locales/es.json";
 import en from "../web/src/locales/en.json";
@@ -157,12 +157,22 @@ describe("setLanguage / initI18n", () => {
     expect(currentLanguage()).toBe("en");
   });
 
-  it("initI18n applies the detected language", () => {
-    initI18n({ storage: fakeStorage(), navigatorLanguage: "en-US" });
+  it("initI18n: the URL wins over storage and the browser language (BOLO-72)", () => {
+    initI18n({ pathname: "/en/bands/x", storage: fakeStorage({ [STORAGE_KEY]: "es" }), navigatorLanguage: "es-ES" });
     expect(currentLanguage()).toBe("en");
     expect(document.documentElement.lang).toBe("en");
-    initI18n({ storage: fakeStorage({ [STORAGE_KEY]: "es" }), navigatorLanguage: "en-US" });
+    initI18n({ pathname: "/bands/x", storage: fakeStorage({ [STORAGE_KEY]: "en" }), navigatorLanguage: "en-US" });
     expect(currentLanguage()).toBe("es");
+    initI18n({ pathname: "/en", storage: fakeStorage() });
+    expect(currentLanguage()).toBe("en");
+  });
+
+  it("languageFromPath and suggestedLanguage", () => {
+    expect(languageFromPath("/en/styles/punk")).toBe("en");
+    expect(languageFromPath("/english")).toBe("es");
+    expect(suggestedLanguage({ storage: fakeStorage(), navigatorLanguage: "en-GB" })).toBe("en");
+    expect(suggestedLanguage({ storage: fakeStorage({ [STORAGE_KEY]: "es" }), navigatorLanguage: "en-GB" })).toBeNull();
+    expect(suggestedLanguage({ storage: fakeStorage(), navigatorLanguage: "fr" })).toBeNull();
   });
 });
 

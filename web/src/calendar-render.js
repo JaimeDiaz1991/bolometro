@@ -1,7 +1,7 @@
 // Month calendar -> DOM nodes. Data goes through createElement/textContent, never as HTML.
 import { addMonths, buildMonthGrid, dayLabel, initialMonth, isIsoDate, monthLabel, weekdayLabels } from "./calendar.js";
 import { trackTicketClick } from "./analytics.js";
-import { currentLanguage, t } from "./i18n.js";
+import { currentLanguage, localHref, t } from "./i18n.js";
 import { STATUS_KEYS, ticketAction } from "./view.js";
 
 function el(tag, attributes = {}, ...children) {
@@ -19,7 +19,7 @@ function detailItem(concert, linkBands) {
   // Band: a link only with a slug and when the caller asks for it (redundant on the band page)
   if (linkBands && concert.artist) {
     const name = concert.bandSlug
-      ? el("a", { class: "detail-band", href: `/bands/${encodeURIComponent(concert.bandSlug)}`, "data-link": "" }, concert.artist)
+      ? el("a", { class: "detail-band", href: localHref(`/bands/${encodeURIComponent(concert.bandSlug)}`), "data-link": "" }, concert.artist)
       : el("span", { class: "detail-band" }, concert.artist);
     li.append(name, " · ");
   }

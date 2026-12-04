@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SITE_ORIGIN } from "../web/src/site.js";
-import { bandNoscript as _bn, buildRobots, buildSitemap, escapeHtml, pageMeta, renderHead } from "../worker/seo.js";
+import { bandNoscript as _bn, buildRobots, buildSitemap, escapeHtml, homeNoscript, pageMeta, renderHead } from "../worker/seo.js";
 
 const html = readFileSync("web/index.html", "utf8");
 const es = JSON.parse(readFileSync("web/src/locales/es.json", "utf8"));
@@ -91,7 +91,7 @@ describe("buildSitemap", () => {
       expect(xml).toContain(`<loc>${SITE_ORIGIN}${p}</loc>`);
     }
     expect(xml).not.toContain("b&c");
-    expect(count(xml, "<url>")).toBe(8);
+    expect(count(xml, "<url>")).toBe(16); // 8 pages x 2 languages
   });
 
   it("uses updated_on as lastmod (home: the latest)", () => {
@@ -133,5 +133,93 @@ describe("noscript de grupo (BOLO-86)", () => {
   });
   it("sin conciertos muestra aviso", () => {
     expect(_bn({ name: "A", concerts: [] })).toContain("No hay conciertos");
+  });
+});
+
+describe("SEO multidioma (BOLO-72)", () => {
+  const en = JSON.parse(readFileSync("web/src/locales/en.json", "utf8"));
+
+  it("pageMeta en: texts from en.json, canonical with /en and 3 alternates", () => {
+    const m = pageMeta({ route: "band", name: "Alfa", slug: "a", lang: "en" });
+    expect(m.title).toBe(fill(en.bandTitle, { band: "Alfa" }));
+    expect(m.description).toBe(fill(en.bandDescription, { band: "Alfa" }));
+    expect(m.url).toBe(`${SITE_ORIGIN}/en/bands/a`);
+    expect(m.lang).toBe("en");
+    expect(m.alternates).toEqual([
+      { hreflang: "es", href: `${SITE_ORIGIN}/bands/a` },
+      { hreflang: "en", href: `${SITE_ORIGIN}/en/bands/a` },
+      { hreflang: "x-default", href: `${SITE_ORIGIN}/bands/a` },
+    ]);
+    const s = pageMeta({ route: "style", name: "Punk", slug: "punk", lang: "en" });
+    expect(s.title).toBe(fill(en.styleTitle, { style: "Punk" }));
+  });
+
+  it("pageMeta en for the other routes", () => {
+    expect(pageMeta({ route: "home", lang: "en" })).toMatchObject({ title: en.pageTitle, description: en.metaDescription, url: `${SITE_ORIGIN}/en` });
+    expect(pageMeta({ route: "accessibility", lang: "en" }).title).toBe(en.accessibilityTitle);
+    expect(pageMeta({ route: "privacy", lang: "en" }).url).toBe(`${SITE_ORIGIN}/en/privacidad`);
+    const c = pageMeta({ route: "concert", name: "Alfa", city: "Madrid", date: "2027-01-01", slug: "s", lang: "en" });
+    expect(c.title).toContain("Alfa in Madrid (2027-01-01)");
+    expect(c.url).toBe(`${SITE_ORIGIN}/en/conciertos/s`);
+  });
+
+  it("noindex routes have no alternates in either language", () => {
+    for (const lang of ["es", "en"]) {
+      for (const route of ["favorites", "metrics"]) {
+        const m = pageMeta({ route, lang });
+        expect(m.noindex).toBe(true);
+        expect(m.alternates).toBeUndefined();
+      }
+    }
+    expect(pageMeta({ route: "favorites", lang: "en" }).url).toBe(`${SITE_ORIGIN}/en/favorites`);
+  });
+
+  it("pageMeta es home carries no texts (index.html keeps its own)", () => {
+    const m = pageMeta({ route: "home" });
+    expect(m.title).toBeUndefined();
+    expect(m.url).toBe(`${SITE_ORIGIN}/`);
+  });
+
+  it("renderHead sets <html lang>, og:locale and alternates once, escaped", () => {
+    const alternates = [{ hreflang: "es", href: "https://x.test/a?b=1&c=2" }, { hreflang: "en", href: "https://x.test/en/a" }];
+    const once = renderHead(html, { lang: "en", alternates });
+    expect(once).toContain('<html lang="en">');
+    expect(once).toContain('property="og:locale" content="en_GB"');
+    expect(count(once, 'rel="alternate" hreflang')).toBe(2);
+    expect(once).toContain("b=1&amp;c=2");
+    const twice = renderHead(once, { lang: "es", alternates });
+    expect(count(twice, 'rel="alternate" hreflang')).toBe(2);
+    expect(twice).toContain('<html lang="es">');
+    expect(twice).toContain('content="es_ES"');
+  });
+
+  it("sitemap: xhtml namespace, one url per language with es/en/x-default, no favorites or metrics", () => {
+    const xml = buildSitemap({ bands: [{ slug: "a" }], styles: [{ slug: "rock" }], concerts: [{ slug: "c1", checked_on: "2026-12-01" }] });
+    expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
+    expect(xml).toContain(`<loc>${SITE_ORIGIN}/en/bands/a</loc>`);
+    expect(xml).toContain(`<loc>${SITE_ORIGIN}/en</loc>`);
+    expect(xml).toContain(`<xhtml:link rel="alternate" hreflang="x-default" href="${SITE_ORIGIN}/bands/a"/>`);
+    expect(xml).toContain(`<xhtml:link rel="alternate" hreflang="en" href="${SITE_ORIGIN}/en/conciertos/c1"/>`);
+    expect(count(xml, "<url>") * 3).toBe(count(xml, "<xhtml:link"));
+    expect(xml).not.toMatch(/favorites|metrics/);
+  });
+
+  it("homeNoscript escapes, links the band with the language prefix and limits to 50", () => {
+    const concerts = Array.from({ length: 60 }, (_, i) => ({ date: "2027-01-01", city: "C<i>", venue: "V&", band: { slug: `b${i}`, name: `B"${i}` } }));
+    const out = homeNoscript({ concerts, lang: "en" });
+    expect(count(out, "<li>")).toBe(50);
+    expect(out).toContain('<a href="/en/bands/b0">B&quot;0</a>');
+    expect(out).toContain("C&lt;i&gt;");
+    expect(out).not.toContain("<i>");
+    expect(homeNoscript({ concerts: [], lang: "es" })).toContain("No hay conciertos pr\u00f3ximos.");
+    expect(homeNoscript({ concerts: [], lang: "en" })).toContain("No upcoming concerts.");
+    expect(homeNoscript({ concerts: [{ date: "2027-01-01", band: { slug: "a", name: "A" } }], lang: "es" })).toContain('<a href="/bands/a">A</a>');
+  });
+
+  it("homeNoscript lists bands and styles in the language of the page", () => {
+    const out = homeNoscript({ concerts: [], bands: [{ slug: "a", name: "Alfa" }], styles: [{ slug: "rock", name: { es: "Roca", en: "Rock" } }, { slug: "x", name: { es: "Equis" } }], lang: "en" });
+    expect(out).toContain('<a href="/en/styles/rock">Rock</a>');
+    expect(out).toContain('<a href="/en/styles/x">Equis</a>');
+    expect(out).toContain('<a href="/en/bands/a">Alfa</a>');
   });
 });

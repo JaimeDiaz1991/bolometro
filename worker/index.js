@@ -18,13 +18,15 @@
 //        (unknown slug: 404 + noindex, the front paints the page; unknown routes: dist/404.html with 404, BOLO-56); /sitemap.xml and /robots.txt are generated here.
 //        POST /api/events (anonymous favorites events, 204/400/413) and GET /api/metrics (aggregated counters); /metrics is the panel page (noindex).
 //        /conciertos/:slug: concert page with title/canonical/og:* and JSON-LD MusicEvent (unknown: 404 + noindex); future ones go in the sitemap (lastmod = checked_on).
+//        /en and /en/...: English version of every front route (own canonical, hreflang es/en/x-default, metas in English, BOLO-72); / and /en carry a <noscript> with the upcoming concerts. No redirects by Accept-Language.
 //        /favorites: the same index.html with its own title and noindex (the list lives in the browser); not in the sitemap.
 // Every 200 carries a strong ETag (SHA-256 of the body) and answers 304 to If-None-Match;
 // Cache-Control: max-age for the browser, s-maxage for the edge, stale-while-revalidate. Errors are never cached.
 import { defaultRepository } from "./repository.js";
 import { buildCoverage, buildReport, emptyCounters, durableMetrics, MAX_BODY, validateEvent } from "./metrics.js";
 export { MetricsDO } from "./metrics.js";
-import { bandNoscript, dateText, buildRobots, buildSitemap, concertNoscript, pageMeta, renderHead } from "./seo.js";
+import { bandNoscript, dateText, buildRobots, buildSitemap, concertNoscript, homeNoscript, pageMeta, renderHead } from "./seo.js";
+import { stripLangPrefix } from "../web/src/shared/paths.js";
 import { CACHE_CONTROL } from "./cache-control.js";
 import { buildMusicEvent, jsonLdScript } from "./jsonld.js";
 import { SITE_ORIGIN } from "../web/src/site.js";
@@ -187,39 +189,52 @@ async function textFile(request, pathname, repository, today) {
 }
 
 // index.html with the metas of one band/style; unknown or malformed slug => generic metas + noindex
-async function withMeta(request, asset, kind, rawSlug, repository, today) {
+async function withMeta(request, asset, kind, rawSlug, repository, today, lang = "es") {
   let slug = null;
   try {
     slug = decodeURIComponent(rawSlug);
   } catch {
     // malformed: treated as unknown
   }
-  let meta = { noindex: true };
+  let meta = { noindex: true, lang };
   let status = 404; // unknown/malformed slug: real 404 (no soft 404); the front paints the page
   if (slug !== null && kind === "conciertos") {
     const c = await repository.getConcert(slug);
     if (c) {
-      meta = pageMeta({ route: "concert", name: c.band.name, city: c.city, date: dateText(c), slug });
-      meta.noscript = concertNoscript(c);
+      meta = pageMeta({ route: "concert", name: c.band.name, city: c.city, date: dateText(c, lang), slug, lang });
+      meta.noscript = concertNoscript(c, lang);
       meta.jsonld = jsonLdScript(buildMusicEvent(sanitizeConcert(c), { origin: SITE_ORIGIN, today }));
       status = 200;
     }
   } else if (slug !== null && kind === "bands") {
     const band = await repository.getBand(slug);
     if (band) {
-      meta = pageMeta({ route: "band", name: band.name, slug });
+      meta = pageMeta({ route: "band", name: band.name, slug, lang });
       const list = await repository.listConcerts({ from: today, band: slug });
-      meta.noscript = bandNoscript({ name: band.name, concerts: list });
+      meta.noscript = bandNoscript({ name: band.name, concerts: list, lang });
       status = 200;
     }
   } else if (slug !== null) {
     const style = (await repository.listStyles()).find((s) => s.slug === slug);
     if (style) {
-      meta = pageMeta({ route: "style", name: style.name?.es ?? style.slug, slug });
+      meta = pageMeta({ route: "style", name: style.name?.[lang] ?? style.name?.es ?? style.slug, slug, lang });
       status = 200;
     }
   }
   return withHtml(request, asset, meta, status);
+}
+
+// Home (/ and /en): metas of the language, hreflang and a <noscript> with the upcoming concerts
+async function homePage(request, asset, repository, today, lang) {
+  const meta = pageMeta({ route: "home", lang });
+  const bandList = await repository.listBands();
+  meta.noscript = homeNoscript({
+    concerts: await repository.listConcerts({ from: today }),
+    bands: bandList,
+    styles: await repository.listStyles(),
+    lang,
+  });
+  return withHtml(request, asset, meta);
 }
 
 // index.html with the given metas, ETag and revalidation headers
@@ -234,6 +249,9 @@ async function withHtml(request, asset, meta, status = 200) {
   return new Response(request.method === "HEAD" ? null : html, { status, headers });
 }
 
+// Paths (unprefixed) the Worker serves as SPA; the rest under /en goes to the assets (404 page)
+const isFrontRoute = (path) => /^\/(bands|styles|conciertos)\/[^/.]+\/?$/.test(path) || /^\/(favorites|metrics|accesibilidad|privacidad)\/?$/.test(path) || path === "/";
+
 /**
  * Handles a request. `options` lets tests inject the time and the repository.
  */
@@ -243,21 +261,27 @@ export async function handle(request, env, { now = new Date(), repository = defa
 
   if (pathname === "/sitemap.xml" || pathname === "/robots.txt") return textFile(request, pathname, repository, todayInMadrid(now));
 
+  // /en and /en/...: English version of the front routes. The API, sitemap and robots have no prefix: /en/api/* is not an API.
+  const { lang, path } = stripLangPrefix(pathname);
+  if (lang === "en" && !isFrontRoute(path)) return env.ASSETS.fetch(request);
+
   if (!pathname.startsWith("/api/")) {
     // Front routes (/, /bands/x, /styles/x): the SPA's index.html (asked as "/": ASSETS redirects "/index.html" to "/" with a 307); the front paints 404s for unknown slugs
-    const page = pathname.match(/^\/(bands|styles|conciertos)\/([^/.]+)\/?$/);
-    const favorites = /^\/favorites\/?$/.test(pathname);
-    const metricsPage = /^\/metrics\/?$/.test(pathname);
-    const accessibility = /^\/accesibilidad\/?$/.test(pathname);
-    const privacy = /^\/privacidad\/?$/.test(pathname);
-    const spa = page || favorites || metricsPage || accessibility || privacy || pathname === "/";
+    const page = path.match(/^\/(bands|styles|conciertos)\/([^/.]+)\/?$/);
+    const favorites = /^\/favorites\/?$/.test(path);
+    const metricsPage = /^\/metrics\/?$/.test(path);
+    const accessibility = /^\/accesibilidad\/?$/.test(path);
+    const privacy = /^\/privacidad\/?$/.test(path);
+    const spa = page || favorites || metricsPage || accessibility || privacy || path === "/";
     if (spa && (request.method === "GET" || request.method === "HEAD")) {
       const res = await env.ASSETS.fetch(new Request(new URL("/", url), request));
-      if (favorites && res.status === 200) return withHtml(request, res, pageMeta({ route: "favorites" }));
-      if (metricsPage && res.status === 200) return withHtml(request, res, pageMeta({ route: "metrics" }));
-      if (accessibility && res.status === 200) return withHtml(request, res, pageMeta({ route: "accessibility" }));
-      if (privacy && res.status === 200) return withHtml(request, res, pageMeta({ route: "privacy" }));
-      return page && res.status === 200 ? withMeta(request, res, page[1], page[2], repository, todayInMadrid(now)) : res;
+      if (res.status !== 200) return res;
+      if (favorites) return withHtml(request, res, pageMeta({ route: "favorites", lang }));
+      if (metricsPage) return withHtml(request, res, pageMeta({ route: "metrics", lang }));
+      if (accessibility) return withHtml(request, res, pageMeta({ route: "accessibility", lang }));
+      if (privacy) return withHtml(request, res, pageMeta({ route: "privacy", lang }));
+      if (page) return withMeta(request, res, page[1], page[2], repository, todayInMadrid(now), lang);
+      return homePage(request, res, repository, todayInMadrid(now), lang);
     }
     return env.ASSETS.fetch(request);
   }
