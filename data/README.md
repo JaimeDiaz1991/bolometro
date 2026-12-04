@@ -156,6 +156,8 @@ Plantilla del ticket: [`docs/plantilla-alta-grupo.md`](../docs/plantilla-alta-gr
 - Si la hora procede de una URL distinta de `source` y `ticket_url`, se añade a `sources[]` y se pone en `source`.
   Si procede de `ticket_url` (woutick, ticketvip), basta con ella.
 
+**Fuente en la tarjeta (BOLO-78):** la web muestra «Comprobado el … · Fuente: host (agregador | fuente directa)». Es agregador si el host de `source` (sin `www.`, o un subdominio) está en `AGGREGATOR_HOSTS` de `web/src/source-kind.js` (laganzua.net, conciertos.club, dodmagazine.es, songkick.com, bandsintown.com, setlist.fm); el resto (web del grupo, sala, promotor, ticketera) o un host igual al de `ticket_url` es «fuente directa». Para clasificar un agregador nuevo, añádelo a esa lista.
+
 `checked_on` se publica en `GET /api/concerts` y alimenta el aviso «Comprobado hace N semanas» de la web cuando supera `STALE_AFTER_DAYS` (14 días, en `web/src/staleness.js`).
 
 ## Cobertura y recomprobación (BOLO-62)
