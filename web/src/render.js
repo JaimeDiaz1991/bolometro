@@ -181,20 +181,33 @@ function selectField(id, labelText, allText, values, selected, labelOf, onChange
 
 const monthText = (value) => monthLabel({ year: Number(value.slice(0, 4)), month: Number(value.slice(5, 7)) }, currentLanguage());
 
-// "Only favorites" toggle; disabled (but still usable to switch off) when there are no favorites
+// "Only favorites" toggle; disabled (but still usable to switch off) when there are no favorites.
+// The explanation lives in a hidden element referenced by aria-describedby, so the accessible name stays "Only favorites".
+const FAV_HINT_ID = "filter-fav-hint";
+
+function paintFavoritesFilter(button) {
+  const none = favorites.list().length === 0;
+  const active = button.getAttribute("aria-pressed") === "true";
+  button.disabled = none && !active;
+  if (none) button.setAttribute("aria-describedby", FAV_HINT_ID);
+  else button.removeAttribute("aria-describedby");
+}
+
+// One global listener (as in favorite-button.js): repaints the toggle when favorites change, no cleanup needed
+favorites.subscribe(() => document.querySelectorAll("#filter-fav").forEach(paintFavoritesFilter));
+
 function favoritesFilterButton(filters, update) {
   const active = Boolean(filters.onlyFavorites);
   const button = el("button", { type: "button", id: "filter-fav", class: "filter-fav", "aria-pressed": String(active) }, t("onlyFavorites"));
-  const none = favorites.list().length === 0;
-  button.disabled = none && !active;
-  if (none) button.title = t("noFavoritesFilter");
+  const hint = el("span", { id: FAV_HINT_ID, hidden: "" }, t("noFavoritesFilter"));
   button.addEventListener("click", () => {
     const next = { ...filters, onlyFavorites: !active };
     if (!next.onlyFavorites) delete next.onlyFavorites;
     track("favorites_filter_toggle");
     update(next, "filter-fav");
   });
-  return button;
+  paintFavoritesFilter(button);
+  return [button, hint]; // the hint stays hidden: aria-describedby still reads it
 }
 
 // Search form with the city and month selects and the "clear filters" button
@@ -206,7 +219,7 @@ function renderFilters(options, filters, update, styles, styleName, withFavorite
     ? [selectField("filter-style", t("filterStyle"), t("allStyles"), styles.map((s) => s.slug), filters.style, styleName,
       (style) => update({ ...filters, style }, "filter-style"))]
     : [];
-  const favoritesToggle = withFavorites ? [favoritesFilterButton(filters, update)] : [];
+  const favoritesToggle = withFavorites ? favoritesFilterButton(filters, update) : [];
   const form = el("form", { class: "filters", role: "search", "aria-label": t("filtersLabel") },
     ...styleField,
     selectField("filter-city", t("filterCity"), t("allCities"), options.cities, filters.city, (v) => v,

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
-import { setLanguage } from "../web/src/i18n.js";
+import { setLanguage, t } from "../web/src/i18n.js";
 import { refreshRoute, renderRoute } from "../web/src/app.js";
 import { FetchError } from "../web/src/api.js";
 import * as favModule from "../web/src/favorites.js";
@@ -304,5 +304,24 @@ describe("favorites route", () => {
     const c = containers();
     await renderRoute(c, { name: "home" }, fakeApi());
     expect(c.listing.querySelector("#filter-fav").disabled).toBe(true);
+  });
+
+  it("the filter reacts to adding and removing favorites without re-rendering", async () => {
+    const c = containers();
+    await renderRoute(c, { name: "home" }, fakeApi());
+    document.body.append(c.listing);
+    const toggle = c.listing.querySelector("#filter-fav");
+    expect(toggle.textContent).toBe(t("onlyFavorites"));
+    expect(toggle.getAttribute("title")).toBeNull();
+    const hint = c.listing.querySelector("#" + toggle.getAttribute("aria-describedby"));
+    expect(hint.textContent).toBe(t("noFavoritesFilter"));
+    favorites.add("los-dos");
+    expect(toggle.disabled).toBe(false);
+    expect(toggle.hasAttribute("aria-describedby")).toBe(false);
+    favorites.remove("los-dos");
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.getAttribute("aria-describedby")).toBe(hint.id);
+    expect(hint.hidden).toBe(true);
+    c.listing.remove();
   });
 });
