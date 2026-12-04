@@ -9,7 +9,7 @@ import { paintMetrics } from "./metrics-view.js";
 import { applyHead, setHeadContext } from "./head.js";
 import { renderFavoriteButton } from "./favorite-button.js";
 import { currentLanguage, t } from "./i18n.js";
-import { renderBandCard, renderDirectory, renderError, renderList, renderLoading, renderStaleNotice } from "./render.js";
+import { renderBandCard, renderConcertCard, renderDirectory, renderError, renderList, renderLoading, renderStaleNotice } from "./render.js";
 import { highlightFromHash, uniqueAnchors } from "./share.js";
 import { toViewModel } from "./view.js";
 
@@ -192,7 +192,7 @@ function paintExtras(extras, { related = [], bands = [], styles = [], directory 
 
 function paintNotFound(container, route) {
   container.replaceChildren(
-    el("p", { className: "empty", textContent: t(route?.name === "band" ? "bandNotFoundText" : "notFoundText") }),
+    el("p", { className: "empty", textContent: t(route?.name === "band" ? "bandNotFoundText" : route?.name === "concert" ? "concertNotFoundText" : "notFoundText") }),
     link("/", t("backHome")),
   );
 }
@@ -246,6 +246,33 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   if (route.name === "notfound") return showNotFound();
   if (route.name === "favorites") return renderFavoritesRoute();
   if (route.name === "metrics") return renderMetricsRoute();
+  if (route.name === "concert") return renderConcertRoute();
+
+  // Concert page: one concert by slug plus a link to its band
+  async function renderConcertRoute() {
+    listing.setAttribute("aria-busy", "true");
+    redraws.set(listing, () => renderLoading(listing));
+    refresh(listing);
+    try {
+      const data = await api.fetchConcert(route.slug);
+      if (superseded()) return;
+      const label = (lng) => t("concertName", { lng, band: data.band.name, city: data.city, date: data.date });
+      headNames.set(listing, { route, es: label("es"), en: label("en") });
+      redraws.set(listing, () => renderConcertCard(listing, toViewModel({ concerts: [data] }, currentLanguage()).concerts[0]));
+      extrasRedraws.set(extras, () => extras.replaceChildren(el("p", {}, link(`/bands/${encodeURIComponent(data.band.slug)}`, t("concertBandLink", { band: data.band.name })))));
+      extrasRedraws.get(extras)();
+    } catch (error) {
+      if (superseded()) return;
+      if (error?.kind === "notfound") return showNotFound();
+      console.error(error);
+      headNames.set(listing, { route });
+      redraws.set(listing, () => renderError(listing, () => renderRoute({ listing, extras }, route, api, { focus: true }), error?.kind));
+    }
+    refresh(listing);
+    applyRouteHead(listing, route);
+    listing.setAttribute("aria-busy", "false");
+    finish();
+  }
 
   // Metrics page: one fetch of the aggregated report
   async function renderMetricsRoute() {

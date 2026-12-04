@@ -74,6 +74,7 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       if (isNext) nextTaken = true;
       const days = isNext ? daysUntil(c.date, today) : null;
       return {
+      slug: c.slug ?? null,
       date: c.date,
       fullDate: formatDate(c.date, locale),
       dateParts: formatDateParts(c.date, locale),

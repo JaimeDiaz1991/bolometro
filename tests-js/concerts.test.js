@@ -183,7 +183,7 @@ describe("concertsResponse", () => {
     expect(r.today).toBe(TODAY);
     expect(r.concerts.map((c) => c.date)).toEqual(["2027-01-15", "2027-01-17", "2027-01-18"]);
     for (const c of r.concerts) {
-      expect(Object.keys(c).sort()).toEqual(["checked_on", "city", "date", "doors", "notes", "price", "source", "status", "ticket_check", "ticket_url", "time", "venue"]);
+      expect(Object.keys(c).sort()).toEqual(["checked_on", "city", "date", "doors", "notes", "price", "slug", "source", "status", "ticket_check", "ticket_url", "time", "venue"]);
     }
   });
 

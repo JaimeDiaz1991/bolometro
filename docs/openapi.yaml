@@ -88,6 +88,15 @@ paths:
                   notFound: { type: array, items: { type: string } }
         "304": { description: Not modified }
         "400": { $ref: "#/components/responses/BadRequest" }
+  /api/concerts/{slug}:
+    get:
+      summary: One concert by slug (any date, past ones included) with band {slug,name} (BOLO-89)
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: The concert, with `slug` and `band`; same shape as an item of /api/concerts }
+        "304": { description: Not modified }
+        "404": { description: Unknown concert }
   /api/bands/{slug}:
     get:
       summary: One band with its upcoming concerts and related bands
@@ -214,6 +223,7 @@ components:
     Concert:
       type: object
       properties:
+        slug: { type: [string, "null"], description: "Stable id of the concert: band-city-venue-date (suffix -2, -3 on collision)" }
         date: { type: string, format: date }
         time: { type: [string, "null"] }
         doors: { type: [string, "null"] }

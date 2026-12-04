@@ -51,6 +51,8 @@ export function fetchConcerts(query = {}, fetchFn = defaultFetch) {
 
 export const fetchBand = (slug, fetchFn = defaultFetch) =>
   getJson(`/api/bands/${encodeURIComponent(slug)}`, fetchFn, hasList("concerts"), "concerts list");
+export const fetchConcert = (slug, fetchFn = defaultFetch) =>
+  getJson(`/api/concerts/${encodeURIComponent(slug)}`, fetchFn, (d) => Boolean(d) && typeof d.date === "string" && Boolean(d.band), "concert");
 export const fetchStyles = (fetchFn = defaultFetch) => getJson("/api/styles", fetchFn, hasList("styles"), "styles list");
 export const fetchMetrics = (fetchFn = defaultFetch) => getJson("/api/metrics", fetchFn, (d) => Boolean(d) && typeof d.visits === "number", "metrics");
 export const fetchBands = (fetchFn = defaultFetch) => getJson("/api/bands", fetchFn, hasList("bands"), "bands list");

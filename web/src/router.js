@@ -1,12 +1,13 @@
 // Minimal History API router. The route is the pathname; filters and anchor stay in search and hash.
+import { CONCERT_SEGMENT } from "./shared/paths.js";
 
-/** pathname -> { name: "home" | "favorites" | "metrics" } | { name: "band"|"style", slug } | { name: "notfound" } */
+/** pathname -> { name: "home" | "favorites" | "metrics" } | { name: "band"|"style"|"concert", slug } | { name: "notfound" } */
 export function parseRoute(pathname) {
   const path = String(pathname ?? "").replace(/\/+$/, "");
   if (path === "") return { name: "home" };
   if (path === "/favorites") return { name: "favorites" };
   if (path === "/metrics") return { name: "metrics" };
-  const match = path.match(/^\/(bands|styles)\/([^/]+)$/);
+  const match = path.match(new RegExp(`^/(bands|styles|${CONCERT_SEGMENT})/([^/]+)$`));
   if (!match) return { name: "notfound" };
   let slug;
   try {
@@ -14,7 +15,7 @@ export function parseRoute(pathname) {
   } catch {
     return { name: "notfound" };
   }
-  return { name: match[1] === "bands" ? "band" : "style", slug };
+  return { name: { bands: "band", styles: "style", [CONCERT_SEGMENT]: "concert" }[match[1]], slug };
 }
 
 let listener = null;

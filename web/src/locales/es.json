@@ -153,5 +153,12 @@
   "metricsColBand": "Grupo",
   "metricsColCount": "Favoritos",
   "metricsError": "No se pudieron cargar las métricas.",
-  "metricsNA": "n/d"
+  "metricsNA": "n/d",
+  "concertPage": "Ver ficha",
+  "concertPageFor": "Ver ficha del concierto en {{city}} ({{date}})",
+  "concertName": "{{band}} en {{city}} ({{date}})",
+  "concertTitle": "Bolómetro · {{name}}",
+  "concertDescription": "Fecha, sala y entradas del concierto: {{name}}.",
+  "concertNotFoundText": "No encontramos ese concierto.",
+  "concertBandLink": "Todos los conciertos de {{band}}"
 }

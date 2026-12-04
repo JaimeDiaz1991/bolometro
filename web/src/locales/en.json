@@ -153,5 +153,12 @@
   "metricsColBand": "Band",
   "metricsColCount": "Favorites",
   "metricsError": "Could not load the metrics.",
-  "metricsNA": "n/a"
+  "metricsNA": "n/a",
+  "concertPage": "View details",
+  "concertPageFor": "View details of the concert in {{city}} ({{date}})",
+  "concertName": "{{band}} in {{city}} ({{date}})",
+  "concertTitle": "Bolómetro · {{name}}",
+  "concertDescription": "Date, venue and tickets of the concert: {{name}}.",
+  "concertNotFoundText": "We could not find that concert.",
+  "concertBandLink": "All concerts by {{band}}"
 }

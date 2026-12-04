@@ -41,6 +41,30 @@ beforeEach(() => {
   extras = document.getElementById("extras");
 });
 
+describe("concert route", () => {
+  const detail = { ...concert("Los Uno", "Vigo"), slug: "los-uno-vigo-sala-2027-03-01" };
+  const api = (over = {}) => fakeApi({ fetchConcert: async (slug) => {
+    if (slug !== detail.slug) throw new FetchError("nf", "notfound", 404);
+    return detail;
+  }, ...over });
+
+  it("paints the concert, the link to the band, title and h1", async () => {
+    await renderRoute({ listing, extras }, { name: "concert", slug: detail.slug }, api());
+    expect(listing.textContent).toContain("Vigo");
+    expect(listing.textContent).toContain("Sala");
+    expect(listing.querySelector("a.concert-link")).toBeNull();
+    expect(extras.querySelector('a[data-link][href="/bands/los-uno"]')).not.toBeNull();
+    expect(document.title).toContain("Los Uno");
+    expect(document.querySelector("h1 span").textContent).toContain("Vigo");
+  });
+
+  it("unknown slug: 404 view", async () => {
+    await renderRoute({ listing, extras }, { name: "concert", slug: "nada" }, api());
+    expect(listing.textContent).toContain(es.concertNotFoundText);
+    expect(document.title).toBe(es.notFoundTitle);
+  });
+});
+
 describe("renderRoute", () => {
   it("home: all concerts plus links to bands and styles", async () => {
     await renderRoute({ listing, extras }, { name: "home" }, fakeApi());

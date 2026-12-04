@@ -92,6 +92,7 @@ export function sanitizeConcert(c) {
   // A broken or mismatching link is never exposed
   const linkIsBad = ticketCheck !== null && ticketCheck.state !== "ok";
   const out = {
+    slug: typeof c.slug === "string" ? c.slug : null,
     date: c.date,
     time: c.time ?? null,
     doors: c.doors ?? null,
