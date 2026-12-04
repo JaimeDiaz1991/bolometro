@@ -22,7 +22,7 @@
 import { defaultRepository } from "./repository.js";
 import { buildReport, durableMetrics, MAX_BODY, validateEvent } from "./metrics.js";
 export { MetricsDO } from "./metrics.js";
-import { buildRobots, buildSitemap, pageMeta, renderHead } from "./seo.js";
+import { bandNoscript, buildRobots, buildSitemap, pageMeta, renderHead } from "./seo.js";
 import { aggregateMeta, filterConcerts, isHttps, isValidDate, parseIds, sanitizeConcert, todayInMadrid } from "./concerts.js";
 
 // Every JSON response carries nosniff so the browser does not reinterpret the content
@@ -182,7 +182,7 @@ async function textFile(request, pathname, repository) {
 }
 
 // index.html with the metas of one band/style; unknown or malformed slug => generic metas + noindex
-async function withMeta(request, asset, kind, rawSlug, repository) {
+async function withMeta(request, asset, kind, rawSlug, repository, today) {
   let slug = null;
   try {
     slug = decodeURIComponent(rawSlug);
@@ -192,7 +192,11 @@ async function withMeta(request, asset, kind, rawSlug, repository) {
   let meta = { noindex: true };
   if (slug !== null && kind === "bands") {
     const band = await repository.getBand(slug);
-    if (band) meta = pageMeta({ route: "band", name: band.name, slug });
+    if (band) {
+      meta = pageMeta({ route: "band", name: band.name, slug });
+      const list = await repository.listConcerts({ from: today, band: slug });
+      meta.noscript = bandNoscript({ name: band.name, concerts: list });
+    }
   } else if (slug !== null) {
     const style = (await repository.listStyles()).find((s) => s.slug === slug);
     if (style) meta = pageMeta({ route: "style", name: style.name?.es ?? style.slug, slug });
@@ -231,7 +235,7 @@ export async function handle(request, env, { now = new Date(), repository = defa
       const res = await env.ASSETS.fetch(new Request(new URL("/", url), request));
       if (favorites && res.status === 200) return withHtml(request, res, pageMeta({ route: "favorites" }));
       if (metricsPage && res.status === 200) return withHtml(request, res, pageMeta({ route: "metrics" }));
-      return page && res.status === 200 ? withMeta(request, res, page[1], page[2], repository) : res;
+      return page && res.status === 200 ? withMeta(request, res, page[1], page[2], repository, todayInMadrid(now)) : res;
     }
     return env.ASSETS.fetch(request);
   }

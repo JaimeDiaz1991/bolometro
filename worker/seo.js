@@ -45,8 +45,9 @@ function setMeta(html, key, value) {
 }
 
 /** Rewrites the head of index.html. Every field is optional; `noindex` adds the robots meta once. */
-export function renderHead(html, { title, description, url, noindex = false }) {
+export function renderHead(html, { title, description, url, noindex = false, noscript }) {
   let out = html;
+  if (noscript !== undefined) out = out.replace(/<noscript>[\s\S]*?<\/noscript>/, () => `<noscript>${noscript}</noscript>`);
   if (title !== undefined) {
     out = out.replace(/(<title[^>]*>)[^<]*(<\/title>)/, (_, a, b) => a + escapeHtml(title) + b);
     for (const key of ["og:title", "twitter:title"]) out = setMeta(out, key, title);
@@ -79,4 +80,13 @@ export function buildSitemap({ bands, styles }) {
 
 export function buildRobots() {
   return `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`;
+}
+
+/** Static HTML (shown only without JS) for a band page: name and upcoming concerts. Every value is escaped. */
+export function bandNoscript({ name, concerts }) {
+  const items = concerts
+    .map((c) => `<li><time datetime="${escapeHtml(c.date)}">${escapeHtml(c.date)}</time> · ${escapeHtml(c.city)} · ${escapeHtml(c.venue)}</li>`)
+    .join("");
+  const list = concerts.length ? `<ul>${items}</ul>` : "<p>No hay conciertos pr\u00f3ximos. / No upcoming concerts.</p>";
+  return `<h2>${escapeHtml(name)}</h2>${list}`;
 }

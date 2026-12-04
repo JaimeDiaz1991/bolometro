@@ -123,3 +123,16 @@ describe("shared origin", () => {
     expect(cfg).toContain('"/robots.txt"');
   });
 });
+
+import { bandNoscript as _bn, renderHead as _rh } from "../worker/seo.js";
+describe("noscript de grupo (BOLO-86)", () => {
+  it("escapa y sustituye el noscript", () => {
+    const html = _rh("<noscript>x</noscript>", { noscript: _bn({ name: "A<b>", concerts: [{ date: "2027-01-01", city: "Madrid", venue: "Sala & Co" }] }) });
+    expect(html).toContain("A&lt;b&gt;");
+    expect(html).toContain("Sala &amp; Co");
+    expect(html).not.toContain("<b>");
+  });
+  it("sin conciertos muestra aviso", () => {
+    expect(_bn({ name: "A", concerts: [] })).toContain("No hay conciertos");
+  });
+});
