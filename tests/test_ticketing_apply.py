@@ -134,3 +134,12 @@ def test_ok_fills_a_missing_time_but_never_overwrites_one():
 
 def test_mismatch_does_not_fill_the_time():
     assert "time" not in apply_verification(concert(), info(city="Madrid", time="21:30"), True, TODAY)
+
+
+def test_confirmed_and_venue_changed_status_are_kept():
+    # BOLO-75: apply_verification only touches sold_out/cancelled/postponed
+    for status in ("confirmed", "venue_changed"):
+        c = concert(status=status, previous_venue="Otra sala")
+        out = apply_verification(c, info(availability="on_sale"), True, TODAY)
+        assert out["status"] == status and out["previous_venue"] == "Otra sala"
+        assert out["ticket_check"]["state"] == "ok"

@@ -188,6 +188,14 @@ describe("concert states in the day detail", () => {
     expect(detail({ status: "postponed" }).querySelector("a.tickets")).toBeNull();
   });
 
+  it("BOLO-75: venue_changed and confirmed show their label and keep the tickets link", () => {
+    const moved = detail({ status: "venue_changed", statusLabel: "Cambio de sala", previousVenue: "Sala Vieja" });
+    expect(moved.querySelector(".status-venue_changed").textContent).toContain("Cambio de sala");
+    expect(moved.querySelector(".status-venue_changed").textContent).toContain("Antes: Sala Vieja");
+    expect(moved.querySelector("a.tickets:not(.secondary)")).not.toBeNull();
+    expect(detail({ status: "confirmed" }).querySelector(".status-confirmed").textContent).toBe("Confirmado");
+  });
+
   it("sold_out: secondary link; free: label and normal link; none: unchanged", () => {
     const sold = detail({ status: "sold_out" });
     expect(sold.querySelector(".status-sold_out").textContent).toBe("Agotado");

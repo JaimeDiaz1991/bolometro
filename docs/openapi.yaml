@@ -250,7 +250,25 @@ components:
         ticket_url: { type: [string, "null"], format: uri }
         source: { type: [string, "null"], format: uri }
         checked_on: { type: [string, "null"] }
-        status: { type: [string, "null"] }
+        status:
+          type: [string, "null"]
+          enum: [confirmed, sold_out, cancelled, postponed, venue_changed, free, null]
+          description: "confirmed = confirmed after a doubt; sold_out; cancelled; postponed; venue_changed = the venue changed (see previous_venue; keeps its tickets link and its URL changes); free. Null = normal."
+        previous_venue:
+          type: [string, "null"]
+          maxLength: 100
+          description: Old venue, plain text. Only present when status is venue_changed, otherwise null.
+        history:
+          type: array
+          maxItems: 10
+          description: Recorded changes of the concert, most recent first. Empty array if none.
+          items:
+            type: object
+            properties:
+              on: { type: string, format: date }
+              change: { type: string, enum: [status, date, venue, time, ticket_url] }
+              from: { type: [string, "null"], maxLength: 100 }
+              to: { type: [string, "null"], maxLength: 100 }
         price:
           type: [object, "null"]
           description: Price; `fees` is the booking fees amount in EUR (number or null) when `fees_included` is false and the ticketing gives it.

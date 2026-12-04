@@ -15,7 +15,12 @@ from urllib.parse import urlparse
 
 REQUIRED_FIELDS = ("date", "city", "venue", "source", "checked_on")
 
-STATUSES = ("sold_out", "cancelled", "postponed", "free")
+# confirmed = explicitly confirmed after a doubt; venue_changed = new venue (see `previous_venue`)
+STATUSES = ("confirmed", "sold_out", "cancelled", "postponed", "venue_changed", "free")
+
+# What a history entry can record (BOLO-75)
+HISTORY_CHANGES = ("status", "date", "venue", "time", "ticket_url")
+HISTORY_MAX = 10
 
 CURRENCIES = ("EUR",)
 
@@ -53,6 +58,14 @@ class TicketCheck:
 
 
 @dataclass(frozen=True)
+class HistoryEntry:
+    on: dt.date  # day the change was detected
+    change: str  # one of HISTORY_CHANGES
+    from_value: Optional[str]  # previous value as plain text (None = there was none)
+    to: Optional[str]  # new value as plain text (None = removed)
+
+
+@dataclass(frozen=True)
 class Concert:
     date: dt.date
     city: str
@@ -71,6 +84,8 @@ class Concert:
     area: Optional[str] = None  # province / metropolitan area the city filter groups by (default: city)
     date_confirmed: bool = True  # False = the performance day inside date..date_end is not confirmed
     ticket_note: Optional[str] = None  # one of TICKET_NOTES: why there is no ticket_url (never together with it)
+    previous_venue: Optional[str] = None  # old venue; only with status "venue_changed"
+    history: tuple = ()  # HistoryEntry items, most recent first (max HISTORY_MAX)
 
 
 def is_https(url):
@@ -137,6 +152,60 @@ def _optional_notes(record, position):
     if "<" in text or ">" in text:
         raise ValueError(f"Concert {position}: 'notes' must not contain HTML (< or >)")
     return text
+
+
+def _optional_previous_venue(record, venue, status, position):
+    """Stripped plain text (1..100 chars) or None. Only with status venue_changed and different from venue."""
+    value = record.get("previous_venue")
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f"Concert {position}: 'previous_venue' must be text or null: {value!r}")
+    text = value.strip()
+    if not text or len(text) > 100 or re.search(r"[<>()\[\]]", text):
+        raise ValueError(
+            f"Concert {position}: 'previous_venue' must be 1-100 chars of plain text, without parentheses, brackets or HTML: {value!r}")
+    if status != "venue_changed":
+        raise ValueError(f"Concert {position}: 'previous_venue' is only valid with status 'venue_changed'")
+    if text == venue:
+        raise ValueError(f"Concert {position}: 'previous_venue' must differ from 'venue': {text!r}")
+    return text
+
+
+def _history_text(value, field, position, index):
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip() or len(value) > 100 or "<" in value or ">" in value:
+        raise ValueError(
+            f"Concert {position}: 'history' entry {index}: '{field}' must be plain text of 1-100 chars (no < or >) or null: {value!r}")
+    return value
+
+
+def _optional_history(record, position):
+    """Tuple of HistoryEntry, most recent first, max HISTORY_MAX (missing or null = ())."""
+    value = record.get("history")
+    if value is None:
+        return ()
+    if not isinstance(value, list) or len(value) > HISTORY_MAX:
+        raise ValueError(f"Concert {position}: 'history' must be a list of at most {HISTORY_MAX} entries")
+    entries = []
+    for index, item in enumerate(value, start=1):
+        if not isinstance(item, dict):
+            raise ValueError(f"Concert {position}: 'history' entry {index} must be an object: {item!r}")
+        if item.get("change") not in HISTORY_CHANGES:
+            raise ValueError(
+                f"Concert {position}: 'history' entry {index}: 'change' must be one of {', '.join(HISTORY_CHANGES)}: {item.get('change')!r}")
+        if "from" not in item or "to" not in item:
+            raise ValueError(f"Concert {position}: 'history' entry {index} needs 'from' and 'to' (null if none)")
+        entries.append(HistoryEntry(
+            on=_iso_date(item.get("on"), f"history[{index}].on", position),
+            change=item["change"],
+            from_value=_history_text(item["from"], "from", position, index),
+            to=_history_text(item["to"], "to", position, index),
+        ))
+    if any(a.on < b.on for a, b in zip(entries, entries[1:])):
+        raise ValueError(f"Concert {position}: 'history' must be sorted most recent first")
+    return tuple(entries)
 
 
 def _optional_ticket_note(record, ticket_url, position):
@@ -282,6 +351,7 @@ def _concert_from_dict(record, position):
 
     date = _iso_date(record["date"], "date", position)
     date_end, date_confirmed = _date_range(record, date, position)
+    status = _optional_status(record, position)
     return Concert(
         date=date,
         date_end=date_end,
@@ -293,13 +363,15 @@ def _concert_from_dict(record, position):
         checked_on=_iso_date(record["checked_on"], "checked_on", position),
         time=time,
         doors=doors,
-        status=_optional_status(record, position),
+        status=status,
         price=_optional_price(record, position),
         confirmed_by=_optional_confirmed_by(record, position),
         ticket_check=_optional_ticket_check(record, position),
         notes=_optional_notes(record, position),
         area=_optional_area(record, position),
         ticket_note=_optional_ticket_note(record, ticket_url, position),
+        previous_venue=_optional_previous_venue(record, record["venue"], status, position),
+        history=_optional_history(record, position),
     )
 
 

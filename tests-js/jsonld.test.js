@@ -55,6 +55,14 @@ describe("buildMusicEvent", () => {
     expect(e.offers).toMatchObject({ "@type": "AggregateOffer", lowPrice: 20, highPrice: 30, priceCurrency: "EUR" });
   });
 
+  it("BOLO-75: venue_changed and confirmed stay EventScheduled (with offers)", () => {
+    for (const status of ["venue_changed", "confirmed"]) {
+      const e = build({ status, ...(status === "venue_changed" && { previous_venue: "Sala Vieja" }) });
+      expect(e.eventStatus).toBe("https://schema.org/EventScheduled");
+      expect(e.offers.url).toBe(base.ticket_url);
+    }
+  });
+
   it("free: price 0", () => {
     expect(build({ status: "free", price: null }).offers.price).toBe(0);
   });

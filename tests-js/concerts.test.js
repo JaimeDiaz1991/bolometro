@@ -224,7 +224,7 @@ describe("concertsResponse", () => {
     expect(r.today).toBe(TODAY);
     expect(r.concerts.map((c) => c.date)).toEqual(["2027-01-15", "2027-01-17", "2027-01-18"]);
     for (const c of r.concerts) {
-      expect(Object.keys(c).sort()).toEqual(["area", "checked_on", "city", "date", "date_confirmed", "date_end", "doors", "notes", "price", "slug", "source", "status", "ticket_check", "ticket_note", "ticket_url", "time", "venue"]);
+      expect(Object.keys(c).sort()).toEqual(["area", "checked_on", "city", "date", "date_confirmed", "date_end", "doors", "history", "notes", "previous_venue", "price", "slug", "source", "status", "ticket_check", "ticket_note", "ticket_url", "time", "venue"]);
     }
   });
 
@@ -265,7 +265,7 @@ describe("concertsResponse", () => {
     const withStatus = (status) => ({ ...concert("2027-01-15"), status });
     const r = concertsResponse({ ...data, concerts: [
       ...STATUSES.map(withStatus), concert("2027-01-15"), withStatus("agotado"), withStatus(5), withStatus("") ] }, TODAY);
-    expect(STATUSES).toEqual(["sold_out", "cancelled", "postponed", "free"]);
+    expect(STATUSES).toEqual(["confirmed", "sold_out", "cancelled", "postponed", "venue_changed", "free"]);
     expect(r.concerts.map((c) => c.status)).toEqual([...STATUSES, null, null, null, null]);
   });
 
@@ -323,5 +323,38 @@ describe("parseIds", () => {
     expect(MAX_IDS).toBe(100);
     expect(parseIds(list(100)).ids).toHaveLength(100);
     expect(parseIds(list(101)).error).toBeTruthy();
+  });
+});
+
+describe("BOLO-75: statuses, previous_venue and history", () => {
+  const base = { date: "2027-01-01", city: "X", venue: "Sala Nueva", ticket_url: null, source: "https://s.org", checked_on: "2026-12-01" };
+
+  it("STATUSES matches STATUSES in src/concerts.py (parity)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const py = readFileSync("src/concerts.py", "utf8");
+    const list = py.match(/^STATUSES = \(([^)]*)\)/m)[1].match(/"([a-z_]+)"/g).map((s) => s.slice(1, -1));
+    expect(STATUSES).toEqual(list);
+    expect(STATUSES).toContain("venue_changed");
+  });
+
+  it("previous_venue only with venue_changed and valid", () => {
+    const ok = sanitizeConcert({ ...base, status: "venue_changed", previous_venue: "Sala Vieja" });
+    expect(ok.previous_venue).toBe("Sala Vieja");
+    expect(sanitizeConcert({ ...base, status: "sold_out", previous_venue: "Sala Vieja" }).previous_venue).toBeNull();
+    expect(sanitizeConcert({ ...base, previous_venue: "Sala Vieja" }).previous_venue).toBeNull();
+    for (const v of ["", "<b>", "Sala (x)", "Sala Nueva", "a".repeat(101), 3]) {
+      expect(sanitizeConcert({ ...base, status: "venue_changed", previous_venue: v }).previous_venue).toBeNull();
+    }
+    expect(sanitizeConcert(base).previous_venue).toBeNull();
+  });
+
+  it("history: array ([] if none), cleaned and capped at 10", () => {
+    const entry = { on: "2026-12-01", change: "status", from: null, to: "sold_out" };
+    expect(sanitizeConcert(base).history).toEqual([]);
+    expect(sanitizeConcert({ ...base, history: "x" }).history).toEqual([]);
+    expect(sanitizeConcert({ ...base, history: [entry, { ...entry, change: "price" }, { ...entry, to: "<b>" }, { ...entry, on: "ayer" }, 3] }).history).toEqual([entry]);
+    expect(sanitizeConcert({ ...base, history: Array(12).fill(entry) }).history).toHaveLength(10);
+    expect(sanitizeConcert({ ...base, history: [{ on: "2026-12-01", change: "date", from: "2027-01-01", to: "2027-01-02", extra: 1 }] }).history)
+      .toEqual([{ on: "2026-12-01", change: "date", from: "2027-01-01", to: "2027-01-02" }]);
   });
 });

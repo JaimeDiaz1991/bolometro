@@ -102,6 +102,13 @@ a { color: var(--link); }
   font-style: normal; font-size: 0.8125rem; font-weight: 700; text-transform: uppercase;
 }
 .status-cancelled, .status-postponed { border-style: dashed !important; }
+/* BOLO-75: confirmed = accent border; venue_changed = double border (shape, not only color) */
+.concert .status-confirmed, .detail-item .status-confirmed { border-color: var(--accent); }
+.concert .status-venue_changed, .detail-item .status-venue_changed { border-style: double; border-width: 4px; border-color: var(--accent); text-transform: none; }
+.updated-on { display: block; font-size: 0.8125rem; color: var(--text-muted); }
+.history { margin: 1rem 0; }
+.history summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.history ul { margin: 0; padding-left: 1.25rem; }
 .concert--off { opacity: 0.85; }
 .concert--off .date-block { border-style: dashed; }
 .concert--off .place strong { text-decoration: line-through; }

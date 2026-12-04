@@ -1,0 +1,28 @@
+{
+  "slug": "beta",
+  "name": "Beta",
+  "updated_on": "2026-11-01",
+  "sources": [
+    "https://example.org/agenda"
+  ],
+  "concerts": [
+    {
+      "date": "2027-04-11",
+      "time": "21:00",
+      "city": "Sevilla",
+      "venue": "La Cartuja",
+      "ticket_url": "https://tickets.example/nueva",
+      "source": "https://example.org/agenda",
+      "checked_on": "2026-11-01"
+    },
+    {
+      "date": "2027-05-01",
+      "time": "21:00",
+      "city": "Valencia",
+      "venue": "Sala Roxy",
+      "ticket_url": "https://tickets.example/2027-05-01",
+      "source": "https://example.org/agenda",
+      "checked_on": "2026-11-01"
+    }
+  ]
+}

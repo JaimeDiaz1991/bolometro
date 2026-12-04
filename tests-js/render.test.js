@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderError, renderList, renderLoading } from "../web/src/render.js";
+import { renderConcertCard, renderError, renderList, renderLoading } from "../web/src/render.js";
 import { loadAndRender } from "../web/src/app.js";
 import { setLanguage } from "../web/src/i18n.js";
 import en from "../web/src/locales/en.json";
@@ -589,5 +589,59 @@ describe("search without results", () => {
     const a = empty.querySelector("a.suggest-band");
     expect(a.href).toContain("zzz");
     expect(a.getAttribute("rel")).toContain("noopener");
+  });
+});
+
+describe("BOLO-75: venue_changed, confirmed, updated line and history", () => {
+  const one = (changes) => {
+    renderList(container, viewModel({ concerts: [{ ...viewModel().concerts[0], isNext: false, daysLeft: null, ...changes }] }));
+    return container.querySelector("li.concert");
+  };
+
+  it("venue_changed: visible badge with the previous venue as text and the tickets link stays", () => {
+    const li = one({ status: "venue_changed", statusLabel: "Cambio de sala", previousVenue: "Sala Vieja" });
+    const badge = li.querySelector(".status-venue_changed");
+    expect(badge.textContent).toContain("Cambio de sala");
+    expect(badge.textContent).toContain("Antes: Sala Vieja");
+    expect(li.querySelector("a.tickets:not(.secondary)")).not.toBeNull();
+    expect(li.classList.contains("concert--off")).toBe(false);
+  });
+
+  it("venue_changed without previous venue: only the label; confirmed has its label", () => {
+    expect(one({ status: "venue_changed" }).querySelector(".status-venue_changed").textContent).not.toContain("Antes");
+    expect(one({ status: "confirmed" }).querySelector(".status-confirmed").textContent).toBe("Confirmado");
+  });
+
+  it("previous venue is plain text, never HTML", () => {
+    const badge = one({ status: "venue_changed", previousVenue: "<img src=x onerror=alert(1)>" }).querySelector(".status-venue_changed");
+    expect(badge.querySelector("img")).toBeNull();
+  });
+
+  it("card shows a discreet 'Actualizado el' line when there is a date", () => {
+    expect(one({ updatedOn: "2026-12-01" }).querySelector(".updated-on").textContent).toMatch(/^Actualizado el .*2026/);
+    expect(one({}).querySelector(".updated-on")).toBeNull();
+    setLanguage("en", { storage: null });
+    expect(one({ updatedOn: "2026-12-01" }).querySelector(".updated-on").textContent).toMatch(/^Updated on /);
+  });
+
+  it("the card in the listing has no history list", () => {
+    expect(one({ updatedOn: "2026-12-01", history: [{ on: "2026-12-01", change: "venue", from: "A", to: "B" }] }).querySelector("details.history")).toBeNull();
+  });
+
+  it("concert page: full history inside <details>, as text", () => {
+    const history = [
+      { on: "2026-12-01", change: "status", from: null, to: "venue_changed" },
+      { on: "2026-11-20", change: "venue", from: "Sala <b>Vieja</b>", to: "Sala Nueva" },
+    ];
+    renderConcertCard(container, { ...viewModel().concerts[0], isNext: false, updatedOn: "2026-12-01", history });
+    const details = container.querySelector("details.history");
+    expect(details.querySelector("summary").textContent).toBe(es.historyHeading);
+    const items = [...details.querySelectorAll("li")];
+    expect(items).toHaveLength(2);
+    expect(items[0].textContent).toContain("Cambio de sala");
+    expect(items[1].textContent).toContain("Sala <b>Vieja</b>");
+    expect(details.querySelector("b")).toBeNull();
+    renderConcertCard(container, { ...viewModel().concerts[0], isNext: false, history: [] });
+    expect(container.querySelector("details.history")).toBeNull();
   });
 });
