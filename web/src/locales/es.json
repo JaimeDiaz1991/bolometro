@@ -90,6 +90,7 @@
   "bandsHeading": "Grupos",
   "filterStyle": "Estilo",
   "allStyles": "Todos los estilos",
+  "styleNoConcerts": "sin conciertos",
   "noConcertsStyle": "Ningún concierto de {{style}}",
   "noConcertsStyleOnly": "Este estilo no tiene conciertos próximos.",
   "noConcertsStyleMore": "Ningún concierto de {{style}} con estos filtros",

@@ -1,0 +1,26 @@
+{
+  "slug": "mago-de-oz",
+  "name": "Mägo de Oz",
+  "styles": {
+    "primary": "metal",
+    "secondary": ["folk"]
+  },
+  "updated_on": "2026-12-04",
+  "sources": [
+    "https://www.laganzua.net/conciertos/mago-de-oz-stratovarius-obus-zaragoza-1017692",
+    "https://conciertos.club/zaragoza/conciertos/128825-mago-de-oz-obus-stratovarius"
+  ],
+  "concerts": [
+    {
+      "date": "2027-05-22",
+      "time": null,
+      "doors": null,
+      "city": "Zaragoza",
+      "venue": "Sala Multiusos del Auditorio de Zaragoza",
+      "ticket_url": "https://www.taquilla.com/entradas/mago-de-oz-stratovarius-obus-decimo-certamen-pop-rock",
+      "source": "https://www.laganzua.net/conciertos/mago-de-oz-stratovarius-obus-zaragoza-1017692",
+      "confirmed_by": ["https://conciertos.club/zaragoza/conciertos/128825-mago-de-oz-obus-stratovarius"],
+      "checked_on": "2026-12-04"
+    }
+  ]
+}

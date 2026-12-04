@@ -19,6 +19,7 @@ Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier
 - `slug` en kebab-case (`^[a-z0-9]+(-[a-z0-9]+)*$`) y único; `name` con `es` y `en` no vacíos.
 - `parent` (opcional): slug de otro estilo del catálogo; no puede ser el propio ni formar ciclos.
 - Jerarquía simple: `punk`, `metal` e `indie` cuelgan de `rock`; `cumbia` de `latin`; el resto son raíces. Es ampliable.
+- `/api/styles` calcula `concerts` por estilo (no se guarda en el JSON): conciertos futuros incluidos los subestilos; el filtro de la agenda deshabilita los que valen 0.
 
 ## Grupos (`bands/<slug>.json`)
 

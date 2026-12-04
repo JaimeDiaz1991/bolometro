@@ -1,0 +1,39 @@
+{
+  "slug": "meute",
+  "name": "Meute",
+  "styles": {
+    "primary": "electronica"
+  },
+  "updated_on": "2026-12-04",
+  "sources": [
+    "https://www.laganzua.net/conciertos/entradas-meute",
+    "https://www.koobit.com/meute-en-la-riviera-madrid-2027-e213544"
+  ],
+  "concerts": [
+    {
+      "date": "2027-04-20",
+      "time": null,
+      "doors": null,
+      "city": "Barcelona",
+      "venue": "Sant Jordi Club",
+      "ticket_url": null,
+      "source": "https://www.laganzua.net/conciertos/meute-barcelona-1016733",
+      "confirmed_by": ["https://www.koobit.com/meute-en-sant-jordi-club-barcelona-2027-e213541"],
+      "checked_on": "2026-12-04"
+    },
+    {
+      "date": "2027-04-21",
+      "time": null,
+      "doors": null,
+      "city": "Madrid",
+      "venue": "Sala La Riviera",
+      "ticket_url": null,
+      "source": "https://www.laganzua.net/conciertos/meute-madrid-1016732",
+      "confirmed_by": [
+        "https://www.koobit.com/meute-en-la-riviera-madrid-2027-e213544",
+        "https://songkick.com/concerts/43328587-meute-at-la-riviera"
+      ],
+      "checked_on": "2026-12-04"
+    }
+  ]
+}

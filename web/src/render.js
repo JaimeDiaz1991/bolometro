@@ -173,11 +173,17 @@ function sourcesFooter(view) {
   return footer;
 }
 
-function selectField(id, labelText, allText, values, selected, labelOf, onChange) {
+// `disabledOf(value)` returns the accessible text when the option is disabled (the selected option never is)
+function selectField(id, labelText, allText, values, selected, labelOf, onChange, disabledOf = () => "") {
   const select = el("select", { id, name: id });
   select.append(el("option", { value: "" }, allText));
   for (const value of values) {
     const option = el("option", { value }, labelOf(value));
+    const why = value === selected ? "" : disabledOf(value);
+    if (why) {
+      option.disabled = true;
+      option.setAttribute("aria-label", `${labelOf(value).replace(/ \(\d+\)$/, "")}, ${why}`);
+    }
     if (value === selected) option.selected = true;
     select.append(option);
   }
@@ -222,9 +228,19 @@ function renderFilters(options, filters, update, styles, styleName, withFavorite
   const clear = el("button", { type: "button", class: "clear-filters" }, t("clearFilters"));
   clear.disabled = !hasFilters(filters);
   clear.addEventListener("click", () => update({ ...NO_FILTERS }, styles ? "filter-style" : "filter-city"));
+  // Sin `concerts` en la API no se deshabilita nada
+  const countOf = (slug) => {
+    const n = styles?.find((s) => s.slug === slug)?.concerts;
+    return Number.isInteger(n) ? n : undefined;
+  };
   const styleField = styles
-    ? [selectField("filter-style", t("filterStyle"), t("allStyles"), styles.map((s) => s.slug), filters.style, styleName,
-      (style) => update({ ...filters, style }, "filter-style"))]
+    ? [selectField("filter-style", t("filterStyle"), t("allStyles"), styles.map((s) => s.slug), filters.style,
+      (slug) => {
+        const n = countOf(slug);
+        return n === undefined ? styleName(slug) : `${styleName(slug)} (${n})`;
+      },
+      (style) => update({ ...filters, style }, "filter-style"),
+      (slug) => (countOf(slug) === 0 ? t("styleNoConcerts") : ""))]
     : [];
   const favoritesToggle = withFavorites ? favoritesFilterButton(filters, update) : [];
   const form = el("form", { class: "filters", role: "search", "aria-label": t("filtersLabel") },

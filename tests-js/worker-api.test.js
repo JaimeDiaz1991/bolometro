@@ -112,7 +112,21 @@ describe("/api/bands, /api/bands/:slug, /api/styles", () => {
     }
   });
   it("styles", async () => {
-    expect((await (await get("/api/styles")).json()).styles).toEqual(styles);
+    // concerts: futuros (hoy 2026-12-02), el padre suma los hijos, 0 si no hay
+    expect((await (await get("/api/styles")).json()).styles).toEqual([
+      { slug: "rock", parent: null, concerts: 2 },
+      { slug: "punk", parent: "rock", concerts: 2 },
+      { slug: "jazz", parent: null, concerts: 2 },
+    ]);
+  });
+  it("styles: sin conciertos da 0 y los pasados no cuentan", async () => {
+    const repo = createRepository({
+      styles: [...styles, { slug: "blues", parent: null }],
+      bands: [{ ...bands[0], concerts: [c("2026-12-01", "Pasado")] }],
+    });
+    const res = await handle(new Request(`${BASE}/api/styles`), fakeEnv(), { now: NOW, repository: repo });
+    const counts = Object.fromEntries((await res.json()).styles.map((s) => [s.slug, s.concerts]));
+    expect(counts).toEqual({ rock: 0, punk: 0, jazz: 0, blues: 0 });
   });
   it.each(["/api/bands/nope", "/api/bands/", "/api/bands/a/b", "/api/bands/%E0%A4%A", "/api/styles/x", "/api/otra"])(
     "%s => 404 JSON", async (p) => {

@@ -1,0 +1,36 @@
+{
+  "slug": "celtas-cortos",
+  "name": "Celtas Cortos",
+  "styles": {
+    "primary": "folk",
+    "secondary": ["rock"]
+  },
+  "updated_on": "2026-12-04",
+  "sources": [
+    "https://www.laganzua.net/conciertos/entradas-celtas-cortos"
+  ],
+  "concerts": [
+    {
+      "date": "2027-04-02",
+      "time": "21:00",
+      "doors": null,
+      "city": "Barcelona",
+      "venue": "Sala Razzmatazz 1",
+      "ticket_url": null,
+      "source": "https://conciertos.club/barcelona/conciertos/130659-celtas-cortos",
+      "confirmed_by": ["https://www.laganzua.net/conciertos/celtas-cortos-barcelona-1018176"],
+      "checked_on": "2026-12-04"
+    },
+    {
+      "date": "2027-04-17",
+      "time": null,
+      "doors": null,
+      "city": "Tarragona",
+      "venue": "Tarraco Arena",
+      "ticket_url": null,
+      "source": "https://www.laganzua.net/conciertos/celtas-cortos-tarragona-1016458",
+      "confirmed_by": ["https://www.eventworld.com/celtas-cortos-tarragona-bilety-17-04-2027/event/542316"],
+      "checked_on": "2026-12-04"
+    }
+  ]
+}

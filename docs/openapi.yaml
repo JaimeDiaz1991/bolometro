@@ -109,8 +109,25 @@ paths:
   /api/styles:
     get:
       summary: List of styles
+      description: |
+        Each style carries `concerts` (integer >= 0): upcoming concerts (from today in Europe/Madrid), including those of its sub-styles. The front disables styles with 0.
       responses:
-        "200": { description: Styles }
+        "200":
+          description: Styles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  styles:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        slug: { type: string }
+                        parent: { type: [string, "null"] }
+                        name: { type: object }
+                        concerts: { type: integer, minimum: 0 }
         "304": { description: Not modified }
   /api/events:
     post:

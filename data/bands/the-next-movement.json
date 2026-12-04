@@ -1,0 +1,25 @@
+{
+  "slug": "the-next-movement",
+  "name": "The Next Movement",
+  "styles": {
+    "primary": "funk"
+  },
+  "updated_on": "2026-12-04",
+  "sources": [
+    "https://www.laganzua.net/conciertos/entradas-the-next-movement",
+    "https://jamboreejazz.com/en/event/the-next-movement/"
+  ],
+  "concerts": [
+    {
+      "date": "2027-04-08",
+      "time": "20:00",
+      "doors": null,
+      "city": "Barcelona",
+      "venue": "Sala Jamboree",
+      "ticket_url": null,
+      "source": "https://www.laganzua.net/conciertos/the-next-movement-barcelona-1016865",
+      "confirmed_by": ["https://jamboreejazz.com/en/event/the-next-movement/"],
+      "checked_on": "2026-12-04"
+    }
+  ]
+}

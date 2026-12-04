@@ -90,6 +90,7 @@
   "bandsHeading": "Bands",
   "filterStyle": "Style",
   "allStyles": "All styles",
+  "styleNoConcerts": "no concerts",
   "noConcertsStyle": "No {{style}} concerts",
   "noConcertsStyleOnly": "This style has no upcoming concerts.",
   "noConcertsStyleMore": "No {{style}} concerts with these filters",
