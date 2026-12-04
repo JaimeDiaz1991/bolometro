@@ -11,6 +11,19 @@ function el(tag, props = {}, ...children) {
 const percent = (value) => (value === null || value === undefined ? t("metricsNA") : new Intl.NumberFormat(currentLanguage(), { style: "percent", maximumFractionDigits: 1 }).format(value));
 const decimal = (value) => (value === null || value === undefined ? t("metricsNA") : new Intl.NumberFormat(currentLanguage(), { maximumFractionDigits: 2 }).format(value));
 
+const coverageCard = (cov, key, rateKey) => `${cov[key] ?? 0}/${cov.total ?? 0} (${new Intl.NumberFormat(currentLanguage(), { style: "percent", maximumFractionDigits: 0 }).format(cov.rates?.[rateKey] ?? 0)})`;
+
+/** Data coverage section: not user analytics, it comes from the published data. */
+function coverageSection(cov) {
+  const cards = [
+    ["metricsCoverageTime", "withTime"], ["metricsCoveragePrice", "withPrice"],
+    ["metricsCoverageTickets", "withTickets"], ["metricsCoverageComplete", "complete"],
+  ];
+  const list = el("dl", { className: "metrics-cards" });
+  for (const [label, key] of cards) list.append(el("div", {}, el("dt", {}, t(label)), el("dd", {}, coverageCard(cov, key, key))));
+  return el("section", { className: "data-coverage" }, el("h2", {}, t("metricsCoverageHeading")), el("p", { className: "favorites-note" }, t("metricsCoverageNote")), list);
+}
+
 /** `report`: /api/metrics response. */
 export function paintMetrics(container, report) {
   const { indicators = {}, counts = {}, topBands = [] } = report ?? {};
@@ -36,5 +49,6 @@ export function paintMetrics(container, report) {
     table.append(el("tbody", {}, ...topBands.map((b) => el("tr", {}, el("td", {}, b.name), el("td", {}, String(b.count))))));
     nodes.push(table);
   }
+  if (report?.dataCoverage) nodes.push(coverageSection(report.dataCoverage));
   container.replaceChildren(...nodes);
 }

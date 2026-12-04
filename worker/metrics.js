@@ -1,3 +1,5 @@
+import { isHttps, normalizePrice, normalizeTicketCheck } from "./concerts.js";
+
 // Anonymous favorites metrics: validation of incoming events and pure aggregation into counters.
 // No visitor identifier exists: every ratio is computed over visits, not over people.
 export const EVENT_NAMES = [
@@ -111,6 +113,36 @@ export async function buildReport(counters, nameOf, limit = 10) {
     },
     topBands,
   };
+}
+
+const PRICE_STALE_AFTER_DAYS = 14; // same as PRICE_STALE_AFTER_DAYS en src/ticketing.py
+const DAY_MS = 86_400_000;
+const round4 = (n) => Math.round(n * 1e4) / 1e4;
+
+/**
+ * Data coverage of the upcoming concerts (same definition as src/coverage.py): start time, current price
+ * (<= 14 days old) and tickets (https link, no broken/mismatch ticket_check). Not user analytics.
+ */
+export function buildCoverage(concerts, today) {
+  const upcomingList = concerts.filter((c) => (c.date_end ?? c.date) >= today);
+  const flags = upcomingList.map((c) => {
+    const price = normalizePrice(c.price);
+    const age = price ? (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${price.checked_on}T00:00:00Z`)) / DAY_MS : Infinity;
+    const state = normalizeTicketCheck(c.ticket_check)?.state;
+    return {
+      time: Boolean(c.time),
+      price: age <= PRICE_STALE_AFTER_DAYS,
+      tickets: isHttps(c.ticket_url) && state !== "broken" && state !== "mismatch",
+    };
+  });
+  const total = flags.length;
+  const count = (key) => flags.filter((f) => f[key]).length;
+  const out = {
+    total, withTime: count("time"), withPrice: count("price"), withTickets: count("tickets"),
+    complete: flags.filter((f) => f.time && f.price && f.tickets).length,
+  };
+  const rate = (n) => (total ? round4(n / total) : 0);
+  return { ...out, rates: { withTime: rate(out.withTime), withPrice: rate(out.withPrice), withTickets: rate(out.withTickets), complete: rate(out.complete) } };
 }
 
 /** Durable Object: one instance keeps all counters. Only counters are stored: no IP, no user agent, no timestamps. */

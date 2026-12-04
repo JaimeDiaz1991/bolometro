@@ -143,3 +143,34 @@ def test_fetch_failure_is_not_ok(monkeypatch):
 
     monkeypatch.setattr(ticket_monitor.urllib.request, "urlopen", boom)
     assert ticket_monitor.fetch("https://woutick.com/x") == (False, "")
+
+
+# --- Cobertura y pendientes (BOLO-62) ---
+
+def test_report_with_coverage_and_pending():
+    bands = [{"slug": "a", "concerts": [
+        {"date": "2027-03-13", "time": "21:00", "ticket_url": "https://t.example/x"},
+        {"date": "2027-04-01"}]}]
+    report = build_report([result()], bands, dt.date(2026, 12, 4))
+    assert report["coverage"]["total"] == 2 and report["coverage"]["withTime"] == 1
+    assert report["pending"] == [
+        {"band": "a", "date": "2027-03-13", "missing": ["price"]},
+        {"band": "a", "date": "2027-04-01", "missing": ["time", "price", "tickets"]}]
+    text = render_text(report)
+    assert "With time: 1/2 (50.0%)" in text and "a 2027-04-01: time, price, tickets" in text
+    assert json.loads(json.dumps(report)) == report
+
+
+def test_report_without_bands_has_no_coverage():
+    assert "coverage" not in build_report([result()])
+    assert "Coverage" not in render_text(build_report([result()]))
+
+
+def test_cli_report_includes_coverage_even_for_concerts_without_url(tmp_path, capsys):
+    bands = tmp_path / "bands"
+    bands.mkdir()
+    (bands / "s.json").write_text(json.dumps({"slug": "s", "concerts": [{"date": "2027-03-13"}]}), encoding="utf-8")
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    assert ticket_monitor.main(["--offline", str(pages), "--data-dir", str(bands), "--today", TODAY]) == 0
+    assert "s 2027-03-13: time, price, tickets" in capsys.readouterr().out

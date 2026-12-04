@@ -171,7 +171,9 @@ paths:
   /api/metrics:
     get:
       summary: Aggregated favorites metrics (computed over visits, not people)
-      description: Public counters only. Ratios are null when their denominator is zero. Short cache with ETag.
+      description: >-
+        Public counters only. Ratios are null when their denominator is zero. Short cache with ETag.
+        `dataCoverage` is computed from the published data (not user analytics) and is served even if the counters store is unavailable (visits 0).
       responses:
         "200":
           description: Report
@@ -207,8 +209,23 @@ paths:
                         slug: { type: string }
                         name: { type: string }
                         count: { type: integer }
+                  dataCoverage:
+                    type: object
+                    description: Upcoming concerts with start time, current price (checked 14 days ago or less) and tickets (https link, not broken/mismatch).
+                    properties:
+                      total: { type: integer }
+                      withTime: { type: integer }
+                      withPrice: { type: integer }
+                      withTickets: { type: integer }
+                      complete: { type: integer }
+                      rates:
+                        type: object
+                        properties:
+                          withTime: { type: number }
+                          withPrice: { type: number }
+                          withTickets: { type: number }
+                          complete: { type: number }
         "304": { description: Not modified }
-        "503": { description: Metrics store unavailable }
 components:
   responses:
     BadRequest:

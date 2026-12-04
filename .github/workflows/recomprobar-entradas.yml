@@ -1,0 +1,42 @@
+# Weekly recheck of tickets and data coverage (BOLO-62).
+# Report only: it publishes the report as an artifact and as an issue. It never changes data, commits or pushes.
+# Risk: it queries the ticketing sites online; respect their terms of use and robots.txt (see the docstring of src/ticket_monitor.py).
+name: Recomprobar entradas
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Monday, 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  informe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: mkdir -p notas
+      - run: python3 -m src.ticket_monitor --online --report notas/monitor-entradas.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: monitor-entradas
+          path: notas/monitor-entradas.md
+      # Create or update the "Informe de entradas" issue with the report as its body
+      - name: Publicar issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number="$(gh issue list --search 'in:title "Informe de entradas"' --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file notas/monitor-entradas.md
+          else
+            gh issue create --title "Informe de entradas" --body-file notas/monitor-entradas.md
+          fi

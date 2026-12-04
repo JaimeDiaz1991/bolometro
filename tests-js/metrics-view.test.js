@@ -32,6 +32,23 @@ describe("metrics panel", () => {
     expect(box.textContent).toContain(es.metricsNoTop);
     expect(box.textContent).not.toMatch(/NaN|Infinity/);
   });
+  it("paints the data coverage cards (text nodes) only when the report has them", () => {
+    const box = document.createElement("div");
+    paintMetrics(box, {
+      visits: 0, indicators: {}, counts: {}, topBands: [],
+      dataCoverage: { total: 8, withTime: 4, withPrice: 2, withTickets: 6, complete: 1, rates: { withTime: 0.5, withPrice: 0.25, withTickets: 0.75, complete: 0.125 } },
+    });
+    const section = box.querySelector(".data-coverage");
+    expect(section.querySelectorAll("dt")).toHaveLength(4);
+    expect(section.textContent).toContain(es.metricsCoverageHeading);
+    expect(section.textContent).toMatch(/4\/8 \(50\s%\)/);
+    expect(section.textContent).not.toMatch(/NaN|Infinity/);
+    paintMetrics(box, { visits: 0, indicators: {}, counts: {}, topBands: [] });
+    expect(box.querySelector(".data-coverage")).toBeNull();
+    paintMetrics(box, { visits: 0, dataCoverage: { total: 0, withTime: 0, withPrice: 0, withTickets: 0, complete: 0, rates: {} } });
+    expect(box.querySelector(".data-coverage").textContent).toContain("0/0");
+    expect(box.textContent).not.toMatch(/NaN|Infinity/);
+  });
   it("route, locales and no innerHTML", () => {
     expect(parseRoute("/metrics")).toEqual({ name: "metrics" });
     expect(Object.keys(en).filter((k) => /^(metrics|consent)/.test(k))).toEqual(Object.keys(es).filter((k) => /^(metrics|consent)/.test(k)));
