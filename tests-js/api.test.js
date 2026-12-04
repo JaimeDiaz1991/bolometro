@@ -79,3 +79,42 @@ describe("multi-band API", () => {
     await expect(fetchBand("x", async () => response({ error: "Not found" }, 404))).rejects.toMatchObject({ kind: "notfound", status: 404 });
   });
 });
+
+describe("favorites by id list", () => {
+  const slugs = (n) => Array.from({ length: n }, (_, i) => `b${i}`);
+  it("fetchBands({ ids }) builds ?ids= and keeps the old signature", async () => {
+    const f = vi.fn(async () => response({ bands: [], notFound: ["x"] }));
+    await expect(fetchBands({ ids: ["a", "b-c"] }, f)).resolves.toEqual({ bands: [], notFound: ["x"] });
+    expect(f.mock.calls[0][0]).toBe("/api/bands?ids=a,b-c");
+    await fetchBands(f);
+    expect(f.mock.calls[1][0]).toBe("/api/bands");
+  });
+  it("empty ids/bandIds do not fetch", async () => {
+    const f = vi.fn();
+    await expect(fetchBands({ ids: [] }, f)).resolves.toEqual({ bands: [], notFound: [] });
+    await expect(fetchConcerts({ bandIds: [] }, f)).resolves.toEqual({ concerts: [], notFound: [] });
+    expect(f).not.toHaveBeenCalled();
+  });
+  it("fetchConcerts({ bandIds, style }) builds the query", async () => {
+    const f = vi.fn(async () => response({ concerts: [] }));
+    await fetchConcerts({ style: "punk", bandIds: ["a", "b"] }, f);
+    expect(f.mock.calls[0][0]).toBe("/api/concerts?style=punk&bandIds=a,b");
+  });
+  it("splits more than 100 slugs into 2 requests and merges", async () => {
+    const f = vi.fn(async (url) => response(url.includes("b100")
+      ? { concerts: [{ date: "2099-01-01" }], notFound: ["n2"] }
+      : { concerts: [{ date: "2099-02-01" }], notFound: ["n1"] }));
+    const data = await fetchConcerts({ bandIds: slugs(101) }, f);
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(data.concerts.map((c) => c.date)).toEqual(["2099-01-01", "2099-02-01"]);
+    expect(data.notFound.sort()).toEqual(["n1", "n2"]);
+    const bands = await fetchBands({ ids: slugs(150) }, async () => response({ bands: [{ slug: "x" }], notFound: [] }));
+    expect(bands.bands).toHaveLength(2);
+  });
+  it("propagates offline and server errors", async () => {
+    const off = await fetchBands({ ids: ["a"] }, async () => { throw new TypeError("x"); }).catch((e) => e);
+    expect(off.kind).toBe("offline");
+    const srv = await fetchConcerts({ bandIds: ["a"] }, async () => response({}, 500)).catch((e) => e);
+    expect(srv.kind).toBe("server");
+  });
+});

@@ -39,17 +39,43 @@ async function getJson(url, fetchFn, valid, what) {
 const defaultFetch = (...args) => fetch(...args);
 const hasList = (key) => (data) => Boolean(data) && Array.isArray(data[key]);
 
-/** fetchConcerts(), fetchConcerts({ band, style }) or fetchConcerts(fetchFn) / fetchConcerts(query, fetchFn). */
-export function fetchConcerts(query = {}, fetchFn = defaultFetch) {
+const MAX_IDS = 100; // Worker limit per request
+const chunks = (list) => Array.from({ length: Math.ceil(list.length / MAX_IDS) }, (_, i) => list.slice(i * MAX_IDS, (i + 1) * MAX_IDS));
+const idsParam = (slugs) => slugs.map(encodeURIComponent).join(",");
+
+/** fetchConcerts(), fetchConcerts({ band, style, bandIds }) or fetchConcerts(fetchFn) / fetchConcerts(query, fetchFn). */
+export async function fetchConcerts(query = {}, fetchFn = defaultFetch) {
   if (typeof query === "function") [query, fetchFn] = [{}, query];
-  const params = new URLSearchParams();
-  if (query?.band) params.set("band", query.band);
-  if (query?.style) params.set("style", query.style);
-  const text = params.toString();
-  return getJson(text ? `${API_URL}?${text}` : API_URL, fetchFn, hasList("concerts"), "concerts list");
+  const base = new URLSearchParams();
+  if (query?.band) base.set("band", query.band);
+  if (query?.style) base.set("style", query.style);
+  const one = (extra) => {
+    const text = [base.toString(), extra].filter(Boolean).join("&");
+    return getJson(text ? `${API_URL}?${text}` : API_URL, fetchFn, hasList("concerts"), "concerts list");
+  };
+  if (!Array.isArray(query?.bandIds)) return one("");
+  // Empty list: no request; more than 100: split into batches and merge
+  if (query.bandIds.length === 0) return { concerts: [], notFound: [] };
+  const parts = await Promise.all(chunks(query.bandIds).map((ids) => one(`bandIds=${idsParam(ids)}`)));
+  if (parts.length === 1) return parts[0];
+  return {
+    ...parts[0],
+    concerts: parts.flatMap((p) => p.concerts).sort((a, b) => String(a.date).localeCompare(String(b.date))),
+    notFound: parts.flatMap((p) => p.notFound ?? []),
+  };
 }
 
 export const fetchBand = (slug, fetchFn = defaultFetch) =>
   getJson(`/api/bands/${encodeURIComponent(slug)}`, fetchFn, hasList("concerts"), "concerts list");
 export const fetchStyles = (fetchFn = defaultFetch) => getJson("/api/styles", fetchFn, hasList("styles"), "styles list");
-export const fetchBands = (fetchFn = defaultFetch) => getJson("/api/bands", fetchFn, hasList("bands"), "bands list");
+
+/** fetchBands(), fetchBands({ ids }) or fetchBands(fetchFn) / fetchBands({ ids }, fetchFn). */
+export async function fetchBands(query = {}, fetchFn = defaultFetch) {
+  if (typeof query === "function") [query, fetchFn] = [{}, query];
+  const get = (url) => getJson(url, fetchFn, hasList("bands"), "bands list");
+  if (!Array.isArray(query?.ids)) return get("/api/bands");
+  if (query.ids.length === 0) return { bands: [], notFound: [] };
+  const parts = await Promise.all(chunks(query.ids).map((ids) => get(`/api/bands?ids=${idsParam(ids)}`)));
+  if (parts.length === 1) return parts[0];
+  return { bands: parts.flatMap((p) => p.bands), notFound: parts.flatMap((p) => p.notFound ?? []) };
+}

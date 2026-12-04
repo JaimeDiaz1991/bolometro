@@ -259,7 +259,8 @@ export function renderList(container, view, state = {}, { onFilters, styles: sty
   const heading = el("h2", { class: "list-heading" }, t("listHeading"));
   heading.hidden = !hasConcerts;
   const update = (filters, focusId) => {
-    const styleChanged = filters.style !== state.filters.style;
+    // The server resolves style and saved-only filters: when they change, the caller reloads
+    const styleChanged = filters.style !== state.filters.style || Boolean(filters.onlyFavorites) !== Boolean(state.filters.onlyFavorites);
     state.filters = filters;
     onFilters?.(filters);
     // The server resolves the style: the caller reloads and repaints

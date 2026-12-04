@@ -98,4 +98,18 @@ describe("favorites store", () => {
     fav.prune(["a", "b"]);
     expect(fav.list()).toEqual(["a"]);
   });
+
+  it("removeMany drops only the listed slugs, saves and notifies once", () => {
+    const { fav, storage } = make();
+    ["a", "b", "c"].forEach((s) => fav.add(s));
+    const fn = vi.fn();
+    fav.subscribe(fn);
+    fav.removeMany(["a", "zzz", "c"]);
+    expect(fav.list()).toEqual(["b"]);
+    expect(JSON.parse(storage.data[KEY]).slugs).toEqual(["b"]);
+    expect(fn).toHaveBeenCalledTimes(1);
+    fav.removeMany([]);
+    fav.removeMany(["nope"]);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
 });

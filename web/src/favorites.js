@@ -88,6 +88,15 @@ export function createFavorites({ storage = defaultStorage(), target = globalThi
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
+    /** Removes several slugs at once (API `notFound`): a single save and a single notification. */
+    removeMany(list) {
+      const drop = new Set(list ?? []);
+      const kept = slugs.filter((s) => !drop.has(s));
+      if (kept.length === slugs.length) return;
+      slugs = kept;
+      save();
+      notify();
+    },
     /** Drops slugs that no longer exist. An empty list means "unknown", so nothing is removed. */
     prune(knownSlugs) {
       const known = new Set(knownSlugs ?? []);

@@ -4,7 +4,7 @@ import { fetchConcerts } from "./api.js";
 import { bandsWithStyle, NO_FILTERS, readFilters, writeFilters } from "./filters.js";
 import { track } from "./analytics.js";
 import { favorites } from "./favorites.js";
-import { paintFavorites } from "./favorites-view.js";
+import { paintFavorites, renderFavoritesSkeleton } from "./favorites-view.js";
 import { applyHead, setHeadContext } from "./head.js";
 import { renderFavoriteButton } from "./favorite-button.js";
 import { currentLanguage, t } from "./i18n.js";
@@ -245,28 +245,62 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   if (route.name === "notfound") return showNotFound();
   if (route.name === "favorites") return renderFavoritesRoute();
 
-  // Favorites page: bands (to prune and name them) and concerts are fetched once; the page repaints when the store changes
+  // Favorites page: /api/bands?ids= (names and next concert) and /api/concerts?bandIds= for the listing.
+  // The page repaints without network when the list shrinks; if it grows (e.g. from another tab) it asks again.
   async function renderFavoritesRoute() {
     listing.setAttribute("aria-busy", "true");
-    redraws.set(listing, () => renderLoading(listing));
+    redraws.set(listing, () => renderFavoritesSkeleton(listing));
     refresh(listing);
-    const [bandsResult, concertsResult] = await Promise.allSettled([api.fetchBands(), api.fetchConcerts()]);
-    if (superseded()) return;
-    if (concertsResult.status === "rejected") {
-      console.error(concertsResult.reason);
-      redraws.set(listing, () => renderError(listing, () => renderRoute({ listing, extras }, route, api, { focus: true }), concertsResult.reason?.kind));
+    let bands = null;
+    let data = null;
+    let known = new Set(); // slugs whose data is already loaded
+    let haveAll = false; // `bands` is the full directory (suggestions for the empty state)
+    let loads = 0;
+    let timer = null;
+    const state = { filters: { ...NO_FILTERS } };
+    const paint = () => paintFavorites(listing, { bands, data, state });
+
+    // Returns "ok", "stale" (a newer load or route took over) or the error
+    async function load() {
+      const slugs = favorites.list();
+      const mine = ++loads;
+      const [b, c] = await Promise.allSettled(slugs.length
+        ? [api.fetchBands({ ids: slugs }), api.fetchConcerts({ bandIds: slugs })]
+        : [api.fetchBands(), Promise.resolve(null)]);
+      if (superseded() || mine !== loads) return "stale";
+      const failed = [b, c].find((r) => r.status === "rejected");
+      // With favorites a failure is an error; without them, suggestions are optional
+      if (failed && slugs.length) return failed.reason ?? new Error("load failed");
+      bands = b.status === "fulfilled" ? b.value.bands ?? [] : null;
+      data = c.status === "fulfilled" ? c.value : null;
+      haveAll = slugs.length === 0;
+      known = new Set(slugs);
+      // Unknown slugs (notFound) leave the store; a failed request never removes anything
+      const gone = [...(b.value?.notFound ?? []), ...(c.value?.notFound ?? [])];
+      if (gone.length) { gone.forEach((g) => known.delete(g)); favorites.removeMany(gone); }
+      return "ok";
+    }
+
+    const result = await load();
+    if (result === "stale") return;
+    if (result !== "ok") {
+      console.error(result);
+      redraws.set(listing, () => renderError(listing, () => renderRoute({ listing, extras }, route, api, { focus: true }), result?.kind));
     } else {
-      const bands = bandsResult.status === "fulfilled" ? bandsResult.value.bands ?? [] : null;
-      // Only drop orphans when the list of bands really loaded
-      if (bands?.length) favorites.prune(bands.map((b) => b.slug));
-      const state = { filters: { ...NO_FILTERS } };
-      const paint = () => paintFavorites(listing, { bands, data: concertsResult.value, state });
       redraws.set(listing, paint);
-      stopFavorites = favorites.subscribe(() => {
+      const needsData = () => { const l = favorites.list(); return l.length ? l.some((s) => !known.has(s)) : !haveAll; };
+      const unsubscribe = favorites.subscribe(() => {
         paint();
-        listing.querySelector("#favorites-heading, #favorites-empty")?.setAttribute("tabindex", "-1");
-        listing.querySelector("#favorites-heading, #favorites-empty")?.focus();
+        if (needsData()) {
+          clearTimeout(timer);
+          timer = setTimeout(async () => { if (await load() === "ok") paint(); }, 150);
+          return;
+        }
+        const focusable = listing.querySelector("#favorites-heading, #favorites-empty");
+        focusable?.setAttribute("tabindex", "-1");
+        focusable?.focus();
       });
+      stopFavorites = () => { unsubscribe(); clearTimeout(timer); loads++; };
       track("favorites_view");
     }
     headNames.set(listing, { route });
@@ -305,6 +339,14 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
       // Unknown styles (or no styles list) are ignored
       const wanted = readFilters(location.search).style;
       const style = extrasData.styles.some((s) => s.slug === wanted) ? wanted : "";
+      // Only-saved filter: the server filters by bandIds (an empty list makes no request)
+      if (readFilters(location.search).onlyFavorites) {
+        const bandIds = favorites.list();
+        if (bandIds.length === 0) return { concerts: [], notFound: [] };
+        const data = await api.fetchConcerts({ bandIds, ...(style ? { style } : {}) });
+        if (data.notFound?.length) favorites.removeMany(data.notFound);
+        return data;
+      }
       if (!style) return await api.fetchConcerts();
       const [data, all] = await Promise.all([api.fetchConcerts({ style }), api.fetchConcerts()]);
       return { ...data, allConcerts: all.concerts };
@@ -316,11 +358,14 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   // On notfound, loadAndRender calls showNotFound before painting, so no empty listing flashes
   const home = route.name === "home";
   // Changing the style reloads the list (the server filters), repaints the directory and returns the focus
-  const onStyleChange = async () => {
+  let wasFav = readFilters(location.search).onlyFavorites ?? false;
+  const onStyleChange = async (filters) => {
+    const favToggled = Boolean(filters?.onlyFavorites) !== Boolean(wasFav);
+    wasFav = Boolean(filters?.onlyFavorites);
     await loadAndRender(listing, fetcher, loadOptions);
     if (routeIds.get(listing) !== id) return;
     extrasRedraws.get(extras)?.();
-    listing.querySelector("#filter-style")?.focus();
+    listing.querySelector(favToggled ? "#filter-fav" : "#filter-style")?.focus();
   };
   const loadOptions = { onNotFound: showNotFound, linkBands: route.name !== "band" };
   if (route.name === "band") {
@@ -331,6 +376,14 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   if (home) {
     loadOptions.onStyleChange = onStyleChange;
     loadOptions.styles = [];
+    // With the filter on, a change in the list (other tab, removal) reloads from the API
+    let favTimer = null;
+    const unsubscribe = favorites.subscribe(() => {
+      if (!readFilters(location.search).onlyFavorites) return;
+      clearTimeout(favTimer);
+      favTimer = setTimeout(() => { if (!superseded()) loadAndRender(listing, fetcher, loadOptions); }, 150);
+    });
+    stopFavorites = () => { unsubscribe(); clearTimeout(favTimer); };
   }
   await loadAndRender(listing, fetcher, loadOptions);
   if (superseded()) return;

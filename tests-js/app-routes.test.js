@@ -19,14 +19,14 @@ const BANDS = [{ slug: "los-uno", name: "Los Uno", styles: { primary: "pop", sec
 
 function fakeApi(overrides = {}) {
   return {
-    fetchConcerts: async (q = {}) => ({ concerts: q.style ? [concert("Los Dos", "Cadiz")] : [concert("Los Uno", "Vigo"), concert("Los Dos", "Cadiz")], sources: [] }),
+    fetchConcerts: async (q = {}) => q.bandIds ? { concerts: [concert("Los Uno", "Vigo"), concert("Los Dos", "Cadiz")].filter((c) => q.bandIds.includes(c.band.slug)), notFound: q.bandIds.filter((s) => !BANDS.some((b) => b.slug === s)) } : ({ concerts: q.style ? [concert("Los Dos", "Cadiz")] : [concert("Los Uno", "Vigo"), concert("Los Dos", "Cadiz")], sources: [] }),
     fetchBand: async (slug) => {
       if (slug !== "los-uno") throw new FetchError("nf", "notfound", 404);
       return { slug, name: "Los Uno", concerts: [concert("Los Uno", "Vigo")], sources: [],
         related: [{ slug: "los-dos", name: "Los Dos", styles: ["punk"] }] };
     },
     fetchStyles: async () => ({ styles: STYLES }),
-    fetchBands: async () => ({ bands: BANDS }),
+    fetchBands: async (q = {}) => q.ids ? { bands: BANDS.filter((b) => q.ids.includes(b.slug)).map((b) => ({ ...b, nextConcert: null })), notFound: q.ids.filter((s) => !BANDS.some((b) => b.slug === s)) } : { bands: BANDS },
     ...overrides,
   };
 }
@@ -272,7 +272,7 @@ describe("favorites route", () => {
     expect(c.listing.textContent).toContain(es.favoritesEmpty);
   });
 
-  it("prunes orphan slugs when the bands loaded, but not when they failed", async () => {
+  it("prunes notFound slugs, but not when the request failed", async () => {
     favorites.add("los-uno");
     favorites.add("gone");
     await renderRoute(containers(), { name: "favorites" }, fakeApi({ fetchBands: async () => { throw new FetchError("x", "server", 500); } }));
@@ -282,6 +282,7 @@ describe("favorites route", () => {
   });
 
   it("shows an error with retry when concerts fail", async () => {
+    favorites.add("los-uno");
     const c = containers();
     await renderRoute(c, { name: "favorites" }, fakeApi({ fetchConcerts: async () => { throw new FetchError("x", "server", 500); } }));
     expect(c.listing.querySelector("button.retry")).not.toBeNull();
@@ -294,6 +295,7 @@ describe("favorites route", () => {
     const toggle = c.listing.querySelector("#filter-fav");
     expect(toggle.disabled).toBe(false);
     toggle.click();
+    await new Promise((r) => setTimeout(r, 10));
     expect(c.listing.querySelectorAll("ul#concerts > li")).toHaveLength(1);
     expect(c.listing.querySelector("#filter-fav").getAttribute("aria-pressed")).toBe("true");
     expect(location.search).toContain("fav=1");

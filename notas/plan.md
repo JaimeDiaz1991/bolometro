@@ -1,37 +1,48 @@
-# Plan BOLO-44: Componente botón de favorito
+# Plan BOLO-45: pantalla "Mis grupos favoritos" y filtro "Solo favoritos"
 
 ## Objetivo
-Cerrar el componente reutilizable del botón de favorito (la mayor parte ya existe por BOLO-39) y verificar que cubre ficha, tarjetas de concierto y resultados de búsqueda con estado coherente entre vistas y pestañas.
+Que `/favorites` y el filtro `?fav=1` de la agenda usen la API de BOLO-43 (`/api/bands?ids=`, `/api/concerts?bandIds=`), limpien `notFound` del almacenamiento y muestren tarjeta completa con skeletons.
 
 ## Ya existe (no rehacer)
-- `web/src/favorite-button.js`: `<button class="fav">` con `aria-pressed`, `aria-label` dinámico (`favoriteAdd`/`favoriteRemove`), glifo distinto por estado, clase `fav-error`, `fav-pop`, toast con «Deshacer» (5 s), suscripción global a `favorites`, `updateFavoriteButtons()` en cambio de idioma.
-- `web/src/favorites.js`: store con `subscribe`, evento `storage` entre pestañas, memoria de sesión si falla el guardado (`status()`).
-- `web/src/toast.js` (5 s, pausa con hover/foco, `role=alert` en error), CSS `.fav` (44x44, `:focus-visible`, animación solo con `prefers-reduced-motion: no-preference`).
-- Colocado en: ficha (`render.js` `renderBandCard`), tarjetas de concierto (`render.js` ~l.110), directorio/listas de grupos (`render.js` ~l.328), relacionados (`app.js` l.153), `/favorites`.
+- Ruta `/favorites`, enlace en el menú (`web/index.html`, `favoritesLink`), `noindex`, nota "se guardan en este dispositivo" (`favoritesStorageNote`).
+- Store con `subscribe`, evento `storage` entre pestañas, `prune`; botón quitar con deshacer.
+- Estado vacío con 5 sugerencias (sale de `/api/bands`).
+- Botón "Solo favoritos" y `?fav=1`; hoy filtra en cliente con `filterConcerts` (todos los conciertos + slugs locales).
 
-## Huecos reales a comprobar y cerrar
-1. Resultados de búsqueda: confirmar qué pantalla es «resultados de búsqueda» (filtro por grupo en la agenda y lista de grupos). Si el listado filtrado de la agenda o alguna lista de resultados no usa el botón, añadirlo (`render.js`, `app.js`).
-2. Error de cupo: `favorites.add` devuelve `ok:false` al llegar a `MAX_FAVORITES` (200) con almacenamiento sano, y hoy se muestra «no se pudo guardar». Distinguir con un mensaje propio (clave nueva en `web/src/locales/es.json` y `en.json`, p. ej. `favoritesLimit`) en `favorite-button.js`. En modo privado/cuota la acción SÍ se aplica en memoria (ya ocurre); verificar que el toast de error no oculta el «Deshacer».
-3. Deshacer cuando falla el guardado: `onAction` ignora el resultado; si falla, mostrar el error igual.
-4. Foco tras «Deshacer» y tras repintar: el botón no se recrea (se repinta), así que el foco se conserva. Añadir test. En `/favorites`, al quitar un favorito comprobar que el foco no se pierde (revisar `favorites-view.js`).
-5. Revisar claves i18n `favoriteAdd`/`favoriteRemove`/`favoriteAdded`/`favoriteRemoved`/`undo` en es y en, y el contraste del estado error en `styles.css` (solo si falta).
+## Falta realmente
+1. `api.js`: `fetchBands` no admite `ids`; `fetchConcerts` no admite `bandIds`. Hoy `/favorites` pide TODAS las bandas y TODOS los conciertos.
+2. Limpieza por `notFound`: hoy `prune(knownSlugs)` usa la lista completa de bandas. Hay que quitar los slugs de `notFound`.
+3. Tarjeta del favorito: falta imagen y enlace a entradas. El próximo concierto sale de filtrar conciertos; con `?ids=` viene en `nextConcert` (`date, city, venue, ticket_url`).
+4. Skeletons: la página usa `renderLoading` genérico; falta skeleton propio de la lista de favoritos (y del filtro al recargar).
+5. Filtro "Solo favoritos" en agenda: pasar a `GET /api/concerts?bandIds=<slugs>` y a leer `notFound`. Estado vacío propio: ya hay `noFavoritesFilter` y `noConcertsFavorites`; comprobar que cubre favoritos sin conciertos próximos y bandIds vacío (no pedir a la API, mostrar vacío directamente).
+6. Sincronización: la vista ya repinta con `subscribe`, pero con datos cargados una sola vez. Un favorito añadido en otra pestaña no tiene datos -> hay que volver a pedir `?ids=` cuando cambie el conjunto de slugs (con debounce y control de carrera).
 
-## Pasos (cada uno verificable)
-1. Auditar con grep los puntos de render de grupos y conciertos; listar en `notas/` cuáles no llevan botón (resultado del hueco 1).
-2. Añadir el botón a los puntos que falten.
-3. Implementar los huecos 2 y 3 en `favorite-button.js` + locales.
-4. Revisar foco (hueco 4) y ajustar si hace falta.
-5. Tests, `npm test` y `python3 -m pytest -q` en verde.
+## Pasos
+1. `web/src/api.js`: `fetchBands({ ids } = {}, fetchFn)` (compatible con `fetchBands(fetchFn)` actual; `ids` vacío => no hace fetch, devuelve `{bands:[], notFound:[]}`; `encodeURIComponent` por slug y `,`) y `fetchConcerts({ bandIds })` (mismo tratamiento; vacío => `{concerts:[], notFound:[]}`). Máx. 100 slugs por petición: trocear en lotes de 100 y fusionar (el store admite 200).
+2. `web/src/favorites.js`: añadir `removeMany(slugs)` (un solo save/notify) o reutilizar `prune` invertido (`dropUnknown(notFound)`). Solo borra slugs que sigan en la lista; no borra si la petición falló.
+3. `web/src/app.js` `renderFavoritesRoute`: pedir `api.fetchBands({ ids: favorites.list() })` (ya no `fetchConcerts()` global); aplicar `notFound` -> limpieza; repetir al cambiar la lista (salvo cuando solo se quitó un slug: basta repintar sin red). Si falla la red, mostrar error con reintento y conservar los favoritos.
+4. `web/src/favorites-view.js`: dibujar cada favorito con imagen, nombre (enlace), próximo concierto (fecha, ciudad) y enlace "Entradas" usando `ticketAction` (solo https, `rel="noopener noreferrer"`), y botón quitar. Imagen: la API no tiene campo de imagen ni hay en `data/`; decisión: avatar generado con la inicial del nombre (CSS, `aria-hidden`), sin imágenes externas. Si más adelante hay `image_url` (https), usarlo con `<img alt="" loading="lazy">`. Sección de conciertos de favoritos: alimentarla con `/api/concerts?bandIds=` (paso 5) en vez de filtrar el listado global.
+5. Filtro de la agenda (`app.js` home + `render.js`): con `onlyFavorites`, pedir `fetchConcerts({ bandIds: favorites.list(), style })`; aplicar `notFound`; recargar al cambiar favoritos o al activar/desactivar el filtro; mantener estado vacío propio.
+6. Skeleton: `renderFavoritesSkeleton(container, n)` (reusa clases `skeleton*` de `render.js`, `aria-hidden`, `aria-busy`), usado al cargar `/favorites` y al recargar el filtro. CSS en `web/src/` donde estén los estilos actuales.
+7. i18n: nuevas claves `favoritesTickets`/reuso de `tickets`, `favoritesRemove` si hace falta, en `es.json` y `en.json` (tests de paridad de claves ya existentes deben seguir pasando).
+8. `docs/openapi.yaml`: sin cambios (ya documenta `ids`, `bandIds`, `notFound`). Actualizar CLAUDE.md (bloque Favoritos) con una línea.
 
-## Tests (vitest, happy-dom, en `tests-js/`)
-- `tests-js/favorite-button.test.js` (ampliar): límite de 200 muestra mensaje propio, no el de guardado; «Deshacer» con fallo de guardado muestra error; el foco permanece en el botón tras pulsar y tras deshacer; sincronización entre pestañas (evento `storage` de `window` repinta botones ya montados); etiqueta en inglés tras `setLanguage("en")` + `updateFavoriteButtons()`; la acción se aplica en la sesión cuando el guardado falla (`favorites.has` true y `aria-pressed="true"`).
-- `tests-js/band-card.test.js`, `tests-js/app-routes.test.js` o el test de lista correspondiente: existe `button.fav` con `aria-pressed` en ficha, tarjeta de concierto y lista de resultados.
-- `tests-js/favorites-design.test.js` ya cubre CSS (44 px, reduced-motion); añadir aserción solo si se toca el CSS.
+## Tests (vitest, `tests-js/`)
+- `api.test.js`: URL de `fetchBands({ids})` y `fetchConcerts({bandIds})`; vacío => sin fetch; más de 100 => 2 peticiones fusionadas; compatibilidad con la firma antigua; error `offline`/`server`.
+- `favorites.test.js`: limpieza de `notFound` (solo los slugs listados, persiste, notifica una vez; lista vacía de notFound no hace nada).
+- `favorites-view.test.js`: tarjeta con avatar, nombre, fecha, ciudad y enlace de entradas (https; `http:`/`javascript:` se descartan; "agotado" se respeta); sin `nextConcert` -> "sin próximos"; skeleton visible mientras carga y retirado al terminar; vacío con sugerencias; quitar actualiza la lista y deshacer la restaura.
+- `app-favorites.test.js` (nuevo, con `api` falso): `/favorites` llama a `fetchBands` con `ids` y NO a `fetchConcerts()` global; `notFound` borra de localStorage; evento `storage` desde otra pestaña añade un favorito y dispara nueva petición; carrera: respuesta antigua no pinta.
+- Test del filtro: con `?fav=1` se llama a `fetchConcerts({bandIds})` y solo salen conciertos de favoritos; sin favoritos no hay petición y sale `noFavoritesFilter`; favoritos sin conciertos -> `noConcertsFavorites`.
+- Seguridad: nada de `innerHTML`; el test de DOM comprueba que un nombre con `<img onerror>` se pinta como texto.
+- Verificación final: `npm test` y `python3 -m pytest -q`.
 
-## Datos de internet
-No hacen falta. No interviene el `investigador`.
+## Datos reales
+No hacen falta; el investigador no interviene.
 
 ## Riesgos y dudas
-- «Resultados de búsqueda» es ambiguo: puede ser el directorio de grupos o la agenda filtrada por `?band=`. El paso 1 lo resuelve; si no hay pantalla, documentarlo en el ticket.
-- El mensaje de límite requiere texto nuevo en es/en: confirmar tono con `docs/favoritos-decisiones.md` (pendiente de validación legal/privacidad).
-- No tocar el Worker ni la API (cambio solo de cliente); no usar `innerHTML` con datos.
+- Imagen: no existe en la API ni en `data/`. Se propone avatar con inicial; si se quiere foto real, es otro ticket (campo `image_url` en datos + Worker + OpenAPI + licencias).
+- Límite 100 slugs por petición frente a 200 favoritos: se trocea; alternativa sería subir el límite en el Worker (fuera de alcance).
+- `bandIds` largos (100 slugs) pueden dar URL de ~2 KB: aceptable.
+- Caché `s-maxage` en `/api/*`: la lista de favoritos es por usuario, pero la URL ya la distingue; no se filtran datos personales (la analítica sigue sin enviar slugs).
+- Cambiar de 1 petición global a peticiones por lista puede dar más parpadeo al añadir favoritos; mitigado repintando sin red al quitar.
+- Los favoritos ya no aparecerían en la agenda si el Worker rechaza slugs inválidos (400): el store ya valida `^[a-z0-9-]+$`.

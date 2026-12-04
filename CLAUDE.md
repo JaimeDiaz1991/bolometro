@@ -51,6 +51,7 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
   alimentado por `worker/data-index.generated.js`, que genera `scripts/build-data-index.mjs` (`npm run build:data`, ignorado por git; corre solo antes de `test`, `build` y `check:worker`).
 - SEO: `worker/seo.js` (puro) inyecta en el HTML de `/bands/:slug` y `/styles/:slug` title, description, canonical y og:*/twitter:* (slug desconocido: 200 + `noindex`; el front pinta el 404) y genera `/sitemap.xml` y `/robots.txt` desde `repository.js` (en `run_worker_first`). El origen vive en `web/src/site.js` (`SITE_ORIGIN`), compartido con `head.js`.
 - Favoritos (BOLO-39, solo cliente, sin login): `web/src/favorites.js` (localStorage `bolometro.favorites.v1`), `favorite-button.js`, `toast.js`, `analytics.js` (eventos locales anónimos, sin slug) y `favorites-view.js` (ruta `/favorites`, noindex, fuera del sitemap; el Worker la sirve con `run_worker_first`). Filtro «Solo favoritos» en la agenda: `?fav=1`.
+- BOLO-45: `/favorites` usa `/api/bands?ids=` y `/api/concerts?bandIds=` (lotes de 100, `notFound` se borra del almacenamiento) y el filtro `?fav=1` de la agenda pide `bandIds` al servidor; avatar con inicial (la API no tiene imágenes).
 - Decisiones de favoritos (BOLO-40, propuesto, pendiente de revisión y validación legal/privacidad): `docs/favoritos-decisiones.md`
 - `docs/openapi.yaml`: contrato OpenAPI 3.1 de la API (BOLO-43)
 - `tests-js/` tests de JS (vitest; los del DOM con happy-dom)

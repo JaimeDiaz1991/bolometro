@@ -233,7 +233,7 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 .fav:hover { background: var(--surface-next); border-color: var(--accent); }
 .fav-on:hover { background: var(--accent); color: var(--on-accent); }
 .fav.fav-error { border: 2px solid var(--accent); }
-.favorite-info { display: flex; flex-direction: column; gap: 0.125rem; }
+.favorite-info { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 0.125rem; }
 .favorite-next { font-size: 0.875rem; color: var(--text-muted); }
 @media (prefers-reduced-motion: no-preference) {
   .fav { transition: background-color 0.15s, border-color 0.15s; }
@@ -263,3 +263,7 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 .toast[hidden] { display: none; }
 .toast.error { border: 2px solid var(--accent); }
 .toast button { min-height: 44px; min-width: 44px; padding: 0 0.75rem; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: var(--radius-sm); cursor: pointer; }
+
+/* Favorites page: initial avatar and ticket link */
+.favorite-avatar { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--border); font-weight: 700; }
+.favorite-skeleton { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
