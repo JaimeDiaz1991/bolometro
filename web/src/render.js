@@ -1,7 +1,7 @@
 // View model -> DOM nodes. Data is never parsed as HTML: everything goes through createElement/textContent.
 import { renderActionsMenu } from "./actions-menu.js";
 import { renderCalendar } from "./calendar-render.js";
-import { monthLabel } from "./calendar.js";
+import { monthLabel, monthTitle } from "./calendar.js";
 import { favorites } from "./favorites.js";
 import { renderSearchBox, suggestBandLink } from "./search-box.js";
 import { navigate } from "./router.js";
@@ -217,6 +217,8 @@ function selectField(id, labelText, allText, values, selected, labelOf, onChange
 
 const monthText = (value) => monthLabel({ year: Number(value.slice(0, 4)), month: Number(value.slice(5, 7)) }, currentLanguage());
 
+const monthHeading = (value) => monthTitle({ year: Number(value.slice(0, 4)), month: Number(value.slice(5, 7)) }, currentLanguage());
+
 // With more than one month, groups concerts under a sticky heading per month; with one month, a flat list
 function groupByMonth(concerts, items) {
   const months = new Set(concerts.map((c) => c.date.slice(0, 7)));
@@ -228,7 +230,7 @@ function groupByMonth(concerts, items) {
     groups.get(key).push(items[i]);
   });
   return [...groups].map(([key, nodes]) =>
-    el("li", { class: "month-group" }, el("h3", { class: "month-heading" }, monthText(key)), el("ul", { class: "month-concerts" }, ...nodes)));
+    el("li", { class: "month-group" }, el("h3", { class: "month-heading" }, monthHeading(key)), el("ul", { class: "month-concerts" }, ...nodes)));
 }
 
 // "Only favorites" toggle; disabled (but still usable to switch off) when there are no favorites.

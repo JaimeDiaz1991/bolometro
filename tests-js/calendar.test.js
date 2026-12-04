@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, buildMonthGrid, initialMonth, monthLabel, weekdayLabels } from "../web/src/calendar.js";
+import { addMonths, buildMonthGrid, initialMonth, monthLabel, monthTitle, weekdayLabels } from "../web/src/calendar.js";
 
 const c = (date) => ({ date, city: "X", venue: "Y" });
 
@@ -74,6 +74,11 @@ describe("labels", () => {
     expect(weekdayLabels("es")).toHaveLength(7);
     expect(new Set(weekdayLabels("en")).size).toBe(7);
     expect(monthLabel({ year: 2027, month: 1 }, "en")).toContain("2027");
+  });
+
+  it("capitalises only the first letter of the Spanish month label (BOLO-53)", () => {
+    expect(monthTitle({ year: 2027, month: 2 }, "es")).toBe("Febrero de 2027");
+    expect(monthTitle({ year: 2027, month: 2 }, "en")).toBe("February 2027");
   });
 });
 
