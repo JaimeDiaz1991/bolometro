@@ -169,10 +169,10 @@ describe("SPA fallback", () => {
       return new Response(pathname === "/" ? "INDEX" : "asset");
     }) } };
   }
-  it.each(["/", "/bands/cualquier-banda", "/bands/x/", "/styles/y"])("%s serves index.html", async (path) => {
+  it.each(["/", "/bands/cualquier-banda", "/bands/x/", "/styles/y"])("%s serves index.html (404 for unknown slugs, no soft 404)", async (path) => {
     const env = spaEnv();
     const res = await handle(new Request(`${BASE}${path}`), env, { now: NOW, repository });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(path === "/" ? 200 : 404);
     expect(await res.text()).toBe("INDEX");
     expect(new URL(env.ASSETS.fetch.mock.calls[0][0].url).pathname).toBe("/");
   });

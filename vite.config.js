@@ -22,7 +22,22 @@ export function buildDefines({ versionFile = "VERSION", env = process.env, now =
   return { __APP_VERSION__: JSON.stringify(version), __BUILD_DATE__: JSON.stringify(date) };
 }
 
+/** Emits dist/404.html (copy of index.html + noindex): assets `404-page` serves it with status 404 on unknown routes; the front router paints the 404 (BOLO-56). */
+export function notFoundPage() {
+  return {
+    name: "bolometro-404-page",
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      const index = bundle["index.html"];
+      if (!index || index.type !== "asset") return;
+      const html = String(index.source).replace("</head>", '  <meta name="robots" content="noindex">\n</head>');
+      this.emitFile({ type: "asset", fileName: "404.html", source: html });
+    },
+  };
+}
+
 export default defineConfig({
+  plugins: [notFoundPage()],
   root: "web",
   define: buildDefines(),
   build: {

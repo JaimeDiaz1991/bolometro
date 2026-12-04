@@ -1,10 +1,10 @@
 // buildDefines: version and build date injected into the front at build time.
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveConfig } from "vite";
 import { describe, expect, it } from "vitest";
-import { buildDefines } from "../vite.config.js";
+import { buildDefines, notFoundPage } from "../vite.config.js";
 
 function versionFile(content) {
   const file = join(mkdtempSync(join(tmpdir(), "bolo-")), "VERSION");
@@ -51,5 +51,27 @@ describe("vite.config.js", () => {
     } finally {
       if (old === undefined) delete process.env.BUILD_DATE; else process.env.BUILD_DATE = old;
     }
+  });
+});
+
+describe("notFoundPage (BOLO-56)", () => {
+  it("emits 404.html from index.html with noindex", () => {
+    const emitted = [];
+    const plugin = notFoundPage();
+    plugin.generateBundle.call(
+      { emitFile: (f) => emitted.push(f) },
+      {},
+      { "index.html": { type: "asset", source: "<html><head></head><body></body></html>" } },
+    );
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0].fileName).toBe("404.html");
+    expect(emitted[0].source).toContain('<meta name="robots" content="noindex">');
+  });
+});
+
+describe("wrangler.jsonc (BOLO-56)", () => {
+  it("serves dist/404.html with 404 on unknown routes", () => {
+    const text = readFileSync("wrangler.jsonc", "utf-8");
+    expect(text).toMatch(/"not_found_handling":\s*"404-page"/);
   });
 });

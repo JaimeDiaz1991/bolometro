@@ -40,9 +40,9 @@ describe("/conciertos/:slug", () => {
     expect(await res.text()).toContain("application/ld+json");
   });
 
-  it("unknown slug: 200 + noindex and no JSON-LD", async () => {
+  it("unknown slug: 404 + noindex and no JSON-LD", async () => {
     const res = await get("/conciertos/nada");
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(404);
     const html = await res.text();
     expect(html).toContain('name="robots" content="noindex"');
     expect(html).not.toContain("application/ld+json");
