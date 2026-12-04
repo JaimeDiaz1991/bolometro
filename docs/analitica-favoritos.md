@@ -30,6 +30,9 @@ Durable Object `MetricsDO` (SQLite, instancia única `global`, binding `METRICS`
 - `GET /api/metrics`: informe público de contadores, con ETag y caché corta. Contrato en `docs/openapi.yaml`.
 - Panel `/metrics` (noindex, fuera del sitemap).
 
+## Cobertura de datos (BOLO-62)
+`GET /api/metrics` incluye `dataCoverage` y el panel `/metrics` la muestra en cuatro tarjetas. **No es analítica de usuarios**: se calcula en cada petición desde los datos publicados (`buildCoverage` en `worker/metrics.js`), no usa el Durable Object y no requiere consentimiento. Por eso se sirve también sin el binding `METRICS` (visitas a 0, sin 503 en `GET`).
+
 ## Definición de las métricas
 Todo se calcula sobre **visitas**, no sobre personas únicas (no hay identificador).
 - % de visitas con favoritos = visitas con ≥1 favorito / visitas.

@@ -15,6 +15,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+from src.coverage import compute_coverage, pending_fields
 from src.ticketing import cross_check, extract, apply_verification, is_price_fresh
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,8 +41,15 @@ def _pct(part, total):
     return round(100 * part / total, 1) if total else 0.0
 
 
-def build_report(results):
-    """Aggregates the per-concert results into the monitor report (a JSON-serializable dict)."""
+def load_bands(data_dir):
+    """Raw band dicts of the data folder (the coverage counts also concerts without ticket_url)."""
+    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(Path(data_dir).glob("*.json"))]
+
+
+def build_report(results, bands=None, today=None):
+    """Aggregates the per-concert results into the monitor report (a JSON-serializable dict).
+
+    With `bands` and `today` it adds `coverage` (time, price, tickets) and `pending` (fields to confirm)."""
     total = len(results)
     valid = sum(1 for r in results if r["url_ok"] and r["verdict"] != "mismatch")
     fresh = sum(1 for r in results if r["price_fresh"])
@@ -49,7 +57,11 @@ def build_report(results):
     for r in results:
         key = r["availability"] or "unknown"
         availability[key] = availability.get(key, 0) + 1
+    extra = {}
+    if bands is not None and today is not None:
+        extra = {"coverage": compute_coverage(bands, today), "pending": pending_fields(bands, today)}
     return {
+        **extra,
         "total": total,
         "link_valid_pct": _pct(valid, total),
         "price_verified_pct": _pct(fresh, total),
@@ -66,6 +78,16 @@ def render_text(report):
         "Availability: " + (", ".join(f"{k}={v}" for k, v in sorted(report["availability"].items())) or "-"),
         f"Alerts: {len(report['alerts'])}",
     ]
+    cov = report.get("coverage")
+    if cov:
+        pct = lambda key: f"{cov[key]}/{cov['total']} ({round(100 * cov['rates'][key], 1)}%)"
+        lines += [f"Coverage of upcoming concerts: {cov['total']}",
+                  f"- With time: {pct('withTime')}", f"- With current price: {pct('withPrice')}",
+                  f"- With tickets: {pct('withTickets')}", f"- Complete: {pct('complete')}"]
+    pending = report.get("pending", [])
+    if pending:
+        lines.append(f"Fields to confirm: {len(pending)}")
+        lines += [f"- {p['band']} {p['date']}: {', '.join(p['missing'])}" for p in pending]
     lines += [f"- [{a['kind']}] {a['band']} {a['date']}: {a['detail']}" for a in report["alerts"]]
     return "\n".join(lines) + "\n"
 
@@ -140,7 +162,7 @@ def main(argv=None):
 
     today = dt.date.fromisoformat(args.today) if args.today else dt.date.today()
     results = run(args.data_dir, today, offline=args.offline, write=args.write)
-    report = build_report(results)
+    report = build_report(results, load_bands(args.data_dir), today)
     output = json.dumps(report, indent=2, ensure_ascii=False) + "\n" if args.json else render_text(report)
     if args.report:
         Path(args.report).write_text(f"# Ticket monitor {today.isoformat()}\n\n{render_text(report)}", encoding="utf-8")

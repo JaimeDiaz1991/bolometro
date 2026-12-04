@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { handle } from "../worker/index.js";
-import { applyEvent, buildReport, emptyCounters, MetricsDO } from "../worker/metrics.js";
+import { applyEvent, buildCoverage, buildReport, emptyCounters, MetricsDO } from "../worker/metrics.js";
 import { createRepository } from "../worker/repository.js";
 
 const BASE = "https://bolometro.example";
@@ -144,7 +144,54 @@ describe("GET /api/metrics", () => {
     expect(res.headers.get("cache-control")).toMatch(/max-age=\d+/);
     expect((await getMetrics(store, { "if-none-match": etag })).status).toBe(304);
   });
-  it("503 without a store", async () => expect((await getMetrics(null)).status).toBe(503));
+  it("without a store it still serves dataCoverage (zero visits), not a 503", async () => {
+    const res = await getMetrics(null);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.visits).toBe(0);
+    expect(body.dataCoverage.total).toBe(0);
+  });
+  it("includes dataCoverage computed from the repository", async () => {
+    const repo = createRepository({
+      bands: [{ slug: "alfa", name: "Alfa", styles: { primary: "jazz" }, sources: [], concerts: [
+        { date: "2027-03-13", time: "21:00", city: "X", venue: "V", ticket_url: "https://t.example/x" },
+        { date: "2026-01-01", time: "21:00", city: "X", venue: "V" }] }],
+      styles: [{ slug: "jazz", parent: null }],
+    });
+    const res = await handle(new Request(BASE + "/api/metrics"), { ASSETS: { fetch: vi.fn() } }, { now: NOW, repository: repo, metrics: memoryStore() });
+    const { dataCoverage } = await res.json();
+    expect(dataCoverage).toMatchObject({ total: 1, withTime: 1, withPrice: 0, withTickets: 1, complete: 0 });
+  });
+});
+
+// Same cases as tests/test_coverage.py (same definition in Python and JS)
+describe("buildCoverage", () => {
+  const TODAY = "2026-12-04";
+  const price = (checked_on = "2026-12-01") => ({ min: 10, currency: "EUR", source: "https://t.example/p", checked_on });
+  const full = (extra = {}) => ({ date: "2027-03-13", time: "21:00", price: price(), ticket_url: "https://t.example/x", ...extra });
+  const check = (state) => ({ state, checked_on: "2026-12-01", source: "https://t.example/x" });
+
+  it("empty", () => {
+    expect(buildCoverage([], TODAY)).toEqual({
+      total: 0, withTime: 0, withPrice: 0, withTickets: 0, complete: 0,
+      rates: { withTime: 0, withPrice: 0, withTickets: 0, complete: 0 },
+    });
+  });
+  it("partial, ignoring past concerts", () => {
+    const cov = buildCoverage([full(), { date: "2027-03-13", time: "20:00" }, { date: "2026-01-01", time: "20:00" }, { date: "2027-03-13", ticket_url: "https://t.example/y" }], TODAY);
+    expect([cov.total, cov.withTime, cov.withPrice, cov.withTickets, cov.complete]).toEqual([3, 2, 1, 2, 1]);
+    expect(cov.rates.complete).toBe(0.3333);
+  });
+  it("stale price does not count (14 days still does)", () => {
+    expect(buildCoverage([full({ price: price("2026-11-01") }), full({ price: price("2026-11-20") })], TODAY).withPrice).toBe(1);
+  });
+  it("broken and mismatch tickets do not count", () => {
+    const cov = buildCoverage([full({ ticket_check: check("broken") }), full({ ticket_check: check("mismatch") }), full({ ticket_check: check("ok") })], TODAY);
+    expect([cov.withTickets, cov.complete]).toEqual([1, 1]);
+  });
+  it("an event in progress is upcoming", () => {
+    expect(buildCoverage([{ date: "2026-12-01", date_end: "2026-12-06" }], TODAY).total).toBe(1);
+  });
 });
 
 describe("MetricsDO and config", () => {

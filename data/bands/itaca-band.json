@@ -3,9 +3,12 @@
   "name": "Itaca Band",
   "styles": {
     "primary": "reggae",
-    "secondary": ["ska", "cumbia"]
+    "secondary": [
+      "ska",
+      "cumbia"
+    ]
   },
-  "updated_on": "2026-12-03",
+  "updated_on": "2026-12-04",
   "sources": [
     "https://itacaband.com/conciertos/",
     "https://woutick.com/es/entradas/itaca-en-burgos-anden-56",
@@ -138,14 +141,14 @@
       "venue": "Festival Viña Rock",
       "date_end": "2027-05-01",
       "date_confirmed": false,
-      "notes": "Festival del 29 abr al 1 may; día de actuación sin confirmar",
-      "ticket_url": null,
+      "notes": "Festival del 29 abr al 1 may; día de actuación sin confirmar. Enlace al abono de 3 días del festival",
+      "ticket_url": "https://venta.enterticket.es/buy/?id=60251&id_entradas=284749",
       "source": "https://www.laganzua.net/noticias/32866-el-festival-vina-rock-2027-desvela-parte-de-su-cartel-con-hard-gz-dubioza-kolektiv-o-rulo-y-la-contrabanda-a-la-cabeza",
       "confirmed_by": [
         "https://www.lahiguera.net/musicalia/noticias/31776.html",
         "https://festapp.io/es/festivals/vina-rock/2027"
       ],
-      "checked_on": "2026-12-03"
+      "checked_on": "2026-12-04"
     },
     {
       "date": "2027-11-05",

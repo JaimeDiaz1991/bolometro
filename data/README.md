@@ -122,3 +122,7 @@ Plantilla del ticket: [`docs/plantilla-alta-grupo.md`](../docs/plantilla-alta-gr
   Si procede de `ticket_url` (woutick, ticketvip), basta con ella.
 
 `checked_on` se publica en `GET /api/concerts` y alimenta el aviso «Comprobado hace N semanas» de la web cuando supera `STALE_AFTER_DAYS` (14 días, en `web/src/staleness.js`).
+
+## Cobertura y recomprobación (BOLO-62)
+Sobre los conciertos futuros (`date_end ?? date >= hoy`) se mide: **con hora** (`time` presente), **con precio** (`price` vigente: `source` https y `checked_on` de 14 días o menos; uno más antiguo cuenta como «por confirmar»), **con entradas** (`ticket_url` presente y sin `ticket_check` `broken`/`mismatch`) y **completo** (las tres). La definición está en `src/coverage.py` y `buildCoverage` (`worker/metrics.js`), con los mismos casos de test.
+`python3 -m src.ticket_monitor` añade al informe la cobertura y la lista de campos por confirmar. El workflow semanal `.github/workflows/recomprobar-entradas.yml` ejecuta el monitor en línea y publica el informe como artefacto e issue «Informe de entradas»; solo informa (sin `--write`, sin commit ni push): los cambios en los datos se aplican con un PR. Consulta las ticketeras en línea: hay que respetar sus términos de uso y robots.txt.

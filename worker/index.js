@@ -22,7 +22,7 @@
 // Every 200 carries a strong ETag (SHA-256 of the body) and answers 304 to If-None-Match;
 // Cache-Control: max-age for the browser, s-maxage for the edge, stale-while-revalidate. Errors are never cached.
 import { defaultRepository } from "./repository.js";
-import { buildReport, durableMetrics, MAX_BODY, validateEvent } from "./metrics.js";
+import { buildCoverage, buildReport, emptyCounters, durableMetrics, MAX_BODY, validateEvent } from "./metrics.js";
 export { MetricsDO } from "./metrics.js";
 import { bandNoscript, dateText, buildRobots, buildSitemap, concertNoscript, pageMeta, renderHead } from "./seo.js";
 import { CACHE_CONTROL } from "./cache-control.js";
@@ -88,10 +88,12 @@ async function postEvent(request, repository, metrics) {
 }
 
 // GET /api/metrics: public aggregated counters, short cache
-async function getMetrics(request, repository, metrics) {
+async function getMetrics(request, repository, metrics, today) {
   if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "Method not allowed" }, 405, { allow: "GET, HEAD" });
-  if (!metrics) return json({ error: "Metrics unavailable" }, 503, { "cache-control": "no-store" });
-  const report = await buildReport(await metrics.counters(), async (slug) => (await repository.getBand(slug))?.name ?? null);
+  // dataCoverage does not depend on the Durable Object: without the binding it is still served, with 0 visits
+  const counters = metrics ? await metrics.counters() : emptyCounters();
+  const report = await buildReport(counters, async (slug) => (await repository.getBand(slug))?.name ?? null);
+  report.dataCoverage = buildCoverage(await repository.listAllConcerts(), today);
   return ok(request, report, "public, max-age=30, s-maxage=60, stale-while-revalidate=60");
 }
 
@@ -259,7 +261,7 @@ export async function handle(request, env, { now = new Date(), repository = defa
   }
 
   if (pathname === "/api/events") return postEvent(request, repository, metrics);
-  if (pathname === "/api/metrics") return getMetrics(request, repository, metrics);
+  if (pathname === "/api/metrics") return getMetrics(request, repository, metrics, todayInMadrid(now));
 
   const bandMatch = pathname.match(/^\/api\/bands\/([^/]+)$/);
   const relatedMatch = pathname.match(/^\/api\/bands\/([^/]+)\/related$/);

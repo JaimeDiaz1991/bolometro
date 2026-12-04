@@ -119,3 +119,27 @@ Se añadieron 8 `ticket_url` (4 Lagwagon, 4 Talco), todos de la ticketera del pr
 - Los enlaces a tickets.hfmncrew.com son del mismo host entre sí; no cuentan como segunda fuente (las 2 fuentes siguen siendo `source` + `confirmed_by`).
 - Pendiente para quien pueda ejecutar JS: leer el precio tras «Comprar entradas» en hfmncrew y en Universe, y localizar las fichas de DICE y Enterticket.
 - Horas disponibles sin volcar (no se tocan otros campos): Talco Santiago 20:00/21:00, Ginebras Murcia 21:00 y Pamplona 21:00 (Ticketmaster), etc.
+
+# Investigación BOLO-62: hora, precio y entradas (comprobado el 2026-12-04)
+
+Estado del repo al empezar: Ginebras, Lagwagon y Talco ya llevaban `ticket_url` y `price` (BOLO-38 y posteriores; los 5 enlaces «null» de Ginebras ya estaban resueltos). Este pase solo ha añadido lo publicado en venta/sala oficial. Limitación de la herramienta: solo lectura web con resumen; Universe, Dice y Enterticket se renderizan en cliente y no se pudieron leer. No se ejecutó `python3 -m pytest -q` (el agente no dispone de shell): debe correrlo el orquestador.
+
+## Inventario antes / después (conciertos futuros de los 10 grupos revisados)
+Hora (`time`): recuento de lo revisado, antes: Ginebras 5/11, Lagwagon 0/4, Talco 0/4, Itaca 8/9, resto de grupos no tocados. Después: Talco 2/4 (Santiago y Barcelona), el resto igual.
+Entradas (`ticket_url`): antes Itaca 8/9; después 9/9 (Viña Rock). Ginebras 11/11, Lagwagon 4/4 y Talco 4/4 sin cambios.
+Precio: sin cambios (Ginebras 11/11, Lagwagon 4/4, Talco 4/4, Itaca 8/9: Viña Rock sin precio por día).
+Sin `ticket_url` y sin nada que añadir (no oficial localizado): Celtas Cortos x2 (Barcelona, Tarragona), Estrella Morente Granada, Kase.O Zaragoza/Madrid/Granada, Meute x2, SFDK Madrid, The Next Movement Barcelona (fuera del foco; no investigados en este pase).
+
+## Datos añadidos
+| Concierto | Dato | Fuente (comprobada 2026-12-04) |
+|---|---|---|
+| Talco Barcelona 2027-04-23 | `time` 21:00, `doors` 19:00; `source` pasa a la web de la sala y La Ganzúa a `confirmed_by`; precio ya coincidía (25 € + gastos) | https://www.salarazzmatazz.com/agenda/23-04-2027-talco/ («Inicio 21:00 H», «Apertura de puertas 19:00 H», «25€ + gastos») |
+| Talco Santiago 2027-03-12 | `time` 21:00, `doors` 20:00 | `ticket_url` hfmncrew item=61330 («Inicio: 21:00 h.», «Apertura Puertas: 20:00 h.») |
+| Itaca Band Viña Rock 2027-04-29 | `ticket_url` = venta oficial del festival (Enterticket, enlazada desde vina-rock.com, sin parámetros de seguimiento) | https://www.vina-rock.com/ («Comprar», abono desde 34,99 €) |
+
+## Pendiente y motivo
+- Ginebras Santiago (21:00 ya en datos; Capitol y Bring The Noise no publican puertas ni precio; la venta reabre con entradas anteriores válidas). Barcelona (21:00/19:30 ya; precio 25 € de Razzmatazz). Sevilla, Málaga y La Zubia: ya con `ticket_url` Crashmusic y precio Enterticket; sin cambios. Pamplona, Bilbao, Zaragoza, Madrid x2, Murcia: `time` null; Universe no es legible sin JS y las salas no publican (Kafe Antzokia sin ficha aún; Riviera no accesible). La Ganzúa da 21:00 en Pamplona y 19:30 Madrid, pero no es fuente oficial, así que no se vuelca.
+- Lagwagon x4: fichas hfmncrew «Inicio: (hora por confirmar)» sin puertas ni precio. conciertos.club da 21:00 en Barcelona (agregador, no se usa).
+- Talco Madrid y Zaragoza: hfmncrew «hora por confirmar». Songkick/La Ganzúa dan 21:00 y puertas 19:00 (no oficial, no se usa). Madrid muestra «Precio Taquilla: 30 €» (ya registrado como `door_min`).
+- Itaca Viña Rock: sin `time` (horarios no publicados; día de actuación sin confirmar) ni `price` (solo abono de 3 días, «desde 34,99 €» en la web; La Ganzúa decía 30 € en una oferta de 30 horas; no es precio por concierto). Duda: el `ticket_url` es un abono, no una entrada por concierto.
+- Dudas de verificación: el enlace Enterticket de Viña Rock lo leyó el resumen del extractor de vina-rock.com; conviene abrirlo en navegador. Las fichas hfmncrew pintan el precio en cliente (README): sin cambios.
