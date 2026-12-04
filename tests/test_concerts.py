@@ -590,3 +590,12 @@ def test_band_has_ticket_url_in_every_concert(slug):
     assert data["concerts"]
     for c in data["concerts"]:
         assert c.get("ticket_url"), (slug, c["date"])
+
+
+def test_lagwagon_madrid_sold_out():
+    """BOLO-81: the ticket seller shows Sala LAB (Madrid, 2027-02-20) as sold out."""
+    import json
+    from pathlib import Path
+    data = json.loads((Path(__file__).resolve().parent.parent / "data/bands/lagwagon.json").read_text())
+    madrid = [c for c in data["concerts"] if c["city"] == "Madrid" and c["date"] == "2027-02-20"]
+    assert len(madrid) == 1 and madrid[0]["status"] == "sold_out"
