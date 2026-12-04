@@ -100,6 +100,13 @@ describe("ticket clicks", () => {
     trackTicketClick();
     expect(sent()).toEqual([{ name: "ticket_click_from_favorites", favorites_count: 0 }, { name: "ticket_click_from_favorites", favorites_count: 0 }]);
   });
+
+  it("also counts on /en/favorites", () => {
+    setConsent("granted");
+    history.replaceState(null, "", "/en/favorites");
+    trackTicketClick();
+    expect(sent()).toEqual([{ name: "ticket_click_from_favorites", favorites_count: 0 }]);
+  });
 });
 
 describe("visit", () => {

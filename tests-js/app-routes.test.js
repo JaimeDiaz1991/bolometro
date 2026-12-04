@@ -132,7 +132,7 @@ describe("renderRoute", () => {
     await renderRoute({ listing, extras }, { name: "band", slug: "los-uno" }, fakeApi({ fetchStyles: async () => ({ styles: [{ slug: "punk", name: { es: "Punk", en: "Punk-EN" } }] }) }));
     setLanguage("en", { storage });
     refreshRoute({ listing, extras });
-    expect(extras.querySelector('.band-styles a[href="/styles/punk"]').textContent).toBe("Punk-EN");
+    expect(extras.querySelector('.band-styles a[href="/en/styles/punk"]').textContent).toBe("Punk-EN");
     expect(extras.textContent).toContain(en.relatedBands);
   });
 

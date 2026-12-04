@@ -34,9 +34,9 @@ describe("renderSiteFooter", () => {
     expect(link.hasAttribute("data-link")).toBe(true);
     setLanguage("en", { storage: null });
     renderSiteFooter(footer, INFO);
-    expect(footer.querySelector('a[href="/accesibilidad"]').textContent).toBe("Accessibility");
+    expect(footer.querySelector('a[href="/en/accesibilidad"]').textContent).toBe("Accessibility");
     expect(footer.querySelectorAll("a")).toHaveLength(2);
-    expect(footer.querySelector('a[href="/privacidad"]').textContent).toBe("Privacy");
+    expect(footer.querySelector('a[href="/en/privacidad"]').textContent).toBe("Privacy");
     expect(footer.querySelector("button").textContent).toBe("Analytics preferences");
   });
 

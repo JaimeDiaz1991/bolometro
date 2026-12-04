@@ -82,3 +82,43 @@ describe("favorites head", () => {
     expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
   });
 });
+
+describe("head per language in the URL (BOLO-72)", () => {
+  const hreflangs = () => [...document.head.querySelectorAll('link[rel="alternate"][hreflang]')].map((l) => [l.getAttribute("hreflang"), l.getAttribute("href")]);
+
+  it("es: self canonical and 3 hreflang", () => {
+    setHeadContext({ route: { name: "band", slug: "x" }, name: "X" });
+    applyHead();
+    expect(document.head.querySelector('link[rel="canonical"]').getAttribute("href")).toMatch(/\/bands\/x$/);
+    expect(hreflangs().map(([l]) => l)).toEqual(["es", "en", "x-default"]);
+  });
+
+  it("en: canonical with /en, no duplicated hreflang when the route changes", () => {
+    setLanguage("en", { storage });
+    setHeadContext({ route: { name: "band", slug: "x" }, name: "X" });
+    applyHead();
+    applyHead();
+    setHeadContext({ route: { name: "style", slug: "punk" }, name: "Punk" });
+    applyHead();
+    expect(document.head.querySelector('link[rel="canonical"]').getAttribute("href")).toMatch(/\/en\/styles\/punk$/);
+    expect(hreflangs()).toEqual([
+      ["es", expect.stringMatching(/^https:\/\/[^/]+\/styles\/punk$/)],
+      ["en", expect.stringMatching(/^https:\/\/[^/]+\/en\/styles\/punk$/)],
+      ["x-default", expect.stringMatching(/^https:\/\/[^/]+\/styles\/punk$/)],
+    ]);
+    expect(metaOf('meta[property="og:url"]')).toMatch(/\/en\/styles\/punk$/);
+  });
+
+  it("home en canonical is /en; favorites and notfound have no hreflang", () => {
+    setLanguage("en", { storage });
+    setHeadContext({ route: { name: "home" } });
+    applyHead();
+    expect(document.head.querySelector('link[rel="canonical"]').getAttribute("href")).toMatch(/\/en$/);
+    setHeadContext({ route: { name: "favorites" } });
+    applyHead();
+    expect(hreflangs()).toEqual([]);
+    setHeadContext({ route: { name: "notfound" } });
+    applyHead();
+    expect(hreflangs()).toEqual([]);
+  });
+});

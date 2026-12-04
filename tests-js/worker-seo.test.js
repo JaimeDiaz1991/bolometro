@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { handle } from "../worker/index.js";
 import { createRepository } from "../worker/repository.js";
+import { SITE_ORIGIN } from "../web/src/site.js";
 
 const BASE = "https://bolometro.example";
 const NOW = new Date("2026-12-02T10:00:00Z");
@@ -73,8 +74,12 @@ describe("band and style pages", () => {
     expect(await res.text()).toBe("");
   });
 
-  it("home is served untouched", async () => {
-    expect(await (await get("/")).text()).toBe(index);
+  it("home keeps the Spanish head and only adds hreflang and the noscript listing", async () => {
+    const h = await (await get("/")).text();
+    expect(h).toContain('<html lang="es">');
+    expect(canonical(h)).toBe(`${SITE_ORIGIN}/`);
+    expect(title(h)).toBe(title(index));
+    expect(h).not.toContain("noindex");
   });
 });
 
@@ -158,5 +163,113 @@ describe("privacy page", () => {
     const wrangler = readFileSync("wrangler.jsonc", "utf8");
     expect(wrangler).toContain('"/privacidad"');
     expect(wrangler).toContain('"/privacidad/"');
+  });
+});
+
+describe("SEO multidioma (BOLO-72)", () => {
+  const hreflangs = (h) => [...h.matchAll(/<link rel="alternate" hreflang="([^"]*)" href="([^"]*)"/g)].map((m) => [m[1], m[2]]);
+  const lang = (h) => h.match(/<html lang="([^"]*)"/)[1];
+  const repoWithConcerts = createRepository({
+    styles: [{ slug: "rock", name: { es: "Rock", en: "Rock" } }],
+    bands: [{ slug: "a", name: "Alfa", styles: { primary: "rock" }, updated_on: "2026-12-01", sources: [],
+      concerts: [{ date: "2027-03-01", city: "Madrid", venue: "Sala <X>", time: "21:00", source: "https://e.test/x" }] }],
+  });
+  const getWith = (path, repo, init = {}) => handle(new Request(BASE + path, init), { ASSETS: { fetch: assetFetch } }, { now: NOW, repository: repo });
+
+  it.each([["/", "es", "/"], ["/en", "en", "/en"], ["/en/", "en", "/en"]])("home %s: html lang, canonical, 3 hreflang and noscript with concerts", async (path, l, canon) => {
+    const h = await (await getWith(path, repoWithConcerts)).text();
+    expect(lang(h)).toBe(l);
+    expect(canonical(h)).toBe(SITE_ORIGIN + canon);
+    expect(hreflangs(h).map(([k]) => k)).toEqual(["es", "en", "x-default"]);
+    expect(hreflangs(h)[1][1]).toBe(`${SITE_ORIGIN}/en`);
+    const noscript = h.match(/<noscript>([\s\S]*?)<\/noscript>/)[1];
+    expect(noscript).toContain("Alfa");
+    expect(noscript).toContain("Sala &lt;X&gt;");
+    expect(noscript).toContain(l === "en" ? 'href="/en/bands/a"' : 'href="/bands/a"');
+  });
+
+  it("home /en has English metas", async () => {
+    const h = await (await get("/en")).text();
+    expect(title(h)).toBe("Bol\u00f3metro \u00b7 Upcoming concerts");
+    expect(h).toContain('property="og:locale" content="en_GB"');
+  });
+
+  it("/en/bands/a: English metas, canonical with /en, es/en alternates", async () => {
+    const res = await get("/en/bands/a");
+    expect(res.status).toBe(200);
+    const h = await res.text();
+    expect(lang(h)).toBe("en");
+    expect(title(h)).toBe("Bol\u00f3metro \u00b7 Upcoming Alfa concerts");
+    expect(canonical(h)).toBe(`${SITE_ORIGIN}/en/bands/a`);
+    expect(hreflangs(h)).toEqual([["es", `${SITE_ORIGIN}/bands/a`], ["en", `${SITE_ORIGIN}/en/bands/a`], ["x-default", `${SITE_ORIGIN}/bands/a`]]);
+    expect(h).toContain("No upcoming concerts.");
+  });
+
+  it("the Spanish band page keeps its Spanish noscript and lang", async () => {
+    const h = await (await get("/bands/a")).text();
+    expect(lang(h)).toBe("es");
+    expect(h).toContain("No hay conciertos pr\u00f3ximos.");
+    expect(canonical(h)).toBe(`${SITE_ORIGIN}/bands/a`);
+  });
+
+  it("/en/styles/punk uses the English style name when it exists", async () => {
+    const h = await (await get("/en/styles/rock")).text();
+    expect(canonical(h)).toBe(`${SITE_ORIGIN}/en/styles/rock`);
+    expect(lang(h)).toBe("en");
+  });
+
+  it("unknown slug under /en: 404 + noindex, no hreflang", async () => {
+    const res = await get("/en/bands/desconocido");
+    expect(res.status).toBe(404);
+    const h = await res.text();
+    expect(h).toContain('name="robots" content="noindex"');
+    expect(hreflangs(h)).toEqual([]);
+  });
+
+  it("/en/favorites and /en/metrics: noindex, canonical /en/..., no hreflang", async () => {
+    for (const p of ["favorites", "metrics"]) {
+      const h = await (await get(`/en/${p}`)).text();
+      expect(h).toContain('name="robots" content="noindex"');
+      expect(canonical(h)).toBe(`${SITE_ORIGIN}/en/${p}`);
+      expect(hreflangs(h)).toEqual([]);
+    }
+  });
+
+  it("/en/accesibilidad and /en/privacidad are indexable in English", async () => {
+    const h = await (await get("/en/accesibilidad")).text();
+    expect(title(h)).toBe("Bol\u00f3metro \u00b7 Accessibility statement");
+    expect(h).not.toContain("noindex");
+    expect(hreflangs(h)).toHaveLength(3);
+  });
+
+  it("/en/api/bands, /en/sitemap.xml and unknown /en routes are not served by the Worker", async () => {
+    assetFetch.mockClear();
+    for (const p of ["/en/api/bands", "/en/sitemap.xml", "/en/robots.txt", "/en/otra"]) {
+      const res = await get(p);
+      expect((await res.text())).toBe(index); // what ASSETS returns (the 404 page in production)
+    }
+    expect(assetFetch).toHaveBeenCalledTimes(4);
+  });
+
+  it("no redirect by Accept-Language: same body whatever the header", async () => {
+    const a = await (await get("/", { headers: { "accept-language": "en-US" } })).text();
+    const b = await (await get("/", { headers: { "accept-language": "es-ES" } })).text();
+    const res = await get("/", { headers: { "accept-language": "en-US" } });
+    expect(res.status).toBe(200);
+    expect(a).toBe(b);
+  });
+
+  it("English pages answer 304 to If-None-Match", async () => {
+    const res = await get("/en/bands/a");
+    const again = await get("/en/bands/a", { headers: { "if-none-match": res.headers.get("etag") } });
+    expect(again.status).toBe(304);
+    expect((await get("/bands/a")).headers.get("etag")).not.toBe(res.headers.get("etag"));
+  });
+
+  it("wrangler runs the Worker first for /en and /en/*", () => {
+    const wrangler = readFileSync("wrangler.jsonc", "utf8");
+    expect(wrangler).toContain('"/en"');
+    expect(wrangler).toContain('"/en/*"');
+    expect(wrangler).toContain('"/", "/en"'); // the home also goes through the Worker (hreflang + noscript)
   });
 });

@@ -9,8 +9,9 @@ import { initConsent, refreshConsent } from "./consent-banner.js";
 import { trackVisit } from "./analytics.js";
 import { renderSiteFooter } from "./site-footer.js";
 import { mountToast } from "./toast.js";
-import { markCurrentNav } from "./site-nav.js";
+import { localizeLinks, markCurrentNav } from "./site-nav.js";
 import { updateFavoriteButtons } from "./favorite-button.js";
+import { suggestLanguage } from "./language-suggestion.js";
 
 const listing = document.getElementById("listing");
 const extras = document.getElementById("extras");
@@ -46,9 +47,11 @@ let currentPath = null;
 const show = (route, focus) => {
   if (location.pathname === currentPath) return;
   currentPath = location.pathname;
+  localizeLinks(siteNav?.parentElement); // brand and nav in the URL language
   markCurrentNav(siteNav, route);
   markCurrentNav(siteFooter, route);
   renderRoute({ listing, extras }, route, undefined, { focus });
 };
 startRouter((route) => show(route, true));
 show(parseRoute(location.pathname), false);
+suggestLanguage();

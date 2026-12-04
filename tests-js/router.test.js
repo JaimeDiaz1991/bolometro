@@ -81,3 +81,20 @@ describe("privacy route", () => {
     expect(parseRoute("/privacidad/")).toEqual({ name: "privacy" });
   });
 });
+
+describe("parseRoute with the /en prefix (BOLO-72)", () => {
+  it.each([
+    ["/en", { name: "home" }],
+    ["/en/", { name: "home" }],
+    ["/en/bands/rock-band", { name: "band", slug: "rock-band" }],
+    ["/en/styles/punk/", { name: "style", slug: "punk" }],
+    ["/en/conciertos/x", { name: "concert", slug: "x" }],
+    ["/en/accesibilidad", { name: "accessibility" }],
+    ["/en/privacidad", { name: "privacy" }],
+    ["/en/favorites", { name: "favorites" }],
+    ["/en/metrics", { name: "metrics" }],
+  ])("%s", (path, expected) => expect(parseRoute(path)).toEqual(expected));
+
+  it.each(["/english", "/en/otra", "/en/en", "/en/api/bands"])("%s is notfound", (path) =>
+    expect(parseRoute(path)).toEqual({ name: "notfound" }));
+});
