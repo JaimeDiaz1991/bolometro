@@ -17,14 +17,14 @@ const lines = () => [...footer.querySelectorAll("p")].map((p) => p.textContent);
 describe("renderSiteFooter", () => {
   it("paints the build date and the version in Spanish", () => {
     renderSiteFooter(footer, INFO);
-    expect(lines()).toEqual(["\u00daltima actualizaci\u00f3n: 2026-12-03", "Versi\u00f3n 1.2.3"]);
+    expect(lines()).toEqual(["Versi\u00f3n publicada el 2026-12-03", "Versi\u00f3n 1.2.3"]);
   });
 
   it("paints them in English after a language change, without duplicating", () => {
     renderSiteFooter(footer, INFO);
     setLanguage("en", { storage: null });
     renderSiteFooter(footer, INFO);
-    expect(lines()).toEqual(["Last updated: 2026-12-03", "Version 1.2.3"]);
+    expect(lines()).toEqual(["Site deployed: 2026-12-03", "Version 1.2.3"]);
   });
 
   it("only inserts text, never elements", () => {
@@ -37,7 +37,7 @@ describe("renderSiteFooter", () => {
     renderSiteFooter(footer, { version: "1.2.3", date: "" });
     expect(lines()).toEqual(["Versi\u00f3n 1.2.3"]);
     renderSiteFooter(footer, { version: "", date: "2026-12-03" });
-    expect(lines()).toEqual(["\u00daltima actualizaci\u00f3n: 2026-12-03"]);
+    expect(lines()).toEqual(["Versi\u00f3n publicada el 2026-12-03"]);
   });
 
   it("paints nothing when both are missing", () => {

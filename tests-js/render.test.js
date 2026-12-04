@@ -158,14 +158,31 @@ describe("renderList", () => {
       expect(a.getAttribute("rel")).toBe("noopener noreferrer");
       expect(a.getAttribute("target")).toBe("_blank");
     }
-    expect(footer.textContent).toContain("Datos actualizados: 2026-12-02");
+    expect(footer.textContent).toContain("Datos revisados: 2026-12-02");
   });
 
   it("without sources it skips the Sources line but keeps the update", () => {
     renderList(container, viewModel({ sources: [] }));
     const footer = container.querySelector("footer.sources");
     expect(footer.textContent).not.toContain("Fuentes:");
-    expect(footer.textContent).toContain("Datos actualizados: 2026-12-02");
+    expect(footer.textContent).toContain("Datos revisados: 2026-12-02");
+  });
+
+  it("without a data date it skips the label and leaves no dangling colon", () => {
+    renderList(container, viewModel({ updated: "" }));
+    const footer = container.querySelector("footer.sources");
+    expect(footer.textContent).not.toContain("Datos revisados");
+    expect(footer.textContent).not.toMatch(/:\s*$/);
+  });
+
+  it("more than 5 sources go inside a <details>; 5 or fewer stay a flat list", () => {
+    const mk = (n) => Array.from({ length: n }, (_, i) => ({ url: `https://s${i}.org`, text: `s${i}.org` }));
+    renderList(container, viewModel({ sources: mk(6) }));
+    const details = container.querySelector("footer.sources details");
+    expect(details.querySelector("summary").textContent).toBe("Fuentes (6)");
+    expect(details.querySelectorAll("a")).toHaveLength(6);
+    renderList(container, viewModel({ sources: mk(5) }));
+    expect(container.querySelector("footer.sources details")).toBeNull();
   });
 
   it("replaces the previous container content", () => {

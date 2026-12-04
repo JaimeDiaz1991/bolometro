@@ -73,7 +73,7 @@ describe("language switcher", () => {
     expect(fetcher).toHaveBeenCalledOnce();
     expect(listing.querySelector("a.tickets").textContent).toBe("Tickets");
     expect(listing.querySelector(".count").textContent).toBe("1 concert");
-    expect(listing.textContent).toContain("Data updated: 2026-12-02");
+    expect(listing.textContent).toContain("Data checked: 2026-12-02");
     const enDate = listing.querySelector("time").getAttribute("aria-label");
     expect(enDate).not.toBe(esDate);
     expect(enDate).toContain("Jan");
@@ -103,7 +103,7 @@ describe("language switcher", () => {
     expect(footer.textContent).toContain("Versi\u00f3n 1.2.3");
     mountLanguageSwitcher(select, { storage, onChange: () => renderSiteFooter(footer, info) });
     change("en");
-    expect(footer.textContent).toBe("Last updated: 2026-12-03Version 1.2.3");
+    expect(footer.textContent).toBe("Site deployed: 2026-12-03Version 1.2.3");
     expect(footer.querySelectorAll("p")).toHaveLength(2);
   });
 

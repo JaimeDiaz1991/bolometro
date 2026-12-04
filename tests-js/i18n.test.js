@@ -27,10 +27,10 @@ beforeEach(() => setLanguage("es", { storage: fakeStorage() }));
 describe("catalogs", () => {
   it("has the build footer keys in both languages", () => {
     expect(t("version", { version: "1.0.0" })).toBe("Versi\u00f3n 1.0.0");
-    expect(t("dataUpdated", { date: "x" })).toBe("Datos actualizados: x");
+    expect(t("dataUpdated", { date: "x" })).toBe("Datos revisados: x");
     setLanguage("en", { storage: null });
     expect(t("version", { version: "1.0.0" })).toBe("Version 1.0.0");
-    expect(t("dataUpdated", { date: "x" })).toBe("Data updated: x");
+    expect(t("dataUpdated", { date: "x" })).toBe("Data checked: x");
   });
 
   it("es and en have exactly the same keys and the same variables per key", () => {
@@ -87,11 +87,11 @@ describe("t()", () => {
   });
 
   it("interpolates parameters", () => {
-    expect(t("updated", { date: "2026-12-02" })).toBe("Última actualización: 2026-12-02");
+    expect(t("updated", { date: "2026-12-02" })).toBe("Versión publicada el 2026-12-02");
   });
 
   it("does not escape interpolated values (the DOM gets them as text)", () => {
-    expect(t("updated", { date: "<b>&</b>" })).toBe("Última actualización: <b>&</b>");
+    expect(t("updated", { date: "<b>&</b>" })).toBe("Versión publicada el <b>&</b>");
   });
 
   it("an unknown key returns the key itself", () => {
@@ -109,7 +109,7 @@ describe("t()", () => {
   it("translates to English after setLanguage", () => {
     setLanguage("en", { storage: fakeStorage() });
     expect(t("retry")).toBe("Retry");
-    expect(t("updated", { date: "x" })).toBe("Last updated: x");
+    expect(t("updated", { date: "x" })).toBe("Site deployed: x");
   });
 });
 

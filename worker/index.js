@@ -23,7 +23,7 @@ import { defaultRepository } from "./repository.js";
 import { buildReport, durableMetrics, MAX_BODY, validateEvent } from "./metrics.js";
 export { MetricsDO } from "./metrics.js";
 import { buildRobots, buildSitemap, pageMeta, renderHead } from "./seo.js";
-import { filterConcerts, isHttps, isValidDate, parseIds, sanitizeConcert, todayInMadrid } from "./concerts.js";
+import { aggregateMeta, filterConcerts, isHttps, isValidDate, parseIds, sanitizeConcert, todayInMadrid } from "./concerts.js";
 
 // Every JSON response carries nosniff so the browser does not reinterpret the content
 const JSON_HEADERS = {
@@ -116,12 +116,16 @@ async function concerts(request, url, repository, today) {
   const bands = await repository.listBands();
   const slug = band ?? (resolved ? (resolved.found.length === 1 ? resolved.found[0].slug : null) : bands.length === 1 ? bands[0].slug : null);
   const data = slug ? await repository.getBand(slug) : null;
+  // Vista agregada: fecha y fuentes de los grupos que aportan conciertos
+  const meta = data
+    ? { updated_on: data.updated_on ?? null, sources: (data.sources ?? []).filter(isHttps) }
+    : aggregateMeta((await repository.getBands([...new Set(result.map((x) => x.band?.slug).filter(Boolean))])).found);
   return ok(request, {
     ...(resolved && { notFound: resolved.notFound }),
     artist: data?.name ?? null,
-    updated_on: data?.updated_on ?? null,
+    updated_on: meta.updated_on,
     today,
-    sources: (data?.sources ?? []).filter(isHttps),
+    sources: meta.sources,
     concerts: result,
   });
 }

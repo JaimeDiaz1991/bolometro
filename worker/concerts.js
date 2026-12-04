@@ -5,6 +5,16 @@ export function isHttps(url) {
   return typeof url === "string" && url.startsWith("https://");
 }
 
+/**
+ * Date and sources for a multi-band response: the OLDEST date (a guarantee that everything
+ * shown was checked at least then) and the union of https sources, deduped and sorted.
+ */
+export function aggregateMeta(bands) {
+  const dates = bands.map((b) => b.updated_on).filter(isIsoDate).sort();
+  const sources = [...new Set(bands.flatMap((b) => b.sources ?? []).filter(isHttps))].sort();
+  return { updated_on: dates[0] ?? null, sources };
+}
+
 /** Closed list of concert statuses (same as STATUSES in src/concerts.py). */
 export const STATUSES = ["sold_out", "cancelled", "postponed", "free"];
 

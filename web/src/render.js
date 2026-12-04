@@ -152,17 +152,24 @@ function concertItem(c, anchor, status, linkBands) {
   return li;
 }
 
+const MAX_INLINE_SOURCES = 5;
+
 function sourcesFooter(view) {
   const footer = el("footer", { class: "sources" });
-  if (view.sources.length > 0) {
-    const p = el("p", {}, `${t("sources")} `);
+  const links = (parent) => {
     view.sources.forEach((s, i) => {
-      if (i > 0) p.append(", ");
-      p.append(externalLink(s.url, s.text));
+      if (i > 0) parent.append(", ");
+      parent.append(externalLink(s.url, s.text));
     });
-    footer.append(p);
+    return parent;
+  };
+  if (view.sources.length > MAX_INLINE_SOURCES) {
+    // Vista agregada: muchas fuentes, plegadas para no saturar la agenda
+    footer.append(el("details", {}, el("summary", {}, t("sourcesCount", { n: view.sources.length })), links(el("p"))));
+  } else if (view.sources.length > 0) {
+    footer.append(links(el("p", {}, `${t("sources")} `)));
   }
-  footer.append(el("p", {}, t("dataUpdated", { date: view.updated })));
+  if (view.updated) footer.append(el("p", {}, t("dataUpdated", { date: view.updated })));
   return footer;
 }
 
