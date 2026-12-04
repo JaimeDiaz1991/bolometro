@@ -100,3 +100,24 @@ export function concertsResponse(data, today) {
     concerts: upcoming(data.concerts ?? [], today).map(sanitizeConcert),
   };
 }
+
+/** Maximum number of unique ids accepted in one request. */
+export const MAX_IDS = 100;
+
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/**
+ * Parses a comma separated list of slugs. Absent (null) => {ids: null}; empty => {ids: []}.
+ * Trims, lowercases and dedupes keeping order; a trailing comma is tolerated.
+ * Invalid format or more than MAX_IDS => {error}.
+ */
+export function parseIds(raw) {
+  if (raw === null || raw === undefined) return { ids: null };
+  const parts = raw.split(",").map((s) => s.trim().toLowerCase());
+  if (parts.at(-1) === "") parts.pop();
+  if (parts.length === 1 && parts[0] === "") return { ids: [] };
+  if (parts.some((s) => s.length > 64 || !SLUG.test(s))) return { error: "Invalid id list" };
+  const ids = [...new Set(parts)];
+  if (ids.length > MAX_IDS) return { error: `Too many ids (max ${MAX_IDS})` };
+  return { ids };
+}

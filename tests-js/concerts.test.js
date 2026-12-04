@@ -1,6 +1,6 @@
 // Pure Worker logic: filtering, ordering, time zone and URL sanitizing.
 import { describe, expect, it } from "vitest";
-import { concertsResponse, isHttps, normalizePrice, normalizeStatus, STATUSES, todayInMadrid, upcoming } from "../worker/concerts.js";
+import { concertsResponse, isHttps, MAX_IDS, normalizePrice, normalizeStatus, parseIds, STATUSES, todayInMadrid, upcoming } from "../worker/concerts.js";
 
 const TODAY = "2026-12-02";
 
@@ -239,5 +239,25 @@ describe("price in concertsResponse", () => {
       { ...concert("2026-12-13"), price: "gratis" },
     ] };
     expect(concertsResponse(data, TODAY).concerts.map((c) => c.price)).toEqual([PRICE, null, null, null]);
+  });
+});
+
+describe("parseIds", () => {
+  it("absent or empty", () => {
+    expect(parseIds(null)).toEqual({ ids: null });
+    expect(parseIds("")).toEqual({ ids: [] });
+    expect(parseIds("  ")).toEqual({ ids: [] });
+  });
+  it("trims, lowercases, dedupes keeping order", () => {
+    expect(parseIds(" Talco, ginebras ,talco,").ids).toEqual(["talco", "ginebras"]);
+  });
+  it("rejects invalid formats", () => {
+    for (const raw of ["a b", "../x", "a,,b", "-a", "a_b", "x".repeat(65)]) expect(parseIds(raw).error).toBeTruthy();
+  });
+  it("limits to MAX_IDS unique ids", () => {
+    const list = (n) => Array.from({ length: n }, (_, i) => `b${i}`).join(",");
+    expect(MAX_IDS).toBe(100);
+    expect(parseIds(list(100)).ids).toHaveLength(100);
+    expect(parseIds(list(101)).error).toBeTruthy();
   });
 });

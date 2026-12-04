@@ -1,0 +1,135 @@
+openapi: 3.1.0
+info:
+  title: Bolómetro API
+  version: "1"
+  description: |
+    Concerts and bands. Read-only (GET/HEAD). Every 200 carries a strong `ETag` and answers 304 to `If-None-Match`;
+    `Cache-Control` uses `max-age`, `s-maxage` and `stale-while-revalidate`. Errors are never cached.
+servers:
+  - url: https://bolometro.agentes-lab.workers.dev
+paths:
+  /api/concerts:
+    get:
+      summary: Upcoming concerts, filtered and sorted on the server
+      parameters:
+        - { name: band, in: query, schema: { type: string }, description: One band slug }
+        - name: bandIds
+          in: query
+          description: |
+            Comma separated slugs (max 100, lowercase, a-z 0-9 and hyphens). Empty value => no concerts.
+            Combined with `band` it is an intersection. Adds `notFound` to the response.
+          schema: { type: string }
+        - { name: style, in: query, schema: { type: string }, description: Style slug (includes descendants) }
+        - { name: city, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Concerts. Headers ETag and Cache-Control.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  artist: { type: [string, "null"] }
+                  updated_on: { type: [string, "null"] }
+                  today: { type: string, format: date }
+                  sources: { type: array, items: { type: string, format: uri } }
+                  concerts: { type: array, items: { $ref: "#/components/schemas/Concert" } }
+                  notFound:
+                    type: array
+                    items: { type: string }
+                    description: Unknown slugs of `bandIds` (only present when `bandIds` is sent)
+        "304": { description: Not modified (If-None-Match matches the ETag) }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/bands:
+    get:
+      summary: List of bands, or the bands of `ids` with their next concert
+      parameters:
+        - name: ids
+          in: query
+          description: Comma separated slugs (max 100). Empty value => `bands` is empty.
+          schema: { type: string }
+      responses:
+        "200":
+          description: |
+            Without `ids`: `{bands: [{slug, name, styles}]}`.
+            With `ids`: bands in the order of the ids, each with `nextConcert` (or null), plus `notFound`.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bands:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        slug: { type: string }
+                        name: { type: string }
+                        styles: { type: object }
+                        nextConcert:
+                          type: [object, "null"]
+                          properties:
+                            date: { type: string, format: date }
+                            time: { type: [string, "null"] }
+                            city: { type: string }
+                            venue: { type: string }
+                            price: { type: [object, "null"] }
+                            ticket_url: { type: [string, "null"], format: uri }
+                  notFound: { type: array, items: { type: string } }
+        "304": { description: Not modified }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/bands/{slug}:
+    get:
+      summary: One band with its upcoming concerts and related bands
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: The band }
+        "304": { description: Not modified }
+        "404": { description: Unknown band }
+  /api/bands/{slug}/related:
+    get:
+      summary: Top 5 related bands
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Related bands with score and reasons }
+        "304": { description: Not modified }
+        "404": { description: Unknown band }
+  /api/styles:
+    get:
+      summary: List of styles
+      responses:
+        "200": { description: Styles }
+        "304": { description: Not modified }
+components:
+  responses:
+    BadRequest:
+      description: Invalid date, invalid id list or more than 100 ids. Not cached.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+  schemas:
+    Concert:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        time: { type: [string, "null"] }
+        doors: { type: [string, "null"] }
+        city: { type: string }
+        venue: { type: string }
+        ticket_url: { type: [string, "null"], format: uri }
+        source: { type: [string, "null"], format: uri }
+        checked_on: { type: [string, "null"] }
+        status: { type: [string, "null"] }
+        price: { type: [object, "null"] }
+        band:
+          type: object
+          properties:
+            slug: { type: string }
+            name: { type: string }

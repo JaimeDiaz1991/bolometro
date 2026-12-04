@@ -4,7 +4,10 @@
 //   /api/concerts?band=&style=&city=&from=&to=  upcoming concerts of all bands (each with band:{slug,name}).
 //        style includes its descendants; city is an exact match ignoring case/accents; from is never before
 //        today (Madrid); to is inclusive; invalid dates => 400. artist/sources only when it is about one band.
+//        bandIds=a,b (slugs, max 100): only those bands; empty => []; adds notFound:[unknown slugs]; combined with band = intersection.
 //   /api/bands          list of bands {slug,name,styles}
+//   /api/bands?ids=a,b  those bands in order, {bands:[{slug,name,styles,nextConcert|null}], notFound}; empty => bands: []
+//        Invalid or too many ids => 400. Full contract: docs/openapi.yaml
 //   /api/bands/:slug    one band with its upcoming concerts and related bands
 //   /api/bands/:slug/related  top 5 related bands {slug,name,styles,score,reasons}; 404 if unknown.
 //        score = 3 same primary style + 2 per primary found in the other's secondary + 1 per shared
@@ -17,7 +20,7 @@
 // Cache-Control: max-age for the browser, s-maxage for the edge, stale-while-revalidate. Errors are never cached.
 import { defaultRepository } from "./repository.js";
 import { buildRobots, buildSitemap, pageMeta, renderHead } from "./seo.js";
-import { filterConcerts, isHttps, isValidDate, sanitizeConcert, todayInMadrid } from "./concerts.js";
+import { filterConcerts, isHttps, isValidDate, parseIds, sanitizeConcert, todayInMadrid } from "./concerts.js";
 
 // Every JSON response carries nosniff so the browser does not reinterpret the content
 const JSON_HEADERS = {
@@ -64,24 +67,46 @@ async function concerts(request, url, repository, today) {
     return json({ error: "Invalid date" }, 400);
   }
   const band = q.get("band") || undefined;
+  const { ids, error } = parseIds(q.get("bandIds"));
+  if (error) return json({ error }, 400);
+  // bandIds present: only those bands (empty list => nothing, not everything)
+  const resolved = ids ? await repository.getBands(ids) : null;
   const list = await repository.listConcerts({
     from: from && from > today ? from : today,
     band,
+    bandIds: resolved ? resolved.found.map((b) => b.slug) : undefined,
     style: q.get("style") || undefined,
   });
   const result = filterConcerts(list, { city: q.get("city"), to }).map(sanitizeConcert);
 
   // artist/sources only when the answer is about a single band (keeps the front working)
   const bands = await repository.listBands();
-  const slug = band ?? (bands.length === 1 ? bands[0].slug : null);
+  const slug = band ?? (resolved ? (resolved.found.length === 1 ? resolved.found[0].slug : null) : bands.length === 1 ? bands[0].slug : null);
   const data = slug ? await repository.getBand(slug) : null;
   return ok(request, {
+    ...(resolved && { notFound: resolved.notFound }),
     artist: data?.name ?? null,
     updated_on: data?.updated_on ?? null,
     today,
     sources: (data?.sources ?? []).filter(isHttps),
     concerts: result,
   });
+}
+
+// GET /api/bands?ids=: the requested bands (in order) with their next concert, plus the unknown ids
+async function bandsByIds(request, ids, repository, today) {
+  const { found, notFound } = await repository.getBands(ids);
+  const bands = await Promise.all(found.map(async (b) => {
+    const [next] = await repository.listConcerts({ from: today, band: b.slug });
+    const c = next && sanitizeConcert(next);
+    return {
+      slug: b.slug,
+      name: b.name,
+      styles: b.styles,
+      nextConcert: c ? { date: c.date, time: c.time, city: c.city, venue: c.venue, price: c.price, ticket_url: c.ticket_url } : null,
+    };
+  }));
+  return ok(request, { bands, notFound });
 }
 
 async function bandDetail(request, slug, repository, today) {
@@ -183,7 +208,11 @@ export async function handle(request, env, { now = new Date(), repository = defa
 
   const today = todayInMadrid(now);
   if (pathname === "/api/concerts") return concerts(request, url, repository, today);
-  if (pathname === "/api/bands") return await ok(request, { bands: await repository.listBands() });
+  if (pathname === "/api/bands") {
+    const { ids, error } = parseIds(url.searchParams.get("ids"));
+    if (error) return json({ error }, 400);
+    return ids ? bandsByIds(request, ids, repository, today) : await ok(request, { bands: await repository.listBands() });
+  }
   if (pathname === "/api/styles") return await ok(request, { styles: await repository.listStyles() });
 
   let slug;
