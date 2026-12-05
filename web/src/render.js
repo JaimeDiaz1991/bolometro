@@ -1,5 +1,6 @@
 // View model -> DOM nodes. Data is never parsed as HTML: everything goes through createElement/textContent.
 import { isSafeHttpsUrl } from "./shared/safe-url.js";
+import { renderReportDialog } from "./feedback-form.js";
 import { renderActionsMenu } from "./actions-menu.js";
 import { renderCalendar } from "./calendar-render.js";
 import { monthLabel, monthTitle } from "./calendar.js";
@@ -228,9 +229,10 @@ function concertItem(c, anchor, status, linkBands, pageLink = true) {
   }
   const calendar = off ? null : calendarActions(c); // an event that does not happen is not saved to the calendar
   const share = shareButton(c, anchor, status);
-  menu.push(...[page, directions, calendar, share.button].filter(Boolean));
+  const report = c.slug ? renderReportDialog({ id: `${anchor}-reportar`, slug: c.slug, buttonLabel: t("reportErrorFor", labelParams(c)) }) : null;
+  menu.push(...[page, directions, calendar, share.button, report?.button].filter(Boolean));
   const menuLabel = t("moreActionsFor", labelParams(c));
-  details.append(el("div", { class: "concert-actions" }, ...primary, renderActionsMenu({ id: `${anchor}-acciones`, label: menuLabel, items: menu, extras: share.dialog ? [share.dialog] : [] })));
+  details.append(el("div", { class: "concert-actions" }, ...primary, renderActionsMenu({ id: `${anchor}-acciones`, label: menuLabel, items: menu, extras: [share.dialog, report?.dialog].filter(Boolean) })));
   return li;
 }
 

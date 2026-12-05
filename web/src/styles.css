@@ -455,3 +455,9 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 /* Calendar subscription (BOLO-77) */
 .subscribe { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.75rem 0; }
 .subscribe-note { flex-basis: 100%; margin: 0; font-size: 0.875rem; }
+
+/* Feedback forms (BOLO-79) */
+.feedback-form { display: grid; gap: 0.75rem; max-width: 32rem; }
+.feedback-field { display: grid; gap: 0.25rem; }
+.feedback-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.feedback-privacy { font-size: 0.875rem; margin: 0; }

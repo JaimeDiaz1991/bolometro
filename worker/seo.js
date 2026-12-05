@@ -30,12 +30,13 @@ const EN_KEYS = {
   favorites: ["favoritesTitle", "favoritesDescription"],
   accessibility: ["accessibilityTitle", "accessibilityDescription"],
   privacy: ["privacyTitle", "privacyDescription"],
+  suggest: ["suggestTitle", "suggestDescription"],
   metrics: ["metricsTitle", "metricsDescription"],
   home: ["pageTitle", "metaDescription"],
 };
 // Path (unprefixed) of each route without slug
-const FIXED_PATHS = { favorites: "/favorites", accessibility: "/accesibilidad", privacy: "/privacidad", metrics: "/metrics", home: "/" };
-const NOINDEX_ROUTES = ["favorites", "metrics"];
+const FIXED_PATHS = { favorites: "/favorites", accessibility: "/accesibilidad", privacy: "/privacidad", metrics: "/metrics", suggest: "/sugerir", home: "/" };
+const NOINDEX_ROUTES = ["favorites", "metrics", "suggest"];
 
 /** hreflang alternates of an unprefixed path: es, en and x-default (the Spanish version). */
 export function alternatesFor(path) {
@@ -73,6 +74,7 @@ export function pageMeta({ route, name, slug = "", city = "", date = "", lang = 
   if (route === "privacy") {
     return { ...base, title: "Bol\u00f3metro \u00b7 Privacidad", description: "Qu\u00e9 datos guarda Bol\u00f3metro en tu navegador y qu\u00e9 mide la anal\u00edtica an\u00f3nima de favoritos, que solo se activa si la aceptas." };
   }
+  if (route === "suggest") return { ...base, title: "Bol\u00f3metro \u00b7 Sugiere un grupo", description: "Sugiere un grupo que a\u00fan no est\u00e1 en Bol\u00f3metro." };
   if (route === "metrics") return { ...base, title: "Bol\u00f3metro \u00b7 M\u00e9tricas de favoritos", description: "M\u00e9tricas agregadas y an\u00f3nimas de favoritos." };
   const tpl = TEMPLATES[route];
   const fill = (text) => text.replace("{name}", () => name);
