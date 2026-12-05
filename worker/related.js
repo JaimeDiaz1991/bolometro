@@ -3,11 +3,11 @@
 // secondary styles; +1 per shared secondary; +1 if both play the same city with future concerts
 // at most 90 days apart. Only bands with score >= MIN_SCORE are related (a single shared secondary
 // style or just the same city is not affinity enough; BOLO-64). Literal style slugs only (no parent/child hierarchy).
+import { daysBetween as plainDaysBetween } from "../web/src/shared/dates.ts";
 import { normalizeText } from "./concerts.js";
 
-const DAY_MS = 86400000;
 export const MIN_SCORE = 2;
-const daysBetween = (a, b) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / DAY_MS;
+const daysBetween = (a, b) => Math.abs(plainDaysBetween(a, b));
 const secondary = (b) => [...new Set(b.styles?.secondary ?? [])];
 
 // First city (as `base` writes it) where both play within the window, or null

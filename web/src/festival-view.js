@@ -1,4 +1,5 @@
 // /festivals/:slug page (BOLO-80): dates, venue, pass and lineup. Nodes are built with textContent only.
+import { formatPlainDate } from "./shared/dates.ts";
 import { t, localHref } from "./i18n.js";
 import { isSafeHttpsUrl } from "./shared/safe-url.js";
 import { concertPath } from "./shared/paths.ts";
@@ -13,8 +14,7 @@ function el(tag, props = {}, ...children) {
 const external = (url, text) => (isSafeHttpsUrl(url) ? el("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, text) : null);
 
 export function paintFestival(container, f, locale = "es") {
-  const fmt = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  const day = (iso) => fmt.format(new Date(`${iso}T00:00:00Z`));
+  const day = (iso) => formatPlainDate(iso, locale, { day: "numeric", month: "long", year: "numeric" });
   const dates = f.start_date === f.end_date ? day(f.start_date) : `${day(f.start_date)} - ${day(f.end_date)}`;
   const price = f.pass?.price ? ` (${new Intl.NumberFormat(locale, { style: "currency", currency: f.pass.price.currency }).format(f.pass.price.amount)})` : "";
   const links = [

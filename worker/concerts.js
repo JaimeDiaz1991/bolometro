@@ -1,4 +1,5 @@
 // Pure logic of the concerts API (no dependency on the Workers runtime).
+import { isPlainDate } from "../web/src/shared/dates.ts";
 import { isSafeHttpsUrl } from "../web/src/shared/safe-url.js";
 
 /** true if `url` is a safe absolute https URL (no credentials, BOLO-98). */
@@ -32,7 +33,7 @@ export function normalizeStatus(value) {
 export const CURRENCIES = ["EUR"];
 
 const isAmount = (n) => typeof n === "number" && Number.isFinite(n) && n >= 0;
-const isIsoDate = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`));
+const isIsoDate = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && isPlainDate(d);
 
 /** A clean copy of the price, or null if it is missing or invalid (same rules as the Python validator). */
 export function normalizePrice(value) {
@@ -175,7 +176,7 @@ export function normalizeText(value) {
 
 /** true if `value` is a real YYYY-MM-DD date. */
 export const isValidDate = (d) =>
-  isIsoDate(d) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d);
+  isIsoDate(d) && isPlainDate(d);
 
 /**
  * Filters by city (ignoring case and accents) and by inclusive date range `to`. The city matches the effective

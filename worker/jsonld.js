@@ -1,25 +1,13 @@
 // schema.org JSON-LD MusicEvent (+ Offer) of an already sanitized concert (sanitizeConcert). Pure, nothing invented.
+import { daysBetween, madridOffsetString } from "../web/src/shared/dates.ts";
 import { isHttps, normalizePrice } from "./concerts.js";
 
 const PRICE_STALE_AFTER_DAYS = 14; // same as web/src/staleness.js and src/ticketing.py
 const SCHEMA = "https://schema.org/";
 
-const days = (iso) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
-const isFresh = (checkedOn, today) => days(today) - days(checkedOn) <= PRICE_STALE_AFTER_DAYS;
+const isFresh = (checkedOn, today) => daysBetween(checkedOn, today) <= PRICE_STALE_AFTER_DAYS;
 
-const madrid = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Madrid", timeZoneName: "longOffset" });
-
-// Europe/Madrid offset ("+01:00") at the local instant `date` `time`
-function madridOffset(date, time) {
-  const wall = Date.parse(`${date}T${time}:00Z`);
-  const at = (ms) => madrid.formatToParts(new Date(ms)).find((p) => p.type === "timeZoneName").value.replace("GMT", "") || "+00:00";
-  const parse = (o) => (o[0] === "-" ? -1 : 1) * (Number(o.slice(1, 3)) * 60 + Number(o.slice(4, 6)));
-  // Two passes: the offset depends on the UTC instant, which depends on the offset
-  const first = at(wall - parse(at(wall)) * 60_000);
-  return at(wall - parse(first) * 60_000);
-}
-
-const dateTime = (date, time) => (time ? `${date}T${time}:00${madridOffset(date, time)}` : date);
+const dateTime = (date, time) => (time ? `${date}T${time}:00${madridOffsetString(date, time)}` : date);
 
 function buildOffers(c, today) {
   if (!isHttps(c.ticket_url) || c.status === "cancelled" || c.status === "postponed") return undefined;

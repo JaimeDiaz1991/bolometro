@@ -1,3 +1,4 @@
+import { daysBetween } from "../web/src/shared/dates.ts";
 import { isHttps, normalizePrice, normalizeTicketCheck } from "./concerts.js";
 
 // Anonymous favorites metrics: validation of incoming events and pure aggregation into counters.
@@ -116,7 +117,6 @@ export async function buildReport(counters, nameOf, limit = 10) {
 }
 
 const PRICE_STALE_AFTER_DAYS = 14; // same as PRICE_STALE_AFTER_DAYS en src/ticketing.py
-const DAY_MS = 86_400_000;
 const round4 = (n) => Math.round(n * 1e4) / 1e4;
 
 /**
@@ -127,7 +127,7 @@ export function buildCoverage(concerts, today) {
   const upcomingList = concerts.filter((c) => (c.date_end ?? c.date) >= today);
   const flags = upcomingList.map((c) => {
     const price = normalizePrice(c.price);
-    const age = price ? (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${price.checked_on}T00:00:00Z`)) / DAY_MS : Infinity;
+    const age = price ? daysBetween(price.checked_on, today) : Infinity;
     const state = normalizeTicketCheck(c.ticket_check)?.state;
     return {
       time: Boolean(c.time),
