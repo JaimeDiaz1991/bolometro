@@ -62,6 +62,7 @@ describe("filterOptions", () => {
       cities: ["Bilbao", "Burgos", "Madrid"],
       metro: [],
       months: ["2027-01", "2027-03", "2027-04"],
+      places: [],
     });
   });
 });

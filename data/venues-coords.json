@@ -1,0 +1,126 @@
+{
+  "updated_on": "2026-12-05",
+  "cities": [
+    {
+      "city": "Barcelona",
+      "lat": 41.3874,
+      "lon": 2.1686,
+      "source": "https://es.wikipedia.org/wiki/Barcelona"
+    },
+    {
+      "city": "Bilbao",
+      "lat": 43.263,
+      "lon": -2.935,
+      "source": "https://es.wikipedia.org/wiki/Bilbao"
+    },
+    {
+      "city": "Burgos",
+      "lat": 42.3439,
+      "lon": -3.697,
+      "source": "https://es.wikipedia.org/wiki/Burgos"
+    },
+    {
+      "city": "Granada",
+      "lat": 37.1773,
+      "lon": -3.5986,
+      "source": "https://es.wikipedia.org/wiki/Granada"
+    },
+    {
+      "city": "L'Hospitalet de Llobregat (Barcelona)",
+      "lat": 41.3596,
+      "lon": 2.1002,
+      "source": "https://es.wikipedia.org/wiki/L%27Hospitalet_de_Llobregat"
+    },
+    {
+      "city": "La Zubia (Granada)",
+      "lat": 37.1217,
+      "lon": -3.5917,
+      "source": "https://es.wikipedia.org/wiki/La_Zubia"
+    },
+    {
+      "city": "Madrid",
+      "lat": 40.4168,
+      "lon": -3.7038,
+      "source": "https://es.wikipedia.org/wiki/Madrid"
+    },
+    {
+      "city": "Mislata (Valencia)",
+      "lat": 39.475,
+      "lon": -0.4189,
+      "source": "https://es.wikipedia.org/wiki/Mislata"
+    },
+    {
+      "city": "Murcia",
+      "lat": 37.9922,
+      "lon": -1.1307,
+      "source": "https://es.wikipedia.org/wiki/Murcia"
+    },
+    {
+      "city": "Málaga",
+      "lat": 36.7213,
+      "lon": -4.4214,
+      "source": "https://es.wikipedia.org/wiki/M%C3%A1laga"
+    },
+    {
+      "city": "Pamplona",
+      "lat": 42.8125,
+      "lon": -1.6458,
+      "source": "https://es.wikipedia.org/wiki/Pamplona"
+    },
+    {
+      "city": "Santiago de Compostela",
+      "lat": 42.8782,
+      "lon": -8.5448,
+      "source": "https://es.wikipedia.org/wiki/Santiago_de_Compostela"
+    },
+    {
+      "city": "Sevilla",
+      "lat": 37.3891,
+      "lon": -5.9845,
+      "source": "https://es.wikipedia.org/wiki/Sevilla"
+    },
+    {
+      "city": "Tarragona",
+      "lat": 41.1189,
+      "lon": 1.2445,
+      "source": "https://es.wikipedia.org/wiki/Tarragona"
+    },
+    {
+      "city": "Toledo",
+      "lat": 39.8628,
+      "lon": -4.0273,
+      "source": "https://es.wikipedia.org/wiki/Toledo"
+    },
+    {
+      "city": "Valencia",
+      "lat": 39.4699,
+      "lon": -0.3763,
+      "source": "https://es.wikipedia.org/wiki/Valencia"
+    },
+    {
+      "city": "Valladolid",
+      "lat": 41.6523,
+      "lon": -4.7245,
+      "source": "https://es.wikipedia.org/wiki/Valladolid"
+    },
+    {
+      "city": "Villarrobledo (Albacete)",
+      "lat": 39.27,
+      "lon": -2.601,
+      "source": "https://es.wikipedia.org/wiki/Villarrobledo"
+    },
+    {
+      "city": "Vitoria-Gasteiz",
+      "lat": 42.8467,
+      "lon": -2.6716,
+      "source": "https://es.wikipedia.org/wiki/Vitoria-Gasteiz"
+    },
+    {
+      "city": "Zaragoza",
+      "lat": 41.6488,
+      "lon": -0.8891,
+      "source": "https://es.wikipedia.org/wiki/Zaragoza"
+    }
+  ],
+  "venues": []
+}

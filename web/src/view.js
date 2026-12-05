@@ -113,6 +113,8 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       bandSlug: c.band?.slug ?? null,
       timePending: !c.time || isUnconfirmed(c),
       city: c.city,
+      lat: Number.isFinite(c.lat) ? c.lat : null,
+      lon: Number.isFinite(c.lon) ? c.lon : null,
       area: c.area ?? null,
       venue: c.venue,
       notes: c.notes ?? null,

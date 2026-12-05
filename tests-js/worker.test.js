@@ -53,7 +53,7 @@ describe("GET /api/concerts", () => {
     const body = await res.json();
     expect(Object.keys(body).sort()).toEqual(["artist", "concerts", "sources", "today", "updated_on"]);
     for (const c of body.concerts) {
-      expect(Object.keys(c).sort()).toEqual(["area", "band", "checked_on", "city", "date", "date_confirmed", "date_end", "doors", "history", "notes", "previous_venue", "price", "slug", "source", "status", "ticket_check", "ticket_note", "ticket_url", "time", "venue"]);
+      expect(Object.keys(c).sort()).toEqual(["area", "band", "checked_on", "city", "date", "date_confirmed", "date_end", "doors", "history", "lat", "lon", "notes", "previous_venue", "price", "slug", "source", "status", "ticket_check", "ticket_note", "ticket_url", "time", "venue"]);
     }
   });
 
@@ -71,6 +71,17 @@ describe("GET /api/concerts", () => {
     }
     const dates = body.concerts.map((c) => c.date);
     expect(dates).toEqual([...dates].sort());
+  });
+
+  it("with the real data every concert has coordinates in Spain (BOLO-74)", async () => {
+    const body = await (await worker.fetch(new Request(`${BASE}/api/concerts`), fakeEnv())).json();
+    expect(body.concerts.length).toBeGreaterThan(0);
+    for (const c of body.concerts) {
+      expect(c.lat).toBeGreaterThan(27);
+      expect(c.lat).toBeLessThan(44);
+      expect(c.lon).toBeGreaterThan(-19);
+      expect(c.lon).toBeLessThan(5);
+    }
   });
 
   it("with the real data and a date before all of them, returns all of them", async () => {

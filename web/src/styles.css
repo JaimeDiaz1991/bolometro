@@ -424,3 +424,22 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
   min-height: 2.75rem; padding: 0 var(--space-3); font: inherit; color: var(--link); background: none;
   border: 2px solid var(--link); border-radius: var(--radius-sm); cursor: pointer; text-decoration: underline;
 }
+
+/* Near me and map view (BOLO-74) */
+.near-me, .view-option { min-height: 44px; cursor: pointer; }
+.near-me:focus-visible, .view-option:focus-visible, .map-pin:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.near-status { flex-basis: 100%; margin: 0; color: var(--text-muted); }
+.near-status:empty { display: none; }
+.view-toggle { display: flex; gap: 0.5rem; margin: 0.5rem 0; }
+.view-option[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.concert-map { margin: 0.5rem 0 1rem; }
+.map-svg { width: 100%; height: auto; max-height: 70vh; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.map-pin { cursor: pointer; }
+.map-pin circle { fill: var(--accent); stroke: var(--on-accent); stroke-width: 2; }
+.map-pin.selected circle { stroke: var(--text); stroke-width: 3; }
+.map-pin:hover circle { fill: var(--text); }
+.map-count { fill: var(--on-accent); font-weight: 700; font-size: 13px; pointer-events: none; }
+.map-city { fill: var(--text); font-size: 13px; pointer-events: none; }
+.map-radius { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; }
+.map-origin { fill: var(--text); }
+.map-empty { color: var(--text-muted); }

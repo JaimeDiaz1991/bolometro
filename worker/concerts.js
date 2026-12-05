@@ -150,6 +150,8 @@ export function sanitizeConcert(c) {
     city: c.city,
     area: normalizeArea(c.area),
     venue: c.venue,
+    lat: Number.isFinite(c.lat) ? c.lat : null,
+    lon: Number.isFinite(c.lon) ? c.lon : null,
     ticket_url: isHttps(c.ticket_url) && !linkIsBad ? c.ticket_url : null,
     source: isHttps(c.source) ? c.source : null,
     checked_on: c.checked_on ?? null,

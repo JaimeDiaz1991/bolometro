@@ -33,7 +33,7 @@ Probar en local con enforce: `npx wrangler dev --var CSP_MODE:enforce`.
 |---|---|
 | `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` (sin `preload`: `workers.dev` es dominio compartido) |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
-| `Permissions-Policy` | `geolocation=(), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()`. Al implementar BOLO-74 («cerca de mí») habrá que poner `geolocation=(self)` |
+| `Permissions-Policy` | `geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()` (`geolocation=(self)` por «Cerca de mí», BOLO-74: solo se pide tras pulsar el botón) |
 | `X-Content-Type-Options` | `nosniff` |
 | `X-Frame-Options` | `DENY` (compatibilidad con `frame-ancestors`) |
 | `Cross-Origin-Opener-Policy` | `same-origin` |

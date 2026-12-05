@@ -269,6 +269,8 @@ components:
         time: { type: [string, "null"] }
         doors: { type: [string, "null"] }
         city: { type: string }
+        lat: { type: [number, "null"], minimum: 27, maximum: 44, description: "Latitude of the venue (or, without own coordinates, of the city), from data/venues-coords.json; null if unknown (BOLO-74)" }
+        lon: { type: [number, "null"], minimum: -19, maximum: 5, description: "Longitude, same rule as lat" }
         area: { type: [string, "null"], description: "Province or metropolitan area the city filter groups by (null = the city itself)" }
         venue: { type: string }
         ticket_url: { type: [string, "null"], format: uri }
