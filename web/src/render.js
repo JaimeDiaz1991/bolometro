@@ -126,8 +126,12 @@ function calendarActions(c) {
 // Price as plain text (amount, fees, box office); "price to be confirmed" if unknown (not for free/off events)
 function priceElement(c, off) {
   if (c.price) {
-    const text = [c.price.text, c.price.feesText, c.price.doorText].filter(Boolean).join(" \u00b7 ");
-    return el("span", { class: "price" }, text);
+    // Cada parte en su span; el " · " va como texto entre ellas (textContent = join anterior)
+    const parts = [["price-amount", c.price.text], ["price-fees", c.price.feesText], ["price-door", c.price.doorText]]
+      .filter(([, value]) => value);
+    const node = el("span", { class: "price" });
+    parts.forEach(([cls, value], i) => node.append(...(i ? [" \u00b7 "] : []), el("span", { class: cls }, value)));
+    return node;
   }
   if (off || c.status === "free") return null;
   return el("span", { class: "price price-pending" }, t("pricePending"));

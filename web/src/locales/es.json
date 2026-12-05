@@ -99,7 +99,7 @@
   "historyChangeTicketUrl": "Enlace de entradas",
   "statusFree": "Gratis",
   "ticketsSoldOut": "Entradas agotadas",
-  "priceFrom": "desde {{amount}}",
+  "priceFrom": "Desde {{amount}}",
   "priceRange": "{{min}} – {{max}}",
   "priceFeesIncluded": "gastos de gestión incluidos",
   "priceFeesExtra": "+ gastos de gestión",

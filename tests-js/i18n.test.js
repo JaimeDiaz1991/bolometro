@@ -223,7 +223,7 @@ describe("status keys", () => {
 describe("price keys", () => {
   it("exist in es and en", () => {
     const expected = {
-      priceFrom: ["desde {{amount}}", "from {{amount}}"],
+      priceFrom: ["Desde {{amount}}", "From {{amount}}"],
       priceRange: ["{{min}} \u2013 {{max}}", "{{min}} \u2013 {{max}}"],
       priceFeesIncluded: ["gastos de gesti\u00f3n incluidos", "booking fees included"],
       priceFeesExtra: ["+ gastos de gesti\u00f3n", "+ booking fees"],
