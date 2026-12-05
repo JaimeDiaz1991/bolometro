@@ -3,7 +3,7 @@
 import i18next from "i18next";
 import en from "./locales/en.json";
 import es from "./locales/es.json";
-import { localizePath, stripLangPrefix } from "./shared/paths.js";
+import { localizePath, stripLangPrefix } from "./shared/paths.ts";
 
 export const SUPPORTED = ["es", "en"];
 export const DEFAULT_LANGUAGE = "es";

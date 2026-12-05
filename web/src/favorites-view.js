@@ -1,7 +1,7 @@
 // /favorites page: favorite bands, their upcoming concerts, or an empty state with suggestions.
 import { favorites } from "./favorites.js";
 import { renderFavoriteButton } from "./favorite-button.js";
-import { formatDate, formatDateRange } from "./format.js";
+import { formatDate, formatDateRange } from "./format.ts";
 import { currentLanguage, localHref, t } from "./i18n.js";
 import { renderDirectory, renderList } from "./render.js";
 import { toViewModel } from "./view.js";

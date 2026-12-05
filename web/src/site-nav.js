@@ -1,7 +1,7 @@
 // Marks aria-current="page" in the main nav according to the route and keeps its links in the page language.
 // Only the exact page counts: band, style, 404 and metrics routes mark nothing.
 import { localHref } from "./i18n.js";
-import { stripLangPrefix } from "./shared/paths.js";
+import { stripLangPrefix } from "./shared/paths.ts";
 
 const CURRENT_HREF = { home: "/", favorites: "/favorites", accessibility: "/accesibilidad", privacy: "/privacidad" };
 

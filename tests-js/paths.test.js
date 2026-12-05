@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localizePath, stripLangPrefix } from "../web/src/shared/paths.js";
+import { localizePath, stripLangPrefix } from "../web/src/shared/paths.ts";
 
 describe("stripLangPrefix", () => {
   it.each([

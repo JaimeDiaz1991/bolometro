@@ -1,7 +1,7 @@
 // Same-document View Transitions (BOLO-90) for card -> concert page. Progressive enhancement: without support or with
 // prefers-reduced-motion: reduce, update() runs as is. Names are set by JS and only on the
 // clicked card, so two elements never share a view-transition-name (that would abort the transition).
-import { CONCERT_SEGMENT, stripLangPrefix } from "./shared/paths.js";
+import { CONCERT_SEGMENT, stripLangPrefix } from "./shared/paths.ts";
 
 export const MAX_WAIT_MS = 1000;
 // [name, selectors in order of preference]; the first selector that matches wins

@@ -4,7 +4,7 @@
 import { getConsent, isSnoozed, setConsent, snooze } from "./consent.js";
 import { trackVisit } from "./analytics.js";
 import { localHref, t } from "./i18n.js";
-import { PRIVACY_PATH } from "./shared/paths.js";
+import { PRIVACY_PATH } from "./shared/paths.ts";
 import { closePopover, initPopover, openPopover, overlayOpen } from "./native-ui.js";
 
 export const FAVORITE_ADDED_EVENT = "bolometro:favorite-added";

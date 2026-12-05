@@ -1,6 +1,6 @@
 // Language selector: keeps <select> and the active language in sync.
 import { applyStaticTranslations, currentLanguage, languageFromPath, setLanguage } from "./i18n.js";
-import { localizePath, stripLangPrefix } from "./shared/paths.js";
+import { localizePath, stripLangPrefix } from "./shared/paths.ts";
 import { navigate } from "./router.js";
 
 /** `onChange` runs after the static texts are translated (e.g. to repaint the listing). */

@@ -1,5 +1,5 @@
 // Pure logic: how old is a concert's data? No DOM, no texts (those live in the i18n catalogs).
-import { daysUntil } from "./format.js";
+import { daysUntil } from "./format.ts";
 
 // Days (calendar days, "today" in Europe/Madrid) after which `checked_on` is considered stale.
 // Change this number to make the notice appear earlier or later.

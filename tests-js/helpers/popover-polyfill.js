@@ -23,7 +23,7 @@ export function installPopoverPolyfill() {
     const e = new Event("toggle"); e.newState = "closed"; this.dispatchEvent(e);
     if (hadFocus) previous.get(this)?.focus?.();
   };
-  proto.togglePopover = function () { open(this) ? this.hidePopover() : this.showPopover(); };
+  proto.togglePopover = function () { if (open(this)) this.hidePopover(); else this.showPopover(); };
   Element.prototype.matches = function (selector) {
     return selector === ":popover-open" ? open(this) : originals.matches.call(this, selector);
   };

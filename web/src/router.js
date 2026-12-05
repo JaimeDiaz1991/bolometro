@@ -1,6 +1,6 @@
 // Minimal History API router. The route is the pathname; filters and anchor stay in search and hash.
 import { withTransition } from "./view-transition.js";
-import { ACCESSIBILITY_PATH, CONCERT_SEGMENT, PRIVACY_PATH, stripLangPrefix } from "./shared/paths.js";
+import { ACCESSIBILITY_PATH, CONCERT_SEGMENT, PRIVACY_PATH, stripLangPrefix } from "./shared/paths.ts";
 
 /** pathname -> { name: "home" | "favorites" | "metrics" | "accessibility" | "privacy" } | { name: "band"|"style"|"concert", slug } | { name: "notfound" } */
 export function parseRoute(pathname) {

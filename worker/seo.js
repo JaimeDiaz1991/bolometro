@@ -1,7 +1,7 @@
 // SEO for crawlers that do not run JavaScript: per-page metas injected into index.html,
 // sitemap.xml and robots.txt. Pure functions; data comes from the repository (the Worker knows no band).
 import { SITE_ORIGIN } from "../web/src/site.js";
-import { localizePath } from "../web/src/shared/paths.js";
+import { localizePath } from "../web/src/shared/paths.ts";
 import en from "../web/src/locales/en.json";
 
 // Spanish texts: same templates as web/src/locales/es.json (a test keeps them in sync)
