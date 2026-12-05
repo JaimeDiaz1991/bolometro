@@ -27,7 +27,7 @@ import { defaultRepository } from "./repository.js";
 import { buildCoverage, buildReport, emptyCounters, durableMetrics, MAX_BODY, validateEvent } from "./metrics.js";
 export { MetricsDO } from "./metrics.js";
 import { bandNoscript, dateText, buildRobots, buildSitemap, concertNoscript, homeNoscript, pageMeta, renderHead } from "./seo.js";
-import { stripLangPrefix } from "../web/src/shared/paths.js";
+import { stripLangPrefix } from "../web/src/shared/paths.ts";
 import { SPECULATION_RULES } from "./speculation-rules.js";
 import { CACHE_CONTROL } from "./cache-control.js";
 import { buildMusicEvent, jsonLdScript } from "./jsonld.js";

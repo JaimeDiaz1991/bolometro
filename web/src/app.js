@@ -108,6 +108,7 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
       : () => renderError(container, retry, error.kind));
   } finally {
     // A superseded load leaves everything to the newer one
+    // oxlint-disable-next-line no-unsafe-finally -- intentional: the newer load owns the container
     if (superseded()) return;
     refresh(container);
     highlightFromHash(container); // only on the first paint and on hashchange, not on every repaint

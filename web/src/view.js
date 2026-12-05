@@ -1,5 +1,5 @@
 // API data -> view model (pure, no DOM). Other renderers can reuse it.
-import { daysUntil, formatDate, formatDateParts, formatDateRange, formatPrice, todayMadrid } from "./format.js";
+import { daysUntil, formatDate, formatDateParts, formatDateRange, formatPrice, todayMadrid } from "./format.ts";
 import { t } from "./i18n.js";
 import { sourceHost, sourceKind } from "./source-kind.js";
 import { isPriceFresh, staleness } from "./staleness.js";

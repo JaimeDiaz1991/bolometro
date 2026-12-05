@@ -5,20 +5,22 @@ export const CONCERT_SEGMENT = "conciertos";
 export const ACCESSIBILITY_PATH = "/accesibilidad";
 // URL of the privacy page (analytics notice, BOLO-70)
 export const PRIVACY_PATH = "/privacidad";
-export const concertPath = (slug) => `/${CONCERT_SEGMENT}/${encodeURIComponent(slug)}`;
+export const concertPath = (slug: string): string =>
+  `/${CONCERT_SEGMENT}/${encodeURIComponent(slug)}`;
 
 // Prefix of the English version (BOLO-72). Spanish has no prefix: its URLs do not change.
 export const EN_PREFIX = "/en";
 
 /** pathname -> { lang, path }: strips the /en prefix ("/en" and "/en/" => "/"). */
-export function stripLangPrefix(pathname) {
+export function stripLangPrefix(pathname: unknown): { lang: "es" | "en"; path: string } {
   const p = String(pathname ?? "");
-  if (p === EN_PREFIX || p.startsWith(`${EN_PREFIX}/`)) return { lang: "en", path: p.slice(EN_PREFIX.length).replace(/^\/+$/, "") || "/" };
+  if (p === EN_PREFIX || p.startsWith(`${EN_PREFIX}/`))
+    return { lang: "en", path: p.slice(EN_PREFIX.length).replace(/^\/+$/, "") || "/" };
   return { lang: "es", path: p };
 }
 
 /** Unprefixed path -> path in the given language ("/" => "/en" in English). */
-export function localizePath(path, lang) {
+export function localizePath(path: string, lang: string): string {
   if (lang !== "en") return path;
   return path === "/" ? EN_PREFIX : EN_PREFIX + path;
 }

@@ -251,7 +251,7 @@ describe("style select with counters", () => {
   });
 
   it("does not disable anything when concerts is missing", () => {
-    renderList(container, view(), {}, { styles: styles.map(({ concerts, ...s }) => s) });
+    renderList(container, view(), {}, { styles: styles.map(({ concerts: _concerts, ...s }) => s) });
     expect(opts().map((o) => o.textContent)).toEqual([es.allStyles, "Punk", "Metal"]);
     expect(opts().some((o) => o.disabled)).toBe(false);
   });

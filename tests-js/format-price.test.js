@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
-import { formatPrice } from "../web/src/format.js";
+import { formatPrice } from "../web/src/format.ts";
 import { setLanguage } from "../web/src/i18n.js";
 
 // Intl output uses non-breaking spaces; compare with normal ones

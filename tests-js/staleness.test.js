@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STALE_AFTER_DAYS, staleness } from "../web/src/staleness.js";
-import { todayMadrid } from "../web/src/format.js";
+import { todayMadrid } from "../web/src/format.ts";
 
 const TODAY = "2027-03-01";
 const ago = (n) => new Date(Date.parse(`${TODAY}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);

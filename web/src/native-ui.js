@@ -62,7 +62,8 @@ export function bindNativeFallbacks() {
       const invoker = target.closest("button[popovertarget]");
       const panel = invoker && document.getElementById(invoker.getAttribute("popovertarget"));
       if (panel) {
-        isPopoverOpen(panel) ? closePopover(panel) : openPopover(panel);
+        if (isPopoverOpen(panel)) closePopover(panel);
+        else openPopover(panel);
       } else {
         for (const open of document.querySelectorAll("[popover=auto][data-popover-open]")) {
           if (!open.contains(target)) closePopover(open);

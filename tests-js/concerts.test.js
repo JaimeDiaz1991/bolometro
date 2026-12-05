@@ -236,7 +236,7 @@ describe("concertsResponse", () => {
   });
 
   it("each concert source is sanitized: http, javascript: or missing become null", () => {
-    const { source, ...noSource } = concert("2027-01-19");
+    const { source: _source, ...noSource } = concert("2027-01-19");
     const r = concertsResponse({
       ...data,
       concerts: [
@@ -250,7 +250,7 @@ describe("concertsResponse", () => {
   });
 
   it("a missing time is normalized to null", () => {
-    const { time, ...noTime } = concert("2027-01-15");
+    const { time: _time, ...noTime } = concert("2027-01-15");
     const r = concertsResponse({ ...data, concerts: [noTime] }, TODAY);
     expect(r.concerts[0].time).toBeNull();
   });
@@ -277,7 +277,7 @@ describe("concertsResponse", () => {
   });
 
   it("exposes checked_on, and null if missing", () => {
-    const { checked_on, ...noChecked } = concert("2027-01-15");
+    const { checked_on: _checked_on, ...noChecked } = concert("2027-01-15");
     const r = concertsResponse({ ...data, concerts: [concert("2027-01-15"), noChecked] }, TODAY);
     expect(r.concerts.map((c) => c.checked_on)).toEqual([TODAY, null]);
   });
@@ -289,7 +289,7 @@ describe("concertsResponse", () => {
   });
 
   it("tolerates missing sources", () => {
-    const { sources, ...noSources } = data;
+    const { sources: _sources, ...noSources } = data;
     expect(concertsResponse(noSources, TODAY).sources).toEqual([]);
   });
 });

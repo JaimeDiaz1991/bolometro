@@ -2,7 +2,7 @@
 import { BUILD_INFO } from "./build-info.js";
 import { localHref, t } from "./i18n.js";
 import { openConsentSettings } from "./consent-banner.js";
-import { ACCESSIBILITY_PATH, PRIVACY_PATH } from "./shared/paths.js";
+import { ACCESSIBILITY_PATH, PRIVACY_PATH } from "./shared/paths.ts";
 
 export function renderSiteFooter(container, info = BUILD_INFO) {
   container.replaceChildren();

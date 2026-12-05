@@ -1,6 +1,6 @@
 // Title and <meta> tags per route and language. The context is kept to repaint when the language changes.
 import { currentLanguage, localHref, t } from "./i18n.js";
-import { ACCESSIBILITY_PATH, concertPath, localizePath, PRIVACY_PATH } from "./shared/paths.js";
+import { ACCESSIBILITY_PATH, concertPath, localizePath, PRIVACY_PATH } from "./shared/paths.ts";
 import { SITE_ORIGIN } from "./site.js";
 let context = { route: { name: "home" }, name: "" };
 

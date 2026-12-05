@@ -1,0 +1,5 @@
+#!/bin/sh
+# Comprobaciones rápidas antes de commit (BOLO-95). Saltar con: git commit --no-verify
+# Sin node_modules (p. ej. worktree de un agente sin `npm ci`) no hay nada que ejecutar.
+[ -d node_modules ] || exit 0
+npm run --silent lint && npm run --silent format:check && npm run --silent typecheck

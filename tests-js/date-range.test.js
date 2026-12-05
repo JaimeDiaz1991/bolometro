@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { normalizeDateRange, sanitizeConcert } from "../worker/concerts.js";
 import { buildMusicEvent } from "../worker/jsonld.js";
 import { toViewModel } from "../web/src/view.js";
-import { formatDateRange } from "../web/src/format.js";
+import { formatDateRange } from "../web/src/format.ts";
 import "../web/src/i18n.js";
 
 const base = { date: "2027-04-29", city: "Villarrobledo", venue: "Festival Vi\u00f1a Rock", source: "https://s.org", checked_on: "2026-12-03" };

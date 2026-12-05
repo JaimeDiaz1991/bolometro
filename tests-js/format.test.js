@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysUntil, formatDate, formatDateParts, todayMadrid } from "../web/src/format.js";
+import { daysUntil, formatDate, formatDateParts, todayMadrid } from "../web/src/format.ts";
 
 describe("formatDate", () => {
   it("in Spanish it includes weekday, day, short month and year", () => {

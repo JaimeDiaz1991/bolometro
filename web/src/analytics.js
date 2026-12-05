@@ -2,7 +2,7 @@
 // Only with explicit consent (consent.js) the event is also sent, anonymously, to POST /api/events.
 import { hasConsent, SESSION_KEY, VISITED_KEY } from "./consent.js";
 import { favorites } from "./favorites.js";
-import { stripLangPrefix } from "./shared/paths.js";
+import { stripLangPrefix } from "./shared/paths.ts";
 
 export const EVENTS = [
   "favorite_add", "favorite_remove", "favorite_undo", "favorites_view", "favorites_filter_toggle", "ticket_click_from_favorites",

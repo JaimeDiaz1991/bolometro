@@ -1,7 +1,7 @@
 // Notice (no redirect) on the Spanish home when the browser is English and no language was chosen (BOLO-72).
 // Each URL always returns the same language: we only offer /en. Shown once (the choice is stored).
 import { i18nFor, STORAGE_KEY, suggestedLanguage } from "./i18n.js";
-import { stripLangPrefix } from "./shared/paths.js";
+import { stripLangPrefix } from "./shared/paths.ts";
 import { navigate } from "./router.js";
 import { showToast } from "./toast.js";
 
