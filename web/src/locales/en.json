@@ -254,5 +254,6 @@
   "privacyChoiceHeading": "Your choice",
   "privacyChoiceText": "We ask only when you mark your first favorite. If you close the notice, we will not ask again for about 14 days. You can change your mind at any time:",
   "suggestEnglish": "View this page in English.",
-  "suggestEnglishAction": "View in English"
+  "suggestEnglishAction": "View in English",
+  "invalidFilters": "Invalid filter removed: {{filters}}"
 }
