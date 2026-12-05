@@ -613,6 +613,23 @@ describe("renderList: price", () => {
     expect(node.compareDocumentPosition(li.querySelector("a.tickets")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("splits the price into spans joined by a middle dot (same textContent)", () => {
+    const [li] = render([make({ price })]);
+    const node = li.querySelector(".price");
+    expect(node.querySelector(".price-amount").textContent).toBe(price.text);
+    expect(node.querySelector(".price-fees").textContent).toBe(price.feesText);
+    expect(node.querySelector(".price-door").textContent).toBe(price.doorText);
+    expect(node.textContent).toBe(`${price.text} \u00b7 ${price.feesText} \u00b7 ${price.doorText}`);
+  });
+
+  it("omits the spans of missing parts", () => {
+    const [li] = render([make({ price: { text: "Desde 19,80 \u20ac", feesText: null, doorText: null } })]);
+    const node = li.querySelector(".price");
+    expect(node.textContent).toBe("Desde 19,80 \u20ac");
+    expect(node.querySelector(".price-fees")).toBeNull();
+    expect(node.querySelector(".price-door")).toBeNull();
+  });
+
   it("does not parse the price as HTML", () => {
     const [li] = render([make({ price: { text: "<img src=x onerror=alert(1)>", feesText: null, doorText: null } })]);
     expect(li.querySelector(".price img")).toBeNull();

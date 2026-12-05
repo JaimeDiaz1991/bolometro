@@ -27,7 +27,7 @@ describe("formatPrice", () => {
   });
 
   it("only min reads as 'from'", () => {
-    expect(flat(formatPrice({ ...base, min: 15, max: null }, "en").text)).toBe("from €15");
+    expect(flat(formatPrice({ ...base, min: 15, max: null }, "en").text)).toBe("From €15");
   });
 
   it("range", () => {
@@ -62,5 +62,18 @@ describe("formatPrice", () => {
 
   it("zero is a valid amount", () => {
     expect(flat(formatPrice({ ...base, min: 0, max: 0 }, "en").text)).toBe("€0");
+  });
+
+  it("unified template in Spanish: Itaca, Mislata and box office", () => {
+    setLanguage("es", { storage: null });
+    const itaca = formatPrice({ ...base, min: 19.8, max: null }, "es");
+    expect(flat(itaca.text)).toBe("Desde 19,80 \u20ac");
+    expect(itaca.feesText).toBeNull();
+    const mislata = formatPrice({ ...base, min: 15, max: 15, fees_included: false }, "es");
+    expect(flat(mislata.text)).toBe("15 \u20ac");
+    expect(mislata.feesText).toBe("+ gastos de gesti\u00f3n");
+    const door = formatPrice({ ...base, min: 18, max: 25, fees_included: true, door_min: 22 }, "es");
+    expect(door.doorText).toContain("22");
+    expect(flat(door.text)).toBe("18 \u20ac \u2013 25 \u20ac");
   });
 });

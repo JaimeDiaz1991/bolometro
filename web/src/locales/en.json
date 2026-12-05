@@ -99,7 +99,7 @@
   "historyChangeTicketUrl": "Tickets link",
   "statusFree": "Free",
   "ticketsSoldOut": "Tickets sold out",
-  "priceFrom": "from {{amount}}",
+  "priceFrom": "From {{amount}}",
   "priceRange": "{{min}} – {{max}}",
   "priceFeesIncluded": "booking fees included",
   "priceFeesExtra": "+ booking fees",

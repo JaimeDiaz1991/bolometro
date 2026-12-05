@@ -89,6 +89,8 @@ Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier
   HFMN Crew pinta el precio en el cliente (el HTML de `curl`/`--online` no lo contiene): el extractor solo lo lee de HTML
   renderizado o guardado desde el navegador (`--offline`). Esos precios se mantienen a mano desde el navegador y caducan a los 14 días.
   «Precio por confirmar» solo si la ticketera no publica precio.
+  Plantilla de presentación (BOLO-63): importe «Desde X €» (solo `min`), «X € – Y €» (rango) o «X €» (único), seguido de la nota de gastos
+  («gastos incluidos», «+ gastos de gestión» / «+ X € de gastos» o nada si se desconoce) y, si hay `door_min`, de la taquilla; separados por « · ».
   Ejemplo: `"price": {"min": 18, "max": 25, "currency": "EUR", "fees_included": false, "door_min": 22, "source": "https://...", "checked_on": "2026-12-03"}`
 
 - `notes` (opcional): aviso editorial del concierto (p. ej. fecha reprogramada), texto plano que la web muestra bajo la sala. Ausente o `null` = sin nota;
