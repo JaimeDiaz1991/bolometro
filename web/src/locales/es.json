@@ -254,5 +254,6 @@
   "privacyChoiceHeading": "Tu decisión",
   "privacyChoiceText": "Te lo preguntamos solo cuando marcas tu primer favorito. Si cierras el aviso, no volvemos a preguntar en unos 14 días. Puedes cambiar la decisión cuando quieras:",
   "suggestEnglish": "Esta página también está disponible en inglés.",
-  "suggestEnglishAction": "Ver en inglés"
+  "suggestEnglishAction": "Ver en inglés",
+  "invalidFilters": "El filtro no es válido y se ha quitado: {{filters}}"
 }

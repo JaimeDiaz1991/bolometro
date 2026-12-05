@@ -261,3 +261,28 @@ describe("style select with counters", () => {
     expect(en.styleNoConcerts).toBeTruthy();
   });
 });
+
+describe("invalid URL params are normalized (BOLO-57)", () => {
+  it("calls onFilters without invalid values and warns", () => {
+    history.replaceState(null, "", "/?ciudad=Narnia&mes=2020-01&estilo=xxx");
+    const onFilters = vi.fn();
+    renderList(container, view(), { filters: { city: "Narnia", month: "2020-01", style: "xxx" } }, { onFilters });
+    expect(onFilters).toHaveBeenCalledTimes(1);
+    expect(onFilters.mock.calls[0][0]).toMatchObject({ city: "", month: "", style: "" });
+    expect(document.getElementById("toast").textContent).toContain("Ciudad, Mes");
+  });
+  it("does nothing when the URL is valid", () => {
+    history.replaceState(null, "", "/?ciudad=Burgos&mes=2027-03");
+    const onFilters = vi.fn();
+    renderList(container, view(), { filters: { city: "Burgos", month: "2027-03", style: "" } }, { onFilters });
+    expect(onFilters).not.toHaveBeenCalled();
+    history.replaceState(null, "", "/");
+  });
+  it("keeps the URL when there is nothing to validate against", () => {
+    history.replaceState(null, "", "/?ciudad=Burgos&estilo=metal");
+    const onFilters = vi.fn();
+    renderList(container, { updated: "2026-12-02", sources: [], concerts: [] }, { filters: { city: "Burgos", month: "", style: "metal" } }, { onFilters });
+    expect(onFilters).not.toHaveBeenCalled();
+    history.replaceState(null, "", "/");
+  });
+});

@@ -15,7 +15,7 @@ import { mapsUrl } from "./map.js";
 import { STATUS_KEYS, statusText, ticketAction } from "./view.js";
 import { formatDate } from "./format.ts";
 import { concertPath } from "./shared/paths.ts";
-import { hideToast } from "./toast.js";
+import { hideToast, showToast } from "./toast.js";
 import { avatarHue, initials } from "./band-avatar.js";
 import { canShareNatively } from "./native-ui.js";
 import { shareConcert, shareUrl, uniqueAnchors } from "./share.js";
@@ -370,6 +370,19 @@ function styleNameIn(styles, slug, lang) {
   return s?.name?.[lang] ?? s?.name?.es ?? slug;
 }
 
+// URL params (param, getter, label key) whose value is not valid are removed from the URL (BOLO-57)
+const FILTER_PARAMS = [["estilo", (f) => f.style, "filterStyle"], ["ciudad", (f) => f.city, "filterCity"], ["mes", (f) => f.month, "filterMonth"]];
+
+// Only validates what can be validated: without a styles list or without concerts the values are kept
+function cleanInvalidParams(filters, onFilters, { checkStyle, checkRest }) {
+  if (!onFilters || typeof location === "undefined") return;
+  const params = new URLSearchParams(location.search);
+  const invalid = FILTER_PARAMS.filter(([param, get]) => (param === "estilo" ? checkStyle : checkRest) && params.get(param) && !get(filters));
+  if (!invalid.length) return;
+  onFilters(filters); // the caller rewrites the URL (replaceState) without the invalid values
+  showToast({ message: t("invalidFilters", { filters: invalid.map(([, , key]) => t(key)).join(", ") }) });
+}
+
 /**
  * Filters + calendar + list + sources in the same container. `state` ({ month, selectedDate, filters }) belongs
  * to the caller so it survives repaints (for example a language change). `onFilters(filters)` is called when
@@ -382,6 +395,7 @@ export function renderList(container, view, state = {}, opts = {}) {
   const optionSource = view.optionConcerts ?? view.concerts;
   const options = { ...filterOptions(optionSource), styles: styles?.map((s) => s.slug) };
   state.filters = sanitizeFilters(state.filters ?? NO_FILTERS, options);
+  cleanInvalidParams(state.filters, onFilters, { checkStyle: Boolean(styles), checkRest: optionSource.length > 0 });
   const lang = currentLanguage();
   const styleName = (slug) => styleNameIn(styles, slug, lang);
   const filtered = filterConcerts(view.concerts, state.filters, favorites.list());
