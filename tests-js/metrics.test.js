@@ -208,7 +208,7 @@ describe("MetricsDO and config", () => {
     const config = readFileSync("wrangler.jsonc", "utf8");
     expect(config).toContain('"METRICS"');
     expect(config).toContain("new_sqlite_classes");
-    expect(config).toContain('"/metrics"');
+    expect(config).toContain('"run_worker_first": ["/*"]');
     expect((await import("../worker/index.js")).MetricsDO).toBe(MetricsDO);
   });
   it("the /metrics page is noindex and not in the sitemap", async () => {

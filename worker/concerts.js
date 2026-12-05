@@ -1,8 +1,9 @@
 // Pure logic of the concerts API (no dependency on the Workers runtime).
+import { isSafeHttpsUrl } from "../web/src/shared/safe-url.js";
 
-/** true if `url` is a string starting with "https://". */
+/** true if `url` is a safe absolute https URL (no credentials, BOLO-98). */
 export function isHttps(url) {
-  return typeof url === "string" && url.startsWith("https://");
+  return isSafeHttpsUrl(url);
 }
 
 /**

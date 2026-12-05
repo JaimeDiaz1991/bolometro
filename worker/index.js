@@ -20,6 +20,8 @@
 //        /conciertos/:slug: concert page with title/canonical/og:* and JSON-LD MusicEvent (unknown: 404 + noindex); future ones go in the sitemap (lastmod = checked_on).
 //        /en and /en/...: English version of every front route (own canonical, hreflang es/en/x-default, metas in English, BOLO-72); / and /en carry a <noscript> with the upcoming concerts. No redirects by Accept-Language.
 //        /favorites: the same index.html with its own title and noindex (the list lives in the browser); not in the sitemap.
+// Every response (assets, 304, errors) goes through applySecurityHeaders: CSP (report-only unless env.CSP_MODE = "enforce") and
+//        security headers (worker/security-headers.js, BOLO-98). POST /api/csp-report receives the violation reports (204/400/403/405/413).
 // Every 200 carries a strong ETag (SHA-256 of the body) and answers 304 to If-None-Match;
 // Cache-Control: max-age for the browser, s-maxage for the edge, stale-while-revalidate. Errors are never cached.
 import { sanitizeProfile } from "./band-profile.js";
@@ -31,6 +33,8 @@ import { stripLangPrefix } from "../web/src/shared/paths.ts";
 import { SPECULATION_RULES } from "./speculation-rules.js";
 import { CACHE_CONTROL } from "./cache-control.js";
 import { buildMusicEvent, jsonLdScript } from "./jsonld.js";
+import { applySecurityHeaders } from "./security-headers.js";
+import { MAX_REPORT_BYTES, normalizeReport } from "./csp-report.js";
 import { SITE_ORIGIN } from "../web/src/site.js";
 import { aggregateMeta, filterConcerts, isHttps, isValidDate, parseIds, sanitizeConcert, todayInMadrid } from "./concerts.js";
 
@@ -88,6 +92,24 @@ async function postEvent(request, repository, metrics) {
   const { event, error } = await validateEvent(body, async (slug) => Boolean(await repository.getBand(slug)));
   if (error) return json({ error }, 400, noStore);
   await metrics.record(event);
+  return new Response(null, { status: 204, headers: noStore });
+}
+
+// POST /api/csp-report (BOLO-98): CSP violations, only logged to Workers Logs without personal data
+async function postCspReport(request) {
+  const noStore = { "cache-control": "no-store" };
+  if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, { allow: "POST", ...noStore });
+  if (request.headers.get("sec-fetch-site") === "cross-site") return json({ error: "Forbidden" }, 403, noStore);
+  if (Number(request.headers.get("content-length")) > MAX_REPORT_BYTES) return json({ error: "Body too large" }, 413, noStore);
+  const text = await request.text();
+  if (new TextEncoder().encode(text).length > MAX_REPORT_BYTES) return json({ error: "Body too large" }, 413, noStore);
+  let payload;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    return json({ error: "Invalid JSON" }, 400, noStore);
+  }
+  for (const report of normalizeReport(payload)) console.log(JSON.stringify({ type: "csp-violation", ...report }));
   return new Response(null, { status: 204, headers: noStore });
 }
 
@@ -268,7 +290,11 @@ const isFrontRoute = (path) => /^\/(bands|styles|conciertos)\/[^/.]+\/?$/.test(p
 /**
  * Handles a request. `options` lets tests inject the time and the repository.
  */
-export async function handle(request, env, { now = new Date(), repository = defaultRepository, metrics = durableMetrics(env) } = {}) {
+export async function handle(request, env, options = {}) {
+  return applySecurityHeaders(await route(request, env, options), env);
+}
+
+async function route(request, env, { now = new Date(), repository = defaultRepository, metrics = durableMetrics(env) } = {}) {
   const url = new URL(request.url);
   const { pathname } = url;
 
@@ -301,6 +327,7 @@ export async function handle(request, env, { now = new Date(), repository = defa
   }
 
   if (pathname === "/api/events") return postEvent(request, repository, metrics);
+  if (pathname === "/api/csp-report") return postCspReport(request);
   if (pathname === "/api/metrics") return getMetrics(request, repository, metrics, todayInMadrid(now));
 
   const bandMatch = pathname.match(/^\/api\/bands\/([^/]+)$/);
