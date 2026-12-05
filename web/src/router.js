@@ -2,7 +2,7 @@
 import { withTransition } from "./view-transition.js";
 import { ACCESSIBILITY_PATH, CONCERT_SEGMENT, PRIVACY_PATH, stripLangPrefix, SUGGEST_PATH } from "./shared/paths.ts";
 
-/** pathname -> { name: "home" | "favorites" | "metrics" | "accessibility" | "privacy" } | { name: "band"|"style"|"concert", slug } | { name: "notfound" } */
+/** pathname -> { name: "home" | "favorites" | "metrics" | "accessibility" | "privacy" } | { name: "band"|"style"|"concert"|"festival", slug } | { name: "notfound" } */
 export function parseRoute(pathname) {
   // The /en prefix (English version) changes the language, not the route
   const path = stripLangPrefix(pathname).path.replace(/\/+$/, "");
@@ -12,7 +12,7 @@ export function parseRoute(pathname) {
   if (path === ACCESSIBILITY_PATH) return { name: "accessibility" };
   if (path === SUGGEST_PATH) return { name: "suggest" };
   if (path === PRIVACY_PATH) return { name: "privacy" };
-  const match = path.match(new RegExp(`^/(bands|styles|${CONCERT_SEGMENT})/([^/]+)$`));
+  const match = path.match(new RegExp(`^/(bands|styles|festivals|${CONCERT_SEGMENT})/([^/]+)$`));
   if (!match) return { name: "notfound" };
   let slug;
   try {
@@ -20,7 +20,7 @@ export function parseRoute(pathname) {
   } catch {
     return { name: "notfound" };
   }
-  return { name: { bands: "band", styles: "style", [CONCERT_SEGMENT]: "concert" }[match[1]], slug };
+  return { name: { bands: "band", styles: "style", festivals: "festival", [CONCERT_SEGMENT]: "concert" }[match[1]], slug };
 }
 
 let listener = null;

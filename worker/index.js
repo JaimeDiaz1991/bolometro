@@ -25,6 +25,7 @@
 //        security headers (worker/security-headers.js, BOLO-98). POST /api/csp-report receives the violation reports (204/400/403/405/413).
 // Every 200 carries a strong ETag (SHA-256 of the body) and answers 304 to If-None-Match;
 // Cache-Control: max-age for the browser, s-maxage for the edge, stale-while-revalidate. Errors are never cached.
+import { sanitizeFestival } from "./festivals.js";
 import { sanitizeProfile } from "./band-profile.js";
 import { defaultRepository } from "./repository.js";
 import { buildCoverage, buildReport, emptyCounters, durableMetrics, MAX_BODY, validateEvent } from "./metrics.js";
@@ -160,6 +161,8 @@ async function concerts(request, url, repository, today) {
   if ((from !== null && !isValidDate(from)) || (to !== null && !isValidDate(to))) {
     return json({ error: "Invalid date" }, 400);
   }
+  const festivals = q.get("festivals") ?? "include";
+  if (!["include", "exclude", "only"].includes(festivals)) return json({ error: "Invalid festivals" }, 400);
   const band = q.get("band") || undefined;
   const { ids, error } = parseIds(q.get("bandIds"));
   if (error) return json({ error }, 400);
@@ -170,6 +173,7 @@ async function concerts(request, url, repository, today) {
     band,
     bandIds: resolved ? resolved.found.map((b) => b.slug) : undefined,
     style: q.get("style") || undefined,
+    festivals,
   });
   const result = filterConcerts(list, { city: q.get("city"), to }).map(sanitizeConcert);
 
@@ -230,7 +234,7 @@ async function textFile(request, pathname, repository, today) {
   }
   const isMap = pathname === "/sitemap.xml";
   const text = isMap
-    ? buildSitemap({ bands: await repository.listBands().then((l) => Promise.all(l.map((b) => repository.getBand(b.slug)))), styles: await repository.listStyles(), concerts: (await repository.listAllConcerts()).filter((c) => (c.date_end ?? c.date) >= today) })
+    ? buildSitemap({ bands: await repository.listBands().then((l) => Promise.all(l.map((b) => repository.getBand(b.slug)))), styles: await repository.listStyles(), concerts: (await repository.listAllConcerts()).filter((c) => (c.date_end ?? c.date) >= today), festivals: await repository.listFestivals() })
     : buildRobots();
   const etag = await etagOf(text);
   const headers = {
@@ -316,6 +320,12 @@ async function withMeta(request, asset, kind, rawSlug, repository, today, lang =
       meta.noscript = bandNoscript({ name: band.name, concerts: list, lang });
       status = 200;
     }
+  } else if (slug !== null && kind === "festivals") {
+    const f = (await repository.listFestivals()).find((x) => x.slug === slug);
+    if (f) {
+      meta = pageMeta({ route: "festival", name: f.name, slug, lang });
+      status = 200;
+    }
   } else if (slug !== null) {
     const style = (await repository.listStyles()).find((s) => s.slug === slug);
     if (style) {
@@ -362,7 +372,7 @@ async function withHtml(request, asset, meta, status = 200) {
 }
 
 // Paths (unprefixed) the Worker serves as SPA; the rest under /en goes to the assets (404 page)
-const isFrontRoute = (path) => /^\/(bands|styles|conciertos)\/[^/.]+\/?$/.test(path) || /^\/(favorites|metrics|accesibilidad|privacidad|sugerir)\/?$/.test(path) || path === "/";
+const isFrontRoute = (path) => /^\/(bands|styles|conciertos|festivals)\/[^/.]+\/?$/.test(path) || /^\/(favorites|metrics|accesibilidad|privacidad|sugerir)\/?$/.test(path) || path === "/";
 
 /**
  * Handles a request. `options` lets tests inject the time and the repository.
@@ -386,7 +396,7 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
 
   if (!pathname.startsWith("/api/")) {
     // Front routes (/, /bands/x, /styles/x): the SPA's index.html (asked as "/": ASSETS redirects "/index.html" to "/" with a 307); the front paints 404s for unknown slugs
-    const page = path.match(/^\/(bands|styles|conciertos)\/([^/.]+)\/?$/);
+    const page = path.match(/^\/(bands|styles|conciertos|festivals)\/([^/.]+)\/?$/);
     const favorites = /^\/favorites\/?$/.test(path);
     const metricsPage = /^\/metrics\/?$/.test(path);
     const accessibility = /^\/accesibilidad\/?$/.test(path);
@@ -415,7 +425,8 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
   const bandMatch = pathname.match(/^\/api\/bands\/([^/]+)$/);
   const relatedMatch = pathname.match(/^\/api\/bands\/([^/]+)\/related$/);
   const concertMatch = pathname.match(/^\/api\/concerts\/([^/]+)$/);
-  const known = ["/api/concerts", "/api/bands", "/api/styles"].includes(pathname) || bandMatch || relatedMatch || concertMatch;
+  const festivalMatch = pathname.match(/^\/api\/festivals\/([^/]+)$/);
+  const known = ["/api/concerts", "/api/bands", "/api/styles", "/api/festivals"].includes(pathname) || festivalMatch || bandMatch || relatedMatch || concertMatch;
   if (!known) return notFound();
 
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -428,6 +439,13 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
     const { ids, error } = parseIds(url.searchParams.get("ids"));
     if (error) return json({ error }, 400);
     return ids ? bandsByIds(request, ids, repository, today) : await ok(request, { bands: await repository.listBands() });
+  }
+  if (pathname === "/api/festivals") return await ok(request, { festivals: (await repository.listFestivals()).map(sanitizeFestival) });
+  if (festivalMatch) {
+    let fslug;
+    try { fslug = decodeURIComponent(festivalMatch[1]); } catch { return notFound(); }
+    const f = await repository.getFestival(fslug);
+    return f ? ok(request, { ...sanitizeFestival(f), lineup: f.lineup.map(sanitizeConcert) }) : notFound();
   }
   if (pathname === "/api/styles") return await ok(request, { styles: await stylesWithCounts(repository, today) });
 

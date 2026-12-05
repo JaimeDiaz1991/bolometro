@@ -327,5 +327,16 @@
   "feedbackError": "No se ha podido enviar. Inténtalo más tarde.",
   "feedbackPrivacy": "No escribas datos personales: no te pedimos ni correo ni nombre.",
   "reportError": "Reportar error",
-  "reportErrorFor": "Reportar error de {{band}} en {{place}}, {{date}}"
+  "reportErrorFor": "Reportar error de {{band}} en {{place}}, {{date}}",
+  "festivalTitle": "Bolómetro · Cartel de {{festival}}",
+  "festivalDescription": "Fechas, recinto, cartel y abono de {{festival}}.",
+  "festivalPage": "Ver festival",
+  "festivalPageFor": "Ver el festival de {{city}}, {{date}}",
+  "festivalWebsite": "Web oficial",
+  "festivalPass": "Abono",
+  "festivalDayTickets": "Entradas de día",
+  "festivalLineup": "Cartel",
+  "festivalNoLineup": "Aún no hay conciertos del cartel en Bolómetro.",
+  "festivalNotFoundText": "Ese festival no existe.",
+  "filterFestivals": "Incluir festivales"
 }

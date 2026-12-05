@@ -6,6 +6,7 @@ import { track } from "./analytics.js";
 import { favorites } from "./favorites.js";
 import { paintFavorites } from "./favorites-view.js";
 import { parseShareParam } from "./favorites-share.js";
+import { paintFestival } from "./festival-view.js";
 import { paintAccessibility } from "./accessibility-view.js";
 import { paintPrivacy } from "./privacy-view.js";
 import { paintSuggest } from "./feedback-form.js";
@@ -200,7 +201,7 @@ function paintExtras(extras, { related = [], bands = [], styles = [], directory 
 
 function paintNotFound(container, route) {
   container.replaceChildren(
-    el("p", { className: "empty", textContent: t(route?.name === "band" ? "bandNotFoundText" : route?.name === "concert" ? "concertNotFoundText" : "notFoundText") }),
+    el("p", { className: "empty", textContent: t(route?.name === "band" ? "bandNotFoundText" : route?.name === "concert" ? "concertNotFoundText" : route?.name === "festival" ? "festivalNotFoundText" : "notFoundText") }),
     link("/", t("backHome")),
   );
 }
@@ -255,6 +256,7 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   if (route.name === "favorites") return renderFavoritesRoute();
   if (route.name === "metrics") return renderMetricsRoute();
   if (route.name === "concert") return renderConcertRoute();
+  if (route.name === "festival") return renderFestivalRoute();
   if (route.name === "accessibility") return renderAccessibilityRoute();
   if (route.name === "privacy") return renderPrivacyRoute();
   if (route.name === "suggest") return renderSuggestRoute();
@@ -272,6 +274,29 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
       redraws.set(listing, () => renderConcertCard(listing, toViewModel({ concerts: [data] }, currentLanguage()).concerts[0]));
       extrasRedraws.set(extras, () => extras.replaceChildren(el("p", {}, link(`/bands/${encodeURIComponent(data.band.slug)}`, t("concertBandLink", { band: data.band.name })))));
       extrasRedraws.get(extras)();
+    } catch (error) {
+      if (superseded()) return;
+      if (error?.kind === "notfound") return showNotFound();
+      console.error(error);
+      headNames.set(listing, { route });
+      redraws.set(listing, () => renderError(listing, () => renderRoute({ listing, extras }, route, api, { focus: true }), error?.kind));
+    }
+    refresh(listing);
+    applyRouteHead(listing, route);
+    listing.setAttribute("aria-busy", "false");
+    finish();
+  }
+
+  // Festival page: dates, pass and lineup (BOLO-80)
+  async function renderFestivalRoute() {
+    listing.setAttribute("aria-busy", "true");
+    redraws.set(listing, () => renderLoading(listing));
+    refresh(listing);
+    try {
+      const data = await api.fetchFestival(route.slug);
+      if (superseded()) return;
+      headNames.set(listing, { route, es: data.name, en: data.name });
+      redraws.set(listing, () => paintFestival(listing, data, currentLanguage()));
     } catch (error) {
       if (superseded()) return;
       if (error?.kind === "notfound") return showNotFound();

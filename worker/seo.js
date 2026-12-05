@@ -16,6 +16,11 @@ const TEMPLATES = {
     description: "Fechas, ciudades, salas y entradas de los pr\u00f3ximos conciertos de {name}.",
     base: "/styles/",
   },
+  festival: {
+    title: "Bol\u00f3metro \u00b7 Cartel de {name}",
+    description: "Fechas, recinto, cartel y abono de {name}.",
+    base: "/festivals/",
+  },
 };
 
 export function escapeHtml(s) {
@@ -60,7 +65,7 @@ export function pageMeta({ route, name, slug = "", city = "", date = "", lang = 
       return { ...base, title: fillEn(en.concertTitle, { name: label }), description: fillEn(en.concertDescription, { name: label }) };
     }
     const keys = EN_KEYS[route] ?? [`${route}Title`, `${route}Description`];
-    const vars = { band: name, style: name };
+    const vars = { band: name, style: name, festival: name };
     return { ...base, title: fillEn(en[keys[0]], vars), description: fillEn(en[keys[1]], vars) };
   }
   if (route === "home") return base;
@@ -120,7 +125,7 @@ export function renderHead(html, { title, description, url, noindex = false, nos
 }
 
 /** sitemap.xml: home, bands, styles and concerts, one <url> per language with xhtml:link alternates (es, en, x-default) */
-export function buildSitemap({ bands, styles, concerts = [] }) {
+export function buildSitemap({ bands, styles, concerts = [], festivals = [] }) {
   const entry = (path, lastmod) =>
     ["es", "en"].map((lang) => {
       const links = alternatesFor(path)
@@ -136,6 +141,7 @@ export function buildSitemap({ bands, styles, concerts = [] }) {
     ...bands.flatMap((b) => entry(`/bands/${encodeURIComponent(b.slug)}`, b.updated_on)),
     ...styles.flatMap((s) => entry(`/styles/${encodeURIComponent(s.slug)}`)),
     ...concerts.flatMap((c) => entry(`/conciertos/${encodeURIComponent(c.slug)}`, c.checked_on)),
+    ...festivals.flatMap((f) => entry(`/festivals/${encodeURIComponent(f.slug)}`, f.checked_on)),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("\n")}\n</urlset>\n`;
 }

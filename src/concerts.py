@@ -86,6 +86,7 @@ class Concert:
     ticket_note: Optional[str] = None  # one of TICKET_NOTES: why there is no ticket_url (never together with it)
     previous_venue: Optional[str] = None  # old venue; only with status "venue_changed"
     history: tuple = ()  # HistoryEntry items, most recent first (max HISTORY_MAX)
+    festival: Optional[str] = None  # slug in data/festivals.json (BOLO-80)
 
 
 def is_https(url):
@@ -324,6 +325,15 @@ def concert_source_hosts(concert):
     return {urlparse(u).hostname.lower() for u in urls if u and urlparse(u).hostname}
 
 
+def _optional_festival(record, position):
+    value = record.get("festival")
+    if value is None:
+        return None
+    if not isinstance(value, str) or not SLUG_PATTERN.fullmatch(value):
+        raise ValueError(f"Concert {position}: 'festival' must be a kebab-case slug or null: {value!r}")
+    return value
+
+
 def _concert_from_dict(record, position):
     if not isinstance(record, dict):
         raise ValueError(f"Concert {position}: must be a JSON object, not {type(record).__name__}")
@@ -372,6 +382,7 @@ def _concert_from_dict(record, position):
         ticket_note=_optional_ticket_note(record, ticket_url, position),
         previous_venue=_optional_previous_venue(record, record["venue"], status, position),
         history=_optional_history(record, position),
+        festival=_optional_festival(record, position),
     )
 
 

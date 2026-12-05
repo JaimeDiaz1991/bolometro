@@ -11,6 +11,7 @@ export function setHeadContext(next) {
 
 export const pathOf = (route) =>
   route.name === "band" ? `/bands/${encodeURIComponent(route.slug)}` : route.name === "style" ? `/styles/${encodeURIComponent(route.slug)}`
+    : route.name === "festival" ? `/festivals/${encodeURIComponent(route.slug)}`
     : route.name === "concert" ? concertPath(route.slug)
     : route.name === "favorites" ? "/favorites" : route.name === "metrics" ? "/metrics" : route.name === "accessibility" ? ACCESSIBILITY_PATH : route.name === "privacy" ? PRIVACY_PATH : route.name === "suggest" ? SUGGEST_PATH : "/";
 
@@ -24,6 +25,7 @@ export const alternatesOf = (route) => [
 function texts({ route, name }) {
   if (route.name === "band") return { title: t("bandTitle", { band: name }), heading: t("bandHeading", { band: name }), description: t("bandDescription", { band: name }) };
   if (route.name === "style") return { title: t("styleTitle", { style: name }), heading: t("styleHeading", { style: name }), description: t("styleDescription", { style: name }) };
+  if (route.name === "festival") return { title: t("festivalTitle", { festival: name }), heading: name, description: t("festivalDescription", { festival: name }) };
   if (route.name === "concert") return { title: t("concertTitle", { name }), heading: name, description: t("concertDescription", { name }) };
   if (route.name === "favorites") return { title: t("favoritesTitle"), heading: t("favoritesHeading"), description: t("favoritesDescription") };
   if (route.name === "metrics") return { title: t("metricsTitle"), heading: t("metricsHeading"), description: t("metricsDescription") };

@@ -19,11 +19,12 @@ export function readFilters(search) {
   const near = readNear(search);
   if (near) filters.near = near;
   if (params.get("view") === "map") filters.view = "map";
+  if (params.get("festivals") === "0") filters.hideFestivals = true; // BOLO-80
   return filters;
 }
 
 /** { city, month } -> query string ("" if there are no filters). */
-export function writeFilters({ city, month, style, onlyFavorites, q, near, view }) {
+export function writeFilters({ city, month, style, onlyFavorites, q, near, view, hideFestivals }) {
   const params = new URLSearchParams();
   if (onlyFavorites) params.set("fav", "1");
   if (style) params.set("estilo", style);
@@ -32,24 +33,28 @@ export function writeFilters({ city, month, style, onlyFavorites, q, near, view 
   if (q) params.set("q", q);
   writeNear(params, near);
   if (view === "map") params.set("view", "map");
+  if (hideFestivals) params.set("festivals", "0");
   const text = params.toString();
   return text ? `?${text}` : "";
 }
 
 // The map view is not a filter
-export function hasFilters({ city, month, style, onlyFavorites, q, near }) {
-  return Boolean(city || month || style || onlyFavorites || q || near);
+export function hasFilters({ city, month, style, onlyFavorites, q, near, hideFestivals }) {
+  return Boolean(city || month || style || onlyFavorites || q || near || hideFestivals);
 }
 
 /** Filter area of a concert: its `area` or, without one, its city. */
 export const areaOf = (c) => c.area ?? c.city;
 
 /** `favorites`: list or Set of favorite slugs, used only with `onlyFavorites`. */
-export function filterConcerts(concerts, { city, month, onlyFavorites, q, near }, favorites = []) {
+/** True if some concert belongs to a festival (the "include festivals" checkbox is only shown then). */
+export const hasFestivals = (concerts) => concerts.some((c) => c.festival);
+
+export function filterConcerts(concerts, { city, month, onlyFavorites, q, near, hideFestivals }, favorites = []) {
   const favSet = new Set(favorites);
   // "Near" (BOLO-74): the radius is measured from the chosen city or from the in-memory position
   const base = near ? withinRadius(concerts, originOf(near, concerts), near.radius) : concerts;
-  return base.filter((c) => (!city || areaOf(c) === city) && (!month || c.date.startsWith(month))
+  return base.filter((c) => !(hideFestivals && c.festival)).filter((c) => (!city || areaOf(c) === city) && (!month || c.date.startsWith(month))
     && (!onlyFavorites || favSet.has(c.bandSlug)) && matchesQuery(c, q));
 }
 
@@ -66,7 +71,7 @@ export function filterOptions(concerts) {
 }
 
 /** Drops values that do not exist in the data; cities match ignoring case (hand-written links). */
-export function sanitizeFilters({ city, month, style, onlyFavorites, q, near, view }, { cities, months, styles, places }) {
+export function sanitizeFilters({ city, month, style, onlyFavorites, q, near, view, hideFestivals }, { cities, months, styles, places }) {
   const found = cities.find((c) => c.toLowerCase() === (city ?? "").toLowerCase());
   const result = { city: found ?? "", month: months.includes(month) ? month : "",
     // Without a styles list (band page) the style does not apply
@@ -74,6 +79,7 @@ export function sanitizeFilters({ city, month, style, onlyFavorites, q, near, vi
   if (onlyFavorites) result.onlyFavorites = true;
   if (q) result.q = q;
   if (view === "map") result.view = "map";
+  if (hideFestivals) result.hideFestivals = true;
   // `near` by geolocation only makes sense while the position is in memory; a city must have coordinates
   const place = near?.city && (places ?? []).find((p) => p.toLowerCase() === near.city.toLowerCase());
   if (near?.geo ? getUserPosition() : place) result.near = near.geo ? near : { city: place, radius: near.radius };
