@@ -1,3 +1,4 @@
+import { getUserPosition, originCities, originOf, readNear, withinRadius, writeNear } from "./nearby.js";
 import { matchesQuery, readQuery } from "./search.js";
 // Concert filters by city and month (pure, no DOM). URL: ?ciudad=Burgos&mes=2027-03
 const STYLE_PATTERN = /^[a-z0-9-]+$/;
@@ -15,32 +16,40 @@ export function readFilters(search) {
   if (params.get("fav") === "1") filters.onlyFavorites = true;
   const q = readQuery(search);
   if (q) filters.q = q;
+  const near = readNear(search);
+  if (near) filters.near = near;
+  if (params.get("view") === "map") filters.view = "map";
   return filters;
 }
 
 /** { city, month } -> query string ("" if there are no filters). */
-export function writeFilters({ city, month, style, onlyFavorites, q }) {
+export function writeFilters({ city, month, style, onlyFavorites, q, near, view }) {
   const params = new URLSearchParams();
   if (onlyFavorites) params.set("fav", "1");
   if (style) params.set("estilo", style);
   if (city) params.set("ciudad", city);
   if (month) params.set("mes", month);
   if (q) params.set("q", q);
+  writeNear(params, near);
+  if (view === "map") params.set("view", "map");
   const text = params.toString();
   return text ? `?${text}` : "";
 }
 
-export function hasFilters({ city, month, style, onlyFavorites, q }) {
-  return Boolean(city || month || style || onlyFavorites || q);
+// The map view is not a filter
+export function hasFilters({ city, month, style, onlyFavorites, q, near }) {
+  return Boolean(city || month || style || onlyFavorites || q || near);
 }
 
 /** Filter area of a concert: its `area` or, without one, its city. */
 export const areaOf = (c) => c.area ?? c.city;
 
 /** `favorites`: list or Set of favorite slugs, used only with `onlyFavorites`. */
-export function filterConcerts(concerts, { city, month, onlyFavorites, q }, favorites = []) {
+export function filterConcerts(concerts, { city, month, onlyFavorites, q, near }, favorites = []) {
   const favSet = new Set(favorites);
-  return concerts.filter((c) => (!city || areaOf(c) === city) && (!month || c.date.startsWith(month))
+  // "Near" (BOLO-74): the radius is measured from the chosen city or from the in-memory position
+  const base = near ? withinRadius(concerts, originOf(near, concerts), near.radius) : concerts;
+  return base.filter((c) => (!city || areaOf(c) === city) && (!month || c.date.startsWith(month))
     && (!onlyFavorites || favSet.has(c.bandSlug)) && matchesQuery(c, q));
 }
 
@@ -52,17 +61,22 @@ export function filterOptions(concerts) {
   const cities = [...new Set(concerts.map(areaOf))].sort((a, b) => a.localeCompare(b, "es"));
   const metro = cities.filter((a) => concerts.some((c) => areaOf(c) === a && c.city !== a));
   const months = [...new Set(concerts.map((c) => c.date.slice(0, 7)))].sort();
-  return { cities, metro, months };
+  // Cities with coordinates: possible origins of "near" (BOLO-74)
+  return { cities, metro, months, places: originCities(concerts) };
 }
 
 /** Drops values that do not exist in the data; cities match ignoring case (hand-written links). */
-export function sanitizeFilters({ city, month, style, onlyFavorites, q }, { cities, months, styles }) {
+export function sanitizeFilters({ city, month, style, onlyFavorites, q, near, view }, { cities, months, styles, places }) {
   const found = cities.find((c) => c.toLowerCase() === (city ?? "").toLowerCase());
   const result = { city: found ?? "", month: months.includes(month) ? month : "",
     // Without a styles list (band page) the style does not apply
     style: styles?.includes(style) ? style : "" };
   if (onlyFavorites) result.onlyFavorites = true;
   if (q) result.q = q;
+  if (view === "map") result.view = "map";
+  // `near` by geolocation only makes sense while the position is in memory; a city must have coordinates
+  const place = near?.city && (places ?? []).find((p) => p.toLowerCase() === near.city.toLowerCase());
+  if (near?.geo ? getUserPosition() : place) result.near = near.geo ? near : { city: place, radius: near.radius };
   return result;
 }
 

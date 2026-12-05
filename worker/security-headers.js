@@ -31,8 +31,8 @@ export const cspMode = (env) => (env?.CSP_MODE === "enforce" ? "enforce" : "repo
 const FIXED = {
   "strict-transport-security": "max-age=31536000; includeSubDomains", // no preload: workers.dev is a shared domain
   "referrer-policy": "strict-origin-when-cross-origin",
-  // geolocation denied until BOLO-74 ("near me") needs it: then use geolocation=(self)
-  "permissions-policy": "geolocation=(), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()",
+  // geolocation only for ourselves: the "near me" button (BOLO-74) asks for it after a click
+  "permissions-policy": "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()",
   "x-content-type-options": "nosniff",
   "x-frame-options": "DENY",
   "cross-origin-opener-policy": "same-origin",

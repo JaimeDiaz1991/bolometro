@@ -175,3 +175,13 @@ Sobre los conciertos futuros (`date_end ?? date >= hoy`) se mide: **con hora** (
 - El filtro y «Grupos relacionados» usan estas etiquetas: una etiqueta de más lleva al grupo a filtros y relaciones que no le corresponden.
 - «Grupos relacionados» exige score ≥ 2 (`MIN_SCORE` en `worker/related.js`): mismo principal (3), principal en secundarios del otro (2) o dos secundarios compartidos; un único secundario compartido o la misma ciudad no bastan.
 - Revisión BOLO-64: Ginebras pasa de `punk`/`pop` a `indie`/`pop` (fuentes: viberate.com/artist/ginebras, festapp.io/artists/ginebras, que.es/2022/09/25/indie-madrid-jovenes-musica; «punk pop» solo en laganzua.net). Los otros grupos se mantienen: coinciden con sus fuentes.
+
+## Coordenadas de ciudades (`venues-coords.json`, BOLO-74)
+
+Alimenta «Cerca de mí» y el mapa. Formato: `{ "updated_on", "cities": [{ "city", "lat", "lon", "source" }], "venues": [{ "city", "venue", "lat", "lon", "source" }] }`.
+
+- `city` es el texto de `city` del concierto tal cual («Mislata (Valencia)»), sin repetir por `area`. Cada ciudad de `data/bands/` debe tener entrada (lo comprueba `tests/test_venues_coords.py`).
+- `lat` en [27, 44], `lon` en [-19, 5], números con máximo 4 decimales; `source` https obligatorio. `venues` es opcional (sala con coordenadas propias, solo si hay fuente) y de momento está vacío: sin sala se usa la ciudad.
+- Las coordenadas son el centro del municipio (precisión de ~1 km, suficiente para radios de 25 km o más).
+- **Se fijaron sin contraste online** (de conocimiento general, sin acceso a internet); la `source` apunta a la página de Wikipedia de la ciudad y queda pendiente verificarlas contra ella.
+- El Worker añade `lat` y `lon` (o `null`) a cada concierto de `/api/concerts` y `/api/concerts/:slug`.

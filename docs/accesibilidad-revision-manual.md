@@ -28,3 +28,6 @@ trasladan a «Limitaciones conocidas» de la declaración.
 - BOLO-93: el menú es un `popover=auto` nativo (Esc, clic fuera y un solo menú abierto los gestiona el navegador) y Compartir, sin `navigator.share`, abre un `<dialog>` modal por tarjeta: Esc lo cierra, el foco vuelve al botón «⋯» y «Enlace copiado» se anuncia dentro del diálogo (`role="status"`). Comprobar a mano en Safari y Firefox (anclaje del menú, vuelco en 375 px) y que Tab fuera del menú no lo cierra (comportamiento nuevo, esperado).
 - Comprobar con lector de pantalla: el nombre empieza por «Más acciones»; Escape cierra y devuelve el foco al botón; tras «Compartir» se anuncia el resultado en la región viva.
 - Comprobar que la cabecera de mes sticky no tapa el elemento enfocado (WCAG 2.4.11) y que el contraste es AA en claro y oscuro.
+
+## Cerca de mí y mapa (BOLO-74)
+- Comprobar con lector de pantalla que el estado de «Cerca de mí» (`role="status"`) se anuncia tras pulsar, que los pines del mapa (`role="button"`, `aria-pressed`) se activan con Intro y Espacio y que el foco vuelve al pin o al botón «Mapa» al repintar. La lista sigue siendo la alternativa textual del mapa.

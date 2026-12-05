@@ -224,7 +224,7 @@ describe("concertsResponse", () => {
     expect(r.today).toBe(TODAY);
     expect(r.concerts.map((c) => c.date)).toEqual(["2027-01-15", "2027-01-17", "2027-01-18"]);
     for (const c of r.concerts) {
-      expect(Object.keys(c).sort()).toEqual(["area", "checked_on", "city", "date", "date_confirmed", "date_end", "doors", "history", "notes", "previous_venue", "price", "slug", "source", "status", "ticket_check", "ticket_note", "ticket_url", "time", "venue"]);
+      expect(Object.keys(c).sort()).toEqual(["area", "checked_on", "city", "date", "date_confirmed", "date_end", "doors", "history", "lat", "lon", "notes", "previous_venue", "price", "slug", "source", "status", "ticket_check", "ticket_note", "ticket_url", "time", "venue"]);
     }
   });
 

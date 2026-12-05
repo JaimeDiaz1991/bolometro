@@ -3,7 +3,9 @@ import { isSafeHttpsUrl } from "./shared/safe-url.js";
 import { renderActionsMenu } from "./actions-menu.js";
 import { renderCalendar } from "./calendar-render.js";
 import { monthLabel, monthTitle } from "./calendar.js";
+import { renderConcertMap } from "./concert-map.js";
 import { favorites } from "./favorites.js";
+import { DEFAULT_RADIUS, originOf, RADIUS_OPTIONS, requestPosition, setUserPosition } from "./nearby.js";
 import { renderSearchBox, suggestBandLink } from "./search-box.js";
 import { navigate } from "./router.js";
 import { renderFavoriteButton } from "./favorite-button.js";
@@ -317,8 +319,61 @@ function favoritesFilterButton(filters, update) {
   return [button, hint]; // the hint stays hidden: aria-describedby still reads it
 }
 
+// "Near me" (BOLO-74): origin city or geolocation (on click only), and radius. `state.nearStatus` keeps the last error across repaints
+const NEAR_GEO = "__geo";
+const kilometers = (km) => new Intl.NumberFormat(currentLanguage(), { style: "unit", unit: "kilometer" }).format(km);
+const NEAR_ERRORS = { denied: "nearDenied", unsupported: "nearUnsupported", timeout: "nearTimeout", unavailable: "nearUnavailable" };
+
+function nearControls(options, filters, update, state) {
+  const near = filters.near;
+  const radius = near?.radius ?? DEFAULT_RADIUS;
+  const origin = selectField("filter-near", t("nearLabel"), t("nearNone"), [...(near?.geo ? [NEAR_GEO] : []), ...(options.places ?? [])],
+    near?.geo ? NEAR_GEO : near?.city ?? "", (v) => (v === NEAR_GEO ? t("nearGeo") : v),
+    (value) => {
+      state.nearStatus = null;
+      const { near: _old, ...rest } = filters;
+      update(value ? { ...rest, near: value === NEAR_GEO ? near : { city: value, radius } } : rest, "filter-near");
+    });
+  const radiusSelect = el("select", { id: "filter-radius", name: "filter-radius" });
+  for (const km of RADIUS_OPTIONS) radiusSelect.append(el("option", { value: String(km) }, kilometers(km)));
+  radiusSelect.value = String(radius);
+  radiusSelect.disabled = !near;
+  radiusSelect.addEventListener("change", () => update({ ...filters, near: { ...near, radius: Number(radiusSelect.value) } }, "filter-radius"));
+  const locate = el("button", { type: "button", id: "near-me", class: "near-me" }, t("nearUseLocation"));
+  locate.addEventListener("click", () => {
+    // The position stays in memory (nearby.js): it is not stored, written to the URL or sent anywhere
+    requestPosition(globalThis.navigator?.geolocation, (point) => {
+      setUserPosition(point);
+      state.nearStatus = null;
+      update({ ...filters, near: { geo: true, radius } }, "near-me");
+    }, (kind) => {
+      state.nearStatus = NEAR_ERRORS[kind];
+      update(filters, "near-me");
+    });
+  });
+  const message = state.nearStatus ? t(state.nearStatus) : near?.geo ? t("nearUsing") : "";
+  const status = el("p", { class: "near-status", role: "status" }, message);
+  return [origin, el("div", { class: "filter" }, el("label", { for: "filter-radius" }, t("nearRadius")), radiusSelect), locate, status];
+}
+
+const pinFor = (container, city) => [...container.querySelectorAll(".map-pin")].find((p) => p.getAttribute("data-city") === city);
+
+// "List | Map" switch: two buttons with aria-pressed (the list always stays as the accessible alternative)
+function viewToggle(filters, update) {
+  const button = (view, key) => {
+    const b = el("button", { type: "button", class: "view-option", "aria-pressed": String((filters.view === "map") === (view === "map")) }, t(key));
+    b.addEventListener("click", () => {
+      const { view: _old, ...rest } = filters;
+      update(view === "map" ? { ...rest, view } : rest, `view-${view}`);
+    });
+    b.id = `view-${view}`;
+    return b;
+  };
+  return el("div", { class: "view-toggle", role: "group", "aria-label": t("viewLabel") }, button("list", "viewList"), button("map", "viewMap"));
+}
+
 // Search form with the city and month selects and the "clear filters" button
-function renderFilters(options, filters, update, styles, styleName, withFavorites, concerts = []) {
+function renderFilters(options, filters, update, styles, styleName, withFavorites, concerts = [], state = {}) {
   const clear = el("button", { type: "button", class: "clear-filters" }, t("clearFilters"));
   clear.disabled = !hasFilters(filters);
   clear.addEventListener("click", () => update({ ...NO_FILTERS }, styles ? "filter-style" : "filter-city"));
@@ -349,12 +404,16 @@ function renderFilters(options, filters, update, styles, styleName, withFavorite
     selectField("filter-month", t("filterMonth"), t("allMonths"), options.months, filters.month, monthText,
       (month) => update({ ...filters, month }, "filter-month")),
     ...favoritesToggle,
+    ...(withFavorites && options.places?.length ? nearControls(options, filters, update, state) : []),
     clear);
   form.addEventListener("submit", (event) => event.preventDefault());
   return form;
 }
 
 function emptyText(filters, styleLabel, emptyKey = "noConcerts") {
+  if (filters.near && !filters.q && !filters.onlyFavorites) {
+    return t("noConcertsNear", { km: filters.near.radius, place: filters.near.geo ? t("nearGeo") : filters.near.city });
+  }
   if (filters.q && !filters.onlyFavorites) return t("noConcertsSearch", { q: filters.q });
   if (filters.onlyFavorites) return t(favorites.list().length ? "noConcertsFavorites" : "noFavoritesFilter");
   if (filters.style) {
@@ -414,6 +473,7 @@ export function renderList(container, view, state = {}, opts = {}) {
   heading.hidden = !hasConcerts;
   // Calendar day filter: repaints only the counter, note and list (the calendar keeps focus)
   const dayNote = el("p", { class: "day-filter-note" });
+  const cityNote = el("p", { class: "day-filter-note map-city-note" });
   const list = el("ul", { id: "concerts", class: "concerts" });
   // Anchors are computed over all the concerts so they do not change with the filters
   const anchors = new Map(view.concerts.map((c, i) => [c, uniqueAnchors(view.concerts)[i]]));
@@ -421,11 +481,24 @@ export function renderList(container, view, state = {}, opts = {}) {
   const shareStatus = el("p", { class: "share-status", role: "status", "aria-live": "polite" });
   const paintList = () => {
     const day = state.selectedDate;
-    const listed = day ? filtered.filter((c) => c.date === day) : filtered;
+    const byDay = day ? filtered.filter((c) => c.date === day) : filtered;
+    // A city chosen on the map filters the list like the day does (not in the URL)
+    const listed = state.mapCity ? byDay.filter((c) => c.city === state.mapCity) : byDay;
     count.textContent = t("concertCount", { count: listed.length });
     const items = listed.map((c) => concertItem(c, anchors.get(c), shareStatus, linkBands));
     list.replaceChildren(...groupByMonth(listed, items));
     dayNote.hidden = !day;
+    cityNote.hidden = !state.mapCity;
+    if (state.mapCity) {
+      const clearCity = el("button", { type: "button", class: "clear-day" }, t("mapClearCity"));
+      clearCity.addEventListener("click", () => {
+        const city = state.mapCity;
+        state.mapCity = null;
+        renderList(container, view, state, opts);
+        pinFor(container, city)?.focus();
+      });
+      cityNote.replaceChildren(t("mapShowingCity", { city: state.mapCity }), " ", clearCity);
+    } else cityNote.replaceChildren();
     // The caller learns which concerts are visible (filters + day), e.g. to filter the directory of bands
     onVisible?.(listed, state);
     if (!day) return dayNote.replaceChildren();
@@ -445,16 +518,28 @@ export function renderList(container, view, state = {}, opts = {}) {
     if (styleChanged && onStyleChange) return onStyleChange(filters);
     delete state.month; // the calendar starts again from the filtered data
     state.selectedDate = null;
+    state.mapCity = null;
     renderList(container, view, state, opts);
     container.querySelector(`#${focusId}`)?.focus(); // the repaint replaced the DOM
   };
   // `header` is a function so each repaint builds a fresh node (and picks up the active language)
   const nodes = header ? [header()] : [];
-  if (styles || optionSource.length >= 2) nodes.push(renderFilters(options, state.filters, update, styles, styleName, Boolean(linkBands) && !hideFavoritesFilter, optionSource));
+  if (styles || optionSource.length >= 2) nodes.push(renderFilters(options, state.filters, update, styles, styleName, Boolean(linkBands) && !hideFavoritesFilter, optionSource, state));
+  // Map view (BOLO-74): above the list, which stays as the accessible alternative
+  if (options.places?.length && linkBands) nodes.push(viewToggle(state.filters, update));
+  if (state.filters.view === "map" && linkBands) {
+    const near = state.filters.near;
+    nodes.push(renderConcertMap(filtered, { origin: originOf(near, view.concerts), radius: near?.radius, selected: state.mapCity,
+      onSelect: (city) => {
+        state.mapCity = city;
+        renderList(container, view, state, opts);
+        (city ? pinFor(container, city) : container.querySelector("#view-map"))?.focus();
+      } }));
+  }
   // The calendar gets `filtered` so the other days stay available
   if (hasConcerts) nodes.push(renderCalendar(filtered, state, { linkBands, onSelect: paintList }));
   paintList();
-  nodes.push(count, dayNote, heading, list,
+  nodes.push(count, dayNote, cityNote, heading, list,
     shareStatus,
     empty,
     sourcesFooter(view));

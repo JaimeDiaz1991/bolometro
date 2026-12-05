@@ -38,7 +38,7 @@ describe("applySecurityHeaders", () => {
     const h = applySecurityHeaders(new Response("x"), {}).headers;
     expect(h.get("strict-transport-security")).toBe("max-age=31536000; includeSubDomains");
     expect(h.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
-    expect(h.get("permissions-policy")).toContain("geolocation=()");
+    expect(h.get("permissions-policy")).toContain("geolocation=(self)");
     expect(h.get("x-content-type-options")).toBe("nosniff");
     expect(h.get("x-frame-options")).toBe("DENY");
     expect(h.get("cross-origin-opener-policy")).toBe("same-origin");

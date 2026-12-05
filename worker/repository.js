@@ -2,15 +2,18 @@
 import { todayInMadrid, upcoming } from "./concerts.js";
 import { assignConcertSlugs } from "./concert-slug.js";
 import { rankRelated } from "./related.js";
-import { bands as indexBands, styles as indexStyles } from "./data-index.generated.js";
+import { createCoordsLookup } from "./venues-coords.js";
+import { bands as indexBands, styles as indexStyles, coords as indexCoords } from "./data-index.generated.js";
 
 const summary = ({ slug, name, styles }) => ({ slug, name, styles });
 const byName = (a, b) => a.name.localeCompare(b.name, "es");
 
-export function createRepository({ bands: rawBands, styles }) {
+export function createRepository({ bands: rawBands, styles, coords }) {
   // Every concert carries its stable slug (see concert-slug.js)
   const bands = rawBands.map((b) => ({ ...b, concerts: assignConcertSlugs(b) }));
-  const withBand = (b) => b.concerts.map((c) => ({ ...c, band: { slug: b.slug, name: b.name } }));
+  const coordsOf = createCoordsLookup(coords);
+  // Each concert carries lat/lon (venue first, then city) or null
+  const withBand = (b) => b.concerts.map((c) => ({ ...c, ...(coordsOf(c.city, c.venue) ?? { lat: null, lon: null }), band: { slug: b.slug, name: b.name } }));
   const parentOf = new Map(styles.map((s) => [s.slug, s.parent]));
   const own = (b) => [b.styles?.primary, ...(b.styles?.secondary ?? [])].filter(Boolean);
   const ancestors = (slug) => {
@@ -59,4 +62,4 @@ export function createRepository({ bands: rawBands, styles }) {
   };
 }
 
-export const defaultRepository = createRepository({ bands: indexBands, styles: indexStyles });
+export const defaultRepository = createRepository({ bands: indexBands, styles: indexStyles, coords: indexCoords });
