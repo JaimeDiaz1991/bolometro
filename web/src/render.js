@@ -10,7 +10,7 @@ import { DEFAULT_RADIUS, originOf, RADIUS_OPTIONS, requestPosition, setUserPosit
 import { renderSearchBox, suggestBandLink } from "./search-box.js";
 import { navigate } from "./router.js";
 import { renderFavoriteButton } from "./favorite-button.js";
-import { filterConcerts, filterOptions, hasFilters, NO_FILTERS, sanitizeFilters } from "./filters.js";
+import { filterConcerts, filterOptions, hasFestivals, hasFilters, NO_FILTERS, sanitizeFilters } from "./filters.js";
 import { buildIcs, googleCalendarUrl, icsFilename } from "./ics.js";
 import { track, trackTicketClick } from "./analytics.js";
 import { currentLanguage, localHref, t } from "./i18n.js";
@@ -202,6 +202,9 @@ function concertItem(c, anchor, status, linkBands, pageLink = true) {
     details.prepend(labels);
   }
   const li = el("li", { id: anchor, tabindex: "-1", class: `concert${c.isNext ? " next" : ""}${off ? " concert--off" : ""}`, "data-date": c.date }, dateBlock, details);
+  if (c.festival) {
+    details.append(el("p", { class: "festival-tag" }, el("a", { href: localHref(`/festivals/${encodeURIComponent(c.festival)}`), "data-link": "", "aria-label": t("festivalPageFor", { city: c.city, date: c.fullDate ?? c.date }) }, t("festivalPage"))));
+  }
   const priceNode = priceElement(c, off);
   if (priceNode) details.append(priceNode);
   // Visible primary action: tickets, else concert page, else directions. The rest goes in the "more actions" menu
@@ -292,6 +295,18 @@ function groupByMonth(concerts, items) {
   });
   return [...groups].map(([key, nodes]) =>
     el("li", { class: "month-group" }, el("h3", { class: "month-heading" }, monthHeading(key)), el("ul", { class: "month-concerts" }, ...nodes)));
+}
+
+// "Include festivals" checkbox (BOLO-80): unchecked = ?festivals=0
+function festivalsToggle(filters, update) {
+  const input = el("input", { type: "checkbox", id: "filter-festivals", name: "filter-festivals" });
+  input.checked = !filters.hideFestivals;
+  input.addEventListener("change", () => {
+    const next = { ...filters, hideFestivals: !input.checked };
+    if (!next.hideFestivals) delete next.hideFestivals;
+    update(next, "filter-festivals");
+  });
+  return el("label", { class: "filter filter-festivals", for: "filter-festivals" }, input, " ", t("filterFestivals"));
 }
 
 // "Only favorites" toggle; disabled (but still usable to switch off) when there are no favorites.
@@ -408,6 +423,7 @@ function renderFilters(options, filters, update, styles, styleName, withFavorite
     selectField("filter-month", t("filterMonth"), t("allMonths"), options.months, filters.month, monthText,
       (month) => update({ ...filters, month }, "filter-month")),
     ...favoritesToggle,
+    ...(withFavorites && hasFestivals(concerts) ? [festivalsToggle(filters, update)] : []),
     ...(withFavorites && options.places?.length ? nearControls(options, filters, update, state) : []),
     clear);
   form.addEventListener("submit", (event) => event.preventDefault());

@@ -3,17 +3,17 @@ import { todayInMadrid, upcoming } from "./concerts.js";
 import { assignConcertSlugs } from "./concert-slug.js";
 import { rankRelated } from "./related.js";
 import { createCoordsLookup } from "./venues-coords.js";
-import { bands as indexBands, styles as indexStyles, coords as indexCoords } from "./data-index.generated.js";
+import { bands as indexBands, styles as indexStyles, coords as indexCoords, festivals as indexFestivals } from "./data-index.generated.js";
 
 const summary = ({ slug, name, styles }) => ({ slug, name, styles });
 const byName = (a, b) => a.name.localeCompare(b.name, "es");
 
-export function createRepository({ bands: rawBands, styles, coords }) {
+export function createRepository({ bands: rawBands, styles, coords, festivals = [] }) {
   // Every concert carries its stable slug (see concert-slug.js)
   const bands = rawBands.map((b) => ({ ...b, concerts: assignConcertSlugs(b) }));
   const coordsOf = createCoordsLookup(coords);
   // Each concert carries lat/lon (venue first, then city) or null
-  const withBand = (b) => b.concerts.map((c) => ({ ...c, ...(coordsOf(c.city, c.venue) ?? { lat: null, lon: null }), band: { slug: b.slug, name: b.name } }));
+  const withBand = (b) => b.concerts.map((c) => ({ ...c, ...(coordsOf(c.city, c.venue) ?? { lat: null, lon: null }), band: { slug: b.slug, name: b.name }, festival: c.festival ?? null }));
   const parentOf = new Map(styles.map((s) => [s.slug, s.parent]));
   const own = (b) => [b.styles?.primary, ...(b.styles?.secondary ?? [])].filter(Boolean);
   const ancestors = (slug) => {
@@ -36,10 +36,11 @@ export function createRepository({ bands: rawBands, styles, coords }) {
       const found = ids.map((id) => bands.find((b) => b.slug === id)).filter(Boolean);
       return { found, notFound: ids.filter((id) => !bands.some((b) => b.slug === id)) };
     },
-    async listConcerts({ from, band, style, bandIds } = {}) {
+    async listConcerts({ from, band, style, bandIds, festivals = "include" } = {}) {
       const all = bands
         .filter((b) => (!bandIds || bandIds.includes(b.slug)) && (!band || b.slug === band) && (!style || hasStyle(b, style)))
-        .flatMap(withBand);
+        .flatMap(withBand)
+        .filter((c) => festivals === "only" ? c.festival : festivals === "exclude" ? !c.festival : true);
       return from ? upcoming(all, from) : upcoming(all, "0000-00-00");
     },
     // One concert by slug (past ones too: the URL is stable) or null
@@ -49,6 +50,16 @@ export function createRepository({ bands: rawBands, styles, coords }) {
     // Every concert, past ones too (the sitemap keeps the future ones)
     async listAllConcerts() {
       return bands.flatMap(withBand);
+    },
+    async listFestivals() {
+      return festivals;
+    },
+    // A festival with its lineup: every linked concert (the bands of the catalog), by date
+    async getFestival(slug) {
+      const f = festivals.find((x) => x.slug === slug);
+      if (!f) return null;
+      const lineup = upcoming(bands.flatMap(withBand).filter((c) => c.festival === slug), "0000-00-00");
+      return { ...f, lineup };
     },
     async listStyles() {
       return styles;
@@ -62,4 +73,4 @@ export function createRepository({ bands: rawBands, styles, coords }) {
   };
 }
 
-export const defaultRepository = createRepository({ bands: indexBands, styles: indexStyles, coords: indexCoords });
+export const defaultRepository = createRepository({ bands: indexBands, styles: indexStyles, coords: indexCoords, festivals: indexFestivals });

@@ -199,3 +199,14 @@ Alimenta «Cerca de mí» y el mapa. Formato: `{ "updated_on", "cities": [{ "cit
 - Sin verificar en clientes reales (Apple, Google, Outlook): validar a mano con una suscripción de prueba.
 
 Limitación conocida (BOLO-77): el UID del feed iCal deriva del slug de la ficha (ciudad, sala y fecha). Si cambia la fecha o la sala, el UID cambia y el cliente puede conservar el evento antiguo junto al nuevo. Los feeds apuntan siempre a `SITE_ORIGIN` (producción).
+
+## Festivales (BOLO-80)
+
+`data/festivals.json` (`{"festivals": [...]}`, vacio de momento; sin datos reales, Vina Rock queda para otro ticket).
+Cada festival: `slug` (kebab-case, unico), `name`, `city`, `venue`, `start_date`/`end_date` (ISO, inicio <= fin),
+`website` (https), `checked_on`, `sources` (lista https no vacia) y, opcionales, `pass` (`url` https y `price` `{amount, currency: "EUR"}`)
+y `day_tickets_url` (https). Validacion en `src/festivals.py` y `worker/festivals.js` (mismas reglas).
+Un concierto se enlaza con el campo opcional `festival` (slug); `check_festival_refs` exige que el slug exista y que `date` caiga dentro del rango.
+El `lineup` incluye todos los conciertos enlazados, tambien los pasados (intencionado: la ficha es historica). `/festivals/:slug` esta en el sitemap (`lastmod = checked_on`).
+`npm run build:data` falla si un concierto referencia un festival inexistente o fuera de rango, o si un festival no valida.
+API: `GET /api/festivals`, `GET /api/festivals/:slug` (con `lineup`) y `/api/concerts?festivals=include|exclude|only` (por defecto `include`).

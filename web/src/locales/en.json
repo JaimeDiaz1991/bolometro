@@ -327,5 +327,16 @@
   "feedbackError": "Could not send it. Please try again later.",
   "feedbackPrivacy": "Do not write personal data: we do not ask for an email or a name.",
   "reportError": "Report an error",
-  "reportErrorFor": "Report an error for {{band}} at {{place}}, {{date}}"
+  "reportErrorFor": "Report an error for {{band}} at {{place}}, {{date}}",
+  "festivalTitle": "Bolómetro · Lineup of {{festival}}",
+  "festivalDescription": "Dates, venue, lineup and pass of {{festival}}.",
+  "festivalPage": "View festival",
+  "festivalPageFor": "View the festival in {{city}}, {{date}}",
+  "festivalWebsite": "Official website",
+  "festivalPass": "Pass",
+  "festivalDayTickets": "Day tickets",
+  "festivalLineup": "Lineup",
+  "festivalNoLineup": "No lineup concerts in Bolómetro yet.",
+  "festivalNotFoundText": "That festival does not exist.",
+  "filterFestivals": "Include festivals"
 }

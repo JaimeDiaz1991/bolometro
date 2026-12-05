@@ -161,6 +161,7 @@ export function sanitizeConcert(c) {
     price: normalizePrice(c.price),
     ticket_check: ticketCheck,
     notes: normalizeNotes(c.notes),
+    festival: typeof c.festival === "string" && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(c.festival) ? c.festival : null,
     ticket_note: isHttps(c.ticket_url) ? null : normalizeTicketNote(c.ticket_note),
   };
   if (c.band) out.band = { slug: c.band.slug, name: c.band.name };
