@@ -22,6 +22,7 @@
 //        /favorites: the same index.html with its own title and noindex (the list lives in the browser); not in the sitemap.
 // Every 200 carries a strong ETag (SHA-256 of the body) and answers 304 to If-None-Match;
 // Cache-Control: max-age for the browser, s-maxage for the edge, stale-while-revalidate. Errors are never cached.
+import { sanitizeProfile } from "./band-profile.js";
 import { defaultRepository } from "./repository.js";
 import { buildCoverage, buildReport, emptyCounters, durableMetrics, MAX_BODY, validateEvent } from "./metrics.js";
 export { MetricsDO } from "./metrics.js";
@@ -164,6 +165,7 @@ async function bandDetail(request, slug, repository, today) {
     styles: band.styles,
     updated_on: band.updated_on ?? null,
     sources: (band.sources ?? []).filter(isHttps),
+    ...sanitizeProfile(band),
     concerts: upcomingList.map(sanitizeConcert),
     related: (await repository.related(slug, { today })).map(({ slug, name, styles }) => ({ slug, name, styles })),
   });

@@ -1,54 +1,41 @@
-# Plan BOLO-93: UI con HTML nativo (popover, invoker commands, anchor positioning, dialog)
+# Plan BOLO-71: página de grupo enriquecida (avatar, bio, enlaces)
 
 ## Objetivo
-Sustituir el JS propio de apertura/cierre/foco/Esc del menú «⋯», Compartir, aviso de analítica y toasts por `[popover]`, `popovertarget`/`command` y `<dialog>`, con fallback sin anchor positioning y sin romper los tests actuales.
+`/bands/:slug` muestra un avatar generado con iniciales, una bio breve es/en y enlaces a web, Spotify, YouTube, Instagram y Bandcamp, todo opcional y expuesto en `/api/bands/:slug`.
 
-## Estado actual (leído)
-- `web/src/actions-menu.js`: `div.actions-wrap > button.more-actions[aria-expanded][aria-controls] + ul.actions-menu[hidden]`; listeners globales click/Escape/focusout.
-- `web/src/render.js` (`shareButton`, l.57-76; `sharer`, l.45; `concertItem`, l.197): comparte con `shareConcert` (`web/src/share.js`) y avisa por `status` (live region de la lista).
-- `web/src/toast.js`: `#toast` (`role=status`, `hidden`, timer propio con pausa).
-- `web/src/consent-banner.js`: `#consent` (index.html l.61), `section.consent-banner` fixed, `ResizeObserver` + `--consent-h`, keydown Escape global, `body.consent-open`.
-- CSS en `web/src/styles.css` (l.281-350): `.toast`, `.consent-banner`, `body.consent-open`, `.actions-wrap/.actions-menu`.
+## Estado actual relevante
+- `src/concerts.py::_check_band_root` ya valida `website` (https), `social` (nombre -> https) y `description` (texto). Nada de eso llega al Worker ni al front, y ningún `data/bands/*.json` lo usa hoy.
+- `worker/index.js::bandDetail` devuelve solo slug, name, styles, updated_on, sources, concerts, related. No hay validación equivalente en JS de los campos de grupo.
+- El front pinta la cabecera con `web/src/render.js::renderBandCard(band, styles)` (nombre, ♡, estilos).
 
-## Pasos
-1. **Utilidad `web/src/native-ui.js`** (nueva): `supportsPopover()` (`HTMLElement.prototype.hasOwnProperty("popover")`), `supportsInvokers()` (`"commandForElement" in HTMLButtonElement.prototype`), `showPopover/hidePopover` seguros (no-op si no hay soporte, usa atributo `data-open` como degradación). Verificable: test unitario.
-2. **Menú «⋯»** (`web/src/actions-menu.js`, `render.js`):
-   - Panel `ul.actions-menu[popover=auto][id]`; botón `popovertarget=id` (sin listener de clic) con `aria-expanded` sincronizado por un solo listener `toggle` en el panel (los eventos `toggle` no burbujean: se añade en cada panel, no global). Mantener `aria-controls`, `aria-label`, sin `role="menu"`.
-   - Eliminar listeners globales click/keydown/focusout y `setOpen`. Esc, clic fuera y exclusión mutua los da `popover=auto`; el foco vuelve al botón nativamente.
-   - Cerrar al elegir opción: `popover` sigue abierto tras clic en enlace/botón, así que un único listener `click` en el panel llama `hidePopover()` (para Compartir, el diálogo lo abre y el menú se cierra).
-   - CSS: `.more-actions { anchor-name: --a-<id> }` por estilo inline `style="anchor-name:--m-N"` (o `anchor-scope`/`anchor-name` + `position-anchor` con id único generado desde `anchor`; `setAttribute("style")` es válido, no es innerHTML). `.actions-menu { position-anchor; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline; margin:0; inset:auto }` dentro de `@supports (position-anchor: --x)`.
-   - Fallback sin anchor positioning: `.actions-wrap{position:relative}` y `.actions-menu{position:absolute; top:100%; left:0}` (estático debajo del botón), con `popover` seguiendo en top layer: usar `position:fixed` solo en el bloque `@supports`. Sin soporte de `popover` (navegadores viejos): `[popover]:not(:popover-open)` no aplica; degradar mostrando con `data-open` + `hidden` (rama en `native-ui.js`).
-3. **Compartir** (`render.js` `shareButton`, `share.js`, nuevo `web/src/share-dialog.js`):
-   - Si `navigator.share` existe (y `canShare`): se mantiene el flujo actual (`shareConcert`).
-   - Si no: un `<dialog id="share-dialog">` único (creado al vuelo en `document.body`, textos i18n) con input readonly de la URL, botón «Copiar enlace» (clipboard, ya hay `shareConcert` con fallback) y «Cerrar» (`<button command="close" commandfor="share-dialog">`). Abrir: el botón Compartir lleva `command="show-modal" commandfor="share-dialog"` cuando no hay `navigator.share`; la URL del concierto se rellena en un listener `command`/`click` previo (antes de abrir) – con polyfill del invoker: `click` → `dialog.showModal()` si no hay `commandForElement`.
-   - Esc y foco de vuelta: nativos de `showModal`; devolver foco explícito al botón «⋯» o al botón Compartir si el nativo lo deja en el panel cerrado (comprobar en test).
-   - Mensaje «Enlace copiado» sigue por el `status` de la lista (o toast).
-   - Locales: añadir `shareDialogTitle`, `copyLink`, `close` en `web/src/locales/{es,en}.json` (reutilizar `linkCopied`, `shareFailed` existentes).
-4. **Aviso de analítica** (`consent-banner.js`, `web/index.html` l.61, CSS):
-   - `#consent` pasa a `<section id="consent" popover="manual" aria-label=...>`; abrir/cerrar con `showPopover()/hidePopover()` en lugar de `data-open`/`replaceChildren` condicional; no modal, sin trampa de foco, no tapa contenido (mantener `--consent-h` y `body.consent-open` para el padding; si se sustituye por `:has(#consent:popover-open)` quitar `ResizeObserver` y `observer`).
-   - Mantener botones y foco: Esc se cierra con un único `keydown` dentro del propio popover (manual no cierra con Esc nativo) -> `dismiss`; eliminar el listener global `document keydown` y `escape`.
-   - Mantener `trigger.focus()` al cerrar, `snooze`, `getConsent`.
-5. **Toasts** (`toast.js`, CSS): `#toast` con `popover="manual"` dentro de un wrapper/live region `div#toast-region[role=status][aria-live=polite][aria-atomic]` permanente (no `hidden`); contenido se cambia y `showPopover()`; para errores `role=alert` en la región. `hideToast` → `hidePopover()`. Mantener temporizador y pausa (comportamiento, no apertura). Coordinar con el aviso: ambos en top layer, toast se coloca encima del aviso con `bottom: calc(var(--consent-h)…)` (se mantiene la regla actual).
-6. **CSS** `web/src/styles.css`: `[popover]` resetea UA (`border`, `inset`, `margin`, `padding`, `overflow`); reglas `:popover-open`; `.toast[hidden]` y `body.consent-open .toast` se adaptan; `@starting-style` solo con `prefers-reduced-motion: no-preference`. Quitar `.concert-actions:has(.actions-menu:not([hidden]))` y `[hidden]` del menú.
-7. **Tests** (ver abajo) y **documentación**: actualizar líneas de BOLO-67/70 en `CLAUDE.md` y `docs/analitica-favoritos.md`; `docs/accesibilidad-revision-manual.md` (Esc/foco).
+## Decisiones
+- Foto: se descarta. La CSP no permite imágenes externas y no hay licencia verificable. Solo avatar generado en el front (círculo con iniciales, color derivado del slug, `aria-hidden`, sin imágenes ni `<img>`). Sin campo `image`.
+- Embed de Spotify: descartado (choca con la CSP, `frame-src`). Solo enlace.
+- Bio: campo nuevo opcional `bio` = `{ "es": "...", "en": "..." }`, máx. 200 caracteres por idioma, sin `<`/`>`. Si falta el idioma pedido no se pinta la bio (no se traduce a mano ni se usa el otro idioma). `description` queda como está (no se toca).
+- Enlaces: se reutilizan `website` y `social`. Claves permitidas en `social`: `spotify`, `youtube`, `instagram`, `bandcamp`, `x`, `facebook`. Cada URL debe ser https y su host debe pertenecer al servicio. Spotify: `open.spotify.com`. YouTube: `youtube.com` o `youtu.be`. Instagram: `instagram.com`. Bandcamp: `bandcamp.com` o subdominios. Una clave desconocida o un host que no coincide es error de validación. Bandcamp con dominio propio queda fuera (se usa `website`).
+- Datos: NO se inventa ninguno. No se tocan los 14 JSON de `data/bands/` salvo que un paso de investigación aporte datos verificados (ver abajo).
 
-## Tests
-- Polyfill mínimo `tests-js/helpers/popover-polyfill.js` (solo si happy-dom no lo trae): `popover` attr, `showPopover/hidePopover/togglePopover`, `matches(":popover-open")` vía atributo `data-popover-open`, evento `toggle` con `newState`, Esc → `hidePopover` en `popover=auto`, cierre al hacer clic fuera, `dialog.showModal/close` y `commandfor/command` (`show-modal`, `close`, `request-close`) emulados con listener de click. Se importa en los tests afectados, no en un setup global.
-- Reescribir `tests-js/actions-menu.test.js` para el nuevo contrato (`popover` attr, `popovertarget`, `aria-expanded` vía `toggle`, Esc cierra y foco al botón, exclusión mutua, cerrar al elegir).
-- Adaptar `tests-js/toast.test.js`, `tests-js/consent.test.js`, `tests-js/share-render.test.js`, `tests-js/share.test.js` y los de favoritos (`favorites-e2e/edge/a11y.test.js`, helper `tests-js/helpers/favorites-e2e.js`) a `popover`/`dialog`; axe-core debe seguir en verde (nombres accesibles, `aria-controls`).
-- Nuevo `tests-js/share-dialog.test.js`: sin `navigator.share` abre el diálogo con la URL, «Copiar enlace» copia y anuncia, `Cerrar` y Esc devuelven foco; con `navigator.share` no hay diálogo.
-- Nuevo test de degradación: sin soporte de popover/invoker (polyfill ausente) el menú sigue abriéndose con `data-open` y los enlaces son operables.
-- Playwright en `e2e/` (no entra en `npm test`): añadir caso con teclado (Tab, Enter, Esc, foco vuelve) en Chromium; ejecutar `npm run test:e2e` si es viable.
-- Comandos: `npm test`, `python3 -m pytest -q`, `npm run build`.
+## Pasos (cada uno verificable)
+1. Python, `src/concerts.py`: constantes `SOCIAL_HOSTS` y `BIO_MAX_LENGTH = 200`; en `_check_band_root` validar `social` (claves y hosts permitidos) y `bio` (objeto con `es`/`en`, al menos uno, texto no vacío, máx. 200, sin `<`/`>`). Verificar con `python3 -m pytest -q tests`.
+2. Tests Python (`tests/`): casos válidos y erróneos (clave desconocida, host ajeno, http, bio larga, bio con `<`, idioma desconocido, `bio` no objeto). Un grupo sin ninguno de los campos sigue siendo válido.
+3. Worker, nuevo `worker/band-profile.js` (puro): `sanitizeProfile(band)` devuelve `{ website, social, bio }` con la misma validación que en Python, filtrando en lugar de lanzar. Siempre `website: null`, `social: {}` y `bio: null` por defecto, para que el contrato sea estable.
+4. Worker, `bandDetail` en `worker/index.js`: añadir `...sanitizeProfile(band)`. Mantener ETag, `Cache-Control` y el resto de rutas sin cambios. `/api/bands` (lista) y `?ids=` no cambian (resúmenes).
+5. Tests JS del Worker (`tests-js/`): `band-profile.test.js` (filtrado de URL no https, host ajeno, clave desconocida, bio > 200) y ampliar el test de `/api/bands/:slug` (campos presentes y valores por defecto, 304 sigue funcionando).
+6. i18n, `web/src/locales/{es,en}.json`: `bandLinksLabel`, `bandLinkWebsite`, `bandLinkSpotify`, `bandLinkYoutube`, `bandLinkInstagram`, `bandLinkBandcamp`, `bandLinkX`, `bandLinkFacebook`, `bandAvatarLabel`. Los tests existentes de paridad de claves es/en deben seguir pasando.
+7. Front, nuevo `web/src/band-avatar.js` (puro): `initials(name)` (máx. 2 letras, tolerante a tildes y a nombres con símbolos o números) y `avatarHue(slug)`. En `renderBandCard`: avatar con `el()` (nunca `innerHTML`), bio con `textContent` solo si hay texto en el idioma actual (`lang` del `i18n`), y lista de enlaces `<ul class="band-links">` con `rel="noopener noreferrer"` y `target="_blank"`. Nombre accesible = texto visible + «(se abre en una pestaña nueva)» o equivalente de i18n, según la convención WCAG 2.5.3 del proyecto. El color del avatar se aplica con clases (`hue-0..11`) y no con `style` inline por la CSP.
+8. CSS (`web/src/` hoja existente): avatar, bio y lista de enlaces; contraste AA en claro y oscuro; responsive en 375 px.
+9. Tests del front (`tests-js/`, happy-dom): `band-avatar.test.js`; `band-card.test.js` (sin datos = igual que antes, con datos = avatar + bio por idioma + enlaces con rel y target, sin `<img>`, sin `<iframe>`, sin `innerHTML` con datos) y un test de axe para la tarjeta (patrón de `favorites-a11y`).
+10. SEO opcional y pequeño: si hay bio en el idioma de la página, `worker/seo.js` la usa como meta description del grupo (fallback a `bandDescription`, máx. 160). Se incluye solo si no rompe `tests-js/seo.test.js`; si complica, queda fuera y se anota.
+11. Docs: `data/README.md` (campos `bio` y `social` con claves y hosts, política de no inventar, sin foto ni embed, por qué), `docs/openapi.yaml` (esquema de `/api/bands/:slug`: `website`, `social`, `bio`), `docs/plantilla-alta-grupo.md` (campos opcionales nuevos con la regla «solo si se verifica en la web oficial del grupo; bio redactada en 1-2 líneas, no copiada») y la línea de BOLO-71 en `CLAUDE.md`.
+12. Verificación final: `python3 -m pytest -q`, `npm test` (incluye build de datos), `npm run build`.
 
-## Datos externos
-No hacen falta; el `investigador` no interviene (la compatibilidad se comprueba con MDN/caniuse por el programador si hace falta).
+## Datos reales (investigador)
+Por defecto no hacen falta, porque los campos son opcionales y el feature funciona sin ellos. Opcional y solo si el orquestador quiere demo: el investigador completa, para unos 3-5 grupos, `website` y `social` (Spotify, YouTube, Instagram, Bandcamp) leyéndolos de la web oficial del grupo o de perfiles verificados, con la fuente anotada en `notas/investigacion.md` (grupo, clave, URL, fuente, fecha). Las bios las redacta el investigador a partir de la web oficial, en es y en en, de 1-2 líneas. Formato final: los propios `data/bands/<slug>.json`. Si un dato no se puede verificar, se omite.
 
 ## Riesgos y dudas
-- "Funciona sin el bundle de islas": la agenda se pinta por JS (`render.js`), así que se interpreta como que el menú/diálogo/aviso no dependen de listeners propios para abrir/cerrar (`popovertarget`, `command`); `command="show-modal"` carga la URL: sin JS no puede rellenarse. Aceptar: el `<dialog>` de compartir se crea con el render y la URL va ya puesta en el input por concierto (un `<dialog>` por tarjeta, id `${anchor}-compartir`), evitando listener previo. Decidir en implementación (más DOM, pero 100% declarativo).
-- `popover=auto` y exclusión mutua: abrir el diálogo desde dentro del menú cierra el menú; el foco al cerrar el diálogo debe volver al botón «⋯» (probar; si no, guardar `previouslyFocused`).
-- Anchor positioning (Chrome 125+, Safari 26, Firefox 147+): usar `@supports`, probar vuelco con `position-try-fallbacks` en 375 px.
-- Invoker Commands (Chrome 135+, Firefox 144+, Safari reciente): fallback con click listener solo cuando `!supportsInvokers()` (el único JS aceptado).
-- happy-dom puede no soportar `popover`/`:popover-open`/`dialog.showModal`: hay polyfill de test; si el polyfill se desvía del comportamiento real, cubrir lo crítico en Playwright.
-- El toast en top layer y el aviso (ambos `manual`) se apilan por orden de apertura: verificar que el toast queda encima.
-- Los textos del ticket y el CSP: no se usan `<script>` inline ni `innerHTML`; `style` inline para `anchor-name` es atributo (CSP actual a revisar en `worker/` por `style-src`; si bloquea, usar clases/`attr()` no soportado → alternativa: `anchor-name` con `:nth-child` no viable; usar `anchor-scope: all` + `anchor-name: --menu` común en cada `.actions-wrap`, que evita estilos inline).
+- Un enlace externo puede cambiar o romperse. Se acepta, porque ya hay `checked_on`/`updated_on` por grupo, y fuera de alcance queda un monitor de enlaces.
+- Bandcamp con dominio propio se rechaza por la validación de host y debe ir en `website`.
+- Bio solo en un idioma: en el otro no se muestra. Es una decisión consciente.
+- Ningún grupo tendrá datos tras este ticket si no se hace la investigación opcional, y entonces solo se verá el avatar.
+- Los enlaces con `target="_blank"` no afectan a la CSP. Si cambian los tests de e2e/axe, comprobar nombre accesible.
+- `worker/index.js` solo debe exportar funciones y el DO: la lógica nueva va en `worker/band-profile.js`.

@@ -445,6 +445,32 @@ def load_styles(path=DEFAULT_STYLES_FILE):
     return styles
 
 
+SOCIAL_HOSTS = {
+    "spotify": ("open.spotify.com",),
+    "youtube": ("youtube.com", "youtu.be"),
+    "instagram": ("instagram.com",),
+    "bandcamp": ("bandcamp.com",),
+    "x": ("x.com", "twitter.com"),
+    "facebook": ("facebook.com",),
+}
+BIO_MAX_LENGTH = 200
+BIO_LANGUAGES = ("es", "en")
+
+
+def social_host_ok(key, url):
+    """True if the https URL points to the service (the host or a subdomain, e.g. www.)."""
+    host = (urlparse(url).hostname or "").lower()
+    return any(host == h or host.endswith("." + h) for h in SOCIAL_HOSTS[key])
+
+
+def _check_bio(bio, path):
+    if not isinstance(bio, dict) or not bio or any(k not in BIO_LANGUAGES for k in bio):
+        raise ValueError(f"{path}: 'bio' must be an object with 'es' and/or 'en': {bio!r}")
+    for lang, text in bio.items():
+        if not isinstance(text, str) or not text.strip() or len(text) > BIO_MAX_LENGTH or "<" in text or ">" in text:
+            raise ValueError(f"{path}: 'bio.{lang}' must be plain text of 1-{BIO_MAX_LENGTH} characters without < or >")
+
+
 def _check_band_root(path, metadata, styles):
     slug = metadata.get("slug")
     _check_slug(slug, str(path))
@@ -480,6 +506,13 @@ def _check_band_root(path, metadata, styles):
             isinstance(k, str) and k and is_https(v) for k, v in social.items()
         ):
             raise ValueError(f"{path}: 'social' must map names to https:// URLs: {social!r}")
+        for key, url in social.items():
+            if key not in SOCIAL_HOSTS:
+                raise ValueError(f"{path}: 'social' key not allowed: {key!r}")
+            if not social_host_ok(key, url):
+                raise ValueError(f"{path}: 'social.{key}' host does not belong to the service: {url!r}")
+    if "bio" in metadata:
+        _check_bio(metadata["bio"], path)
     if "description" in metadata:
         description = metadata["description"]
         if not isinstance(description, str) or not description.strip():

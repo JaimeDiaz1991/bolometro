@@ -100,6 +100,10 @@ paths:
   /api/bands/{slug}:
     get:
       summary: One band with its upcoming concerts and related bands
+      description: |
+        Also returns the optional profile (BOLO-71), always present with stable defaults: `website` (https URL or null),
+        `social` (object, possibly empty; keys spotify, youtube, instagram, bandcamp, x, facebook; https URLs whose host belongs to the service)
+        and `bio` (null or an object with `es` and/or `en`, plain text, max 200 characters each).
       parameters:
         - { name: slug, in: path, required: true, schema: { type: string } }
       responses:

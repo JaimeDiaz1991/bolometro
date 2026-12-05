@@ -15,6 +15,7 @@ import { STATUS_KEYS, statusText, ticketAction } from "./view.js";
 import { formatDate } from "./format.js";
 import { concertPath } from "./shared/paths.js";
 import { hideToast } from "./toast.js";
+import { avatarHue, initials } from "./band-avatar.js";
 import { canShareNatively } from "./native-ui.js";
 import { shareConcert, shareUrl, uniqueAnchors } from "./share.js";
 
@@ -490,12 +491,38 @@ export function renderDirectory(bands, styles, heading = t("bandsHeading"), sour
 }
 
 /** Band card: name and links to its styles (primary first). `styles` is the /api/styles list (may be null). */
+const SOCIAL_KEYS = ["spotify", "youtube", "instagram", "bandcamp", "x", "facebook"];
+// i18n key of a network: "bandLink" + the capitalised name
+const linkKey = (name) => `bandLink${name[0].toUpperCase()}${name.slice(1)}`;
+
+// Band links (the API already filters them; here only https and known keys are required)
+function bandLinks(band) {
+  const entries = [];
+  if (typeof band.website === "string" && band.website.startsWith("https://")) entries.push(["bandLinkWebsite", band.website]);
+  for (const [key, url] of Object.entries(band.social ?? {})) {
+    if (SOCIAL_KEYS.includes(key) && typeof url === "string" && url.startsWith("https://")) entries.push([linkKey(key), url]);
+  }
+  if (entries.length === 0) return null;
+  const items = entries.map(([key, url]) => {
+    const label = t(key);
+    const a = externalLink(url, label);
+    a.setAttribute("aria-label", t("bandLinkNewTab", { label, name: band.name }));
+    return el("li", {}, a);
+  });
+  return el("ul", { class: "band-links", "aria-label": t("bandLinksLabel", { name: band.name }) }, ...items);
+}
+
 export function renderBandCard(band, styles) {
   const lang = currentLanguage();
   const slugs = [band.styles?.primary, ...(band.styles?.secondary ?? [])].filter(Boolean);
+  const avatar = el("span", { class: `band-avatar hue-${avatarHue(band.slug)}`, "aria-hidden": "true" }, initials(band.name));
   const card = el("section", { class: "band-card", "aria-labelledby": "band-card-heading" },
-    el("div", { class: "band-card-head" }, el("h2", { id: "band-card-heading" }, band.name),
+    el("div", { class: "band-card-head" }, avatar, el("h2", { id: "band-card-heading" }, band.name),
       renderFavoriteButton({ slug: band.slug, name: band.name, source: "band" })));
+  const bio = band.bio?.[lang];
+  if (typeof bio === "string" && bio.trim()) card.append(el("p", { class: "band-bio" }, bio));
+  const links = bandLinks(band);
+  if (links) card.append(links);
   if (slugs.length) {
     const items = slugs.map((slug) =>
       el("li", {}, el("a", { href: localHref(`/styles/${encodeURIComponent(slug)}`), "data-link": "" }, styleNameIn(styles, slug, lang))));
