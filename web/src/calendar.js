@@ -25,6 +25,22 @@ export function initialMonth(concerts, today) {
   return monthOf(today);
 }
 
+/**
+ * Nearest month strictly before (-1) or after (1) `month` with concerts, or null.
+ * Same criterion as the grid: invalid dates and dateConfirmed === false do not count.
+ */
+export function adjacentConcertMonth(concerts, month, direction) {
+  const index = (m) => m.year * 12 + m.month;
+  const here = index(month);
+  const candidates = (concerts ?? [])
+    .filter((c) => c.dateConfirmed !== false && isIsoDate(c.date))
+    .map((c) => monthOf(c.date))
+    .filter((m) => (direction < 0 ? index(m) < here : index(m) > here))
+    .sort((a, b) => index(a) - index(b));
+  if (candidates.length === 0) return null;
+  return direction < 0 ? candidates[candidates.length - 1] : candidates[0];
+}
+
 /** Moves a month forward or backward (n may be negative), crossing years. */
 export function addMonths({ year, month }, n) {
   const index = year * 12 + (month - 1) + n;

@@ -1,5 +1,5 @@
 // Month calendar -> DOM nodes. Data goes through createElement/textContent, never as HTML.
-import { addMonths, buildMonthGrid, dayLabel, initialMonth, isIsoDate, monthLabel, monthTitle, weekdayLabels } from "./calendar.js";
+import { addMonths, adjacentConcertMonth, buildMonthGrid, dayLabel, initialMonth, isIsoDate, monthLabel, monthTitle, weekdayLabels } from "./calendar.js";
 import { trackTicketClick } from "./analytics.js";
 import { currentLanguage, localHref, t } from "./i18n.js";
 import { STATUS_KEYS, statusText, ticketAction } from "./view.js";
@@ -127,6 +127,24 @@ export function mountCalendar(host, concerts, state, options = {}) {
       el("ul", { class: "detail-list" }, ...selected.concerts.map((c) => detailItem(c, linkBands))));
   } else {
     ctx.detail.replaceChildren(el("p", { class: "hint" }, t(shown.size > 0 ? "selectDay" : "noConcertsThisMonth")));
+    if (shown.size === 0) {
+      // Empty month: shortcuts to the nearest month with concerts on each side
+      const jumps = el("div", { class: "month-jump" });
+      for (const [dir, which, key] of [[-1, "prev", "jumpPrevConcerts"], [1, "next", "jumpNextConcerts"]]) {
+        const target = adjacentConcertMonth(valid, state.month, dir);
+        if (!target) continue;
+        const button = el("button", { type: "button", class: "link-button", "data-jump": which },
+          t(key, { month: monthLabel(target, locale) }));
+        if (dir > 0) button.append(" ", el("span", { "aria-hidden": "true" }, "→"));
+        button.addEventListener("click", () => {
+          state.month = target;
+          ctx.paint();
+          host.querySelector(`button[data-nav="${which}"]`)?.focus();
+        });
+        jumps.append(button);
+      }
+      if (jumps.children.length > 0) ctx.detail.append(jumps);
+    }
   }
 }
 
