@@ -56,7 +56,6 @@ export function paintFavorites(container, { bands, data, state }) {
   });
   nodes.push(el("section", { className: "favorite-bands" },
     el("h2", { id: "favorites-heading", tabIndex: -1 }, t("favoritesBands")),
-    el("p", { className: "count", "aria-live": "polite" }, t("favoritesCount", { count: slugs.length })),
     el("ul", {}, ...items)));
 
   const mine = (data?.concerts ?? []).filter((c) => slugs.includes(c.band?.slug));

@@ -66,13 +66,22 @@ describe("concert route", () => {
 });
 
 describe("renderRoute", () => {
-  it("home: all concerts plus links to bands and styles", async () => {
+  it("home: all concerts plus links to bands", async () => {
     await renderRoute({ listing, extras }, { name: "home" }, fakeApi());
     expect(listing.textContent).toContain("Vigo");
     expect(listing.textContent).toContain("Cadiz");
     const hrefs = [...extras.querySelectorAll("a[data-link]")].map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(expect.arrayContaining(["/bands/los-uno", "/bands/los-dos", "/styles/punk"]));
+    expect(hrefs).toEqual(expect.arrayContaining(["/bands/los-uno", "/bands/los-dos"]));
     expect(document.title).toBe(es.pageTitle);
+  });
+
+  it("home and band: no separate styles block (BOLO-68)", async () => {
+    for (const route of [{ name: "home" }, { name: "band", slug: "los-uno" }]) {
+      await renderRoute({ listing, extras }, route, fakeApi());
+      const outside = [...extras.querySelectorAll('a[href^="/styles/"]')].filter((a) => !a.closest(".band-styles"));
+      expect(outside).toEqual([]);
+      expect([...extras.querySelectorAll("h2")].map((h) => h.textContent)).not.toContain("Estilos");
+    }
   });
 
   it("band: its concerts, related links and name in title and h1", async () => {

@@ -168,7 +168,8 @@ describe("several tabs (storage event)", () => {
     expect(ctx.fav.list()).toEqual([]); // ignorado
     window.dispatchEvent(new StorageEvent("storage", { key: ctx.KEY }));
     expect(ctx.listing.querySelectorAll(".favorite-bands li").length).toBe(2);
-    expect(ctx.listing.querySelector(".favorite-bands .count").textContent).toBe("2 favoritos");
+    expect(ctx.listing.querySelector(".favorite-bands .count")).toBeNull(); // el contador vive solo en la cabecera (BOLO-68)
+    expect(ctx.listing.textContent).not.toMatch(/\d+ favoritos/);
     storage.data.clear();
     window.dispatchEvent(new StorageEvent("storage", { key: null }));
     expect(ctx.fav.list()).toEqual([]);
