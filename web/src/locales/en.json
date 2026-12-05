@@ -299,5 +299,12 @@
   "favoritesImportDone_other": "Imported: {{count}} new bands.",
   "favoritesImportCapped": "Some bands were not added because of the 200 favorites limit.",
   "favoritesImportInvalid": "The file is not a valid favorites backup. Nothing was changed.",
-  "favoritesImportTooBig": "The file is too large. Nothing was changed."
+  "favoritesImportTooBig": "The file is too large. Nothing was changed.",
+  "subscribeLabel": "Subscribe to calendar",
+  "subscribeAria": "{{label}}, band {{name}}",
+  "subscribeCopy": "Copy calendar link",
+  "subscribeCopied": "Calendar link copied.",
+  "subscribePrivacy": "The calendar is requested from our server with the bands in the URL; nothing is stored. Google Calendar refreshes it every 8-24 h.",
+  "subscribeCapped": "Only the first 100 favorites are subscribed.",
+  "subscribeAriaFavorites": "Subscribe to the calendar of your favorite bands"
 }

@@ -14,6 +14,7 @@
 //        secondary + 1 if both play the same city within 90 days (future concerts); ties: shared styles, name, slug
 //   /api/concerts/:slug one concert (any date) with band:{slug,name}; 404 if unknown (BOLO-89)
 //   /api/styles         list of styles
+//   /ical/bands/:slug.ics and /ical/favorites.ics?g=a,b: iCalendar feeds (BOLO-77), text/calendar, ETag/304, not indexed.
 // Pages: /bands/:slug and /styles/:slug come with their own title/description/canonical/og:* injected into index.html
 //        (unknown slug: 404 + noindex, the front paints the page; unknown routes: dist/404.html with 404, BOLO-56); /sitemap.xml and /robots.txt are generated here.
 //        POST /api/events (anonymous favorites events, 204/400/413) and GET /api/metrics (aggregated counters); /metrics is the panel page (noindex).
@@ -31,7 +32,8 @@ export { MetricsDO } from "./metrics.js";
 import { bandNoscript, dateText, buildRobots, buildSitemap, concertNoscript, homeNoscript, pageMeta, renderHead } from "./seo.js";
 import { stripLangPrefix } from "../web/src/shared/paths.ts";
 import { SPECULATION_RULES } from "./speculation-rules.js";
-import { CACHE_CONTROL } from "./cache-control.js";
+import { CACHE_CONTROL, ICAL_CACHE_CONTROL } from "./cache-control.js";
+import { buildFeed } from "./ical.js";
 import { buildMusicEvent, jsonLdScript } from "./jsonld.js";
 import { applySecurityHeaders } from "./security-headers.js";
 import { MAX_REPORT_BYTES, normalizeReport } from "./csp-report.js";
@@ -213,6 +215,53 @@ async function textFile(request, pathname, repository, today) {
   return new Response(request.method === "HEAD" ? null : text, { status: 200, headers });
 }
 
+// /ical/bands/:slug.ics and /ical/favorites.ics?g= (BOLO-77): live calendars; cancelled concerts stay with STATUS:CANCELLED
+async function icalFeed(request, url, repository, now) {
+  const err = (status, message, headers = {}) => json({ error: message }, status, { "cache-control": "no-store", ...headers });
+  if (request.method !== "GET" && request.method !== "HEAD") return err(405, "Method not allowed", { allow: "GET, HEAD" });
+  const bandMatch = url.pathname.match(/^\/ical\/bands\/([^/]+)\.ics$/);
+  let bandList;
+  let name;
+  let filename;
+  if (bandMatch) {
+    let slug;
+    try {
+      slug = decodeURIComponent(bandMatch[1]);
+    } catch {
+      return err(404, "Not found");
+    }
+    const band = await repository.getBand(slug);
+    if (!band) return err(404, "Not found");
+    bandList = [band];
+    name = band.name;
+    filename = `${band.slug}.ics`;
+  } else if (url.pathname === "/ical/favorites.ics") {
+    const { ids, error } = parseIds(url.searchParams.get("g"));
+    if (error) return err(400, error);
+    if (!ids?.length) return err(400, "Missing g");
+    const { found } = await repository.getBands(ids);
+    if (found.length === 0) return err(404, "Not found");
+    bandList = found;
+    name = "Bolometro";
+    filename = "favorites.ics";
+  } else {
+    return err(404, "Not found");
+  }
+  const all = await repository.listAllConcerts();
+  const slugs = new Set(bandList.map((b) => b.slug));
+  const text = buildFeed({ name, now, concerts: all.filter((c) => slugs.has(c.band.slug)).map((c) => ({ band: c.band, slug: c.slug, concert: c })) });
+  const etag = await etagOf(text);
+  const headers = {
+    "content-type": "text/calendar; charset=utf-8",
+    "content-disposition": `inline; filename="${filename}"`,
+    "x-content-type-options": "nosniff",
+    etag,
+    "cache-control": ICAL_CACHE_CONTROL,
+  };
+  if (matchesEtag(request.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers });
+  return new Response(request.method === "HEAD" ? null : text, { status: 200, headers });
+}
+
 // index.html with the metas of one band/style; unknown or malformed slug => generic metas + noindex
 async function withMeta(request, asset, kind, rawSlug, repository, today, lang = "es") {
   let slug = null;
@@ -300,6 +349,8 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
 
   if (pathname === "/speculationrules.json") return speculationRules(request);
   if (pathname === "/sitemap.xml" || pathname === "/robots.txt") return textFile(request, pathname, repository, todayInMadrid(now));
+
+  if (pathname.startsWith("/ical/")) return icalFeed(request, url, repository, now);
 
   // /en and /en/...: English version of the front routes. The API, sitemap and robots have no prefix: /en/api/* is not an API.
   const { lang, path } = stripLangPrefix(pathname);

@@ -1,0 +1,105 @@
+// Subscribable iCalendar feed (BOLO-77). Pure and deterministic: same input = same text (the ETag does not change by itself).
+// Local Europe/Madrid times with a fixed VTIMEZONE (EU rules); no time => all-day event.
+import { SITE_ORIGIN } from "../web/src/site.js";
+
+const TZ = "Europe/Madrid";
+const PRODID = "-//Bolometro//Feed//EN";
+const DURATION_HOURS = 2;
+/** Past concerts are kept this long so cancellations reach the client. */
+export const KEEP_PAST_DAYS = 30;
+const DAY = 86_400_000;
+
+const VTIMEZONE = [
+  "BEGIN:VTIMEZONE", `TZID:${TZ}`,
+  "BEGIN:STANDARD", "DTSTART:19701025T030000", "TZOFFSETFROM:+0200", "TZOFFSETTO:+0100", "TZNAME:CET", "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU", "END:STANDARD",
+  "BEGIN:DAYLIGHT", "DTSTART:19700329T020000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "TZNAME:CEST", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU", "END:DAYLIGHT",
+  "END:VTIMEZONE",
+];
+
+const pad = (n) => String(n).padStart(2, "0");
+const dayStamp = (d) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
+const localStamp = (d) => `${dayStamp(d)}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00`;
+const parse = (date, time = "00:00") => new Date(`${date}T${time}:00Z`); // only for arithmetic
+
+const escapeText = (text) => String(text ?? "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n|\r|\n/g, "\\n");
+
+/** Folds to 75 UTF-8 octets without splitting characters. */
+function fold(line) {
+  const encoder = new TextEncoder();
+  const lines = [];
+  let current = "";
+  let size = 0;
+  for (const char of line) {
+    const bytes = encoder.encode(char).length;
+    if (size + bytes > 75) {
+      lines.push(current);
+      current = " ";
+      size = 1;
+    }
+    current += char;
+    size += bytes;
+  }
+  lines.push(current);
+  return lines.join("\r\n");
+}
+
+function status(c) {
+  if (c.status === "cancelled") return "CANCELLED";
+  if (c.status === "postponed" || c.date_confirmed === false) return "TENTATIVE";
+  return "CONFIRMED";
+}
+
+function timing(c) {
+  if (c.date_end) {
+    return { allDay: true, start: dayStamp(parse(c.date)), end: dayStamp(new Date(parse(c.date_end).getTime() + DAY)) };
+  }
+  if (c.time) {
+    const start = parse(c.date, c.time);
+    return { allDay: false, start: localStamp(start), end: localStamp(new Date(start.getTime() + DURATION_HOURS * 3_600_000)) };
+  }
+  return { allDay: true, start: dayStamp(parse(c.date)), end: dayStamp(new Date(parse(c.date).getTime() + DAY)) };
+}
+
+function vevent({ band, concert: c, slug }, origin) {
+  const when = timing(c);
+  const stamp = /^\d{4}-\d{2}-\d{2}$/.test(c.checked_on ?? "") ? `${c.checked_on.replaceAll("-", "")}T000000Z` : "19700101T000000Z";
+  const description = [];
+  if (c.status === "venue_changed" && c.previous_venue) description.push(`Sala anterior / Previous venue: ${c.previous_venue}`);
+  if (c.doors) description.push(`Puertas / Doors: ${c.doors}`);
+  if (c.ticket_url) description.push(c.ticket_url);
+  const lines = [
+    "BEGIN:VEVENT",
+    `UID:${slug}@bolometro`,
+    `DTSTAMP:${stamp}`,
+    `SEQUENCE:${c.history?.length ?? 0}`,
+    when.allDay ? `DTSTART;VALUE=DATE:${when.start}` : `DTSTART;TZID=${TZ}:${when.start}`,
+    when.allDay ? `DTEND;VALUE=DATE:${when.end}` : `DTEND;TZID=${TZ}:${when.end}`,
+    `SUMMARY:${escapeText([band.name, c.city].filter(Boolean).join(" - "))}`,
+    `LOCATION:${escapeText([c.venue, c.city].filter(Boolean).join(", "))}`,
+    `STATUS:${status(c)}`,
+    `URL:${origin}/conciertos/${slug}`,
+  ];
+  if (description.length) lines.push(`DESCRIPTION:${escapeText(description.join("\n"))}`);
+  lines.push("END:VEVENT");
+  return lines;
+}
+
+/**
+ * `concerts`: [{ band:{slug,name}, slug, concert }] (slug is the concert page slug, stable UID).
+ * Includes future concerts and those of the last KEEP_PAST_DAYS days.
+ */
+export function buildFeed({ name, concerts, now = new Date(), origin = SITE_ORIGIN }) {
+  const limit = new Date(now.getTime() - KEEP_PAST_DAYS * DAY).toISOString().slice(0, 10);
+  const kept = concerts
+    .filter((e) => (e.concert.date_end ?? e.concert.date) >= limit)
+    .sort((a, b) => a.concert.date.localeCompare(b.concert.date) || a.slug.localeCompare(b.slug));
+  const lines = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:${PRODID}`, "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    `X-WR-CALNAME:${escapeText(name)}`, `X-WR-TIMEZONE:${TZ}`,
+    "REFRESH-INTERVAL;VALUE=DURATION:PT12H", "X-PUBLISHED-TTL:PT12H",
+    ...VTIMEZONE,
+    ...kept.flatMap((e) => vevent(e, origin)),
+    "END:VCALENDAR",
+  ];
+  return lines.map(fold).join("\r\n") + "\r\n";
+}

@@ -139,7 +139,7 @@ export function buildSitemap({ bands, styles, concerts = [] }) {
 }
 
 export function buildRobots() {
-  return `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`;
+  return `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /ical/\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`;
 }
 
 /** "2027-04-29" or, for a multi-day event, "2027-04-29 / 2027-05-01 (d\u00eda por confirmar)" when the day is unconfirmed. */

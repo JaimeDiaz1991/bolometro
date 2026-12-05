@@ -20,6 +20,8 @@ import { concertPath } from "./shared/paths.ts";
 import { hideToast, showToast } from "./toast.js";
 import { avatarHue, initials } from "./band-avatar.js";
 import { canShareNatively } from "./native-ui.js";
+import { bandFeedUrl } from "./shared/ical.js";
+import { renderSubscribe } from "./subscribe.js";
 import { shareConcert, shareUrl, uniqueAnchors } from "./share.js";
 
 function el(tag, attributes = {}, ...children) {
@@ -634,6 +636,7 @@ export function renderBandCard(band, styles) {
       el("li", {}, el("a", { href: localHref(`/styles/${encodeURIComponent(slug)}`), "data-link": "" }, styleNameIn(styles, slug, lang))));
     card.append(el("p", { class: "band-card-label" }, t("bandCardStyles")), el("ul", { class: "band-card-styles" }, ...items));
   }
+  card.append(renderSubscribe({ webcal: bandFeedUrl(band.slug), https: bandFeedUrl(band.slug, { https: true }), name: band.name }));
   return card;
 }
 
