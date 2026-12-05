@@ -1,4 +1,5 @@
 // Minimal History API router. The route is the pathname; filters and anchor stay in search and hash.
+import { withTransition } from "./view-transition.js";
 import { ACCESSIBILITY_PATH, CONCERT_SEGMENT, PRIVACY_PATH, stripLangPrefix } from "./shared/paths.js";
 
 /** pathname -> { name: "home" | "favorites" | "metrics" | "accessibility" | "privacy" } | { name: "band"|"style"|"concert", slug } | { name: "notfound" } */
@@ -23,10 +24,17 @@ export function parseRoute(pathname) {
 
 let listener = null;
 
+// Runs update right away (synchronous listener, as before) and always returns a promise
+function syncUpdate(update) {
+  try { return Promise.resolve(update()); } catch (e) { return Promise.reject(e); }
+}
+
 /** Goes to `path` (pushState) and notifies the listener. */
-export function navigate(path) {
+export function navigate(path, { from = null } = {}) {
   history.pushState(null, "", path);
-  listener?.(parseRoute(location.pathname));
+  const update = () => listener?.(parseRoute(location.pathname));
+  // Same-document transition only for card clicks (`from`); language change, toast and popstate go without it
+  return from ? withTransition(update, { from }) : syncUpdate(update);
 }
 
 /** Intercepts clicks on a[data-link] of the same origin and listens to popstate. Returns a stop function. */
@@ -39,7 +47,7 @@ export function startRouter(onRoute) {
     const url = new URL(link.href, location.href);
     if (url.origin !== location.origin) return;
     event.preventDefault();
-    navigate(url.pathname + url.search + url.hash);
+    navigate(url.pathname + url.search + url.hash, { from: link }).catch(() => {}); // no unhandledrejection
   };
   const onPop = () => onRoute(parseRoute(location.pathname));
   document.addEventListener("click", onClick);

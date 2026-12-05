@@ -27,6 +27,7 @@ import { buildCoverage, buildReport, emptyCounters, durableMetrics, MAX_BODY, va
 export { MetricsDO } from "./metrics.js";
 import { bandNoscript, dateText, buildRobots, buildSitemap, concertNoscript, homeNoscript, pageMeta, renderHead } from "./seo.js";
 import { stripLangPrefix } from "../web/src/shared/paths.js";
+import { SPECULATION_RULES } from "./speculation-rules.js";
 import { CACHE_CONTROL } from "./cache-control.js";
 import { buildMusicEvent, jsonLdScript } from "./jsonld.js";
 import { SITE_ORIGIN } from "../web/src/site.js";
@@ -237,6 +238,15 @@ async function homePage(request, asset, repository, today, lang) {
   return withHtml(request, asset, meta);
 }
 
+// /speculationrules.json (BOLO-90): prerender rules announced by the Speculation-Rules header of the HTML responses
+async function speculationRules(request) {
+  const text = JSON.stringify(SPECULATION_RULES);
+  const etag = await etagOf(text);
+  const headers = { "content-type": "application/speculationrules+json", "x-content-type-options": "nosniff", etag, "cache-control": CACHE_CONTROL };
+  if (matchesEtag(request.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers });
+  return new Response(request.method === "HEAD" ? null : text, { status: 200, headers });
+}
+
 // index.html with the given metas, ETag and revalidation headers
 async function withHtml(request, asset, meta, status = 200) {
   const html = renderHead(await asset.text(), meta);
@@ -245,6 +255,7 @@ async function withHtml(request, asset, meta, status = 200) {
   headers.delete("content-length");
   headers.set("etag", etag);
   headers.set("cache-control", "public, max-age=0, must-revalidate");
+  headers.set("speculation-rules", '"/speculationrules.json"'); // BOLO-90: Firefox/Safari la ignoran
   if (status === 200 && matchesEtag(request.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers });
   return new Response(request.method === "HEAD" ? null : html, { status, headers });
 }
@@ -259,6 +270,7 @@ export async function handle(request, env, { now = new Date(), repository = defa
   const url = new URL(request.url);
   const { pathname } = url;
 
+  if (pathname === "/speculationrules.json") return speculationRules(request);
   if (pathname === "/sitemap.xml" || pathname === "/robots.txt") return textFile(request, pathname, repository, todayInMadrid(now));
 
   // /en and /en/...: English version of the front routes. The API, sitemap and robots have no prefix: /en/api/* is not an API.

@@ -1,6 +1,7 @@
 // Page start-up: styles, language, and loading the listing from the API.
 import "./styles.css";
 import { favorites } from "./favorites.js";
+import { whenActivated } from "./prerender.js";
 import { refreshRoute, renderRoute } from "./app.js";
 import { applyStaticTranslations, initI18n, t } from "./i18n.js";
 import { mountLanguageSwitcher } from "./language-switcher.js";
@@ -32,8 +33,7 @@ paintFavCount();
 favorites.subscribe(paintFavCount);
 renderSiteFooter(siteFooter);
 const consentBox = document.getElementById("consent");
-initConsent(consentBox);
-trackVisit();
+whenActivated(() => { initConsent(consentBox); trackVisit(); });
 mountLanguageSwitcher(document.getElementById("lang-select"), { onChange: () => {
   refreshRoute({ listing, extras });
   renderSiteFooter(siteFooter);
@@ -45,13 +45,13 @@ mountLanguageSwitcher(document.getElementById("lang-select"), { onChange: () => 
 // Same pathname (hash or filter changes, popstate on an anchor): nothing to reload
 let currentPath = null;
 const show = (route, focus) => {
-  if (location.pathname === currentPath) return;
+  if (location.pathname === currentPath) return undefined;
   currentPath = location.pathname;
   localizeLinks(siteNav?.parentElement); // brand and nav in the URL language
   markCurrentNav(siteNav, route);
   markCurrentNav(siteFooter, route);
-  renderRoute({ listing, extras }, route, undefined, { focus });
+  return renderRoute({ listing, extras }, route, undefined, { focus });
 };
 startRouter((route) => show(route, true));
 show(parseRoute(location.pathname), false);
-suggestLanguage();
+whenActivated(suggestLanguage);
