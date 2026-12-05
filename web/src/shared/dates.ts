@@ -124,7 +124,7 @@ function lastSunday(year: number, month: number): number {
   return last - ((((last + 4) % 7) + 7) % 7); // 1970-01-01 was Thursday
 }
 
-/** Europe/Madrid UTC offset in minutes (60 or 120) for a local wall time. Gap/overlap resolve like Temporal "compatible". */
+/** Europe/Madrid UTC offset in minutes (60 or 120) for a local wall time. Overlap resolves like Temporal "compatible"; a non-existent spring-gap time gets +02:00. */
 export function madridOffsetMinutes(date: string, time = "00:00"): number {
   const { year } = parsePlainDate(date) ?? { year: 1970 };
   const [h = 0, m = 0] = time.split(":").map(Number);
@@ -138,7 +138,7 @@ export function madridOffsetMinutes(date: string, time = "00:00"): number {
   const asSummer = wallMin - 120;
   if (inDst(asSummer) && inDst(asWinter)) return 120;
   if (!inDst(asSummer) && !inDst(asWinter)) return 60;
-  // Ambiguous (autumn overlap) or non-existent (spring gap) wall time: summer offset, like Temporal "compatible"
+  // Ambiguous (autumn overlap) or non-existent (spring gap) wall time: summer offset (differs from Temporal in the gap; irrelevant for real concerts)
   return 120;
 }
 
