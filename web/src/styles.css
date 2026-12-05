@@ -203,6 +203,22 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
   background: transparent; color: inherit;
 }
 .clear-filters, .clear-day { cursor: pointer; }
+/* Progressive enhancement (BOLO-94): custom select only where supported (Chrome/Edge 135+, Safari 27+);
+   elsewhere the native select is kept. base-select does not fit the longest option: explicit width. */
+@supports (appearance: base-select) {
+  .filter select, .filter select::picker(select) { appearance: base-select; }
+  .filter select { width: 100%; min-width: 0; }
+  .filter select::picker(select) {
+    background: var(--surface); color: var(--text); border: 2px solid var(--accent); border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-md); padding: 0.25rem; min-width: anchor-size(width); max-height: 50vh;
+  }
+  .filter select option { min-height: 44px; display: flex; align-items: center; gap: 0.5rem; padding: 0 0.75rem; border-radius: var(--radius-sm); }
+  .filter select option:hover, .filter select option:focus-visible { background: var(--accent); color: var(--on-accent); }
+  .filter select option:checked { font-weight: 700; }
+  .filter select option:checked::checkmark { content: "✓"; }
+  .filter select option:disabled { color: var(--text-muted); background: transparent; }
+  .filter select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+}
 .clear-day {
   min-height: 44px; font: inherit; padding: 0 0.75rem; border-radius: var(--radius-sm); border: 2px solid var(--accent);
   background: transparent; color: inherit;
