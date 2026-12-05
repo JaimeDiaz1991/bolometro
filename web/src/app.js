@@ -1,7 +1,7 @@
 // Page flow: "loading" -> API -> listing, or an error with retry.
 import * as defaultApi from "./api.js";
 import { fetchConcerts } from "./api.js";
-import { bandsWithStyle, NO_FILTERS, readFilters, writeFilters } from "./filters.js";
+import { bandsWithConcerts, bandsWithStyle, hasFilters, NO_FILTERS, readFilters, writeFilters } from "./filters.js";
 import { track } from "./analytics.js";
 import { favorites } from "./favorites.js";
 import { paintFavorites } from "./favorites-view.js";
@@ -45,7 +45,7 @@ const popstateStates = new WeakMap();
 // Counter of loads per container: only the last launched one may paint
 const loadIds = new WeakMap();
 
-export async function loadAndRender(container, fetcher = fetchConcerts, { focus = false, onNotFound, styles, linkBands, onStyleChange, header, emptyKey } = {}) {
+export async function loadAndRender(container, fetcher = fetchConcerts, { focus = false, onNotFound, styles, linkBands, onStyleChange, header, emptyKey, onVisible } = {}) {
   const id = (loadIds.get(container) ?? 0) + 1;
   loadIds.set(container, id);
   const superseded = () => loadIds.get(container) !== id;
@@ -80,7 +80,7 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
     }
     // The filters live in the URL (replaceState: the history is not filled with every change)
     const onFilters = (filters) => history.replaceState(null, "", `${location.pathname}${writeFilters(filters)}${location.hash}`);
-    const paint = () => renderList(container, withOptions(), state, { onFilters, styles, linkBands, onStyleChange, header, emptyKey });
+    const paint = () => renderList(container, withOptions(), state, { onFilters, styles, linkBands, onStyleChange, header, emptyKey, onVisible });
     lastGood.set(container, paint);
     redraws.set(container, paint);
     // Back/forward or an edited URL: read the filters again
@@ -101,7 +101,7 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
       return;
     }
     console.error(error);
-    const retry = () => loadAndRender(container, fetcher, { focus: true, styles, linkBands, onStyleChange, onNotFound, header, emptyKey });
+    const retry = () => loadAndRender(container, fetcher, { focus: true, styles, linkBands, onStyleChange, onNotFound, header, emptyKey, onVisible });
     const previous = lastGood.get(container);
     redraws.set(container, previous
       ? () => { previous(); renderStaleNotice(container, retry); }
@@ -167,7 +167,7 @@ function relatedSection(related, styles, lang) {
   return el("section", {}, el("h2", { textContent: t("relatedBands") }), el("ul", {}, ...items));
 }
 
-function paintExtras(extras, { related = [], bands = [], styles = [], directory = false, styleSlug = "" }) {
+function paintExtras(extras, { related = [], bands = [], styles = [], directory = false, styleSlug = "" }, visible = null) {
   const lang = currentLanguage();
   const styleLink = (s) => link(`/styles/${encodeURIComponent(s.slug)}`, styleName(s, lang));
   if (styleSlug) {
@@ -186,8 +186,12 @@ function paintExtras(extras, { related = [], bands = [], styles = [], directory 
   }
   const wanted = directory ? readFilters(location.search).style : "";
   const style = styles.some((s) => s.slug === wanted) ? wanted : "";
+  // With any filter or selected day, the directory only lists the bands with concerts in the visible listing
+  const ofStyle = bandsWithStyle(bands, styles, style);
+  const shown = visible?.filtered ? bandsWithConcerts(ofStyle, visible.concerts) : ofStyle;
+  const heading = visible?.filtered ? t("bandsHeadingFiltered") : t("bandsHeading");
   extras.replaceChildren(...[
-    directory && bands.length ? renderDirectory(bandsWithStyle(bands, styles, style), styles) : null,
+    directory && bands.length ? renderDirectory(shown, styles, heading) : null,
     relatedSection(related, styles, lang),
     section(t("stylesHeading"), styles.map(styleLink)),
   ].filter(Boolean));
@@ -398,6 +402,14 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
     listing.querySelector("#filter-style")?.focus();
   };
   const loadOptions = { onNotFound: showNotFound, linkBands: route.name !== "band" };
+  // Home: the listing reports what is visible and the directory of bands follows it
+  let visible = null;
+  if (home) {
+    loadOptions.onVisible = (listed, state) => {
+      visible = { concerts: listed, filtered: hasFilters(state.filters) || Boolean(state.selectedDate) };
+      extrasRedraws.get(extras)?.();
+    };
+  }
   if (route.name === "band") {
     loadOptions.header = () => renderBandCard(bandCard.band, bandCard.styles);
     loadOptions.emptyKey = "noConcertsBand";
@@ -413,7 +425,7 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   if (!lastGood.has(listing)) return; // load failed: the error view with retry stays
   headNames.set(listing, names);
   applyRouteHead(listing, route);
-  const redrawExtras = () => paintExtras(extras, extrasData);
+  const redrawExtras = () => paintExtras(extras, extrasData, visible);
   extrasRedraws.set(extras, redrawExtras);
   redrawExtras();
   finish();

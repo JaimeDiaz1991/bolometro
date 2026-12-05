@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandsWithStyle, filterConcerts, filterOptions, hasFilters, readFilters, sanitizeFilters, writeFilters } from "../web/src/filters.js";
+import { bandsWithConcerts, bandsWithStyle, filterConcerts, filterOptions, hasFilters, readFilters, sanitizeFilters, writeFilters } from "../web/src/filters.js";
 
 const concerts = [
   { date: "2027-03-05", city: "Burgos" },
@@ -162,5 +162,16 @@ describe("b\u00fasqueda q (BOLO-73)", () => {
     const cs = [{ artist: "Uno", city: "Burgos", date: "2027-03-01" }, { artist: "Uno", city: "Bilbao", date: "2027-03-01" },
       { artist: "Dos", city: "Burgos", date: "2027-03-01" }];
     expect(f.filterConcerts(cs, { city: "Burgos", month: "", q: "uno" })).toHaveLength(1);
+  });
+});
+
+describe("bandsWithConcerts", () => {
+  const bands = [{ slug: "a" }, { slug: "b" }, { slug: "c" }];
+  it("keeps the bands with concerts, in the order of bands", () => {
+    expect(bandsWithConcerts(bands, [{ bandSlug: "c" }, { bandSlug: "a" }, { bandSlug: "c" }]).map((b) => b.slug)).toEqual(["a", "c"]);
+  });
+  it("returns [] without concerts and ignores null or unknown slugs", () => {
+    expect(bandsWithConcerts(bands, [])).toEqual([]);
+    expect(bandsWithConcerts(bands, [{ bandSlug: null }, { bandSlug: "zzz" }, {}])).toEqual([]);
   });
 });

@@ -121,6 +121,7 @@
   "relatedBands": "Grupos relacionados",
   "stylesHeading": "Estilos",
   "bandsHeading": "Grupos",
+  "bandsHeadingFiltered": "Grupos con conciertos en esta selección",
   "filterStyle": "Estilo",
   "allStyles": "Todos los estilos",
   "styleNoConcerts": "sin conciertos",
