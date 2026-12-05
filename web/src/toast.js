@@ -1,5 +1,6 @@
 // One toast container (#toast, role="status") created at start-up so screen readers announce changes.
 import { t } from "./i18n.js";
+import { closePopover, initPopover, openPopover } from "./native-ui.js";
 
 let container = null;
 let timer = null;
@@ -14,7 +15,7 @@ function ensure() {
     container.className = "toast";
     container.setAttribute("role", "status");
     container.setAttribute("aria-atomic", "true");
-    container.hidden = true;
+    initPopover(container, "manual"); // top layer: it never hides under the sticky heading or the notice
     document.body.append(container);
   }
   return container;
@@ -26,8 +27,8 @@ export const mountToast = () => ensure();
 export function hideToast() {
   clearTimeout(timer);
   const box = ensure();
+  closePopover(box);
   box.replaceChildren();
-  box.hidden = true;
   box.classList.remove("error");
   box.setAttribute("role", "status");
 }
@@ -49,7 +50,7 @@ function show({ message, actionLabel, onAction, ms, error }) {
     button.addEventListener("click", () => { hideToast(); onAction(); });
     box.append(button);
   }
-  box.hidden = false;
+  openPopover(box);
   const arm = () => { timer = setTimeout(() => (paused ? arm() : hideToast()), ms); };
   box.onmouseenter = box.onfocusin = () => { paused = true; };
   box.onmouseleave = box.onfocusout = () => { paused = false; clearTimeout(timer); arm(); };

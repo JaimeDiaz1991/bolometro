@@ -70,13 +70,15 @@ test("cabecera y pie: marca, navegación y enlace de accesibilidad", async ({ pa
   await expect(page.locator(".site-nav a[href='/']")).toHaveAttribute("aria-current", "page");
 });
 
-test("compartir: botón sin diálogo; el resultado se anuncia en una región de estado", async ({ page, context }) => {
+test("compartir: sin navigator.share abre un diálogo; el resultado se anuncia en una región de estado", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await open(page, "/");
   await page.evaluate(() => Object.defineProperty(navigator, "share", { value: undefined, configurable: true }));
-  await expect(page.locator("dialog, [role=dialog], [role=menu]")).toHaveCount(0);
+  await expect(page.locator("dialog[open], [role=menu]")).toHaveCount(0);
+  await page.locator("button.more-actions").first().click();
   await page.locator("button.share").first().click();
-  await expect(page.locator(".share-status").first()).toHaveText("Enlace copiado");
+  await page.locator("dialog[open] .share-copy").click();
+  await expect(page.locator("dialog[open] [role=status]")).toHaveText("Enlace copiado");
 });
 
 test("un solo h1 por ruta y el foco va al h1 al navegar por enlace", async ({ page, request }) => {

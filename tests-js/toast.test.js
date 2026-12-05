@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { installPopoverPolyfill } from "./helpers/popover-polyfill.js";
 import { hideToast, mountToast, showError, showToast } from "../web/src/toast.js";
 
 beforeEach(() => { vi.useFakeTimers(); document.body.replaceChildren(); mountToast(); });
@@ -48,5 +49,28 @@ describe("toast", () => {
     vi.advanceTimersByTime(5100);
     expect(box.hidden).toBe(true);
     hideToast();
+  });
+});
+
+describe("toast as a native popover", () => {
+  let uninstall;
+  beforeEach(() => { uninstall = installPopoverPolyfill(); document.body.replaceChildren(); mountToast(); });
+  afterEach(() => { hideToast(); uninstall(); });
+
+  it("is popover=manual (top layer), not hidden, and opens and closes with the popover API", () => {
+    const box = document.getElementById("toast");
+    expect(box.getAttribute("popover")).toBe("manual");
+    expect(box.hidden).toBe(false);
+    showToast({ message: "hi" });
+    expect(box.matches(":popover-open")).toBe(true);
+    vi.advanceTimersByTime(5100);
+    expect(box.matches(":popover-open")).toBe(false);
+  });
+
+  it("showing twice does not throw and errors switch to role alert", () => {
+    showToast({ message: "a" });
+    expect(() => showToast({ message: "b" })).not.toThrow();
+    showError("x");
+    expect(document.getElementById("toast").getAttribute("role")).toBe("alert");
   });
 });

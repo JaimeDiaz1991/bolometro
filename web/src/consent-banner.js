@@ -5,6 +5,7 @@ import { getConsent, isSnoozed, setConsent, snooze } from "./consent.js";
 import { trackVisit } from "./analytics.js";
 import { localHref, t } from "./i18n.js";
 import { PRIVACY_PATH } from "./shared/paths.js";
+import { closePopover, initPopover, openPopover, overlayOpen } from "./native-ui.js";
 
 export const FAVORITE_ADDED_EVENT = "bolometro:favorite-added";
 
@@ -13,9 +14,12 @@ let open = false;
 let trigger = null;
 let observer = null;
 let escape = null;
-document.addEventListener("keydown", (event) => {
-  if (open) escape?.(event);
-});
+// A manual popover is not closed by Escape: listen only while the notice is open
+// ... and it yields Escape to whatever else handled it or is open on top (menu, dialog)
+const onKey = (event) => {
+  if (event.defaultPrevented || overlayOpen()) return;
+  escape?.(event);
+};
 
 // Reserve exactly the notice height (page padding and toast offset), not a fixed guess
 function reserveSpace(section) {
@@ -43,8 +47,9 @@ function close({ restoreFocus = false } = {}) {
   open = false;
   observer?.disconnect();
   document.body.style.removeProperty("--consent-h");
+  document.removeEventListener("keydown", onKey);
+  for (const popover of box?.children ?? []) closePopover(popover);
   box?.replaceChildren();
-  box?.removeAttribute("data-open");
   document.body.classList.remove("consent-open");
   if (restoreFocus && trigger?.isConnected) trigger.focus();
 }
@@ -55,6 +60,7 @@ function paint() {
   const decision = getConsent();
   const section = document.createElement("section");
   section.className = "consent-banner";
+  initPopover(section, "manual"); // non-modal: no focus trap, the page stays usable
   section.setAttribute("aria-label", t("consentSettings"));
   const text = document.createElement("p");
   text.textContent = t("consentText");
@@ -94,8 +100,10 @@ function paint() {
     if (event.key === "Escape") dismiss();
   };
   box.append(section);
+  openPopover(section);
   reserveSpace(section);
-  box.setAttribute("data-open", "");
+  document.removeEventListener("keydown", onKey);
+  document.addEventListener("keydown", onKey);
   document.body.classList.add("consent-open");
 }
 

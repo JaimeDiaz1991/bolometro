@@ -14,6 +14,8 @@ import { mapsUrl } from "./map.js";
 import { STATUS_KEYS, statusText, ticketAction } from "./view.js";
 import { formatDate } from "./format.js";
 import { concertPath } from "./shared/paths.js";
+import { hideToast } from "./toast.js";
+import { canShareNatively } from "./native-ui.js";
 import { shareConcert, shareUrl, uniqueAnchors } from "./share.js";
 
 function el(tag, attributes = {}, ...children) {
@@ -53,26 +55,49 @@ function labelParams(c) {
   return { band: c.artist ?? "", place: [c.venue, c.city].filter(Boolean).join(", "), date: c.fullDate ?? c.date };
 }
 
-// Share button; the result is announced in the list's live region (`status`)
+// Share: the result is announced in the list's live region (`status`).
+// With navigator.share the button calls it; without it the button opens (declaratively, command="show-modal")
+// a <dialog> of the card with the link and a "Copy link" button.
 function shareButton(c, anchor, status) {
   const date = c.fullDate ?? c.date;
-  const button = el("button", { type: "button", class: "share", "aria-label": t("shareFor", labelParams(c)) }, t("share"));
+  const dialogId = `${anchor}-compartir`;
+  const native = canShareNatively();
+  const attrs = { type: "button", class: "share", "aria-label": t("shareFor", labelParams(c)) };
+  if (!native) Object.assign(attrs, { command: "show-modal", commandfor: dialogId });
+  const button = el("button", attrs, t("share"));
   let timer;
-  button.addEventListener("click", async () => {
+  let dialogStatus = null;
+  const payload = () => {
     const artist = c.artist ?? "";
-    const payload = {
+    return {
       title: [artist, c.city].filter(Boolean).join(" - "),
       text: t("shareText", { artist, city: c.city, venue: c.venue, date }),
       url: shareUrl(anchor),
     };
-    const result = await sharer.share(payload);
+  };
+  const run = async () => {
+    const result = await sharer.share(payload());
     const message = result === "copied" ? t("linkCopied") : result === "failed" ? t("shareFailed") : "";
     if (!message) return;
-    status.textContent = message;
+    // Also inside the dialog: while it is modal the page behind (and its live region) is inert
+    for (const region of [status, dialogStatus]) if (region) region.textContent = message;
     clearTimeout(timer);
-    timer = setTimeout(() => { status.textContent = ""; }, STATUS_CLEAR_MS);
-  });
-  return button;
+    timer = setTimeout(() => { for (const region of [status, dialogStatus]) if (region) region.textContent = ""; }, STATUS_CLEAR_MS);
+  };
+  if (native) {
+    button.addEventListener("click", run);
+    return { button, dialog: null };
+  }
+  const input = el("input", { type: "text", readonly: "", value: shareUrl(anchor), "aria-labelledby": `${dialogId}-titulo` });
+  const copy = el("button", { type: "button", class: "share-copy" }, t("copyLink"));
+  copy.addEventListener("click", run);
+  dialogStatus = el("p", { class: "share-dialog-status", role: "status", "aria-live": "polite" });
+  button.addEventListener("click", hideToast); // a toast would sit under the modal backdrop
+  const close = el("button", { type: "button", class: "share-close", command: "close", commandfor: dialogId }, t("close"));
+  const dialog = el("dialog", { id: dialogId, class: "share-dialog", "aria-labelledby": `${dialogId}-titulo` },
+    el("p", { id: `${dialogId}-titulo`, class: "share-dialog-title" }, t("shareDialogTitle", { artist: c.artist ?? "", city: c.city ?? "" })),
+    input, dialogStatus, el("div", { class: "share-dialog-actions" }, copy, close));
+  return { button, dialog };
 }
 
 // "Add to calendar" button (.ics) + Google link; null if the concert date/time is not valid
@@ -192,9 +217,10 @@ function concertItem(c, anchor, status, linkBands, pageLink = true) {
     if (page) { primary.push(page); page = null; } else if (directions) { primary.push(directions); directions = null; }
   }
   const calendar = off ? null : calendarActions(c); // an event that does not happen is not saved to the calendar
-  menu.push(...[page, directions, calendar, shareButton(c, anchor, status)].filter(Boolean));
+  const share = shareButton(c, anchor, status);
+  menu.push(...[page, directions, calendar, share.button].filter(Boolean));
   const menuLabel = t("moreActionsFor", labelParams(c));
-  details.append(el("div", { class: "concert-actions" }, ...primary, renderActionsMenu({ id: `${anchor}-acciones`, label: menuLabel, items: menu })));
+  details.append(el("div", { class: "concert-actions" }, ...primary, renderActionsMenu({ id: `${anchor}-acciones`, label: menuLabel, items: menu, extras: share.dialog ? [share.dialog] : [] })));
   return li;
 }
 

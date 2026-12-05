@@ -18,12 +18,13 @@ Estado de la declaración (`/accesibilidad`): conformidad parcial hasta cerrar e
 | 8 | Claro y oscuro | Cambiar el tema del sistema | Texto legible, controles deshabilitados incluidos | Sí: axe en 4 proyectos | | |
 | 9 | `prefers-reduced-motion` | Activar «Reducir movimiento» | Sin animaciones ni transiciones | Config (`reducedMotion`) | | |
 | 10 | Idioma ES/EN | Cambiar el idioma en el selector | `lang` de la página, título y textos cambian a la vez | Parcial: axe «home in English» | | |
-| 11 | Teclado sin trampas | Usar solo teclado, incluido el calendario | Se puede entrar y salir de todo; Escape cierra lo que se abra. Hoy no hay menú «⋯» ni diálogos | Parcial | | |
+| 11 | Teclado sin trampas | Usar solo teclado, incluido el calendario | Se puede entrar y salir de todo; Escape cierra lo que se abra (menú «⋯» y diálogo de compartir, BOLO-93) | Parcial: `native-ui.spec.js` | | |
 
 Los hallazgos de impacto moderate o minor de axe aparecen como anotaciones en el informe de Playwright y se
 trasladan a «Limitaciones conocidas» de la declaración.
 
 ## Menú «Más acciones» de la tarjeta (BOLO-67)
 - El botón «⋯» es un disclosure (`aria-expanded`, `aria-controls`), no un `role="menu"`: Tab recorre las opciones.
+- BOLO-93: el menú es un `popover=auto` nativo (Esc, clic fuera y un solo menú abierto los gestiona el navegador) y Compartir, sin `navigator.share`, abre un `<dialog>` modal por tarjeta: Esc lo cierra, el foco vuelve al botón «⋯» y «Enlace copiado» se anuncia dentro del diálogo (`role="status"`). Comprobar a mano en Safari y Firefox (anclaje del menú, vuelco en 375 px) y que Tab fuera del menú no lo cierra (comportamiento nuevo, esperado).
 - Comprobar con lector de pantalla: el nombre empieza por «Más acciones»; Escape cierra y devuelve el foco al botón; tras «Compartir» se anuncia el resultado en la región viva.
 - Comprobar que la cabecera de mes sticky no tapa el elemento enfocado (WCAG 2.4.11) y que el contraste es AA en claro y oscuro.

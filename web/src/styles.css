@@ -314,11 +314,16 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
   display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; background: var(--text); color: var(--bg);
   border-radius: var(--radius-md); box-shadow: var(--shadow-md); padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
 .toast[hidden] { display: none; }
+/* Native popover (manual): reset the UA box and keep it hidden while closed */
+.toast[popover] { inset: auto; left: 50%; bottom: 1rem; margin: 0; border: 0; overflow: visible; }
+.toast[popover]:not(:popover-open) { display: none; }
+.toast.error[popover] { border: 2px solid var(--accent); }
 .toast.error { border: 2px solid var(--accent); }
 .toast button { min-height: 44px; min-width: 44px; padding: 0 0.75rem; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: var(--radius-sm); cursor: pointer; }
 
 /* Analytics consent banner and metrics panel */
 .consent-banner { position: fixed; left: 0.5rem; right: 0.5rem; bottom: 0.5rem; z-index: 20; max-width: 42rem; margin: 0 auto; padding: 0.5rem 0.75rem; background: var(--bg, Canvas); color: inherit; border: 1px solid var(--text-muted); border-radius: var(--radius-md); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); font-size: 0.9rem; }
+.consent-banner[popover] { inset: auto; left: 0.5rem; right: 0.5rem; bottom: 0.5rem; width: auto; height: auto; margin: 0 auto; overflow: visible; }
 .consent-banner p { margin: 0 0 0.25rem; }
 .consent-banner div { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .consent-banner button, .link-button { min-height: 44px; }
@@ -345,8 +350,24 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 .more-actions:hover, .more-actions[aria-expanded="true"] { background: var(--accent); color: var(--on-accent); }
 /* The panel stays in the flow (the card grows when it opens): it is never clipped nor hidden under the sticky heading */
 .actions-menu { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+/* Popover panel (auto): above the card in the top layer. Anchored to its own button by CSS (no inline style):
+   anchor-scope isolates the names per .actions-wrap. Without anchor positioning it stays where it would be in the flow. */
+.actions-menu[popover] { position: absolute; inset: auto; top: 100%; left: 0; z-index: 5; margin: 0; width: max-content; max-width: calc(100vw - 1rem); overflow: visible;
+  padding: 0.5rem; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-md); }
+.actions-menu[popover]:not(:popover-open) { display: none; }
+@supports (anchor-scope: --menu) {
+  .actions-wrap { anchor-scope: --menu; }
+  .more-actions { anchor-name: --menu; }
+  .actions-menu[popover] { position: fixed; top: auto; left: auto; position-anchor: --menu; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline; }
+}
 .actions-menu .calendar-actions { margin-top: 0; }
-.concert-actions:has(.actions-menu:not([hidden])) { flex-wrap: wrap; }
+/* Share dialog (one per card, only without navigator.share) */
+.share-dialog { max-width: min(28rem, calc(100vw - 2rem)); padding: 1rem; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.share-dialog-title { margin: 0 0 0.5rem; font-weight: bold; }
+.share-dialog input { width: 100%; min-height: 44px; box-sizing: border-box; font: inherit; }
+.share-dialog-status { min-height: 1.5em; margin: 0.5rem 0 0; }
+.share-dialog-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
+.share-dialog-actions button { min-height: 44px; }
 .concert-actions .actions-wrap { flex-basis: auto; }
 
 /* Month groups with sticky headings */
