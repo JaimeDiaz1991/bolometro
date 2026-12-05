@@ -193,7 +193,6 @@ function paintExtras(extras, { related = [], bands = [], styles = [], directory 
   extras.replaceChildren(...[
     directory && bands.length ? renderDirectory(shown, styles, heading) : null,
     relatedSection(related, styles, lang),
-    section(t("stylesHeading"), styles.map(styleLink)),
   ].filter(Boolean));
 }
 

@@ -60,7 +60,7 @@ describe("/favorites page", () => {
     expect(headings.every((h) => h === "H2")).toBe(true); // the page h1 lives outside the listing
     expect(ctx.listing.querySelector(".favorite-bands ul").children.length).toBe(2);
     expect([...ctx.listing.querySelector(".favorite-bands ul").children].every((li) => li.tagName === "LI")).toBe(true);
-    expect(ctx.listing.querySelector(".favorite-bands .count").getAttribute("aria-live")).toBe("polite");
+    expect(ctx.listing.querySelector(".favorite-bands .count")).toBeNull();
   });
 
   it("after removing, focus goes to the heading or the empty message (not lost on body)", async () => {
