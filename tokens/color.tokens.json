@@ -1,0 +1,100 @@
+{
+  "$description": "Colores. Claro en $value, oscuro en $extensions.mode.dark (convención propia).",
+  "color": {
+    "bg": {
+      "$type": "color",
+      "$value": "oklch(0.9771 0.0074 80.72)",
+      "$description": "Fondo de página",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.1805 0.0064 55.94)"
+        }
+      }
+    },
+    "surface": {
+      "$type": "color",
+      "$value": "oklch(1 0 89.88)",
+      "$description": "Superficie de tarjetas",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.2225 0.0098 52.96)"
+        }
+      }
+    },
+    "surface-next": {
+      "$type": "color",
+      "$value": "oklch(0.958 0.0219 58.78)",
+      "$description": "Superficie del próximo concierto",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.2575 0.0189 52.58)"
+        }
+      }
+    },
+    "text": {
+      "$type": "color",
+      "$value": "oklch(0.2249 0.0113 73.35)",
+      "$description": "Texto principal",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.9488 0.0114 71.9)"
+        }
+      }
+    },
+    "text-muted": {
+      "$type": "color",
+      "$value": "oklch(0.4482 0.0186 67.32)",
+      "$description": "Texto secundario",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.7537 0.02 67.52)"
+        }
+      }
+    },
+    "border": {
+      "$type": "color",
+      "$value": "oklch(0.6031 0.0211 67.41)",
+      "$description": "Bordes (contraste 3:1 con el fondo)",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.6132 0.0211 67.42)"
+        }
+      }
+    },
+    "accent": {
+      "$type": "color",
+      "$value": "oklch(0.5323 0.1692 37.96)",
+      "$description": "Acento y enlaces",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.778 0.1487 53.97)"
+        }
+      }
+    },
+    "on-accent": {
+      "$type": "color",
+      "$value": "oklch(1 0 89.88)",
+      "$description": "Texto sobre el acento",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.1805 0.0064 55.94)"
+        }
+      }
+    },
+    "focus": {
+      "$type": "color",
+      "$value": "oklch(0.4882 0.2172 264.38)",
+      "$description": "Anillo de foco",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.7621 0.1231 256.39)"
+        }
+      }
+    },
+    "link": {
+      "$type": "color",
+      "$value": "{color.accent}",
+      "$description": "Enlaces (alias del acento)"
+    }
+  }
+}

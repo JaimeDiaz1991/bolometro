@@ -1,0 +1,14 @@
+{
+  "type": {
+    "font-body": {
+      "$type": "fontFamily",
+      "$value": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+      "$description": "Texto"
+    },
+    "font-display": {
+      "$type": "fontFamily",
+      "$value": "ui-rounded, \"Avenir Next\", system-ui, sans-serif",
+      "$description": "Títulos"
+    }
+  }
+}

@@ -1,5 +1,6 @@
 """Basic checks of the project skeleton: home page, CSS, scripts, npm config and i18n catalogs."""
 import json
+import math
 import os
 import re
 from pathlib import Path
@@ -64,8 +65,48 @@ def test_locales_have_same_keys():
     assert es.keys() == en.keys()
     assert all(isinstance(v, str) and v for v in (*es.values(), *en.values()))
 
+# --- Design tokens (BOLO-92): the :root block is generated from tokens/*.tokens.json ---
+
+TOKENS = ROOT / "tokens"
+
+
+def oklch_to_hex(value):
+    """'oklch(L C h)' -> '#rrggbb' (OKLab -> linear sRGB -> gamma)."""
+    m = re.fullmatch(r"oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\)", value)
+    assert m, f"expected an opaque oklch color: {value!r}"
+    lum, chroma, hue = (float(x) for x in m.groups())
+    a, b = chroma * math.cos(math.radians(hue)), chroma * math.sin(math.radians(hue))
+    l_, m_, s_ = ((lum + k1 * a + k2 * b) ** 3 for k1, k2 in ((0.3963377774, 0.2158037573), (-0.1055613458, -0.0638541728), (-0.0894841775, -1.291485548)))
+    lin = (4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+           -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+           -0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_)
+    gamma = [12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055 for c in lin]
+    return "#" + "".join(f"{round(min(1, max(0, c)) * 255):02x}" for c in gamma)
+
+
+def token_css():
+    """CSS with a :root block and a dark @media block holding the color tokens as hex (what the old styles.css had)."""
+    colors = json.loads((TOKENS / "color.tokens.json").read_text(encoding="utf-8"))["color"]
+
+    def resolve(name, mode):
+        token = colors[name]
+        value = token["$extensions"]["mode"]["dark"] if mode == "dark" and "$extensions" in token else token["$value"]
+        alias = re.fullmatch(r"\{color\.([\w-]+)\}", value)
+        return resolve(alias.group(1), mode) if alias else oklch_to_hex(value)
+
+    light = " ".join(f"--{n}: {resolve(n, 'light')};" for n in colors)
+    dark = " ".join(f"--{n}: {resolve(n, 'dark')};" for n in colors)
+    return f":root {{ color-scheme: light dark; {light} }}\n{DARK_MEDIA} {{ :root {{ {dark} }} }}\n"
+
+
+def test_tokens_generate_original_theme_colors():
+    css = token_css()
+    assert "--accent: #b93c0a;" in css and "--bg: #faf7f2;" in css
+    assert css.split(DARK_MEDIA)[1].count("--accent: #ff9a52;") == 1
+
+
 def test_css_keeps_key_rules():
-    css = CSS.read_text(encoding="utf-8")
+    css = token_css() + CSS.read_text(encoding="utf-8")
     # .concert uses display:flex, which would override the hidden attribute
     assert "[hidden] { display: none !important; }" in css
     assert "color-scheme: light dark" in css
@@ -144,7 +185,7 @@ def accent_and_background(css, body_css=None):
 
 
 def test_accent_contrast_light_mode():
-    light, _ = split_dark_media(CSS.read_text(encoding="utf-8"))
+    light, _ = split_dark_media(token_css() + CSS.read_text(encoding="utf-8"))
     accent, background = accent_and_background(light)
     assert accent, "missing --accent in :root"
     # With no explicit background, the browser uses white in light mode
@@ -153,7 +194,7 @@ def test_accent_contrast_light_mode():
 
 
 def test_accent_contrast_dark_mode():
-    light, dark = split_dark_media(CSS.read_text(encoding="utf-8"))
+    light, dark = split_dark_media(token_css() + CSS.read_text(encoding="utf-8"))
     accent, background = accent_and_background(dark, light)
     assert accent, "dark mode must set its own --accent"
     assert background, "dark mode must set the body background"

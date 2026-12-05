@@ -372,7 +372,7 @@ async function withHtml(request, asset, meta, status = 200) {
 }
 
 // Paths (unprefixed) the Worker serves as SPA; the rest under /en goes to the assets (404 page)
-const isFrontRoute = (path) => /^\/(bands|styles|conciertos|festivals)\/[^/.]+\/?$/.test(path) || /^\/(favorites|metrics|accesibilidad|privacidad|sugerir)\/?$/.test(path) || path === "/";
+const isFrontRoute = (path) => /^\/(bands|styles|conciertos|festivals)\/[^/.]+\/?$/.test(path) || /^\/(favorites|metrics|accesibilidad|privacidad|sugerir|design)\/?$/.test(path) || path === "/";
 
 /**
  * Handles a request. `options` lets tests inject the time and the repository.
@@ -402,13 +402,15 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
     const accessibility = /^\/accesibilidad\/?$/.test(path);
     const privacy = /^\/privacidad\/?$/.test(path);
     const suggest = /^\/sugerir\/?$/.test(path);
-    const spa = page || favorites || metricsPage || accessibility || privacy || suggest || path === "/";
+    const design = /^\/design\/?$/.test(path);
+    const spa = page || favorites || metricsPage || accessibility || privacy || suggest || design || path === "/";
     if (spa && (request.method === "GET" || request.method === "HEAD")) {
       const res = await env.ASSETS.fetch(new Request(new URL("/", url), request));
       if (res.status !== 200) return res;
       if (favorites) return withHtml(request, res, pageMeta({ route: "favorites", lang }));
       if (metricsPage) return withHtml(request, res, pageMeta({ route: "metrics", lang }));
       if (accessibility) return withHtml(request, res, pageMeta({ route: "accessibility", lang }));
+      if (design) return withHtml(request, res, pageMeta({ route: "design", lang }));
       if (suggest) return withHtml(request, res, pageMeta({ route: "suggest", lang }));
       if (privacy) return withHtml(request, res, pageMeta({ route: "privacy", lang }));
       if (page) return withMeta(request, res, page[1], page[2], repository, todayInMadrid(now), lang);

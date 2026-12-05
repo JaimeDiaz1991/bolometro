@@ -338,5 +338,15 @@
   "festivalLineup": "Cartel",
   "festivalNoLineup": "Aún no hay conciertos del cartel en Bolómetro.",
   "festivalNotFoundText": "Ese festival no existe.",
-  "filterFestivals": "Incluir festivales"
+  "filterFestivals": "Incluir festivales",
+  "designTitle": "Bolómetro · Design tokens",
+  "designHeading": "Design tokens",
+  "designDescription": "Página interna con los design tokens de Bolómetro.",
+  "designColors": "Colores",
+  "designSpacing": "Espaciado",
+  "designRadii": "Radios",
+  "designShadows": "Sombras",
+  "designTypography": "Tipografía",
+  "designIntro": "Fuente: tokens/*.tokens.json. Cada muestra usa la propiedad CSS generada, así que sigue el tema claro u oscuro.",
+  "designDark": "oscuro"
 }

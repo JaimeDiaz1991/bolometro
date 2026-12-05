@@ -25,3 +25,6 @@ worker/data-index.generated.js
 # playwright
 playwright-report/
 test-results/
+
+# tokens CSS generado (BOLO-92)
+web/src/tokens.generated.css

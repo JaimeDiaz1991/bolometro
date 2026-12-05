@@ -7,6 +7,7 @@ export const ACCESSIBILITY_PATH = "/accesibilidad";
 export const PRIVACY_PATH = "/privacidad";
 // URL of the «Suggest a band» form (BOLO-79)
 export const SUGGEST_PATH = "/sugerir";
+export const DESIGN_PATH = "/design";
 export const concertPath = (slug: string): string =>
   `/${CONCERT_SEGMENT}/${encodeURIComponent(slug)}`;
 

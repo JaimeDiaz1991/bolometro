@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { dark, light } from "./helpers/token-colors.js";
 
 const CSS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "web/src/styles.css"), "utf8");
 
@@ -15,12 +16,6 @@ function blockAfter(css, start) {
     if (css[i] === "}" && --depth === 0) return css.slice(open + 1, i);
   }
   throw new Error("Unbalanced braces");
-}
-
-function parseVars(block) {
-  const vars = {};
-  for (const m of block.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) vars[m[1]] = m[2].trim();
-  return vars;
 }
 
 function toRgb(hex) {
@@ -39,10 +34,8 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const light = parseVars(blockAfter(CSS, CSS.search(/(^|\n):root\s*\{/)));
-const darkMedia = CSS.indexOf("@media (prefers-color-scheme: dark)");
-const darkOverrides = parseVars(blockAfter(CSS, CSS.indexOf(":root", darkMedia)));
-const modes = { light, dark: { ...light, ...darkOverrides } };
+// Tokens (BOLO-92): colors live in tokens/*.tokens.json as oklch; the helper turns them into #rrggbb to measure contrast
+const modes = { light, dark };
 
 const COLOR_VARS = ["--bg", "--surface", "--surface-next", "--text", "--text-muted", "--border",
   "--accent", "--on-accent", "--link", "--focus"];
@@ -102,7 +95,7 @@ describe("css rules", () => {
   });
 
   it("loads no remote resources", () => {
-    expect(CSS).not.toMatch(/@import/);
+    expect(CSS).not.toMatch(/@import\s+(url\()?["']?(https?:)?\/\//);
     expect(CSS).not.toMatch(/url\(\s*["']?http/);
     expect(CSS).not.toMatch(/@font-face/);
   });
@@ -111,10 +104,9 @@ describe("css rules", () => {
     const rule = CSS.match(/\.clear-filters:disabled[^{]*\{([^}]*)\}/)[1];
     expect(rule).not.toMatch(/opacity/);
     expect(rule).toContain("var(--text-muted)");
-    const light = parseVars(blockAfter(CSS, CSS.indexOf(":root")));
-    expect(contrast(light["--text-muted"], light["--surface"])).toBeGreaterThanOrEqual(4.5);
-    const dark = { ...light, ...parseVars(blockAfter(CSS, CSS.indexOf(":root", CSS.indexOf("prefers-color-scheme: dark")))) };
-    expect(dark["--surface"]).toBe("#1f1a17");
-    expect(contrast(dark["--text-muted"], dark["--surface"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(modes.light["--text-muted"], modes.light["--surface"])).toBeGreaterThanOrEqual(4.5);
+    // oklch redondeado: el oscuro sigue siendo (casi) el hex original de antes
+    expect(modes.dark["--surface"]).toBe("#1f1a17");
+    expect(contrast(modes.dark["--text-muted"], modes.dark["--surface"])).toBeGreaterThanOrEqual(4.5);
   });
 });
