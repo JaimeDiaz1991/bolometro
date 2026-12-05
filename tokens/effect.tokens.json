@@ -1,0 +1,24 @@
+{
+  "effect": {
+    "shadow-sm": {
+      "$type": "shadow",
+      "$value": "0 1px 3px oklch(0.2249 0.0113 73.35 / 0.15)",
+      "$description": "Sombra pequeña",
+      "$extensions": {
+        "mode": {
+          "dark": "0 1px 3px oklch(0 0 0 / 0.6)"
+        }
+      }
+    },
+    "shadow-md": {
+      "$type": "shadow",
+      "$value": "0 4px 12px oklch(0.2249 0.0113 73.35 / 0.22)",
+      "$description": "Sombra media",
+      "$extensions": {
+        "mode": {
+          "dark": "0 4px 12px oklch(0 0 0 / 0.7)"
+        }
+      }
+    }
+  }
+}

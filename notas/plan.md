@@ -1,33 +1,37 @@
-# Plan BOLO-80: Festivales como entidad propia (MVP)
+# Plan BOLO-92: Design tokens DTCG como fuente única
 
-Objetivo: modelar festivales (rango de fechas, recinto, web, abono) en `data/festivals.json`, enlazar conciertos con un campo opcional `festival` (slug) y exponerlos en API, front y filtro de agenda.
+## Objetivo
+Generar las custom properties de `web/src/styles.css` desde `tokens/*.tokens.json` (DTCG 2025.10, modos claro/oscuro) con un script propio, y ofrecer una página interna `/design`.
 
-## Pasos (cada uno verificable)
-1. Datos y modelo Python: `data/festivals.json` (lista) con `slug, name, city, venue, start_date, end_date, website (https), pass {url (https), price {amount, currency}}?, day_tickets_url?, checked_on, sources[]`. Validación en `src/festivals.py` (`load_festivals`): slug válido y único, fechas ISO con start<=end, URLs https, campos obligatorios. Empezar con `[]` (sin datos reales).
-2. Campo opcional `festival` (slug) en `src/concerts.py`: formato de slug válido. Validación cruzada `check_festival_refs(concerts, festivals)`: el slug existe y `date` cae dentro del rango. Permitir `date_tbc` (día por confirmar) solo si ya existe un mecanismo equivalente. Si no existe, solo vale la fecha dentro del rango.
-3. Validación JS: `worker/festivals.js` (`validateFestival`, mismas reglas) y `festival` en `worker/concerts.js`.
-4. Índice y repositorio: extender `scripts/build-data-index.mjs` y `worker/repository.js` con `listFestivals`, `getFestival(slug)` (incluye `lineup`: conciertos enlazados, solo de grupos del catálogo) y filtro `festivals` en `listConcerts`.
-5. API en `worker/index.js`: `GET /api/festivals` y `GET /api/festivals/:slug` (404 si no existe, ETag y cache como el resto). `/api/concerts` acepta `festivals=include|exclude|only`. Por defecto `include`, para no cambiar el comportamiento actual. Los conciertos devuelven `festival` (slug o null). Actualizar `docs/openapi.yaml`.
-6. Front: ruta `/festivals/:slug` (`router.js`, `festival-view.js`, locales es/en, `head.js`) con el cartel y el abono. Añadir la ruta a `run_worker_first` y a `seo.js` (meta básica). Enlace al festival en la tarjeta si tiene `festival`. Filtro «Incluir festivales» (checkbox, `?festivals=0` lo oculta) en `filters.js`.
-7. Docs: sección en `data/README.md` y línea en `CLAUDE.md`.
+## Pasos (primera parte, talla acotada)
+1. `tokens/*.tokens.json`: `color.tokens.json` (colores en oklch con `$type`, `$value`, `$description`; modo claro en `$value` y oscuro en `$extensions.mode.dark`), `size.tokens.json` (espaciado, radios), `type.tokens.json` (font-body, font-display), `effect.tokens.json` (sombras claro/oscuro, `duration`, `easing` solo si ya hay valores en uso). Verificable: el test de esquema lo valida.
+2. Los ~33 valores actuales (líneas 12-26 de `styles.css`) se reproducen con los mismos nombres (`--bg`, `--space-1`...). Los hex se convierten a oklch; los nombres no cambian, así los componentes no se tocan.
+3. `scripts/build-tokens.mjs` (sin dependencias): lee los tokens, resuelve alias `{grupo.token}` y escribe `web/src/tokens.generated.css` con `@layer tokens { :root {...} @media (prefers-color-scheme: dark) {...} }`. Se ignora en git y se genera en `npm run build:tokens`. Se engancha antes de `test`, `build` y `check`, como `build:data`.
+4. `styles.css`: declara `@layer tokens, base, components;`, hace `@import` de lo generado (o lo enlaza desde `index.html`; sin nada inline por la CSP) y elimina el bloque `:root` manual.
+5. Página `/design`: `web/src/design-view.js` (paleta, escalas de espaciado y radios, sombras y tipografía, con muestras que leen los tokens del JSON importado). Se añade ruta en `router.js`, `head.js` con noindex, `/design` en `isFrontRoute` y `run_worker_first` de `wrangler.jsonc`, metas noindex en `worker/seo.js`, fuera del sitemap y con `Disallow` en robots, siguiendo el patrón de `/accesibilidad`. Sin `innerHTML` con datos.
+6. Actualizar CLAUDE.md y `docs/` con una nota breve y el procedimiento.
 
-## Tests
-- pytest `tests/test_festivals.py`: festival válido, fechas invertidas, URL http, slug duplicado, concierto con `festival` desconocido o fuera de rango. Los fixtures van en el propio test.
-- vitest en `tests-js/`: `festivals.test.js` (validador), repositorio (`listConcerts` con `festivals`, `getFestival`), Worker (`/api/festivals`, 404, 304 con ETag, `?festivals=only`), front (render de la vista y filtro en `filters.js`).
-- `npm run check` y `python3 -m pytest -q` en verde.
+## Tests (vitest, `tests-js/`)
+- `tokens-schema.test.js`: cada token tiene `$type` y `$value`, los colores son `oklch(...)`, no hay alias rotos y claro/oscuro cubren las mismas claves.
+- `tokens-build.test.js`: el generador devuelve CSS con `@layer tokens`, todas las variables que usa `styles.css` están definidas y cambiar un token cambia la salida.
+- `tokens-no-hardcode.test.js`: en `web/src/*.css` fuera del bloque generado no puede haber colores literales (`#hex`, `rgb(`, `hsl(`, `oklch(`) ni `px`/`rem` fuera de una lista de excepciones (`1px` en bordes, media queries). Parte de una lista permitida de líneas existentes y se va reduciendo.
+- `design-view.test.js` (happy-dom) y un caso en el test del Worker/seo: `/design` responde 200, noindex y no sale en el sitemap.
+- Además `npm run check` (lint, tipos, tests, build, CSP) debe pasar.
 
-## Datos reales
-Ninguno: el investigador no interviene. Solo fixtures de tests. Migrar Viña Rock queda para un ticket aparte.
+## Datos de internet
+No hacen falta. El investigador no interviene.
 
-## Fuera del MVP (proponer tickets nuevos)
-- A. Migrar Viña Rock y otros festivales reales (investigador, fuentes y precios del abono).
-- B. Sitemap y JSON-LD `Festival`/`MusicEvent` con `subEvent` para `/festivals/:slug`, más hreflang EN.
-- C. Cartel con día por confirmar y agrupación por día. Cartel con grupos fuera del catálogo.
-- D. Feeds iCal del festival, favoritos, mapa/cerca de mí y estados e historial del festival.
-- E. Verificación de entradas del abono con `ticket_monitor`.
+## Riesgos y dudas
+- Los hex actuales pasan a oklch con redondeo y puede haber diferencias de contraste mínimas. Hay que volver a comprobar AA (los tests de a11y/axe existentes).
+- El soporte de `@layer` obliga a ordenar bien las capas. El CSS actual sin capa gana a una capa, así que `tokens` va primero.
+- Hay colores y tamaños literales por todo `styles.css` (sombras, `rgba`, px). Migrarlos todos es lo que más gasto supone, así que el test usa una lista de excepciones (baseline) y no exige cero de golpe.
+- El formato DTCG 2025.10 permite objetos de color (`colorSpace`, `components`), pero se usa la cadena oklch por sencillez. Se anota como decisión.
+- Los modos claro/oscuro no existen en DTCG como tal y se modelan con `$extensions`. Esto es una convención propia.
+- El test de e2e con navegador real no se ejecuta aquí.
 
-## Riesgos
-- `listConcerts` por defecto en `include` mantiene la compatibilidad. El front debe pasar `festivals=exclude` solo si el filtro está desactivado.
-- Duplicar la validación Python y JS (hay que mantenerlas alineadas). Se mitiga con casos idénticos en ambos tests.
-- Duda: ¿un festival cuenta como concierto en `/api/concerts`? Se asume que sí, con `festival` informado, y se filtra con el parámetro.
-- Sin verificar en navegador real (ruta nueva y filtro).
+## Pendiente (fuera de esta parte)
+- Migrar todos los literales de color y tamaño de los componentes a tokens hasta dejar la lista de excepciones en cero.
+- Tokens de duración y easing para las microinteracciones de BOLO-101.
+- Modo oscuro manual (selector) y alto contraste.
+- Exportar a otros formatos (JSON para el front, Style Dictionary 5 si hace falta).
+- Documentación de uso en `/design` con contraste calculado y comprobación automática de pares AA.

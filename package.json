@@ -8,9 +8,10 @@
   },
   "scripts": {
     "build:data": "node scripts/build-data-index.mjs",
-    "pretest": "npm run build:data",
+    "build:tokens": "node scripts/build-tokens.mjs",
+    "pretest": "npm run build:data && npm run build:tokens",
     "test": "vitest run",
-    "prebuild": "npm run build:data",
+    "prebuild": "npm run build:data && npm run build:tokens",
     "build": "vite build",
     "dev": "npm run build && wrangler dev",
     "precheck:worker": "npm run build:data",

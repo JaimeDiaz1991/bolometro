@@ -1,6 +1,6 @@
 // Title and <meta> tags per route and language. The context is kept to repaint when the language changes.
 import { currentLanguage, localHref, t } from "./i18n.js";
-import { ACCESSIBILITY_PATH, concertPath, localizePath, PRIVACY_PATH, SUGGEST_PATH } from "./shared/paths.ts";
+import { ACCESSIBILITY_PATH, concertPath, DESIGN_PATH, localizePath, PRIVACY_PATH, SUGGEST_PATH } from "./shared/paths.ts";
 import { SITE_ORIGIN } from "./site.js";
 let context = { route: { name: "home" }, name: "" };
 
@@ -13,7 +13,7 @@ export const pathOf = (route) =>
   route.name === "band" ? `/bands/${encodeURIComponent(route.slug)}` : route.name === "style" ? `/styles/${encodeURIComponent(route.slug)}`
     : route.name === "festival" ? `/festivals/${encodeURIComponent(route.slug)}`
     : route.name === "concert" ? concertPath(route.slug)
-    : route.name === "favorites" ? "/favorites" : route.name === "metrics" ? "/metrics" : route.name === "accessibility" ? ACCESSIBILITY_PATH : route.name === "privacy" ? PRIVACY_PATH : route.name === "suggest" ? SUGGEST_PATH : "/";
+    : route.name === "favorites" ? "/favorites" : route.name === "metrics" ? "/metrics" : route.name === "accessibility" ? ACCESSIBILITY_PATH : route.name === "privacy" ? PRIVACY_PATH : route.name === "suggest" ? SUGGEST_PATH : route.name === "design" ? DESIGN_PATH : "/";
 
 /** hreflang of indexable pages: es, en and x-default (the Spanish version). Same order as the Worker. */
 export const alternatesOf = (route) => [
@@ -32,6 +32,7 @@ function texts({ route, name }) {
   if (route.name === "accessibility") return { title: t("accessibilityTitle"), heading: t("accessibilityHeading"), description: t("accessibilityDescription") };
   if (route.name === "privacy") return { title: t("privacyTitle"), heading: t("privacyHeading"), description: t("privacyDescription") };
   if (route.name === "suggest") return { title: t("suggestTitle"), heading: t("suggestHeading"), description: t("suggestDescription") };
+  if (route.name === "design") return { title: t("designTitle"), heading: t("designHeading"), description: t("designDescription") };
   if (route.name === "notfound") return { title: t("notFoundTitle"), heading: t("notFoundHeading"), description: t("metaDescription") };
   return { title: t("pageTitle"), heading: t("heading"), description: t("metaDescription") };
 }
@@ -52,7 +53,7 @@ export function applyHead() {
   document.head.querySelector('link[rel="canonical"]')?.setAttribute("href", url);
   // /favorites and /metrics are not indexable. The meta is removed on every other route.
   const robots = document.head.querySelector('meta[name="robots"][data-favorites]');
-  const noindex = context.route.name === "favorites" || context.route.name === "metrics" || context.route.name === "suggest";
+  const noindex = context.route.name === "favorites" || context.route.name === "metrics" || context.route.name === "suggest" || context.route.name === "design";
   if (noindex && !robots) {
     const meta = document.createElement("meta");
     meta.name = "robots";

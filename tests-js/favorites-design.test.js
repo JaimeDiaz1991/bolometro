@@ -4,11 +4,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import es from "../web/src/locales/es.json";
+import { dark, light } from "./helpers/token-colors.js";
 import en from "../web/src/locales/en.json";
 
 const CSS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "web/src/styles.css"), "utf8");
 
-const vars = (block) => Object.fromEntries([...block.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
 const lum = (hex) => {
   const h = hex.replace("#", "");
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
@@ -65,8 +65,6 @@ describe("favorite button CSS", () => {
 });
 
 describe("favorite colour contrast", () => {
-  const light = vars(CSS.slice(CSS.indexOf(":root"), CSS.indexOf("}", CSS.indexOf(":root"))));
-  const dark = { ...light, ...vars(mediaBlocks("(prefers-color-scheme: dark)")[0]) };
   for (const [name, t] of [["light", light], ["dark", dark]]) {
     it(`${name}: icon, text and border ratios`, () => {
       expect(ratio(t["--accent"], t["--bg"])).toBeGreaterThanOrEqual(4.5);

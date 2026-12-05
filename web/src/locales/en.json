@@ -338,5 +338,15 @@
   "festivalLineup": "Lineup",
   "festivalNoLineup": "No lineup concerts in Bolómetro yet.",
   "festivalNotFoundText": "That festival does not exist.",
-  "filterFestivals": "Include festivals"
+  "filterFestivals": "Include festivals",
+  "designTitle": "Bolómetro · Design tokens",
+  "designHeading": "Design tokens",
+  "designDescription": "Internal page with the Bolómetro design tokens.",
+  "designColors": "Colors",
+  "designSpacing": "Spacing",
+  "designRadii": "Radii",
+  "designShadows": "Shadows",
+  "designTypography": "Typography",
+  "designIntro": "Source: tokens/*.tokens.json. Each sample uses the generated CSS property, so it follows the light or dark theme.",
+  "designDark": "dark"
 }
