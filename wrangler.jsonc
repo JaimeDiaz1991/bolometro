@@ -15,6 +15,6 @@
     "binding": "ASSETS",
     // Unknown routes: dist/404.html (the SPA's shell, noindex) with status 404 (BOLO-56)
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/", "/en", "/en/*", "/bands/*", "/styles/*", "/conciertos/*", "/favorites", "/favorites/", "/metrics", "/metrics/", "/accesibilidad", "/accesibilidad/", "/privacidad", "/privacidad/", "/sitemap.xml", "/robots.txt"]
+    "run_worker_first": ["/api/*", "/", "/en", "/en/*", "/bands/*", "/styles/*", "/conciertos/*", "/favorites", "/favorites/", "/metrics", "/metrics/", "/accesibilidad", "/accesibilidad/", "/privacidad", "/privacidad/", "/sitemap.xml", "/robots.txt", "/speculationrules.json"]
   }
 }

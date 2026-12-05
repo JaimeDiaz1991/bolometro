@@ -1,6 +1,10 @@
 @layer tokens, base;
-/* Cross-document View Transitions (real navigations, e.g. first load or reload); no-op where unsupported */
-@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+/* Cross-document View Transitions (real navigations, e.g. first load or reload); no-op where unsupported.
+   Clicks on links use the same-document API (view-transition.js, BOLO-90); the names are set by JS, never here. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-group(concert-date), ::view-transition-group(concert-band) { animation-duration: 250ms; }
+}
 @layer tokens {
 /* Design tokens. Colors are opaque hex so tests/theme-contrast can check WCAG AA contrast. */
 :root {

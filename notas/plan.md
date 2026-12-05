@@ -1,43 +1,52 @@
-# Plan BOLO-84: «Hora por confirmar» en conciertos cuya ticketera publica la hora
+# Plan BOLO-90: Navegación instantánea (View Transitions, Speculation Rules, bfcache)
 
 ## Objetivo
-Que el monitor de entradas lea hora de inicio y apertura de puertas en la misma pasada que el precio (también de Universe y HFMN Crew), y que el front, si solo se conoce `doors`, muestre solo «Puertas 19:30» sin «Hora por confirmar».
+Hacer más fluida la navegación (agenda -> ficha de grupo/concierto) con Speculation Rules, View Transitions y bfcache, como mejora progresiva sin regresión en Firefox.
 
-## Hallazgos
-- `src/ticketing.py::_from_json_ld` ya lee `startDate` (-> `time`) y `doorTime` (-> `doors`), pero `apply_verification` solo rellena `time`; **`doors` nunca se escribe en el concierto**. Tampoco hay lectura del texto visible para la hora (solo hay `_selector_text` para precio en HFMN).
-- `ticket_monitor.py` (`--write`) delega en `apply_verification`; basta ampliarlo y el informe de cobertura.
-- Front: `web/src/view.js` `when()` y `timeInfo()` (líneas ~18-34) añaden `timeTbc` siempre que `!c.time`, aunque haya `doors`. Las claves `timeTbc`/`doors` están en `web/src/locales/{es,en}.json` (no hace falta cambiarlas). `ics.js` ya trata `doors` aparte.
-- Estado actual de `data/bands/`: en `ginebras.json` Barcelona, Sevilla, Santiago y en `talco.json` Santiago 12/03 ya tienen hora (el ticket es anterior a esos cambios). Siguen con `time: null`: Ginebras Pamplona 19/02, Bilbao 20/02, Zaragoza 26/02, Murcia 23/04 (doors null) y Madrid 04/03 y 05/03 (doors 19:30, time null); Talco Madrid 27/02 y Zaragoza 22/04 (fuera del ticket, revisar).
+## Hallazgos del código
+- No hay CSP (ni `_headers`, ni cabecera CSP en el Worker). Aun así la regla del repo prohíbe `<script>` inline.
+- `web/src/styles.css:3` ya tiene `@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }`. Pero la navegación es SPA (`router.js`: clic en `a[data-link]` -> `preventDefault` + `pushState`), así que la transición cross-document NO se aplica al pulsar enlaces. Solo cubre cargas reales (recarga, pestaña nueva, Ctrl+clic). Para tarjeta -> ficha hace falta View Transition de mismo documento (`document.startViewTransition`).
+- Speculation Rules y SPA: como el clic se intercepta, un prerender no se activa en la navegación interna. Solo ayuda a navegaciones reales (entrada desde otra pestaña, Ctrl+clic, recarga de URL). Además el prerender ejecuta JS (analítica/consentimiento) en la página especulada: `analytics.js` solo envía con consentimiento y los eventos son de favoritos, pero hay que comprobar que nada se dispare en `document.prerendering`.
+- bfcache: el HTML lo sirve `withHtml` con `public, max-age=0, must-revalidate` (sin `no-store`, bien). `no-store` solo está en `POST /api/events` (JSON, no HTML). Falta comprobar que ningún JS use `unload`/`beforeunload` (grep previo en web/ y worker/: sin resultados).
 
-## Pasos (tests primero)
-1. Tests Python en `tests/test_ticketing_extractors.py` (y `tests/test_ticket_monitor.py` si existe; si no, en el mismo archivo), con fixtures sintéticos nuevos en `tests/fixtures/ticketing/`:
-   - JSON-LD con `startDate` con hora y `doorTime`: `apply_verification` rellena `time` y `doors` si faltan.
-   - Nunca sobrescribe `time`/`doors` existentes.
-   - No rellena nada si el veredicto es `mismatch`/`unverifiable`/`broken`.
-   - JSON-LD solo con `doorTime` (sin hora de inicio): rellena `doors`, deja `time` en null.
-   - Fixture estilo Universe (hora solo en texto visible, p. ej. «Puertas 19:30» / «Inicio 21:00») y estilo HFMN ficha («Puertas 20:00 / Inicio 21:00»): `extract` devuelve `time` y `doors`. Solo texto sintético; no inventar el formato real sin poder verlo (ver riesgos).
-   - `startDate` a medianoche `T00:00:00` o sin hora: no debe tomarse como hora real (decidir y testear: ignorar `00:00`).
-   - El informe del monitor sigue contando `withTime` y se añade, p. ej., `doorsOnly`.
-2. Implementar en `src/ticketing.py`: en `apply_verification` rellenar `doors` si falta (misma regla que `time`); añadir `_times_from_text(text)` con regex para «puertas/doors HH:MM» e «inicio/comienzo/show/start HH:MM», usado como respaldo en `extract` cuando el JSON-LD no trae hora/puertas (todos los proveedores, no solo HFMN). Validar `doors <= time` si ambos están; si no, descartar `doors` y añadir warning.
-3. `src/ticket_monitor.py`: `--write` ya persiste lo que devuelva `apply_verification`; añadir a la cobertura/`pending` los conciertos con `doors` y sin `time`. Actualizar la sección de `data/README.md` y la entrada BOLO-85/102 de CLAUDE.md si cambia el comportamiento.
-4. Tests JS primero en `tests-js/view.test.js` (y `render.test.js`):
-   - `time: null, doors: "19:30"` -> «Puertas 19:30», sin «Hora por confirmar» (ES y EN), en `when()` y en `timeInfo()`, y en la tarjeta renderizada.
-   - `time` y `doors` -> «21:00 · Puertas 19:30» (sin cambios).
-   - Sin `time` ni `doors` -> «Hora por confirmar» (sin cambios).
-   - Revisar los tests existentes que esperan «Puertas X · Hora por confirmar» y actualizarlos.
-5. Implementar en `web/src/view.js`: `if (!c.time && !c.doors) parts.push(t("timeTbc"))` en `when` y `timeInfo`. Comprobar en `web/src/render.js`/ficha de concierto y `ics.js` que no haya otra ruta que muestre `timeTbc` (el grep solo lo encuentra en `view.js`). `worker/` no necesita cambios (`doors` ya viaja en la API).
-6. Datos (`data/bands/ginebras.json`, `talco.json`): ver la sección siguiente. Ejecutar `python3 -m pytest -q`, `npm test`, y `python3 -m src.ticket_monitor --offline` si hay páginas guardadas.
+## Pasos
+1. Auditoría bfcache (sin cambios de código si todo está limpio): test que recorre `web/src` y `web/index.html` y falla si aparece `unload`, `beforeunload` o `onunload`; test del Worker que comprueba que ninguna respuesta HTML de rutas del front (`/`, `/bands/x`, `/conciertos/x`, `/en/...`, `/favorites`, 404) lleva `no-store` en `Cache-Control`. Si hay `pageshow` con `persisted`, no hace falta: el estado vive en el DOM.
+2. Speculation Rules, opción segura: servir las reglas como recurso externo, sin script inline ni dependencia de CSP.
+   - Crear `worker/speculation-rules.js` (puro) que exporta `SPECULATION_RULES`:
+     `{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"or":[{"href_matches":"/bands/*"},{"href_matches":"/conciertos/*"},{"href_matches":"/en/bands/*"},{"href_matches":"/en/conciertos/*"}]},{"not":{"href_matches":"/api/*"}},{"not":{"selector_matches":"[rel~=nofollow], [target=_blank]"}}]},"eagerness":"moderate"}]}`.
+     `href_matches: "/*"` limita a mismo origen (los externos no casan con una ruta relativa al origen); `/api` queda excluido explícitamente.
+   - El Worker responde `GET /speculationrules.json` con `content-type: application/speculationrules+json`, `ETag` y `CACHE_CONTROL` (de `cache-control.js`). Añadirlo a `run_worker_first` en `wrangler.jsonc`.
+   - `withHtml` añade la cabecera `Speculation-Rules: "/speculationrules.json"` a las respuestas HTML del front (indexables y no). Alternativa descartada: inyectar `<script type="speculationrules">` inline en `renderHead` (funciona hoy, pero rompe la regla de no-inline y fallaría si algún día hay CSP sin `unsafe-inline`/hash).
+   - Firefox y Safari ignoran la cabecera: no-op sin regresión.
+   - Guardas de prerender: en `main.js`/`analytics.js`, diferir cualquier efecto (aviso de consentimiento, eventos) hasta `document.prerendering === false` (`prerenderingchange`). Test con `document.prerendering = true`.
+3. View Transitions de mismo documento (tarjeta -> ficha):
+   - Crear `web/src/view-transition.js`: `withTransition(update, { from })` que, si `document.startViewTransition` existe y `matchMedia("(prefers-reduced-motion: reduce)")` no coincide, llama a `startViewTransition(update)`; si no, ejecuta `update()` directo. Feature detection estricta: Firefox sin soporte ejecuta el camino actual intacto.
+   - `router.js`: en `navigate`, envolver `listener?.(...)` con `withTransition`. Ojo: `renderConcertRoute` es asíncrono (fetch). Hay que devolver la promesa del render para que la transición espere al DOM nuevo (que `onRoute` devuelva la promesa de `renderRoute`, con tope de espera ~1 s y fallback). No usar en `popstate`, para no interferir con bfcache ni con la restauración de scroll.
+   - Nombres únicos por página: no poner `view-transition-name` fijo en CSS. Al pulsar `.concert-link` (o el enlace de la tarjeta), un handler en `view-transition.js` asigna por JS, antes de `startViewTransition`, `view-transition-name: concert-date` al `.date-block` y `concert-band` al `.band a` (o `.band`) SOLO de la tarjeta pulsada (se guarda el `li` de origen). En la ficha (`renderConcertCard`) los mismos elementos reciben los mismos nombres justo tras el render, dentro del callback de la transición. Al terminar (`transition.finished`) se limpian los nombres de ambos lados. Así nunca hay dos elementos con el mismo nombre (si no, la transición se aborta). La vuelta (ficha -> agenda) queda sin nombres: fundido por defecto.
+   - CSS en `styles.css`: dentro de `@media (prefers-reduced-motion: no-preference)`, `::view-transition-group(concert-date), ::view-transition-group(concert-band) { animation-duration: 250ms; }`. Con `reduce`: sin `@view-transition` ni animaciones, y el JS tampoco inicia transición.
+   - Mantener la regla existente `@view-transition { navigation: auto }` (cubre cargas reales); documentar en comentario que para la SPA se usa la API de mismo documento. Verificar que el foco al `h1` (`finish()` en `renderRoute`) y `aria-busy` siguen funcionando tras la transición.
+4. Documentación: añadir a `CLAUDE.md` una línea BOLO-90 (la tocará el orquestador/programador según el flujo) y comentario en `worker/index.js` sobre `/speculationrules.json` y la cabecera.
+5. Verificación manual (checklist en el PR/ticket): Chrome (prerender visible en DevTools > Application > Speculative loads, transición de tarjeta a ficha, bfcache en Application > Back/forward cache), Firefox (navegación idéntica a la actual, sin errores de consola), `prefers-reduced-motion: reduce` (sin animación).
 
-## Datos reales
-- Sin internet (o sin poder abrir Universe/HFMN) NO se puede verificar la hora real de Pamplona, Bilbao, Zaragoza, Murcia, Madrid ni de Talco Madrid/Zaragoza. No se inventan horas. Los valores que da el ticket (Madrid doors 19:30, Talco Santiago 20:00/21:00) ya están en `data/`.
-- Si el `investigador` tiene red: abrir la ficha de cada URL de Universe (Pamplona, Bilbao, Zaragoza, Murcia, Madrid x2) y las de HFMN pendientes, y dejar en `data/investigacion-bolo-84.json` una lista por concierto: `{band, date, city, ticket_url, time, doors, evidence ("texto literal visto"), checked_on}`; `time`/`doors` en `HH:MM` o `null` si la página no lo dice. El programador solo copia a `data/bands/*.json` lo que tenga evidencia; el resto queda `null` (el front mostrará «Hora por confirmar» o solo «Puertas»). Alternativa: ejecutar `python3 -m src.ticket_monitor --write` tras el paso 2.
-- Universe suele bloquear o pintar en cliente: si el HTML estático no trae la hora, se anota como limitación en `notas/investigacion.md`.
+## Tests (vitest en `tests-js/`)
+- `tests-js/speculation-rules.test.js`: forma del JSON (eagerness `moderate`, `prerender`, incluye `/bands/*` y `/conciertos/*` con y sin `/en`, excluye `/api/*`, sin URLs absolutas externas); el Worker sirve `/speculationrules.json` con content-type `application/speculationrules+json`, ETag, 304 y cabecera de caché; las respuestas HTML de `/`, `/bands/x`, `/conciertos/x`, `/en/` llevan `Speculation-Rules`; las respuestas de `/api/*` no la llevan; `index.html` y `dist` no contienen `<script type="speculationrules">` inline.
+- `tests-js/bfcache.test.js`: ningún `unload`/`beforeunload` en `web/src` ni `index.html`; ninguna respuesta HTML del Worker con `no-store`.
+- `tests-js/view-transition.test.js` (happy-dom, con `document.startViewTransition` simulado): sin soporte -> ejecuta `update` directo; con `reduce` -> no llama a `startViewTransition`; con soporte -> asigna `concert-date`/`concert-band` solo a la tarjeta pulsada, nunca nombres duplicados, y los limpia al terminar; `popstate` no usa transición; el render asíncrono se espera; si `update` falla no queda ningún nombre colgado.
+- Ampliar `tests-js/router.test.js` (si existe) para comprobar que la navegación sigue llamando al listener con y sin soporte.
+- Pruebas existentes (`npm test`, `python3 -m pytest -q`) y `npm run test:e2e` (axe) sin regresiones.
 
-## Tests que lo demuestran
-`python3 -m pytest -q` (tests de `apply_verification`/`extract`/monitor con fixtures) y `npm test` (`view.test.js`, `render.test.js`, i18n). Los tests de `tests/test_concerts.py` y `tests-js/concerts.test.js` deben seguir pasando (formato de datos sin cambios).
+## Datos de internet
+No hacen falta; no interviene el `investigador`.
 
-## Riesgos y dudas
-- No se conoce el HTML real de Universe ni de la ficha HFMN: las regex de texto visible son una hipótesis. Hay que mantenerlas conservadoras (falsos positivos darían una hora falsa) y avisar en el informe si no se pudo contrastar.
-- Si Universe da `startDate` solo con fecha, `time` seguirá null; entonces solo se completa `doors`.
-- Puede haber conciertos con `doors` pero hora de inicio desconocida de forma permanente: el nuevo texto «Puertas 19:30» lo cubre.
-- `--write` modifica datos; revisar el diff antes de aceptar.
+## Riesgos y dudas abiertas
+- Prerender solo ayuda en navegaciones reales, no en los clics del router SPA (se interceptan). Si se quiere acelerar la navegación SPA, sería otro ticket: precargar `/api/concerts/:slug` o `/api/bands/:slug` al hacer hover (prefetch). Decidir con el ticket: alcance actual cumple lo pedido, pero el beneficio real es limitado.
+- Prerender ejecuta JS y analítica: hay que asegurar que nada cuenta visitas ni muestra el banner mientras `document.prerendering`.
+- `startViewTransition` con render asíncrono puede dejar la pantalla congelada si el fetch tarda: tope de espera y fallback a render directo.
+- Firefox soporta View Transitions de mismo documento solo en versiones recientes; sin soporte, el camino actual no cambia (criterio de aceptación). No se puede probar Firefox en happy-dom: se cubre con el test de feature detection y la comprobación manual.
+- Cabecera `Speculation-Rules` exige el content-type exacto `application/speculationrules+json` y CORS/mismo origen: ya es mismo origen.
+- `view-transition-name` asignado por JS dentro de listas con muchas tarjetas: solo se toca la tarjeta pulsada, sin coste.
+
+## Ajustes tras revision (BOLO-90)
+- View Transition solo con `navigate(..., { from })` (clic en tarjeta); idioma, toast y popstate sin transicion. Nombres del destino solo en `/conciertos/`.
+- `withTransition` absorbe rechazos de la transicion; un error de `update` solo llega a quien espera; `onClick` del router lleva `.catch`.
+- Speculation Rules con `eagerness: "conservative"`. No se excluye `[data-link]`: todos los enlaces internos lo llevan y se anularia el prerender. Limite: el SPA intercepta los clics en `a[data-link]` (pushState), asi que el prerender solo ayuda a navegaciones reales (nueva pestana, recarga, enlaces externos, Ctrl/Cmd+clic), no a los clics normales.
