@@ -10,16 +10,23 @@ test.beforeEach(async ({ page }, testInfo) => {
 
 test("tarjeta de concierto: acciones con grupo, sala, ciudad y fecha en el nombre", async ({ page }) => {
   await open(page, "/");
-  await expect(page.locator(".concert").first()).toMatchAriaSnapshot(`
+  // Escritorio (contenedor ancho, BOLO-91): las acciones salen en línea y el botón «⋯» no existe en el árbol de accesibilidad
+  const card = page.locator(".concert").first();
+  await expect(card).toMatchAriaSnapshot(`
     - listitem:
       - group
       - link /.+/:
         - /url: /^\\/bands\\/.+/
       - button /Añadir .+ a favoritos/
-      - 'button /Añadir al calendario: concierto de .+ en .+, .+/'
-      - 'link /Añadir a Google Calendar: concierto de .+ en .+, .+/'
-      - button /Compartir concierto de .+ en .+, .+/: Compartir
+      - list:
+        - listitem:
+          - group "Añadir al calendario":
+            - 'button /.+: añadir al calendario el concierto de .+ en .+, .+/'
+            - 'link /Añadir a Google Calendar: concierto de .+ en .+, .+/'
+        - listitem:
+          - button /Compartir concierto de .+ en .+, .+/: Compartir
   `);
+  await expect(card.locator("button.more-actions")).toBeHidden();
 });
 
 test("calendario: navegación con el mes destino, días con botón y tabla con nombre", async ({ page }) => {

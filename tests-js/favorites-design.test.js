@@ -1,21 +1,9 @@
 // Design checks for the favorite button and toast (docs/favoritos-diseno.md): sizes, states, motion, contrast.
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import es from "../web/src/locales/es.json";
 import en from "../web/src/locales/en.json";
 
-const CSS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "web/src/styles.css"), "utf8");
-
-const vars = (block) => Object.fromEntries([...block.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
-const lum = (hex) => {
-  const h = hex.replace("#", "");
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
-    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+import { CSS, contrast as ratio, parseTokens } from "./helpers/css-tokens.js";
 
 // Block of "@media (...) {" (balanced braces)
 function mediaBlocks(query) {
@@ -35,7 +23,7 @@ function mediaBlocks(query) {
 }
 const withoutMedia = () => {
   let css = CSS;
-  for (const q of ["(prefers-reduced-motion: no-preference)", "(prefers-reduced-motion: reduce)", "(prefers-color-scheme: dark)"])
+  for (const q of ["(prefers-reduced-motion: no-preference)", "(prefers-reduced-motion: reduce)"])
     for (const b of mediaBlocks(q)) css = css.replace(b, "");
   return css;
 };
@@ -47,7 +35,7 @@ describe("favorite button CSS", () => {
   it("has hover, focus-visible and error states", () => {
     expect(CSS).toMatch(/\.fav:hover/);
     expect(CSS).toMatch(/\.fav-on:hover/);
-    expect(CSS).toMatch(/\.fav:focus-visible/);
+    expect(CSS).toMatch(/(^|\n):focus-visible\s*\{[^}]*outline:\s*3px/); // BOLO-91: one global focus style
     expect(CSS).toMatch(/\.fav\.fav-error/);
   });
   it("only animates under prefers-reduced-motion: no-preference", () => {
@@ -65,8 +53,7 @@ describe("favorite button CSS", () => {
 });
 
 describe("favorite colour contrast", () => {
-  const light = vars(CSS.slice(CSS.indexOf(":root"), CSS.indexOf("}", CSS.indexOf(":root"))));
-  const dark = { ...light, ...vars(mediaBlocks("(prefers-color-scheme: dark)")[0]) };
+  const { light, dark } = parseTokens();
   for (const [name, t] of [["light", light], ["dark", dark]]) {
     it(`${name}: icon, text and border ratios`, () => {
       expect(ratio(t["--accent"], t["--bg"])).toBeGreaterThanOrEqual(4.5);

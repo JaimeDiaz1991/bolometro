@@ -80,10 +80,13 @@ def css_block(css, selector):
 
 def test_css_touch_targets_44px():
     css = CSS.read_text(encoding="utf-8")
+    # BOLO-91: the buttons share one :is(...) rule; each selector must appear in a rule with min-height: 44px
+    # (an exact match of the selector or a member of an :is(...) list, not a substring of another selector)
     for selector in (".tickets", ".sources a", ".retry"):
-        block = css_block(css, selector)
-        assert block is not None, f"missing rule {selector}"
-        assert "min-height: 44px" in block, f"{selector} must be at least 44px"
+        pattern = r"(?:^|[,(\s])" + re.escape(selector) + r"(?![\w-])"
+        rules = re.findall(r"(?:^|[}\s])([^{}]*)\{([^{}]*)\}", css)
+        assert any(re.search(pattern, head) and "min-height: 44px" in body and ":hover" not in head
+                   for head, body in rules), f"{selector} must be at least 44px"
 
 
 def test_main_imports_styles():
@@ -91,22 +94,6 @@ def test_main_imports_styles():
 
 
 # --- Accent color contrast (WCAG) ---
-
-def split_dark_media(css):
-    """Returns (css without the dark block, content of the dark @media block)."""
-    start = css.find(DARK_MEDIA)
-    assert start != -1, "missing the @media (prefers-color-scheme: dark) block"
-    open_brace = css.index("{", start)
-    depth = 0
-    for i in range(open_brace, len(css)):
-        if css[i] == "{":
-            depth += 1
-        elif css[i] == "}":
-            depth -= 1
-            if depth == 0:
-                return css[:start] + css[i + 1:], css[open_brace + 1:i]
-    raise AssertionError("unclosed dark @media block")
-
 
 def declaration(block, prop):
     match = re.search(r"(?:^|[;{\s])" + re.escape(prop) + r"\s*:\s*([^;}]+)", block or "")
@@ -132,32 +119,23 @@ def contrast(a, b):
     return (la + 0.05) / (lb + 0.05)
 
 
-def accent_and_background(css, body_css=None):
-    accent = declaration(css_block(css, ":root"), "--accent")
-    body = css_block(body_css or css, "body")
-    background = declaration(body, "background") or declaration(body, "background-color")
-    # The body background may point to a token (var(--bg)) defined in :root
-    token = re.fullmatch(r"var\((--[\w-]+)\)", background or "")
-    if token:
-        background = declaration(css_block(css, ":root"), token.group(1))
-    return accent, background
+def token_pair(css, prop):
+    """(light, dark) of a `--x: light-dark(#a, #b)` token in :root (BOLO-91)."""
+    value = declaration(css_block(css, ":root"), prop)
+    match = re.fullmatch(r"light-dark\(\s*(#[0-9a-fA-F]{6})\s*,\s*(#[0-9a-fA-F]{6})\s*\)", value or "")
+    assert match, f"{prop} must be light-dark(#light, #dark)"
+    return match.groups()
 
 
 def test_accent_contrast_light_mode():
-    light, _ = split_dark_media(CSS.read_text(encoding="utf-8"))
-    accent, background = accent_and_background(light)
-    assert accent, "missing --accent in :root"
-    # With no explicit background, the browser uses white in light mode
-    ratio = contrast(accent, background or "#ffffff")
+    css = CSS.read_text(encoding="utf-8")
+    ratio = contrast(token_pair(css, "--accent")[0], token_pair(css, "--bg")[0])
     assert ratio >= 4.5, f"light accent contrast {ratio:.2f} < 4.5"
 
 
 def test_accent_contrast_dark_mode():
-    light, dark = split_dark_media(CSS.read_text(encoding="utf-8"))
-    accent, background = accent_and_background(dark, light)
-    assert accent, "dark mode must set its own --accent"
-    assert background, "dark mode must set the body background"
-    ratio = contrast(accent, background)
+    css = CSS.read_text(encoding="utf-8")
+    ratio = contrast(token_pair(css, "--accent")[1], token_pair(css, "--bg")[1])
     assert ratio >= 4.5, f"dark accent contrast {ratio:.2f} < 4.5"
 
 

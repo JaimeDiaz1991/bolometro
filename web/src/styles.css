@@ -1,37 +1,100 @@
-@layer tokens, base;
+@layer reset, tokens, base, layout, components, utilities;
 /* Cross-document View Transitions (real navigations, e.g. first load or reload); no-op where unsupported.
    Clicks on links use the same-document API (view-transition.js, BOLO-90); the names are set by JS, never here. */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition { navigation: auto; }
   ::view-transition-group(concert-date), ::view-transition-group(concert-band) { animation-duration: 250ms; }
 }
-@layer tokens {
-/* Design tokens. Colors are opaque hex so tests/theme-contrast can check WCAG AA contrast. */
-:root {
-  color-scheme: light dark;
-  --bg: #faf7f2; --surface: #ffffff; --surface-next: #fdeee3;
-  --text: #1f1b16; --text-muted: #5c534a; --border: #8a7f74;
-  --accent: #b93c0a; --on-accent: #ffffff; --link: #b93c0a; --focus: #1d4ed8;
-  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.875rem; --space-4: 1.25rem; --space-5: 2rem;
-  --radius-sm: 0.375rem; --radius-md: 0.75rem; --radius-pill: 999px;
-  --shadow-sm: 0 1px 3px rgba(31, 27, 22, 0.15); --shadow-md: 0 4px 12px rgba(31, 27, 22, 0.22);
-  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: ui-rounded, "Avenir Next", system-ui, sans-serif;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #14110f; --surface: #1f1a17; --surface-next: #2b211b;
-    --text: #f3ede6; --text-muted: #b8ada2; --border: #8d8277;
-    --accent: #ff9a52; --on-accent: #14110f; --link: #ff9a52; --focus: #7db4ff;
-    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.6); --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.7);
-  }
-}
-}
-@layer base {
-* { box-sizing: border-box; }
+
+@layer reset {
+*, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 a, button, select { touch-action: manipulation; }
 select { font-size: 1rem; }
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none; transition: none; }
+}
+}
+
+@layer tokens {
+/* Design tokens (BOLO-91). Base colors are light-dark(#light, #dark) pairs in opaque hex so that
+   tests-js/helpers/css-tokens.js can check WCAG AA contrast exactly; derived tones use oklch/color-mix. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#faf7f2, #14110f); --surface: light-dark(#ffffff, #1f1a17); --surface-next: light-dark(#fdeee3, #2b211b);
+  --text: light-dark(#1f1b16, #f3ede6); --text-muted: light-dark(#5c534a, #b8ada2); --border: light-dark(#8a7f74, #8d8277);
+  --accent: light-dark(#b93c0a, #ff9a52); --on-accent: light-dark(#ffffff, #14110f);
+  --link: light-dark(#b93c0a, #ff9a52); --focus: light-dark(#1d4ed8, #7db4ff);
+  /* Derived (not part of the AA pairs): soft accent wash and faint borders */
+  --accent-soft: color-mix(in oklch, var(--accent) 14%, var(--surface));
+  --border-soft: color-mix(in oklch, var(--border) 55%, transparent);
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.875rem; --space-4: 1.25rem; --space-5: 2rem;
+  --radius-sm: 0.375rem; --radius-md: 0.75rem; --radius-pill: 999px;
+  --shadow-sm: 0 1px 3px light-dark(rgb(31 27 22 / 0.15), rgb(0 0 0 / 0.6));
+  --shadow-md: 0 4px 12px light-dark(rgb(31 27 22 / 0.22), rgb(0 0 0 / 0.7));
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: ui-rounded, "Avenir Next", system-ui, sans-serif;
+}
+}
+
+@layer base {
+body {
+  margin: 0 auto; max-width: 40rem; padding: 1rem;
+  padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+  background: var(--bg); color: var(--text);
+  /* Fluid body size; rem in the clamp keeps text zoom (WCAG 1.4.4) working */
+  font: clamp(1.0625rem, 1.03rem + 0.1vi, 1.125rem)/1.5 var(--font-body);
+}
+h1 { font-family: var(--font-display); font-size: clamp(1.125rem, 1.05rem + 0.3vi, 1.375rem); font-weight: 600; line-height: 1.3; margin: var(--space-2) 0 var(--space-3); }
+a { color: var(--link); }
+main:focus { outline: none; }
+/* One visible focus style for every interactive element */
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* Focus set from JS after "Retry" needs no outline unless navigating with the keyboard */
+#listing:focus:not(:focus-visible) { outline: none; }
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight; }
+}
+}
+
+@layer layout {
+.site-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-1); }
+.brand {
+  display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-1);
+  font-size: clamp(1.75rem, 1.25rem + 2vi, 2rem); font-weight: 800; line-height: 1.1; letter-spacing: 0.01em; color: var(--accent);
+}
+a.brand {
+  text-decoration: none; min-height: 44px; margin-bottom: 0;
+  &:is(:hover, :focus-visible) .brand-name { text-decoration: underline; }
+}
+.brand-logo { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 0.5rem; }
+.site-nav {
+  display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2);
+  a { display: inline-flex; align-items: center; min-height: 44px; }
+  a[aria-current="page"] { font-weight: bold; text-decoration: none; }
+}
+.lang { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; margin: 1rem 0; }
+/* min-width/max-width: a select with a long option must not widen the page beyond 320px (WCAG 1.4.10 reflow) */
+.filter {
+  display: flex; flex-direction: column; gap: var(--space-1); flex: 1 1 10rem; min-width: 0;
+  select { max-width: 100%; }
+}
+/* Lists that hold concert cards are the container the cards query (BOLO-91, replaces the mobile @media) */
+.concerts, .month-concerts { container: card / inline-size; list-style: none; margin: 0; padding: 0; }
+.directory ul { list-style: none; padding: 0; display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+.month-group { list-style: none; }
+.month-heading {
+  position: sticky; top: 0; z-index: 2; margin: 0 0 var(--space-2); padding: var(--space-2) 0;
+  background: var(--bg); color: var(--text); font-size: 1.0625rem; border-bottom: 2px solid var(--border-soft);
+}
+.month-grid { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: var(--space-2); }
+.metrics-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.75rem; margin: 1rem 0; }
+}
+
+@layer components {
 /* Skip link: off-screen until it receives keyboard focus */
 .skip-link {
   position: absolute; left: 0.5rem; top: -4rem; z-index: 10;
@@ -39,67 +102,49 @@ select { font-size: 1rem; }
   background: var(--accent); color: var(--on-accent); font-weight: 700; border-radius: var(--radius-sm);
 }
 .skip-link:focus { top: max(0.5rem, env(safe-area-inset-top)); }
-main:focus { outline: none; }
-/* Without this, display:flex on .concert overrides the hidden attribute */
-[hidden] { display: none !important; }
-body {
-  margin: 0 auto; max-width: 40rem; padding: 1rem;
-  padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right));
-  padding-bottom: max(1rem, env(safe-area-inset-bottom));
-  overflow-wrap: anywhere;
-  background: var(--bg); color: var(--text);
-  font: 1.0625rem/1.5 var(--font-body);
-}
-h1 { font-family: var(--font-display); font-size: 1.125rem; font-weight: 600; line-height: 1.3; margin: var(--space-2) 0 var(--space-3); }
-.brand {
-  display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-1);
-  font-size: 2rem; font-weight: 800; line-height: 1.1; letter-spacing: 0.01em; color: var(--accent);
-}
-a.brand { text-decoration: none; min-height: 44px; margin-bottom: 0; }
-a.brand:hover .brand-name, a.brand:focus-visible .brand-name { text-decoration: underline; }
-.site-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-1); }
-.brand-logo { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 0.5rem; }
-/* One visible focus style for every interactive element */
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-/* Focus set from JS after "Retry" needs no outline unless navigating with the keyboard */
-#listing:focus:not(:focus-visible) { outline: none; }
-.concerts { list-style: none; margin: 0; padding: 0; }
+
+/* Concert card. Compact by default; @container card (min-width: 34rem) widens it (BOLO-91, resolves BOLO-67) */
 .concert {
-  display: flex; flex-direction: row; align-items: flex-start; gap: 0.875rem;
-  padding: var(--space-3); margin-bottom: var(--space-3);
+  display: flex; flex-direction: row; align-items: flex-start; gap: clamp(0.625rem, 0.1rem + 3.5cqi, 0.875rem);
+  padding: clamp(var(--space-2), -0.5rem + 4cqi, var(--space-3)) var(--space-3);
+  margin-bottom: clamp(var(--space-2), -0.5rem + 4cqi, var(--space-3));
   background: var(--surface); border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
+  scroll-margin-top: 1rem;
+  &:hover { box-shadow: var(--shadow-md); }
+  &.next { border-left: 4px solid var(--accent); background: var(--surface-next); .date-block { border-color: var(--accent); } }
+  &.highlight { outline: 3px solid var(--focus); outline-offset: 2px; background: var(--surface-next); }
+  .band { display: inline-flex; align-items: center; gap: var(--space-2); }
+  .band a { display: inline-flex; align-items: center; min-height: 44px; font-weight: bold; }
 }
-.concert:hover { box-shadow: var(--shadow-md); }
+.month-group .concert { scroll-margin-top: 4rem; }
 .date-block {
-  display: flex; flex-direction: column; align-items: center; flex: none; width: 4.5rem;
-  padding: 0.375rem 0.25rem; border: 2px solid currentColor; border-radius: var(--radius-sm); line-height: 1.1;
+  display: flex; flex-direction: column; align-items: center; flex: none; width: clamp(3.25rem, 0.5rem + 11cqi, 4.5rem);
+  padding: 0.125rem; border: 2px solid currentColor; border-radius: var(--radius-sm); line-height: 1.1;
 }
-.date-day { font-family: var(--font-display); font-size: 2rem; font-weight: 700; }
-.date-month { font-size: 0.9375rem; font-weight: 600; text-transform: uppercase; }
-.date-weekday { font-size: 0.8125rem; text-transform: capitalize; }
-.details { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
-.place { font-size: 1.125rem; overflow-wrap: anywhere; }
-.place strong { font-size: 1.25rem; }
+.date-day { font-family: var(--font-display); font-size: clamp(1.5rem, 1rem + 2.4cqi, 2rem); font-weight: 700; }
+.date-month { font-size: clamp(0.8125rem, 0.7rem + 0.5cqi, 0.9375rem); font-weight: 600; text-transform: uppercase; }
+.date-weekday { font-size: clamp(0.75rem, 0.7rem + 0.2cqi, 0.8125rem); text-transform: capitalize; }
+.details { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.place {
+  font-size: clamp(1rem, 0.9rem + 0.5cqi, 1.125rem); overflow-wrap: anywhere;
+  strong { font-size: clamp(1.0625rem, 0.95rem + 0.6cqi, 1.25rem); }
+}
 /* Italic only: lowering the opacity would cost contrast */
 .time-pending { font-style: italic; }
-.labels { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.labels { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 /* The label has text, so the meaning does not depend on color alone */
 .badge {
   padding: 0.125rem 0.625rem; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent);
   font-size: 0.8125rem; font-weight: 700; text-transform: uppercase;
 }
 .countdown { font-weight: 600; }
-.concert.next { border-left: 4px solid var(--accent); background: var(--surface-next); }
-.concert.next .date-block { border-color: var(--accent); }
-a { color: var(--link); }
-.tickets {
-  display: inline-flex; align-items: center; justify-content: center; align-self: flex-start;
-  min-height: 44px; min-width: 44px; padding: 0 1rem; margin-top: 0.25rem;
-  border: 2px solid var(--accent); border-radius: var(--radius-sm);
-  font-weight: 600; text-decoration: none;
+.concert--off {
+  opacity: 0.85;
+  .date-block { border-style: dashed; }
+  .place strong { text-decoration: line-through; }
+  &.concert--off .place { text-decoration-thickness: 2px; }
 }
-.empty { font-style: italic; }
-.status { font-style: italic; }
+.empty, .status { font-style: italic; }
 /* Concert state label: bordered pill with text (meaning does not depend on color); dashed border for off states */
 .concert .status, .detail-item .status {
   display: inline-block; padding: 0.125rem 0.625rem; border: 2px solid var(--text); border-radius: var(--radius-pill);
@@ -110,77 +155,75 @@ a { color: var(--link); }
 .concert .status-confirmed, .detail-item .status-confirmed { border-color: var(--accent); }
 .concert .status-venue_changed, .detail-item .status-venue_changed { border-style: double; border-width: 4px; border-color: var(--accent); text-transform: none; }
 .updated-on { display: block; font-size: 0.8125rem; color: var(--text-muted); }
-.history { margin: 1rem 0; }
-.history summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
-.history ul { margin: 0; padding-left: 1.25rem; }
-.concert--off { opacity: 0.85; }
-.concert--off .date-block { border-style: dashed; }
-.concert--off .place strong { text-decoration: line-through; }
-.concert--off.concert--off .place { text-decoration-thickness: 2px; }
-.tickets.secondary { border-style: dotted; border-color: var(--text-muted); color: var(--text-muted); font-weight: 400; }
-.retry {
-  min-height: 44px; min-width: 44px; padding: 0 1rem;
-  border: 2px solid var(--accent); border-radius: var(--radius-sm);
-  background: transparent; color: var(--accent);
-  font: inherit; font-weight: 600; cursor: pointer;
+.notes { font-size: 0.875rem; color: var(--text-muted); }
+.provenance { display: block; font-size: 0.8125rem; color: var(--text-muted); &.stale { color: var(--text); } }
+/* Ticket price: text only, muted colour keeps AA contrast */
+.price { font-weight: 600; }
+.price-pending { font-weight: 400; color: var(--text-muted); }
+
+/* BOLO-91: @scope for self-contained blocks (not visually critical: nesting-free fallback is the browser default) */
+@scope (.history) {
+  :scope { margin: 1rem 0; }
+  summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+  ul { margin: 0; padding-left: 1.25rem; }
 }
-.sources { margin-top: 1.5rem; font-size: 0.875rem; overflow-wrap: anywhere; }
-.sources a { display: inline-block; min-height: 44px; line-height: 44px; }
-.build-info { margin-top: 1rem; font-size: 0.875rem; color: var(--text-muted); }
-.build-info p { margin: 0.25rem 0; }
-.lang { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }
-.lang select {
-  min-height: 44px; min-width: 44px; padding: 0 0.5rem;
-  border: 2px solid var(--accent); border-radius: var(--radius-sm);
-  background: transparent; color: inherit; font: inherit;
+@scope (.metrics-cards) {
+  :scope > div { padding: 0.75rem 1rem; border: 1px solid var(--text-muted); border-radius: var(--radius-md); }
+  dt { font-size: 0.875rem; color: var(--text-muted); }
+  dd { margin: 0.25rem 0 0; font-size: 1.5rem; font-weight: bold; }
 }
+.metrics-top { border-collapse: collapse; :is(th, td) { padding: 0.25rem 0.75rem; text-align: left; } }
+
+/* Buttons and link-buttons share one outlined look; hover = filled accent (not the only cue: borders and text stay) */
+:is(.tickets, .retry, .nav, .share, .add-to-calendar, .google-calendar, .directions, .more-actions,
+  .concert-link, .clear-filters, .clear-day, .lang select, .filter select) {
+  border: 2px solid var(--accent); border-radius: var(--radius-sm); min-height: 44px; min-width: 44px;
+}
+:is(.retry, .nav, .share, .add-to-calendar, .google-calendar, .directions, .more-actions, .clear-filters, .clear-day) { background: transparent; color: var(--accent); font: inherit; cursor: pointer; }
+:is(.clear-day) { color: inherit; }
+:is(.tickets, .retry, .share, .add-to-calendar, .google-calendar, .directions, .concert-link) {
+  display: inline-flex; align-items: center; justify-content: center; padding: 0 1rem; font-weight: 600;
+}
+:is(.tickets, .add-to-calendar, .google-calendar, .directions, .concert-link) { text-decoration: none; }
+:is(.tickets, .share, .add-to-calendar, .google-calendar, .directions, .retry, .nav, .clear-filters:not(:disabled), .clear-day, .more-actions, .concert-link):hover,
+button.has-concert:hover, .more-actions[aria-expanded="true"] {
+  background: var(--accent); color: var(--on-accent);
+}
+.tickets { align-self: flex-start; margin-top: 0; &.secondary { border-style: dotted; border-color: var(--text-muted); color: var(--text-muted); font-weight: 400; &:hover { color: var(--on-accent); } } }
+.nav { font-size: 1.25rem; }
+.more-actions { padding: 0 0.75rem; font-size: 1.25rem; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+.clear-filters, .filter select, .lang select, .clear-day { font: inherit; padding: 0 0.75rem; }
+.filter select, .clear-filters { background: transparent; color: inherit; }
+.lang select { padding: 0 var(--space-2); background: transparent; color: inherit; }
 .lang option, .filter option { color: var(--text); background: var(--surface); }
 .count { font-weight: 600; margin: 0; }
+/* Disabled controls: solid theme colors (no opacity, which would drop the contrast below 4.5:1) */
+.clear-filters:disabled, .filter-fav:disabled { color: var(--text-muted); background: var(--surface); border-color: var(--border); cursor: default; }
+.day-filter-note { margin: var(--space-2) 0; }
 
 /* Calendar */
 .calendar { margin: 0 0 1.5rem; }
-.month-header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.month-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .month-title { margin: 0; font-size: 1.125rem; text-align: center; flex: 1; }
-.nav {
-  min-height: 44px; min-width: 44px; border: 2px solid var(--accent); border-radius: var(--radius-sm);
-  background: transparent; color: var(--accent); font: inherit; font-size: 1.25rem; cursor: pointer;
+.month-grid {
+  th { font-size: 0.8125rem; font-weight: 600; padding: 0.25rem 0; text-transform: capitalize; }
+  td { padding: 2px; text-align: center; &.outside { color: var(--text-muted); } }
 }
-.month-grid { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 0.5rem; }
-.month-grid th { font-size: 0.8125rem; font-weight: 600; padding: 0.25rem 0; text-transform: capitalize; }
-.month-grid td { padding: 2px; text-align: center; }
-.month-grid td.outside { color: var(--text-muted); }
 .day {
   display: inline-flex; align-items: center; justify-content: center;
   width: 100%; min-height: 44px; min-width: 40px; border-radius: var(--radius-sm);
   border: 2px solid transparent; background: transparent; color: inherit; font: inherit;
+  &[aria-current="date"] { box-shadow: inset 0 0 0 2px currentColor; border-style: dashed; }
 }
 /* Not only color: a thick border and underline mark the days with a concert */
-button.has-concert {
-  border-color: var(--accent); font-weight: 700; text-decoration: underline; cursor: pointer;
-}
-button.has-concert.selected { background: var(--accent); color: var(--on-accent); }
-.day[aria-current="date"] { box-shadow: inset 0 0 0 2px currentColor; border-style: dashed; }
-.day-detail { margin-top: 0.75rem; min-height: 3rem; }
-.day-detail h3 { margin: 0 0 0.25rem; font-size: 1rem; }
+button.has-concert { border-color: var(--accent); font-weight: 700; text-decoration: underline; cursor: pointer; &.selected { background: var(--accent); color: var(--on-accent); } }
+.day-detail { margin-top: 0.75rem; min-height: 3rem; h3 { margin: 0 0 0.25rem; font-size: 1rem; } }
 .detail-list { list-style: none; margin: 0; padding: 0; }
 .detail-item { padding: 0.25rem 0; }
+.detail-band { font-weight: 700; }
 .hint { font-style: italic; margin: 0; }
-.list-heading { font-size: 1.125rem; margin: 1.5rem 0 0.5rem; }
-/* Hover: filled accent. Not the only cue (borders and text stay), and touch has no hover. */
-.tickets:hover, .share:hover, .add-to-calendar:hover, .google-calendar:hover, .directions:hover, .retry:hover,
-.nav:hover, .clear-filters:hover:not(:disabled), button.has-concert:hover {
-  background: var(--accent); color: var(--on-accent);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .day, .nav, .tickets, .share, .add-to-calendar, .google-calendar, .directions, .retry, .clear-filters, .concert {
-    transition: background-color 0.15s, box-shadow 0.15s;
-  }
-}
+.list-heading { font-size: 1.125rem; margin: 1.5rem 0 var(--space-2); }
 
-.filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; margin: 1rem 0; }
-/* min-width/max-width: a select with a long option must not widen the page beyond 320px (WCAG 1.4.10 reflow) */
-.filter { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 10rem; min-width: 0; }
-.filter select { max-width: 100%; }
 /* Search box (combobox): the listbox floats under the input */
 .search-box { position: relative; flex: 2 1 14rem; }
 .search-box input[type="search"] {
@@ -190,192 +233,110 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 .search-list {
   position: absolute; top: 100%; left: 0; right: 0; z-index: 20; margin: 0.25rem 0 0; padding: 0; list-style: none;
   background: var(--surface); color: var(--text); border: 2px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-md);
+  [role="option"] {
+    display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 0.75rem; cursor: pointer; overflow-wrap: anywhere;
+    &[aria-selected="true"] { background: var(--accent); color: var(--on-accent); outline: 3px solid var(--focus); outline-offset: -3px; }
+    &:not([aria-selected="true"]) .search-type { color: var(--text-muted); }
+  }
 }
-.search-list[hidden] { display: none; }
-.search-list [role="option"] { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 0.75rem; cursor: pointer; overflow-wrap: anywhere; }
-.search-list [role="option"][aria-selected="true"] { background: var(--accent); color: var(--on-accent); outline: 3px solid var(--focus); outline-offset: -3px; }
 .search-type { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
-.search-list [role="option"]:not([aria-selected="true"]) .search-type { color: var(--text-muted); }
-/* Visually hidden, still announced */
-.search-status { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.filter select, .clear-filters {
-  min-height: 44px; font: inherit; padding: 0 0.75rem; border-radius: var(--radius-sm); border: 2px solid var(--accent);
-  background: transparent; color: inherit;
-}
-.clear-filters, .clear-day { cursor: pointer; }
-.clear-day {
-  min-height: 44px; font: inherit; padding: 0 0.75rem; border-radius: var(--radius-sm); border: 2px solid var(--accent);
-  background: transparent; color: inherit;
-}
-.clear-day:hover { background: var(--accent); color: var(--on-accent); }
-.day-filter-note { margin: 0.5rem 0; }
-.detail-band { font-weight: 700; }
-/* Disabled controls: solid theme colors (no opacity, which would drop the contrast below 4.5:1) */
-.clear-filters:disabled, .filter-fav:disabled { color: var(--text-muted); background: var(--surface); border-color: var(--border); cursor: default; }
-.calendar-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.25rem; }
-.add-to-calendar, .google-calendar, .directions {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-height: 44px; min-width: 44px; padding: 0 1rem;
-  border: 2px solid var(--accent); border-radius: var(--radius-sm);
-  background: transparent; color: var(--accent);
-  font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
-}
 
-/* Share */
-.concert-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.25rem; }
-.share {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-height: 44px; min-width: 44px; padding: 0 1rem;
-  border: 2px solid var(--accent); border-radius: var(--radius-sm);
-  background: transparent; color: var(--accent);
-  font: inherit; font-weight: 600; cursor: pointer;
-}
-.share-status { min-height: 1.5rem; margin: 0.5rem 0; font-weight: 600; }
-.concert { scroll-margin-top: 1rem; }
-.concert.highlight { outline: 3px solid var(--focus); outline-offset: 2px; background: var(--surface-next); }
-@media (prefers-reduced-motion: no-preference) {
-  .concert.highlight { animation: highlight-pulse 1.2s ease-out 1; }
-}
-@keyframes highlight-pulse { from { outline-offset: 10px; } to { outline-offset: 2px; } }
-@media (prefers-reduced-motion: reduce) {
-  * { animation: none; transition: none; }
+/* Actions row: primary action + "more actions" menu (BOLO-67) */
+.concert-actions { display: flex; align-items: center; flex-wrap: nowrap; gap: var(--space-2); margin-top: 0.125rem; &:has(.actions-menu:not([hidden])) { flex-wrap: wrap; } }
+.actions-wrap { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+/* The panel stays in the flow (the card grows when it opens): it is never clipped nor hidden under the sticky heading */
+.actions-menu { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.calendar-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-top: 0.25rem; .actions-menu & { margin-top: 0; } }
+.share-status { min-height: 1.5rem; margin: var(--space-2) 0; font-weight: 600; }
+
+/* Wide card: the actions are always visible, so the ellipsis button is not needed */
+@container card (min-width: 34rem) {
+  .date-block { padding: 0.375rem 0.25rem; }
+  .details { gap: var(--space-1); }
+  .tickets { margin-top: var(--space-1); }
+  .concert-actions { margin-top: var(--space-1); flex-wrap: wrap; }
+  .more-actions { display: none; }
+  /* Beats the [hidden] rule of the utilities layer: among !important declarations the earlier layer wins */
+  .actions-menu { display: flex !important; flex-direction: row; flex-wrap: wrap; align-items: center; }
 }
 
 /* Loading skeleton */
 .skeleton { display: flex; gap: 1rem; align-items: center; pointer-events: none; }
 .skeleton-date { width: 3.5rem; height: 3.5rem; border-radius: 0.5rem; background: var(--border); }
-.skeleton-lines { flex: 1; display: grid; gap: 0.5rem; }
-.skeleton-line { height: 0.9rem; border-radius: 0.25rem; background: var(--border); }
-.skeleton-line.short { width: 60%; }
-@media (prefers-reduced-motion: no-preference) {
-  .skeleton { animation: skeleton-pulse 1.4s ease-in-out infinite; }
-  @keyframes skeleton-pulse { 50% { opacity: 0.5; } }
-}
+.skeleton-lines { flex: 1; display: grid; gap: var(--space-2); }
+.skeleton-line { height: 0.9rem; border-radius: 0.25rem; background: var(--border); &.short { width: 60%; } }
 
-/* Data age notice ("Checked N weeks ago"): discreet, muted colour keeps AA contrast */
-.notes { font-size: 0.875rem; color: var(--text-muted); }
-.provenance { display: block; font-size: 0.8125rem; color: var(--text-muted); }
-.provenance.stale { color: var(--text); }
-
-/* Ticket price: text only, muted colour keeps AA contrast */
-.price { font-weight: 600; }
-.price-pending { font-weight: 400; color: var(--text-muted); }
-
-/* Directory of bands: one column on mobile, a grid on wide screens */
-.directory ul { list-style: none; padding: 0; display: grid; gap: 0.5rem; grid-template-columns: 1fr; }
-@media (min-width: 40rem) { .directory ul { grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); } }
-.directory li { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem 0.75rem; border: 1px solid var(--accent); border-radius: var(--radius-sm); }
+/* Directory of bands and band card */
+.directory li { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) 0.75rem; border: 1px solid var(--accent); border-radius: var(--radius-sm); }
 .directory li a, #extras li a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
 .band-styles { font-size: 0.875rem; }
-.concert .band a { display: inline-flex; align-items: center; min-height: 44px; font-weight: bold; }
-
-/* Band card (/bands/:slug) */
-.band-card { margin: 1rem 0; padding: 0.5rem 0.75rem; border: 1px solid var(--accent); border-radius: var(--radius-sm); }
+.band-card { margin: 1rem 0; padding: var(--space-2) 0.75rem; border: 1px solid var(--accent); border-radius: var(--radius-sm); }
 .band-card-label { margin: 0.25rem 0; }
-.band-card-styles { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.band-card-styles a { display: inline-flex; align-items: center; min-height: 44px; }
+.band-card-styles { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); a { display: inline-flex; align-items: center; min-height: 44px; } }
+.band-card-head { display: flex; align-items: center; gap: var(--space-2); justify-content: space-between; }
+.sources { margin-top: 1.5rem; font-size: 0.875rem; overflow-wrap: anywhere; }
+.sources a { display: inline-block; min-height: 44px; line-height: 44px; }
+.build-info {
+  margin-top: 1rem; font-size: 0.875rem; color: var(--text-muted);
+  p { margin: var(--space-1) 0; }
+  /* Footer link: its own control, so it needs a 44px target (not inline text) */
+  a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+/* Standalone links in the extras block (e.g. "all concerts of the band", statement links) are controls, not inline text */
+#extras p > a:only-child, #listing p > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* Favorites: heart button (44x44, glyph changes with the state, not only the colour) */
 .fav { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.5rem; line-height: 1;
   background: transparent; color: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-pill); cursor: pointer; }
-.fav:focus-visible, .filter-fav:focus-visible, .toast button:focus-visible, .site-nav a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.fav:hover { background: var(--surface-next); border-color: var(--accent); }
+.fav:hover { background: var(--accent-soft); border-color: var(--accent); }
+.fav-on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .fav-on:hover { background: var(--accent); color: var(--on-accent); }
 .fav.fav-error { border: 2px solid var(--accent); }
 .favorite-info { display: flex; flex-direction: column; gap: 0.125rem; }
 .favorite-next { font-size: 0.875rem; color: var(--text-muted); }
-@media (prefers-reduced-motion: no-preference) {
-  .fav { transition: background-color 0.15s, border-color 0.15s; }
-  .fav-pop { animation: fav-pop 200ms ease-out; }
-  .toast { transition: opacity 0.2s; }
-  @keyframes fav-pop { 0% { transform: scale(1); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
-}
-.fav-on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.band-card-head { display: flex; align-items: center; gap: 0.5rem; justify-content: space-between; }
 .directory li, .favorite-bands li { position: relative; }
-.favorite-bands ul { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
-.favorite-bands li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.25rem 0.75rem; border: 1px solid var(--accent); border-radius: var(--radius-sm); }
-.concert .band { display: inline-flex; align-items: center; gap: 0.5rem; }
-.filter-fav { min-height: 44px; }
-.filter-fav[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-/* Standalone links in the extras block (e.g. "all concerts of the band", statement links) are controls, not inline text */
-#extras p > a:only-child, #listing p > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }
-/* Footer link: its own control, so it needs a 44px target (not inline text) */
-.build-info a { display: inline-flex; align-items: center; min-height: 44px; }
+.favorite-bands ul { list-style: none; padding: 0; display: grid; gap: var(--space-2); }
+.favorite-bands li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0.25rem 0.75rem; border: 1px solid var(--accent); border-radius: var(--radius-sm); }
+.filter-fav { min-height: 44px; &[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); } }
 .favorites-note { font-size: 0.875rem; color: var(--text-muted); }
-
-/* Header link to the favorites page */
-.site-nav { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }
-.site-nav a { display: inline-flex; align-items: center; min-height: 44px; }
-.site-nav a[aria-current="page"] { font-weight: bold; text-decoration: none; }
 
 /* Toast: fixed at the bottom, outside the listing so it is not announced twice */
 .toast { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 10; max-width: min(32rem, calc(100vw - 2rem));
   display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; background: var(--text); color: var(--bg);
-  border-radius: var(--radius-md); box-shadow: var(--shadow-md); padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
-.toast[hidden] { display: none; }
-.toast.error { border: 2px solid var(--accent); }
-.toast button { min-height: 44px; min-width: 44px; padding: 0 0.75rem; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: var(--radius-sm); cursor: pointer; }
+  border-radius: var(--radius-md); box-shadow: var(--shadow-md); padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  &.error { border: 2px solid var(--accent); }
+  button { min-height: 44px; min-width: 44px; padding: 0 0.75rem; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: var(--radius-sm); cursor: pointer; }
+}
 
-/* Analytics consent banner and metrics panel */
-.consent-banner { position: fixed; left: 0.5rem; right: 0.5rem; bottom: 0.5rem; z-index: 20; max-width: 42rem; margin: 0 auto; padding: 0.5rem 0.75rem; background: var(--bg, Canvas); color: inherit; border: 1px solid var(--text-muted); border-radius: var(--radius-md); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); font-size: 0.9rem; }
-.consent-banner p { margin: 0 0 0.25rem; }
-.consent-banner div { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+/* Analytics consent banner */
+.consent-banner { position: fixed; left: 0.5rem; right: 0.5rem; bottom: 0.5rem; z-index: 20; max-width: 42rem; margin: 0 auto; padding: var(--space-2) 0.75rem; background: var(--bg, Canvas); color: inherit; border: 1px solid var(--text-muted); border-radius: var(--radius-md); box-shadow: var(--shadow-md); font-size: 0.9rem;
+  p { margin: 0 0 0.25rem; }
+  div { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+}
 .consent-banner button, .link-button { min-height: 44px; }
-/* Room so the fixed notice never hides the end of the page or the toast */
-body.consent-open { padding-bottom: var(--consent-h, 9rem); scroll-padding-bottom: var(--consent-h, 9rem); }
-body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 .link-button { background: none; border: 0; padding: 0 0.25rem; color: inherit; text-decoration: underline; cursor: pointer; font-size: 0.875rem; }
-.metrics-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.75rem; margin: 1rem 0; }
-.metrics-cards > div { padding: 0.75rem 1rem; border: 1px solid var(--text-muted); border-radius: var(--radius-md); }
-.metrics-cards dt { font-size: 0.875rem; color: var(--text-muted); }
-.metrics-cards dd { margin: 0.25rem 0 0; font-size: 1.5rem; font-weight: bold; }
-.metrics-top { border-collapse: collapse; }
-.metrics-top th, .metrics-top td { padding: 0.25rem 0.75rem; text-align: left; }
+/* Room so the fixed notice never hides the end of the page or the toast */
+body.consent-open { padding-bottom: var(--consent-h, 9rem); scroll-padding-bottom: var(--consent-h, 9rem); .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); } }
 
+/* Motion: only under prefers-reduced-motion: no-preference */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.day, .nav, .tickets, .share, .add-to-calendar, .google-calendar, .directions, .retry, .clear-filters, .concert) {
+    transition: background-color 0.15s, box-shadow 0.15s;
+  }
+  .concert.highlight { animation: highlight-pulse 1.2s ease-out 1; }
+  .skeleton { animation: skeleton-pulse 1.4s ease-in-out infinite; }
+  .fav { transition: background-color 0.15s, border-color 0.15s; }
+  .fav-pop { animation: fav-pop 200ms ease-out; }
+  .toast { transition: opacity 0.2s; }
+  @keyframes highlight-pulse { from { outline-offset: 10px; } to { outline-offset: 2px; } }
+  @keyframes skeleton-pulse { 50% { opacity: 0.5; } }
+  @keyframes fav-pop { 0% { transform: scale(1); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
+}
+}
 
-/* Actions row: primary action + "more actions" menu (BOLO-67) */
-.concert-actions { align-items: center; flex-wrap: nowrap; }
-.actions-wrap { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
-.more-actions {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 0.75rem;
-  border: 2px solid var(--accent); border-radius: var(--radius-sm); background: transparent; color: var(--accent);
-  font: inherit; font-size: 1.25rem; font-weight: 700; line-height: 1; cursor: pointer;
-}
-.more-actions:hover, .more-actions[aria-expanded="true"] { background: var(--accent); color: var(--on-accent); }
-/* The panel stays in the flow (the card grows when it opens): it is never clipped nor hidden under the sticky heading */
-.actions-menu { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
-.actions-menu .calendar-actions { margin-top: 0; }
-.concert-actions:has(.actions-menu:not([hidden])) { flex-wrap: wrap; }
-.concert-actions .actions-wrap { flex-basis: auto; }
-
-/* Month groups with sticky headings */
-.month-group { list-style: none; }
-.month-concerts { list-style: none; margin: 0; padding: 0; }
-.month-heading {
-  position: sticky; top: 0; z-index: 2; margin: 0 0 var(--space-2); padding: var(--space-2) 0;
-  background: var(--bg); color: var(--text); font-size: 1.0625rem; border-bottom: 2px solid var(--border);
-}
-.month-group .concert { scroll-margin-top: 4rem; }
-
-/* Compact card on mobile: smaller date block, tighter padding, one-line action row */
-@media (max-width: 639px) {
-  .concert { gap: 0.625rem; padding: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
-  .date-block { width: 3.25rem; padding: 0.125rem; }
-  .date-day { font-size: 1.5rem; }
-  .date-month { font-size: 0.8125rem; }
-  .date-weekday { font-size: 0.75rem; }
-  .details { gap: 0; }
-  .place { font-size: 1rem; }
-  .place strong { font-size: 1.0625rem; }
-  .concert .band a { min-height: 44px; }
-  .tickets { margin-top: 0; }
-  .concert-actions { margin-top: 0.125rem; }
-}
-/* Page / directions link as primary action: same size as the other controls */
-.concert-actions > .concert-link, .concert-actions > .directions {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 1rem;
-  border: 2px solid var(--accent); border-radius: var(--radius-sm); font-weight: 600; text-decoration: none;
-}
-.concert-actions > .concert-link:hover { background: var(--accent); color: var(--on-accent); }
+@layer utilities {
+/* Without this, display:flex on .concert overrides the hidden attribute */
+[hidden] { display: none !important; }
+/* Visually hidden, still announced */
+.search-status { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 }
