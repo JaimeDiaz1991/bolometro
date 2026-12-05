@@ -1,0 +1,27 @@
+{
+  "ci": {
+    "collect": {
+      "startServerCommand": "npx wrangler dev --local --port 8787",
+      "startServerReadyPattern": "Ready on",
+      "startServerReadyTimeout": 60000,
+      "url": [
+        "http://localhost:8787/",
+        "http://localhost:8787/bands/raimundo-amador",
+        "http://localhost:8787/conciertos/itaca-band-madrid-sala-mon-2027-11-05"
+      ],
+      "numberOfRuns": 3,
+      "settings": { "onlyCategories": ["performance"], "chromeFlags": "--no-sandbox --headless" }
+    },
+    "assert": {
+      "aggregationMethod": "median-run",
+      "assertions": {
+        "largest-contentful-paint": ["error", { "maxNumericValue": 2000 }],
+        "cumulative-layout-shift": ["error", { "maxNumericValue": 0.05 }],
+        "total-blocking-time": ["error", { "maxNumericValue": 150 }],
+        "resource-summary:script:size": ["error", { "maxNumericValue": 51200 }],
+        "resource-summary:stylesheet:size": ["error", { "maxNumericValue": 15360 }]
+      }
+    },
+    "upload": { "target": "filesystem", "outputDir": ".lighthouseci/reports" }
+  }
+}

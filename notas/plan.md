@@ -1,20 +1,50 @@
-# Plan BOLO-95: herramientas (Vite 8, Oxlint/Oxfmt, TypeScript estricto, Vitest)
+# Plan BOLO-97: presupuesto de rendimiento y medición con usuarios reales (LCP, INP, CLS)
 
-## Estado
-- Ya en Vite 8.4.1 y Vitest 5.1.2; sin linter, formateador ni TypeScript.
+## Objetivo
+Fijar una línea base de rendimiento, bloquear regresiones en cada PR con Lighthouse CI (presupuestos) y medir Core Web Vitals reales (RUM, anónimo y con consentimiento) con un panel de p75 por ruta y dispositivo, reutilizando el pipeline de BOLO-47.
 
-## Decisiones
-- Vite+ 1.0 (`vp`): valorado, NO adoptado ahora (docs/adr/0002-herramientas.md). Revisable.
-- Vitest browser mode: no se adopta (happy-dom + Playwright e2e cubren; requeriría navegador en CI). Queda en el ADR.
-- Python (build/publicar) se queda.
-- Oxfmt solo a ficheros TS y de config nuevos; Oxlint a web/ worker/ scripts/ tests-js/ e2e/.
+## Aviso previo (tamaños)
+- En este entorno no hay shell: no se pudo ejecutar `npm run build` y `dist/` no existe. NO se han medido los tamaños actuales ni se inventan cifras.
+- Estimación orientativa: `i18next` mínificado pesa unos ~13 KB gzip; con el resto de módulos de `web/src` (~40 archivos, `styles.css`) el JS probablemente ya ronda o supera 30 KB gzip. Presupuesto "JS < 30 KB" solo es viable si se mide en **transferencia (gzip/brotli)**, no en bytes crudos.
+- `web-vitals` v5 con build de atribución pesa ~2-3 KB gzip. Cabe en el presupuesto solo si hay margen; para no tocar el camino crítico se carga con `import()` dinámico (chunk aparte, solo con consentimiento y tras `load`/idle). Lighthouse mide los chunks cargados en la página, así que el chunk cuenta si se carga; decisión en el paso 1 según el margen real.
+- El paso 1 mide y fija los umbrales definitivos: si el JS actual excede 30 KB, el umbral inicial se pone en "actual + 5 %" (ratchet) y se documenta el objetivo de 30 KB como meta, avisando al orquestador. No se bajan umbrales sin medir.
 
-## Pasos
-1. devDeps `oxlint`, `oxfmt`, `typescript` (versiones exactas, últimas estables en npm). `.oxlintrc.json` (correctness como error). Scripts `lint`, `format:check`, `typecheck`, `check`.
-2. Arreglar errores de Oxlint sin cambiar comportamiento.
-3. `tsconfig.json` estricto (strict, noImplicitAny, noUncheckedIndexedAccess, allowImportingTsExtensions, noEmit).
-4. Migrar a TS `web/src/format.js` (fechas y precio) y `web/src/shared/paths.js`, exportando tipo `Price`; actualizar imports/tests. 0 `any`.
-5. Hook `.githooks/pre-commit` (lint + format:check + typecheck) con script `prepare` (`git config core.hooksPath .githooks`, silencioso sin git).
-6. CI: pasos lint, format:check, typecheck en el job `tests`.
-7. ADR `docs/adr/0002-herramientas.md` y nota en CLAUDE.md.
-8. Verificar npm test, npm run build, pytest.
+## Pasos (cada uno verificable)
+1. **Línea base de tamaño.** Script `scripts/bundle-size.mjs` (puro, testeable): recorre `dist/assets`, calcula bytes brutos y gzip de JS y CSS y los imprime en JSON/tabla; falla con `--max-js` / `--max-css`. Script npm `size`. Ejecutar tras `npm run build` y anotar cifras reales en `docs/informe-rendimiento.md` (sección "Antes"). Verificación: `tests-js/bundle-size.test.js` con un `dist` falso temporal.
+2. **Lighthouse CI.** Añadir `@lhci/cli` (devDependency, versión fijada) y `lighthouserc.json`:
+   - `collect`: `startServerCommand: "npx wrangler dev --local --port 8787"`, `startServerReadyPattern: "Ready on"`, URLs `/`, `/bands/<slug real de data/>`, `/conciertos/<slug real>` (el Worker es necesario: el front pinta desde `/api`), `numberOfRuns: 3`, preset móvil por defecto (emulación Moto G, Slow 4G simulado: 1,6 Mbps / 150 ms RTT, CPU x4). Escritorio como segunda configuración informativa (sin bloqueo).
+   - `assert` (error): `largest-contentful-paint` `maxNumericValue` 2000, `cumulative-layout-shift` 0.05, `total-blocking-time` 150, `resource-summary:script:size` 30720 y `resource-summary:stylesheet:size` 15360 (los valores definitivos salen del paso 1; ver aviso). INP no tiene métrica de laboratorio: queda para RUM.
+   - `upload`: `temporary-public-storage` solo informativo o `filesystem` + artefacto (sin secretos).
+   Verificación: `npx lhci autorun` local (si el entorno lo permite) y test que parsea `lighthouserc.json` y comprueba que los umbrales del ticket están presentes.
+3. **Job de CI.** Nuevo job `lighthouse` en `.github/workflows/ci.yml` (mismo estilo: acciones fijadas por SHA, `persist-credentials: false`, `timeout-minutes: 15`): checkout, setup-node, `npm ci`, `npm run build`, `npx lhci autorun`; sube el informe como artefacto si falla. Añadirlo a `needs` de `deploy`. Usa Chrome de ubuntu-latest (sin `playwright install`). Verificación: test de JS que lee el YAML y exige el job y su paso `lhci autorun`; ejecución real en el PR.
+4. **Endpoint `POST /api/vitals` (Worker).** Mismo patrón que `postEvent` (405, 403 cross-site, 413 con `MAX_BODY`, 400, 204 con `no-store`, sin cookies). Nuevo `worker/vitals.js` (puro): `validateVital(body)` con lista blanca de claves:
+   - `name` en `LCP|INP|CLS` (FCP y TTFB opcionales, de bajo coste), `value` numérico finito y acotado (LCP/INP/FCP/TTFB 0..60000 ms, CLS 0..10), `rating` en `good|needs-improvement|poor`, `route` en lista fija de rutas normalizadas (`/`, `/bands/:slug`, `/styles/:slug`, `/conciertos/:slug`, `/favorites`, `/metrics`, `/accesibilidad`, `/privacidad`, `other`; el prefijo `/en` se elimina, nunca llega un slug), `device` en `mobile|desktop`, `nav` opcional (`navigate|reload|back-forward|prerender`), `attr` opcional con valores de enumeración (p. ej. LCP: fase dominante `ttfb|load-delay|load-time|render-delay` y tipo de elemento `img|text|other`; INP: tipo de evento y fase más larga `input-delay|processing|presentation-delay`; CLS: sin selector). Se descartan selectores/URLs/textos para no filtrar datos.
+   - Agregación: histogramas por `día(Europe/Madrid) x ruta x dispositivo x métrica` con cubos fijos (límites de Core Web Vitals "good"/"poor" + cubos intermedios), contador y suma; sin valores sueltos, sin IP, sin UA. `p75` se estima por interpolación en el histograma (`percentile(hist, 0.75)`). Retención: 30 días (poda al escribir).
+   - Almacén: nueva clase DO no (evita migración nueva); se reutiliza `MetricsDO` con la clave de storage `vitals` (misma instancia `global`, ruta interna `/vitals`), o `idFromName("vitals")` si se prefiere aislar. Analytics Engine se descarta: requiere binding nuevo y la consulta SQL necesita token de API en el cliente/Worker; el DO ya está en `wrangler.jsonc` y no cambia (sin migración). `applyEvent` y los contadores de favoritos no se tocan.
+   - `GET /api/vitals`: devuelve `{ days: [...], series: [{ route, device, metric, points: [{ date, p75, samples, good, ni, poor }] }] }` con `ETag` y `s-maxage` corto (como `/api/metrics`); mínimo de muestras por punto (p. ej. 5) para no exponer individuos, si no `p75: null`.
+   - Actualizar `docs/openapi.yaml`, el comentario de cabecera de `worker/index.js` y `CLAUDE.md` (sección Estructura).
+   Verificación: `tests-js/vitals.test.js` (validación: claves desconocidas, rangos, rutas con slug rechazadas/normalizadas, rating, `p75` en histograma conocido, poda a 30 días, mínimo de muestras) y tests de `handle` (405/403/413/400/204/GET con ETag/304) con un `metrics` simulado.
+5. **Cliente RUM.** Nuevo `web/src/vitals.js`: `import("web-vitals/attribution")` dinámico (dependencia `web-vitals` fijada), `onLCP/onINP/onCLS` (`reportAllChanges: false`, se envía una vez al ocultar la página), `navigator.sendBeacon` o `fetch` con `keepalive` y `credentials: "omit"` a `/api/vitals`. Solo si `hasConsent()` (consent.js); si el consentimiento se concede después, se activa en caliente desde el mismo punto que `trackVisit()` (`consent-banner.js` y `main.js` bajo `whenActivated`, así no se mide mientras `document.prerendering`). Funciones puras testeables: `normalizeRoute(pathname)`, `deviceClass()` (por `matchMedia("(max-width: 767px)")` / puntero, no por UA), `toPayload(metric)`, que reduce la atribución a enumeraciones. Sigue el emisor local `bolometro:analytics` solo para depuración (sin datos). En SPA, la ruta se toma al informar (hard navigation): limitación documentada (soft navigations no se miden). Verificación: `tests-js/vitals-client.test.js` (sin consentimiento no hay `fetch` ni import; con consentimiento el payload coincide con `validateVital`; ruta con slug se normaliza; fallos de red no rompen).
+6. **Panel de evolución p75.** Nueva sección en `/metrics` (`web/src/metrics-view.js`, función `vitalsSection`, texto solo con nodos de texto, sin `innerHTML`) alimentada por `GET /api/vitals`: tabla accesible por ruta x dispositivo con p75 actual de LCP/INP/CLS, color y texto (bueno/mejorable/malo, no solo color) y evolución diaria como lista/tabla y mini gráfico SVG con `role="img"` y descripción textual (sin librerías). Cargar en `app.js` junto a `/api/metrics` (falla en silencio si el endpoint no responde). Claves de texto en `web/src/locales/{es,en}.json`. Verificación: `tests-js/metrics-view-vitals.test.js` (happy-dom: sin datos, con datos, `p75: null`, idiomas) y el e2e/axe de `/metrics` existente debe seguir pasando.
+7. **Consentimiento y privacidad.** Actualizar `docs/analitica-favoritos.md` (nuevo tipo de dato: rendimiento anónimo, histogramas diarios, sin identificador) y el texto de `/privacidad` (`privacy-view.js` + locales) para que el consentimiento cubra "uso de favoritos y rendimiento". Pendiente de validación legal (como BOLO-40/47): señalarlo. Nota: el comentario "no timestamps" de `MetricsDO` deja de ser cierto para vitals (solo cubo diario); ajustarlo.
+8. **Informe.** Crear `docs/informe-rendimiento.md` con plantilla antes/después: contexto y fecha/commit/versión, tabla de tamaños (paso 1), tabla Lighthouse (mediana de 3 ejecuciones, móvil Slow 4G y escritorio) con "Antes (rellenar)" y "Después (rellenar)", RUM p75 por ruta/dispositivo (copiar de `/metrics`), y cómo obtener CrUX: PageSpeed Insights (`https://pagespeed.web.dev/` con la URL de producción), API CrUX (`chromeuxreport.googleapis.com/v1/records:queryRecord` con clave propia, nunca en el repo) o CrUX Vis; indicar que un `workers.dev` pequeño probablemente no tenga datos suficientes y entonces se anota "sin datos CrUX" sin inventar nada. Pasos para publicar en Confluence (copiar a una página del espacio, adjuntar los JSON de LHCI) marcados como acción manual: no se puede hacer en modo autónomo. Cifras reales: solo las que salgan de los pasos 1-2; el resto, `PENDIENTE`.
+
+## Tests que demuestran que funciona
+- Python: `python3 -m pytest -q` sin cambios (no se toca `src/`).
+- JS (`npm test`): `bundle-size.test.js`, `vitals.test.js` (Worker), `vitals-client.test.js`, `metrics-view-vitals.test.js`, test de `lighthouserc.json` y del job de CI.
+- `npm run lint`, `npm run typecheck`, `npm run build`, `npx wrangler deploy --dry-run` (job `tests`).
+- Job `lighthouse` en el PR: falla si JS > 30 KB, CSS > 15 KB, LCP > 2,0 s, CLS > 0,05 o TBT > 150 ms.
+- `npm run test:e2e` (a11y) para `/metrics` con la sección nueva.
+
+## Datos de internet
+No hacen falta datos para `data/`; el `investigador` no interviene. Solo, opcionalmente en el paso 8, cifras CrUX/PSI de la URL de producción: formato JSON guardado en `docs/` o texto en el informe; en autónomo se documenta el procedimiento, no se rellenan.
+
+## Riesgos y dudas abiertas
+- Presupuesto de JS 30 KB probablemente inviable de inicio con i18next + la app (ver aviso); decidir umbral de partida tras medir y plan de reducción (carga diferida de vistas poco usadas: calendario, mapa, metrics, privacidad, accesibilidad; no se aborda en este ticket salvo lo mínimo).
+- LCP lab con `wrangler dev --local` en runners CI es variable: 3 ejecuciones, mediana y margen; si hay ruido, usar `assertMatrix`/`aggregationMethod: "median"`.
+- `resource-summary` de Lighthouse usa tamaño de transferencia; con `wrangler dev` la compresión puede no aplicarse: verificar que mide gzip o servir `dist` con compresión (alternativa: `staticDistDir` para tamaños, y wrangler para el resto).
+- RUM solo con opt-in: la muestra será pequeña y sesgada hacia usuarios que aceptan; mínimo de muestras por punto en el panel.
+- SPA: INP y CLS se acumulan sobre soft navigations pero se atribuyen a la ruta inicial; documentar la limitación.
+- Prerender y bfcache (BOLO-90): `web-vitals` ya gestiona `prerender` y restauración bfcache; probar que no se mide en prerender.
+- Un solo DO `global` es un cuello de botella de escritura; con el tráfico actual es aceptable. Si crece, muestrear en cliente (p. ej. 50 %).
+- Publicación en Confluence y datos CrUX: acciones manuales fuera del modo autónomo.

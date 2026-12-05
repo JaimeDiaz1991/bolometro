@@ -25,6 +25,15 @@ No se envía ningún identificador de visitante ni de sesión, ni IP, ni user ag
 ## Almacenamiento
 Durable Object `MetricsDO` (SQLite, instancia única `global`, binding `METRICS` en `wrangler.jsonc`). Guarda solo contadores agregados, sin marcas de tiempo por evento. Se descartó Analytics Engine porque leerlo exige un API token (secreto).
 
+## Rendimiento real (BOLO-97)
+Con el mismo consentimiento se miden Core Web Vitals (LCP, INP, CLS) con la librería `web-vitals`, cargada con `import()` dinámico solo si hay consentimiento (`web/src/vitals.js`). El navegador envía `POST /api/vitals` con la métrica, su calificación, la ruta normalizada (sin slugs ni prefijo de idioma), el tipo de dispositivo (por ancho de pantalla, no por user agent) y atribución reducida a enumeraciones (fase dominante, tipo de elemento): nunca selectores, URLs ni textos. El servidor solo guarda histogramas diarios (día de Europe/Madrid) por ruta x dispositivo x métrica en la clave `vitals` del mismo Durable Object (sin migración nueva), 30 días de retención, sin valores sueltos, IP, user agent ni identificador. `GET /api/vitals` devuelve el p75 estimado por interpolación del histograma y `null` con menos de 5 muestras; el panel `/metrics` lo muestra. Limitación: en la SPA la ruta es la de la carga inicial y las navegaciones internas no se miden aparte. El aviso de consentimiento y `/privacidad` mencionan el rendimiento. Pendiente de validación legal/privacidad como el resto de la analítica (BOLO-40/47).
+
+Consentimiento versionado (BOLO-97): al aceptar se guarda también `bolometro.analytics-consent-version.v1 = "2"`. Quien aceptó antes (valor `granted` sin versión, solo favoritos) conserva la analítica de favoritos pero NO envía vitals (`hasVitalsConsent()` es falso); el aviso se vuelve a mostrar en su siguiente favorito (`needsReconsent()`; cerrarlo lo pospone 14 días) y al aceptar de nuevo se activan los vitals. Rechazar borra la versión.
+
+Sesgo de muestra: el RUM solo cubre a quien ve el aviso (tras el primer favorito) y acepta; es una muestra pequeña y sesgada hacia usuarios activos, útil para tendencias y no como cifra absoluta (ver `docs/informe-rendimiento.md`).
+
+Límites de `POST /api/vitals`: exige `Content-Type: application/json` (415), cuerpo de máx. 512 B (413) y un tope de 2.000 eventos por día y serie (métrica x ruta x dispositivo) en el Durable Object (429); superado el tope no se cuenta más ese día.
+
 ## API y panel
 - `POST /api/events`: allowlist estricta (nombre, `source`, slug conocido, `favorites_count` entero 0..200, propiedades desconocidas rechazadas). 204, 400, 405, 413 (cuerpo > 1 KB) o 503. `Cache-Control: no-store`, sin cookies.
 - `GET /api/metrics`: informe público de contadores, con ETag y caché corta. Contrato en `docs/openapi.yaml`.

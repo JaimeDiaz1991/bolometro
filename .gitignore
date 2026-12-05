@@ -25,3 +25,6 @@ worker/data-index.generated.js
 # playwright
 playwright-report/
 test-results/
+
+# lighthouse ci
+.lighthouseci/

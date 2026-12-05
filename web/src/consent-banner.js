@@ -1,8 +1,9 @@
 // Compact analytics notice. It is NOT shown on load: it appears the first time the user marks a favorite
 // (event "bolometro:favorite-added") if there is no decision and it was not closed recently.
 // Closing it = "not for now" (waiting time in consent.js). The decision can be changed later from the footer.
-import { getConsent, isSnoozed, setConsent, snooze } from "./consent.js";
+import { getConsent, isSnoozed, needsReconsent, setConsent, snooze } from "./consent.js";
 import { trackVisit } from "./analytics.js";
+import { startVitals } from "./vitals.js";
 import { localHref, t } from "./i18n.js";
 import { PRIVACY_PATH } from "./shared/paths.ts";
 import { closePopover, initPopover, openPopover, overlayOpen } from "./native-ui.js";
@@ -58,6 +59,7 @@ function paint() {
   box.replaceChildren();
   if (!open) return;
   const decision = getConsent();
+  const reconsent = needsReconsent();
   const section = document.createElement("section");
   section.className = "consent-banner";
   initPopover(section, "manual"); // non-modal: no focus trap, the page stays usable
@@ -83,17 +85,17 @@ function paint() {
   const buttons = document.createElement("div");
   const choose = (value) => () => {
     setConsent(value);
-    if (value === "granted") trackVisit();
+    if (value === "granted") { trackVisit(); startVitals(); }
     close({ restoreFocus: true });
   };
   const dismiss = () => {
-    if (decision === null) snooze();
+    if (decision === null || reconsent) snooze();
     close({ restoreFocus: true });
   };
   buttons.append(
     button(t("consentAccept"), choose("granted")),
     button(t("consentReject"), choose("denied"), "secondary"),
-    button(decision === null ? t("consentLater") : t("consentClose"), dismiss, "secondary"),
+    button(decision === null || reconsent ? t("consentLater") : t("consentClose"), dismiss, "secondary"),
   );
   section.append(buttons);
   escape = (event) => {
@@ -115,7 +117,7 @@ export function initConsent(container) {
   if (!initConsent.listening) {
     initConsent.listening = true;
     document.addEventListener(FAVORITE_ADDED_EVENT, () => {
-      if (box && !open && getConsent() === null && !isSnoozed()) {
+      if (box && !open && (getConsent() === null || needsReconsent()) && !isSnoozed()) {
         trigger = document.activeElement; // the heart: focus is not stolen and goes back there on close
         open = true;
         paint();

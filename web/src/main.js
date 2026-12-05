@@ -8,6 +8,7 @@ import { mountLanguageSwitcher } from "./language-switcher.js";
 import { parseRoute, startRouter } from "./router.js";
 import { initConsent, refreshConsent } from "./consent-banner.js";
 import { trackVisit } from "./analytics.js";
+import { startVitals } from "./vitals.js";
 import { renderSiteFooter } from "./site-footer.js";
 import { mountToast } from "./toast.js";
 import { localizeLinks, markCurrentNav } from "./site-nav.js";
@@ -33,7 +34,7 @@ paintFavCount();
 favorites.subscribe(paintFavCount);
 renderSiteFooter(siteFooter);
 const consentBox = document.getElementById("consent");
-whenActivated(() => { initConsent(consentBox); trackVisit(); });
+whenActivated(() => { initConsent(consentBox); trackVisit(); startVitals(); });
 mountLanguageSwitcher(document.getElementById("lang-select"), { onChange: () => {
   refreshRoute({ listing, extras });
   renderSiteFooter(siteFooter);

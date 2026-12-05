@@ -17,6 +17,7 @@
 // Pages: /bands/:slug and /styles/:slug come with their own title/description/canonical/og:* injected into index.html
 //        (unknown slug: 404 + noindex, the front paints the page; unknown routes: dist/404.html with 404, BOLO-56); /sitemap.xml and /robots.txt are generated here.
 //        POST /api/events (anonymous favorites events, 204/400/413) and GET /api/metrics (aggregated counters); /metrics is the panel page (noindex).
+//        POST /api/vitals (anonymous Core Web Vitals, 204/400/403/413/415/429/503) and GET /api/vitals (p75 per day x route x device, BOLO-97).
 //        /conciertos/:slug: concert page with title/canonical/og:* and JSON-LD MusicEvent (unknown: 404 + noindex); future ones go in the sitemap (lastmod = checked_on).
 //        /en and /en/...: English version of every front route (own canonical, hreflang es/en/x-default, metas in English, BOLO-72); / and /en carry a <noscript> with the upcoming concerts. No redirects by Accept-Language.
 //        /favorites: the same index.html with its own title and noindex (the list lives in the browser); not in the sitemap.
@@ -26,6 +27,7 @@ import { sanitizeProfile } from "./band-profile.js";
 import { defaultRepository } from "./repository.js";
 import { buildCoverage, buildReport, emptyCounters, durableMetrics, MAX_BODY, validateEvent } from "./metrics.js";
 export { MetricsDO } from "./metrics.js";
+import { buildVitalsReport, MAX_VITALS_BODY, validateVital } from "./vitals.js";
 import { bandNoscript, dateText, buildRobots, buildSitemap, concertNoscript, homeNoscript, pageMeta, renderHead } from "./seo.js";
 import { stripLangPrefix } from "../web/src/shared/paths.ts";
 import { SPECULATION_RULES } from "./speculation-rules.js";
@@ -99,6 +101,35 @@ async function getMetrics(request, repository, metrics, today) {
   const report = await buildReport(counters, async (slug) => (await repository.getBand(slug))?.name ?? null);
   report.dataCoverage = buildCoverage(await repository.listAllConcerts(), today);
   return ok(request, report, "public, max-age=30, s-maxage=60, stale-while-revalidate=60");
+}
+
+// POST /api/vitals: one Core Web Vital (allowlist), added to a daily histogram; never cached, no cookies
+async function postVital(request, metrics, today) {
+  const noStore = { "cache-control": "no-store" };
+  if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, { allow: "POST", ...noStore });
+  if (request.headers.get("sec-fetch-site") === "cross-site") return json({ error: "Forbidden" }, 403, noStore);
+  if (!metrics) return json({ error: "Metrics unavailable" }, 503, noStore);
+  if (Number(request.headers.get("content-length")) > MAX_VITALS_BODY) return json({ error: "Body too large" }, 413, noStore);
+  if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ error: "Content-Type must be application/json" }, 415, noStore);
+  const text = await request.text();
+  if (new TextEncoder().encode(text).length > MAX_VITALS_BODY) return json({ error: "Body too large" }, 413, noStore);
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return json({ error: "Invalid JSON" }, 400, noStore);
+  }
+  const { vital, error } = validateVital(body);
+  if (error) return json({ error }, 400, noStore);
+  if ((await metrics.recordVital(vital, today)) === false) return json({ error: "Daily limit reached" }, 429, noStore);
+  return new Response(null, { status: 204, headers: noStore });
+}
+
+// GET /api/vitals: p75 per day, route and device (needs a minimum of samples), short cache
+async function getVitals(request, metrics) {
+  if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "Method not allowed" }, 405, { allow: "GET, HEAD" });
+  const store = metrics?.vitals ? await metrics.vitals() : {};
+  return ok(request, buildVitalsReport(store), "public, max-age=30, s-maxage=60, stale-while-revalidate=60");
 }
 
 async function concerts(request, url, repository, today) {
@@ -301,6 +332,7 @@ export async function handle(request, env, { now = new Date(), repository = defa
   }
 
   if (pathname === "/api/events") return postEvent(request, repository, metrics);
+  if (pathname === "/api/vitals") return request.method === "POST" ? postVital(request, metrics, todayInMadrid(now)) : request.method === "GET" || request.method === "HEAD" ? getVitals(request, metrics) : json({ error: "Method not allowed" }, 405, { allow: "GET, HEAD, POST" });
   if (pathname === "/api/metrics") return getMetrics(request, repository, metrics, todayInMadrid(now));
 
   const bandMatch = pathname.match(/^\/api\/bands\/([^/]+)$/);

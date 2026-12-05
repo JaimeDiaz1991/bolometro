@@ -12,6 +12,7 @@
     "test": "vitest run",
     "prebuild": "npm run build:data",
     "build": "vite build",
+    "size": "node scripts/bundle-size.mjs --max-js 55000 --max-css 15360",
     "dev": "npm run build && wrangler dev",
     "precheck:worker": "npm run build:data",
     "check:worker": "wrangler deploy --dry-run --outdir .wrangler/dry-run",
@@ -25,6 +26,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
+    "@lhci/cli": "0.16.1",
     "@playwright/test": "1.65.2",
     "axe-core": "4.14.1",
     "happy-dom": "21.0.4",
@@ -36,6 +38,7 @@
     "wrangler": "4.170.0"
   },
   "dependencies": {
-    "i18next": "27.2.10"
+    "i18next": "27.2.10",
+    "web-vitals": "5.2.0"
   }
 }

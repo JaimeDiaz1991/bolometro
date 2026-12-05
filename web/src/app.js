@@ -305,9 +305,10 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
     redraws.set(listing, () => renderLoading(listing));
     refresh(listing);
     try {
-      const report = await api.fetchMetrics();
+      // Vitals are an extra: if the endpoint fails, the panel just lacks that section
+      const [report, vitals] = await Promise.all([api.fetchMetrics(), Promise.resolve(api.fetchVitals?.()).catch(() => null)]);
       if (superseded()) return;
-      redraws.set(listing, () => paintMetrics(listing, report));
+      redraws.set(listing, () => paintMetrics(listing, report, vitals ?? null));
     } catch (error) {
       if (superseded()) return;
       console.error(error);

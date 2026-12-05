@@ -354,6 +354,9 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 .metrics-cards dd { margin: 0.25rem 0 0; font-size: 1.5rem; font-weight: bold; }
 .metrics-top { border-collapse: collapse; }
 .metrics-top th, .metrics-top td { padding: 0.25rem 0.75rem; text-align: left; }
+.vitals-trends { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
+.vitals-trends svg { vertical-align: middle; color: var(--text-muted); }
+.vital-poor { font-weight: bold; text-decoration: underline; }
 
 
 /* Actions row: primary action + "more actions" menu (BOLO-67) */
