@@ -4,6 +4,8 @@ import { renderFavoriteButton } from "./favorite-button.js";
 import { MAX_IMPORT_BYTES, buildShareUrl, exportJson, mergeFavorites, parseImport } from "./favorites-share.js";
 import { formatDate, formatDateRange } from "./format.ts";
 import { currentLanguage, localHref, t } from "./i18n.js";
+import { favoritesFeedUrl, MAX_FEED_SLUGS } from "./shared/ical.js";
+import { renderSubscribe } from "./subscribe.js";
 import { renderDirectory, renderList } from "./render.js";
 import { toViewModel } from "./view.js";
 
@@ -179,6 +181,10 @@ export function paintFavorites(container, { bands, data, state }) {
   const view = toViewModel({ ...data, concerts: mine }, currentLanguage());
   renderList(listing, view, state, { linkBands: true, emptyKey: "noConcertsFavorites", hideFavoritesFilter: true });
   nodes.push(el("h2", { className: "favorites-concerts-heading" }, t("favoritesConcerts")), listing);
+  // The feed is recomputed on every paint, so it follows favorites changes
+  const subscribe = renderSubscribe({ webcal: favoritesFeedUrl(slugs), https: favoritesFeedUrl(slugs, { https: true }), note: true });
+  if (slugs.length > MAX_FEED_SLUGS) subscribe.append(el("p", { className: "subscribe-note" }, t("subscribeCapped")));
+  nodes.push(subscribe);
   nodes.push(renderShareBlock(state, repaint, slugs));
   container.replaceChildren(...nodes);
 }

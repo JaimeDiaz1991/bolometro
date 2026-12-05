@@ -451,3 +451,7 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 .share-actions button, .share-link { min-height: 44px; padding: 0 0.75rem; }
 .share-link { width: 100%; box-sizing: border-box; margin-top: 0.5rem; }
 .share-actions button:focus-visible, .share-link:focus-visible, .share-incoming:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Calendar subscription (BOLO-77) */
+.subscribe { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.75rem 0; }
+.subscribe-note { flex-basis: 100%; margin: 0; font-size: 0.875rem; }

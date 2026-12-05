@@ -185,3 +185,17 @@ Alimenta «Cerca de mí» y el mapa. Formato: `{ "updated_on", "cities": [{ "cit
 - Las coordenadas son el centro del municipio (precisión de ~1 km, suficiente para radios de 25 km o más).
 - **Se fijaron sin contraste online** (de conocimiento general, sin acceso a internet); la `source` apunta a la página de Wikipedia de la ciudad y queda pendiente verificarlas contra ella.
 - El Worker añade `lat` y `lon` (o `null`) a cada concierto de `/api/concerts` y `/api/concerts/:slug`.
+
+## Feeds iCal (BOLO-77)
+
+`/ical/bands/:slug.ics` y `/ical/favorites.ics?g=a,b` (máx. 100 slugs) generan el calendario desde estos datos, sin datos nuevos.
+- `UID` = slug de la ficha del concierto + `@bolometro`: si cambia la hora, el cliente actualiza el evento; si cambia la sala o la fecha, el slug cambia y aparece un evento nuevo.
+- `SEQUENCE` = número de entradas de `history`. `DTSTAMP` = `checked_on` (determinista).
+- Cancelar un concierto se hace SIEMPRE con `status: "cancelled"`, nunca borrándolo: sale con `STATUS:CANCELLED` mientras no pasen 30 días desde su fecha. Un concierto borrado desaparece del feed sin avisar al cliente.
+- Sin hora: evento de día completo. Con hora: Europe/Madrid con `VTIMEZONE` fijo, 2 h de duración.
+- `postponed` o `date_confirmed: false` => `STATUS:TENTATIVE`; el resto => `CONFIRMED`.
+- Refresco: `REFRESH-INTERVAL` 12 h, caché de 1 h en el borde; Google Calendar refresca cada 8-24 h aunque se pida menos.
+- Privacidad: los slugs de favoritos viajan en la URL al Worker (mismo patrón que `/api/bands?ids=`); no se guardan.
+- Sin verificar en clientes reales (Apple, Google, Outlook): validar a mano con una suscripción de prueba.
+
+Limitación conocida (BOLO-77): el UID del feed iCal deriva del slug de la ficha (ciudad, sala y fecha). Si cambia la fecha o la sala, el UID cambia y el cliente puede conservar el evento antiguo junto al nuevo. Los feeds apuntan siempre a `SITE_ORIGIN` (producción).

@@ -299,5 +299,12 @@
   "favoritesImportDone_other": "Importados: {{count}} grupos nuevos.",
   "favoritesImportCapped": "Algunos grupos no se añadieron por el límite de 200 favoritos.",
   "favoritesImportInvalid": "El archivo no es una copia válida de favoritos. No se ha cambiado nada.",
-  "favoritesImportTooBig": "El archivo es demasiado grande. No se ha cambiado nada."
+  "favoritesImportTooBig": "El archivo es demasiado grande. No se ha cambiado nada.",
+  "subscribeLabel": "Suscribirse al calendario",
+  "subscribeAria": "{{label}}, grupo {{name}}",
+  "subscribeCopy": "Copiar enlace del calendario",
+  "subscribeCopied": "Enlace del calendario copiado.",
+  "subscribePrivacy": "El calendario se pide a nuestro servidor con los grupos en la URL; no se guarda nada. Google Calendar lo refresca cada 8-24 h.",
+  "subscribeCapped": "Se suscriben solo los primeros 100 favoritos.",
+  "subscribeAriaFavorites": "Suscribirse al calendario de tus grupos favoritos"
 }

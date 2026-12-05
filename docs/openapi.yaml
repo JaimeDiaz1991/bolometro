@@ -88,6 +88,30 @@ paths:
                   notFound: { type: array, items: { type: string } }
         "304": { description: Not modified }
         "400": { $ref: "#/components/responses/BadRequest" }
+  /ical/bands/{slug}.ics:
+    get:
+      summary: iCalendar feed of one band (BOLO-77)
+      description: |
+        `text/calendar`, outside `/api`. Future concerts and those of the last 30 days; cancelled ones stay with `STATUS:CANCELLED`.
+        `UID` = concert slug + `@bolometro` (stable). Cache 1 h at the edge, ETag/304. Not indexed (`Disallow: /ical/`).
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: The calendar, content: { text/calendar: { schema: { type: string } } } }
+        "304": { description: Not modified }
+        "404": { description: Unknown band (not cached) }
+        "405": { description: Method not allowed }
+  /ical/favorites.ics:
+    get:
+      summary: iCalendar feed of several bands (BOLO-77)
+      parameters:
+        - { name: g, in: query, required: true, description: "Band slugs separated by commas (max 100); unknown ones are ignored", schema: { type: string } }
+      responses:
+        "200": { description: The calendar, content: { text/calendar: { schema: { type: string } } } }
+        "304": { description: Not modified }
+        "400": { description: Missing, empty or invalid `g`, or more than 100 slugs }
+        "404": { description: None of the slugs exists }
+        "405": { description: Method not allowed }
   /api/concerts/{slug}:
     get:
       summary: One concert by slug (any date, past ones included) with band {slug,name} (BOLO-89)

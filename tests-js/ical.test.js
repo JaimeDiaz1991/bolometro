@@ -1,0 +1,76 @@
+// worker/ical.js: feed iCalendar (BOLO-77). Pure and deterministic.
+import { describe, expect, it } from "vitest";
+import { buildFeed } from "../worker/ical.js";
+
+const NOW = new Date("2026-12-05T10:00:00Z");
+const ORIGIN = "https://bolometro.example";
+const entry = (extra = {}, slug = "los-uno-vigo-sala-2027-03-01") => ({
+  band: { slug: "los-uno", name: "Los Uno" },
+  slug,
+  concert: { date: "2027-03-01", time: "21:00", city: "Vigo", venue: "Sala", checked_on: "2026-12-01", ...extra },
+});
+const feed = (entries, name = "Los Uno") => buildFeed({ name, concerts: entries, now: NOW, origin: ORIGIN });
+const unfold = (text) => text.replace(/\r\n /g, "");
+
+describe("buildFeed", () => {
+  it("estructura VCALENDAR con CRLF y cabeceras de refresco", () => {
+    const out = feed([entry()]);
+    expect(out.startsWith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n")).toBe(true);
+    expect(out.endsWith("END:VCALENDAR\r\n")).toBe(true);
+    expect(out).not.toMatch(/[^\r]\n/);
+    expect(out).toContain("X-WR-CALNAME:Los Uno");
+    expect(out).toContain("REFRESH-INTERVAL;VALUE=DURATION:PT12H");
+    expect(out).toContain("X-PUBLISHED-TTL:PT12H");
+    expect(out).toContain("BEGIN:VTIMEZONE");
+    expect(out).toContain("DTSTART;TZID=Europe/Madrid:20270301T210000");
+    expect(out).toContain("URL:https://bolometro.example/conciertos/los-uno-vigo-sala-2027-03-01");
+    expect(out).toContain("DTSTAMP:20261201T000000Z");
+  });
+  it("UID estable aunque cambie la hora; SEQUENCE con history", () => {
+    const a = feed([entry()]);
+    const b = feed([entry({ time: "22:00", history: [{}, {}] })]);
+    expect(a).toContain("UID:los-uno-vigo-sala-2027-03-01@bolometro");
+    expect(b).toContain("UID:los-uno-vigo-sala-2027-03-01@bolometro");
+    expect(a).toContain("SEQUENCE:0");
+    expect(b).toContain("SEQUENCE:2");
+  });
+  it("cancelado se mantiene con STATUS:CANCELLED", () => {
+    const out = feed([entry({ status: "cancelled" })]);
+    expect(out).toContain("STATUS:CANCELLED");
+    expect(out).toContain("BEGIN:VEVENT");
+  });
+  it("estados tentativos y confirmados", () => {
+    expect(feed([entry({ status: "postponed" })])).toContain("STATUS:TENTATIVE");
+    expect(feed([entry({ date_confirmed: false })])).toContain("STATUS:TENTATIVE");
+    expect(feed([entry({ status: "confirmed" })])).toContain("STATUS:CONFIRMED");
+  });
+  it("no time: all-day", () => {
+    const out = feed([entry({ time: null })]);
+    expect(out).toContain("DTSTART;VALUE=DATE:20270301");
+    expect(out).toContain("DTEND;VALUE=DATE:20270302");
+    expect(out).not.toContain("TZID=Europe/Madrid:2027");
+  });
+  it("cambio de sala en LOCATION y DESCRIPTION", () => {
+    const out = unfold(feed([entry({ status: "venue_changed", previous_venue: "Vieja" })]));
+    expect(out).toContain("LOCATION:Sala\\, Vigo");
+    expect(out).toContain("Vieja");
+  });
+  it("escapa ,;\\n y pliega a 75 octetos", () => {
+    const out = feed([entry({ venue: "A;B,C", city: "Düsseldorf".repeat(8) })]);
+    expect(unfold(out)).toContain("A\\;B\\,C");
+    for (const line of out.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
+  });
+  it("drops concerts older than 30 days and keeps recent ones", () => {
+    const old = entry({ date: "2026-10-01" }, "old");
+    const recent = entry({ date: "2026-11-20", status: "cancelled" }, "recent");
+    const out = feed([old, recent]);
+    expect(out).not.toContain("UID:old@");
+    expect(out).toContain("UID:recent@bolometro");
+  });
+  it("is deterministic and an empty feed is valid", () => {
+    expect(feed([entry()])).toBe(feed([entry()]));
+    const empty = feed([]);
+    expect(empty).toContain("BEGIN:VCALENDAR");
+    expect(empty).not.toContain("BEGIN:VEVENT");
+  });
+});
