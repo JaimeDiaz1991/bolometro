@@ -1,6 +1,8 @@
 // Calendar logic (pure, no DOM). Everything works with ISO dates and UTC, never the local time zone.
 // A month is { year, month } with month 1-12.
 
+import { formatPlainDate, isPlainDate } from "./shared/dates.ts";
+
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** True for a real ISO date such as "2027-02-28" ("2027-02-30" and "x" are not). */
@@ -8,8 +10,7 @@ export function isIsoDate(value) {
   const match = ISO_DATE.exec(String(value));
   if (!match) return false;
   const [, y, m, d] = match.map(Number);
-  const date = new Date(Date.UTC(y, m - 1, d));
-  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+  return isPlainDate(value) && y > 0 && m > 0 && d > 0;
 }
 
 const monthOf = (iso) => ({ year: Number(iso.slice(0, 4)), month: Number(iso.slice(5, 7)) });
@@ -97,6 +98,5 @@ export function weekdayLabels(locale = "es") {
 
 /** "15 de enero" style label for a day. */
 export function dayLabel(iso, locale = "es") {
-  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", timeZone: "UTC" })
-    .format(new Date(`${iso}T00:00:00Z`));
+  return formatPlainDate(iso, locale, { day: "numeric", month: "long" });
 }

@@ -1,4 +1,5 @@
 // Festivals (BOLO-80): same rules as src/festivals.py, kept aligned by the same test cases.
+import { isPlainDate } from "../web/src/shared/dates.ts";
 import { isHttps } from "./concerts.js";
 
 export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -6,8 +7,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 // Roundtrip: rejects non-existent dates such as 2026-02-31
 const validDate = (d) => {
   if (typeof d !== "string" || !ISO_DATE.test(d)) return false;
-  const t = new Date(`${d}T00:00:00Z`);
-  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d;
+  return isPlainDate(d);
 };
 const text = (v) => typeof v === "string" && v.trim().length > 0;
 

@@ -1,5 +1,6 @@
 // Subscribable iCalendar feed (BOLO-77). Pure and deterministic: same input = same text (the ETag does not change by itself).
 // Local Europe/Madrid times with a fixed VTIMEZONE (EU rules); no time => all-day event.
+import { epochDay } from "../web/src/shared/dates.ts";
 import { SITE_ORIGIN } from "../web/src/site.js";
 
 const TZ = "Europe/Madrid";
@@ -19,7 +20,11 @@ const VTIMEZONE = [
 const pad = (n) => String(n).padStart(2, "0");
 const dayStamp = (d) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
 const localStamp = (d) => `${dayStamp(d)}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00`;
-const parse = (date, time = "00:00") => new Date(`${date}T${time}:00Z`); // only for arithmetic
+// Wall time as a UTC-based Date, only for arithmetic (built from numbers, never from a string)
+const parse = (date, time = "00:00") => {
+  const [h, m] = time.split(":").map(Number);
+  return new Date(epochDay(date) * DAY + (h * 60 + m) * 60_000);
+};
 
 const escapeText = (text) => String(text ?? "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n|\r|\n/g, "\\n");
 
