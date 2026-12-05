@@ -119,8 +119,8 @@ describe("shared origin", () => {
 
   it("wrangler runs the Worker first for sitemap and robots", () => {
     const cfg = readFileSync("wrangler.jsonc", "utf8");
-    expect(cfg).toContain('"/sitemap.xml"');
-    expect(cfg).toContain('"/robots.txt"');
+    expect(cfg).toContain('"run_worker_first": ["/*"]');
+    expect(cfg).toContain('"run_worker_first": ["/*"]');
   });
 });
 

@@ -123,8 +123,8 @@ describe("accessibility page", () => {
   it("is in the sitemap and wrangler runs the Worker first for it", async () => {
     expect(await (await get("/sitemap.xml")).text()).toMatch(/<loc>https:\/\/[^<]+\/accesibilidad<\/loc>/);
     const wrangler = readFileSync("wrangler.jsonc", "utf8");
-    expect(wrangler).toContain('"/accesibilidad"');
-    expect(wrangler).toContain('"/accesibilidad/"');
+    expect(wrangler).toContain('"run_worker_first": ["/*"]');
+    expect(wrangler).toContain('"run_worker_first": ["/*"]');
   });
 });
 
@@ -144,7 +144,7 @@ describe("favorites page", () => {
   });
 
   it("wrangler runs the Worker first for /favorites", () => {
-    expect(readFileSync("wrangler.jsonc", "utf8")).toContain('"/favorites"');
+    expect(readFileSync("wrangler.jsonc", "utf8")).toContain('"run_worker_first": ["/*"]');
   });
 });
 
@@ -161,8 +161,8 @@ describe("privacy page", () => {
   it("is in the sitemap and wrangler runs the Worker first for it", async () => {
     expect(await (await get("/sitemap.xml")).text()).toMatch(/<loc>https:\/\/[^<]+\/privacidad<\/loc>/);
     const wrangler = readFileSync("wrangler.jsonc", "utf8");
-    expect(wrangler).toContain('"/privacidad"');
-    expect(wrangler).toContain('"/privacidad/"');
+    expect(wrangler).toContain('"run_worker_first": ["/*"]');
+    expect(wrangler).toContain('"run_worker_first": ["/*"]');
   });
 });
 
@@ -268,8 +268,8 @@ describe("SEO multidioma (BOLO-72)", () => {
 
   it("wrangler runs the Worker first for /en and /en/*", () => {
     const wrangler = readFileSync("wrangler.jsonc", "utf8");
-    expect(wrangler).toContain('"/en"');
-    expect(wrangler).toContain('"/en/*"');
-    expect(wrangler).toContain('"/", "/en"'); // the home also goes through the Worker (hreflang + noscript)
+    expect(wrangler).toContain('"run_worker_first": ["/*"]');
+    expect(wrangler).toContain('"run_worker_first": ["/*"]');
+    expect(wrangler).toContain('"run_worker_first": ["/*"]'); // everything, home included, goes through the Worker
   });
 });

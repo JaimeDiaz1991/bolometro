@@ -4,6 +4,8 @@
   // Worker: sirve /api/*, el fallback SPA de /bands/* y /styles/* y /conciertos/* con metas por grupo, /en y /en/* (English version, BOLO-72), /favorites (noindex), /accesibilidad (statement, indexable), /sitemap.xml, /robots.txt y delega el resto en los assets de dist/ (salida de `npm run build`)
   "main": "worker/index.js",
   "compatibility_date": "2026-12-02",
+  // CSP mode (BOLO-98): "report-only" (default) or "enforce". See docs/seguridad-front.md
+  "vars": { "CSP_MODE": "report-only" },
   "observability": {
     "enabled": true
   },
@@ -15,6 +17,7 @@
     "binding": "ASSETS",
     // Unknown routes: dist/404.html (the SPA's shell, noindex) with status 404 (BOLO-56)
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/", "/en", "/en/*", "/bands/*", "/styles/*", "/conciertos/*", "/favorites", "/favorites/", "/metrics", "/metrics/", "/accesibilidad", "/accesibilidad/", "/privacidad", "/privacidad/", "/sitemap.xml", "/robots.txt", "/speculationrules.json"]
+    // "/*": every route and asset passes through the Worker (SPA routes, API, sitemap, static files), so everything carries the security headers (BOLO-98). not_found_handling still applies inside env.ASSETS
+    "run_worker_first": ["/*"]
   }
 }

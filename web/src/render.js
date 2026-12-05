@@ -1,4 +1,5 @@
 // View model -> DOM nodes. Data is never parsed as HTML: everything goes through createElement/textContent.
+import { isSafeHttpsUrl } from "./shared/safe-url.js";
 import { renderActionsMenu } from "./actions-menu.js";
 import { renderCalendar } from "./calendar-render.js";
 import { monthLabel, monthTitle } from "./calendar.js";
@@ -498,9 +499,9 @@ const linkKey = (name) => `bandLink${name[0].toUpperCase()}${name.slice(1)}`;
 // Band links (the API already filters them; here only https and known keys are required)
 function bandLinks(band) {
   const entries = [];
-  if (typeof band.website === "string" && band.website.startsWith("https://")) entries.push(["bandLinkWebsite", band.website]);
+  if (isSafeHttpsUrl(band.website)) entries.push(["bandLinkWebsite", band.website]);
   for (const [key, url] of Object.entries(band.social ?? {})) {
-    if (SOCIAL_KEYS.includes(key) && typeof url === "string" && url.startsWith("https://")) entries.push([linkKey(key), url]);
+    if (SOCIAL_KEYS.includes(key) && isSafeHttpsUrl(url)) entries.push([linkKey(key), url]);
   }
   if (entries.length === 0) return null;
   const items = entries.map(([key, url]) => {

@@ -20,7 +20,8 @@
     "lint": "oxlint web worker scripts tests-js e2e",
     "format:check": "oxfmt --check tsconfig.json .oxlintrc.json web/src/format.ts web/src/shared/paths.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "check:csp": "node scripts/check-csp-dist.mjs",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run check:csp",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true"
   },
   "devDependencies": {

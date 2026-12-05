@@ -1,10 +1,11 @@
 // API data -> view model (pure, no DOM). Other renderers can reuse it.
 import { daysUntil, formatDate, formatDateParts, formatDateRange, formatPrice, todayMadrid } from "./format.ts";
 import { t } from "./i18n.js";
+import { isSafeHttpsUrl } from "./shared/safe-url.js";
 import { sourceHost, sourceKind } from "./source-kind.js";
 import { isPriceFresh, staleness } from "./staleness.js";
 
-const isHttps = (url) => typeof url === "string" && url.startsWith("https://");
+const isHttps = isSafeHttpsUrl;
 
 // Multi-day event: "29 abr - 1 may" (+ "day to be confirmed" note when the performance day is unknown)
 const isRange = (c) => typeof c.date_end === "string" && c.date_end > c.date;

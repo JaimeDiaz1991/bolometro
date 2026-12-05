@@ -76,7 +76,7 @@ describe("sitemap", () => {
 
 describe("configuration", () => {
   it("wrangler runs the Worker first for /conciertos/*", () => {
-    expect(readFileSync("wrangler.jsonc", "utf8")).toContain('"/conciertos/*"');
+    expect(readFileSync("wrangler.jsonc", "utf8")).toContain('"run_worker_first": ["/*"]');
   });
 });
 

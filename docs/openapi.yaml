@@ -172,6 +172,26 @@ paths:
         "403": { description: Cross-site request (Sec-Fetch-Site) }
         "413": { description: Body over 1 KB }
         "503": { description: Metrics store unavailable }
+  /api/csp-report:
+    post:
+      summary: CSP violation report (sent by the browser; logged without personal data, nothing is stored)
+      description: |
+        Accepts `application/csp-report`, `application/reports+json` and `application/json`, up to 8 KB. Only a minimal record
+        (directive, blocked origin, document path without query/hash) is written to Workers Logs. Requests with `Sec-Fetch-Site: cross-site` get 403. Never cached, no cookies.
+        Every response of the API and the site carries the security headers (`Content-Security-Policy` or `Content-Security-Policy-Report-Only` depending on `CSP_MODE`,
+        `Strict-Transport-Security`, `Referrer-Policy`, `Permissions-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Cross-Origin-Opener-Policy`, `Reporting-Endpoints`): see docs/seguridad-front.md.
+      requestBody:
+        required: true
+        content:
+          application/csp-report: { schema: { type: object } }
+          application/reports+json: { schema: { type: array, items: { type: object } } }
+          application/json: { schema: { type: object } }
+      responses:
+        "204": { description: Report received }
+        "400": { description: Broken JSON }
+        "403": { description: Cross-site request (Sec-Fetch-Site) }
+        "405": { description: Only POST }
+        "413": { description: Body over 8 KB }
   /api/metrics:
     get:
       summary: Aggregated favorites metrics (computed over visits, not people)
