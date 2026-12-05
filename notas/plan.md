@@ -1,43 +1,40 @@
-# Plan BOLO-79: formularios «Sugiere un grupo» y «Reportar error»
+# Plan BOLO-101: microinteracciones solo CSS
 
-## Objetivo
-Permitir, sin cuenta y con Turnstile como anti-spam, sugerir un grupo y reportar un error de un concierto mediante `POST /api/feedback`, que reenvía a un destino abstracto (webhook opcional).
+Objetivo: añadir animaciones CSS (sticky de mes, aparición de tarjetas, entrada de popovers/dialogs, feedback del corazón) sin JS nuevo, sin inline (CSP) y sin cambios de INP/CLS.
 
-## Pasos (primera parte mínima)
-1. `worker/feedback.js` (puro, sin I/O salvo `fetch` inyectable):
-   - `validateFeedback(body)`: `type` = `suggest_band` | `report_error`.
-     - `suggest_band`: `name` (1-80) y `url` (https; web o Spotify, host en lista permitida o cualquier https).
-     - `report_error`: `slug` (formato de `worker/concert-slug.js`), `field` en `date|venue|price|tickets|cancelled`, `text` opcional (máx. 300).
-     - Más `token` (Turnstile) obligatorio y un honeypot `website_hp` que debe venir vacío.
-     - Rechaza claves desconocidas, tipos incorrectos y `<`/`>` (sanitiza con trim y colapso de espacios). Devuelve `{ok, value}` o `{ok:false, error}`.
-   - `verifyTurnstile(token, env, fetchFn)`: POST a `https://challenges.cloudflare.com/turnstile/v0/siteverify` con `env.TURNSTILE_SECRET`. Si falta el secreto, falla cerrado (503), salvo que `env.TURNSTILE_MODE === "off"` (solo dev/test). No se envía la IP.
-   - `deliverFeedback(value, env, fetchFn)`: si hay `env.FEEDBACK_WEBHOOK_URL` (https), hace POST JSON con `labels: ["feedback-usuario"]`. Si no, solo `console.log` de `{type, field}` sin datos personales.
-2. `worker/index.js`: ruta `POST /api/feedback` siguiendo `postEvent` (límite de tamaño 413, 400 de validación, 403 de Turnstile, 503 sin secreto, 502 si falla el webhook, 204 correcto, `no-store`, sin cookies). Documentar en `docs/openapi.yaml`.
-3. CSP en `worker/security-headers.js`: añadir `https://challenges.cloudflare.com` a `script-src`, `frame-src` y `connect-src`. Documentarlo en `docs/seguridad-front.md`. Sigue sin haber nada inline.
-4. Front:
-   - `web/src/turnstile.js`: carga perezosa del script externo solo al abrir un formulario. La clave de sitio sale de `web/src/site.js` (`TURNSTILE_SITE_KEY`, vacía = widget oculto y envío sin token, el Worker decide).
-   - `web/src/feedback-form.js`: formularios con DOM API (sin `innerHTML`), etiquetas accesibles, estado de envío y errores `role="status"`.
-   - Ruta `/sugerir` (`router.js`, `head.js`, noindex, fuera del sitemap, `run_worker_first`): formulario «Sugiere un grupo». Enlazar desde el «sin resultados» del buscador y el pie (sustituye al enlace a issues).
-   - `web/src/actions-menu.js` + `render.js`: entrada «Reportar error» en el menú ⋯ que abre un `<dialog>` por tarjeta (mismo patrón que Compartir, `command="show-modal"`) con el formulario de reporte (`slug` de la tarjeta).
-5. i18n: claves nuevas en `web/src/locales/es.json` y `en.json`.
-6. Docs: `data/README.md` o `docs/feedback.md` con el contrato, las variables (`TURNSTILE_SECRET`, `FEEDBACK_WEBHOOK_URL`) y el pendiente. Actualizar el CLAUDE.md del repo con una línea.
+## Hallazgos en el código
+- Solo se toca `web/src/styles.css` (más un test nuevo). Ya existe `@media (prefers-reduced-motion: reduce) { * { animation: none; transition: none; } }` (~l.256); se conserva como red de seguridad.
+- `.month-heading` (l.409): `position: sticky; top: 0`, dentro de `li.month-group` (render.js l.294). `.concert` es el `li` de tarjeta (l.67), con `transition` y `.highlight` (animation `highlight-pulse`).
+- Corazón: `button.fav`, `.fav-on`, `.fav-pop`. `favorite-button.js` ya añade `fav-pop` al marcar y lo quita en `animationend`; el `@keyframes fav-pop` ya existe (scale 1.2, l.303-307). Falta solo mejorarlo (no hace falta JS).
+- Popovers: `.actions-menu[popover]` (l.388, oculto con `:not(:popover-open){display:none}`), `.toast[popover]` (l.346-354, `transform: translateX(-50%)`, hay que conservarlo), `.consent-banner[popover]` (l.358-359), dialog `.share-dialog` (l.398).
 
-## Tests (vitest)
-- `tests-js/feedback.test.js`: validación (válidos, claves extra, `<>`, longitudes, honeypot, URL no https), Turnstile (ok, ko, sin secreto = cerrado, fetch caído), reparto (webhook con etiqueta, sin webhook solo log sin datos personales).
-- `tests-js/feedback-endpoint.test.js`: la ruta con Worker simulado (204/400/403/413/503/405 con GET).
-- `tests-js/feedback-form.test.js` (happy-dom): envía el payload correcto, muestra errores, el dialog se abre desde el menú ⋯.
-- Ajustar `tests-js/no-unsafe-dom.test.js` y los tests de CSP para el nuevo origen. Regresión: `npm run check` y `pytest -q`.
+## Pasos (todo en `web/src/styles.css`, en un bloque nuevo al final "Microinteracciones (BOLO-101)")
+1. Cabecera de mes: dentro de `@media (prefers-reduced-motion: no-preference)` y `@supports (animation-timeline: scroll())`, declarar un `@keyframes month-stuck` (de `box-shadow: none` a `0 2px 4px rgba(0,0,0,.12)`, solo box-shadow/border-color, sin layout) y aplicar `.month-heading { animation: month-stuck linear both; animation-timeline: scroll(nearest block); animation-range: 0 2rem; }`. Alternativa si se nota raro: `view()` con `animation-range`. No cambiar `position`, `padding` ni altura (CLS).
+2. Aparición de tarjetas: `@media (no-preference)` + `@supports (animation-timeline: view())`: `.concert:not(.skeleton) { animation: concert-in linear both; animation-timeline: view(); animation-range: entry 0% entry 30%; }` con `@keyframes concert-in { from { opacity: 0; translate: 0 8px; } }`. Usar `translate` (no `transform`) para no pisar `fav-pop`/hover. Excluir `.concert.highlight` (conserva su animación) y no animar `.skeleton`.
+3. Popovers y dialogs (solo `@media (no-preference)`; `@starting-style` solo aquí):
+   - `.actions-menu[popover]:popover-open`, `.toast[popover]:popover-open`, `.consent-banner[popover]:popover-open`, `.share-dialog[open]`: estado abierto con `opacity: 1`.
+   - Base (en el mismo bloque): `transition: opacity .15s, translate .15s, display .15s allow-discrete, overlay .15s allow-discrete;` con `transition-behavior: allow-discrete`; estado cerrado `opacity: 0; translate: 0 4px` (no `transform`, el toast ya usa `translateX(-50%)`).
+   - `@starting-style { .actions-menu[popover]:popover-open, .toast[popover]:popover-open, .consent-banner[popover]:popover-open, .share-dialog[open] { opacity: 0; translate: 0 4px; } }`.
+   - `.share-dialog::backdrop`: transición de `background-color` con `@starting-style` equivalente.
+   - Mantener las reglas `:not(:popover-open){display:none}`; con `display` en la transición (allow-discrete) la salida también anima. Quitar la `.toast { transition: opacity 0.2s }` de l.306 o fusionarla para no duplicar.
+4. Corazón: en el bloque ya existente `no-preference` (l.303) ajustar `fav-pop` (keyframes 0/40/100% con `scale` y un ligero cambio de color) y añadir `.fav-on { transition: color .15s, background-color .15s }`. Sin tocar `favorite-button.js`.
+5. Documentar en `CLAUDE.md` una línea "Microinteracciones (BOLO-101)" con las guardas y la limitación (sin verificar en navegador real).
+
+## Tests (vitest, nuevo `tests-js/microinteractions-css.test.js`, leyendo `web/src/styles.css` como `native-ui-css.test.js`)
+- Helper que extrae el bloque de cada `@media`/`@supports` por conteo de llaves.
+- `animation-timeline` solo aparece dentro de `@media (prefers-reduced-motion: no-preference)` y de `@supports (animation-timeline: ...)` (ninguna aparición fuera).
+- `@starting-style` y `allow-discrete` solo dentro de `@media (prefers-reduced-motion: no-preference)`.
+- Existen los selectores: `.month-heading`, `.concert` con `view()`, `.actions-menu[popover]`, `.toast[popover]`, `.consent-banner[popover]`, `.share-dialog`, `.fav-pop`.
+- Las animaciones de `view()` solo usan `opacity`/`translate` (regex sobre el `@keyframes concert-in`); el de mes solo `box-shadow`/`border-color` (sin `height`, `padding`, `margin`, `top`).
+- Sigue existiendo la regla `reduce` con `animation: none`.
+- Sin `style=` ni `<script>` nuevos (ya cubierto por `no-unsafe-dom.test.js`; correr entero).
+- Verificación final: `npm run check` (lint, tipos, tests, build) y `python3 -m pytest -q`.
 
 ## Datos reales
-No hacen falta; no interviene el `investigador`.
-
-## Fuera de alcance (tickets pendientes)
-- Crear el ticket Jira real desde el webhook (automatización o Worker intermedio con etiqueta `feedback-usuario`).
-- Alta de claves Turnstile (sitekey y secreto, `wrangler secret put TURNSTILE_SECRET`).
-- Límite de frecuencia por IP/DO, QR y revisión de privacidad del texto libre.
+No hacen falta; no interviene el investigador.
 
 ## Riesgos
-- Sin claves, en producción el endpoint falla cerrado (503): el front debe mostrar un error amable.
-- El widget externo exige la CSP ampliada (primero Report-Only). La interacción real con el widget no se prueba en happy-dom.
-- Los textos libres pueden contener datos personales: no loguearlos y avisar en el formulario.
-- El `<dialog>` dentro de las tarjetas puede chocar con el menú popover; reutilizar el patrón de Compartir de BOLO-93.
+- `animation-timeline: view()` en `.concert` dentro de `li.month-group` sticky: probar que no afecta al scroll anclado ni a `scroll-margin-top`; usar `translate` para evitar crear contexto de apilamiento problemático (opacity ya lo crea: comprobar que el menú ⋯ en `popover` (top layer) no queda recortado; sí está en top layer, así que sin riesgo).
+- Tarjetas fuera de pantalla al cargar con `opacity:0` hasta entrar en el rango: con `entry 0% entry 30%` las del primer viewport aparecen parcialmente; si molesta, usar `entry 0% cover 15%`. Imprimir/lectores no se ven afectados.
+- `overlay`/`allow-discrete` solo en Chrome 117+/Safari 17.4+; sin soporte, se ignora y degrada a aparición instantánea.
+- Sin verificar en navegador real (pendiente `npm run test:e2e`); CLS/INP no se miden en tests unitarios, se garantiza por diseño (solo opacity/translate/box-shadow, sin cambios de caja).
