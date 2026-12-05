@@ -53,6 +53,30 @@ describe("notes en la API", () => {
   });
 });
 
+describe("perfil de grupo en la API", () => {
+  const mk = (extra) => createRepository({ styles, bands: [{ slug: "gin", name: "Gin", styles: { primary: "punk" }, updated_on: "2026-12-01", sources: [], concerts: [], ...extra }] });
+  const one = (repo, headers) => handle(new Request(`${BASE}/api/bands/gin`, { headers }), fakeEnv(), { now: NOW, repository: repo });
+
+  it("valores por defecto cuando no hay datos", async () => {
+    const body = await (await one(mk({}))).json();
+    expect(body).toMatchObject({ website: null, social: {}, bio: null });
+  });
+
+  it("expone web, redes validas y bio; descarta lo invalido", async () => {
+    const body = await (await one(mk({ website: "https://gin.example", social: { spotify: "https://open.spotify.com/a", instagram: "https://evil.org/x" }, bio: { es: "Hola" } }))).json();
+    expect(body.website).toBe("https://gin.example");
+    expect(body.social).toEqual({ spotify: "https://open.spotify.com/a" });
+    expect(body.bio).toEqual({ es: "Hola" });
+  });
+
+  it("sigue respondiendo 304 con If-None-Match", async () => {
+    const repo = mk({ bio: { en: "Hi" } });
+    const first = await one(repo);
+    const second = await one(repo, { "if-none-match": first.headers.get("etag") });
+    expect(second.status).toBe(304);
+  });
+});
+
 describe("/api/concerts filters", () => {
   it("all bands sorted by date, time (null last), city, with band", async () => {
     const body = await (await get("/api/concerts")).json();
@@ -102,7 +126,7 @@ describe("/api/bands, /api/bands/:slug, /api/styles", () => {
   });
   it("band detail: upcoming sanitized concerts, https sources, related", async () => {
     const body = await (await getRelated("/api/bands/zeta")).json();
-    expect(Object.keys(body).sort()).toEqual(["concerts", "name", "related", "slug", "sources", "styles", "updated_on"]);
+    expect(Object.keys(body).sort()).toEqual(["bio", "concerts", "name", "related", "slug", "social", "sources", "styles", "updated_on", "website"]);
     expect(body.sources).toEqual(["https://z.org"]);
     expect(body.concerts.map((x) => x.city)).toEqual(["Sevilla", "M\u00e1laga"]);
     expect(body.concerts[0].ticket_url).toBeNull();

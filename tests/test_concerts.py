@@ -890,3 +890,43 @@ def test_history_accepts_ten_entries(tmp_path):
 def test_history_invalid(tmp_path, history):
     with pytest.raises(ValueError, match="history"):
         load_concerts(write_json(tmp_path, [dict(RECORD, history=history)]))
+
+
+# --- BOLO-71: enlaces sociales y bio del grupo ---
+
+def test_band_valid_social_and_bio(tmp_path):
+    social = {"spotify": "https://open.spotify.com/artist/x", "youtube": "https://youtu.be/x",
+              "instagram": "https://www.instagram.com/itaca", "bandcamp": "https://itaca.bandcamp.com"}
+    path = band_file(tmp_path, social=social, bio={"es": "Reggae band", "en": "Reggae band."})
+    metadata, _ = load_band(path, CATALOG)
+    assert metadata["bio"]["en"] == "Reggae band."
+
+
+def test_band_bio_in_one_language_is_valid(tmp_path):
+    load_band(band_file(tmp_path, bio={"es": "Spanish only"}), CATALOG)
+
+
+@pytest.mark.parametrize("social", [
+    {"tiktok": "https://tiktok.com/x"},
+    {"spotify": "https://example.org/x"},
+    {"spotify": "https://open.spotify.com.evil.org/x"},
+    {"instagram": "http://instagram.com/x"},
+    {"bandcamp": "https://bandcamp.com.evil.org"},
+    {"youtube": "https://notyoutube.com/x"},
+])
+def test_band_social_invalid(tmp_path, social):
+    with pytest.raises(ValueError, match="social"):
+        load_band(band_file(tmp_path, social=social), CATALOG)
+
+
+@pytest.mark.parametrize("bio", [
+    "texto", {}, {"fr": "hola"}, {"es": ""}, {"es": "   "}, {"es": 3},
+    {"es": "x" * 201}, {"es": "a <b> c"}, {"en": "a > b"},
+])
+def test_band_bio_invalid(tmp_path, bio):
+    with pytest.raises(ValueError, match="bio"):
+        load_band(band_file(tmp_path, bio=bio), CATALOG)
+
+
+def test_band_bio_exactly_200_is_valid(tmp_path):
+    load_band(band_file(tmp_path, bio={"es": "x" * 200}), CATALOG)

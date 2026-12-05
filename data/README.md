@@ -47,6 +47,7 @@ Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier
 
 - Raíz, obligatorios: `slug`, `name` (texto no vacío), `styles` (`primary` existente en el catálogo y `secondary`, lista opcional
   sin duplicados, existentes y sin repetir el principal), `updated_on` (AAAA-MM-DD), `sources` (lista de URLs `https://`) y `concerts`.
+- Perfil del grupo (BOLO-71), opcional: `social` solo admite las claves `spotify` (open.spotify.com), `youtube` (youtube.com, youtu.be), `instagram`, `bandcamp` (bandcamp.com y subdominios), `x` y `facebook`, con URL `https://` cuyo host pertenezca al servicio (Bandcamp con dominio propio va en `website`). `bio` = `{"es": "...", "en": "..."}`, al menos un idioma, máx. 200 caracteres, sin `<`/`>`; si falta el idioma de la página no se muestra. Solo se rellenan con datos verificados en la web oficial del grupo y la bio se redacta, no se copia. No hay foto (la CSP no admite imágenes externas ni hay licencia) ni embed de Spotify; el front pinta un avatar con iniciales.
 - Raíz, opcionales: `website` (URL `https://`), `social` (objeto nombre corto a URL `https://`, p. ej. `instagram`) y `description` (texto).
   Solo se rellenan con datos leídos en una fuente; sin datos personales ni correos.
 - El Worker lee estos ficheros a través de `worker/data-index.generated.js` (`npm run build:data`); un grupo nuevo aparece en `/api/bands`, `/api/concerts`, el sitemap y la web sin tocar código.

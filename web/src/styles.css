@@ -291,7 +291,24 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
   @keyframes fav-pop { 0% { transform: scale(1); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
 }
 .fav-on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.band-card-head { display: flex; align-items: center; gap: 0.5rem; justify-content: space-between; }
+.band-card-head { display: flex; align-items: center; gap: 0.75rem; justify-content: space-between; }
+.band-card-head h2 { flex: 1; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.band-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; border-radius: 50%; color: #fff; font-weight: 800; font-size: 1.1rem; }
+.band-avatar.hue-0 { background: hsl(0, 55%, 28%); }
+.band-avatar.hue-1 { background: hsl(30, 55%, 28%); }
+.band-avatar.hue-2 { background: hsl(60, 55%, 28%); }
+.band-avatar.hue-3 { background: hsl(90, 55%, 28%); }
+.band-avatar.hue-4 { background: hsl(120, 55%, 28%); }
+.band-avatar.hue-5 { background: hsl(150, 55%, 28%); }
+.band-avatar.hue-6 { background: hsl(180, 55%, 28%); }
+.band-avatar.hue-7 { background: hsl(210, 55%, 28%); }
+.band-avatar.hue-8 { background: hsl(240, 55%, 28%); }
+.band-avatar.hue-9 { background: hsl(270, 55%, 28%); }
+.band-avatar.hue-10 { background: hsl(300, 55%, 28%); }
+.band-avatar.hue-11 { background: hsl(330, 55%, 28%); }
+.band-bio { margin: 0.5rem 0; max-width: 60ch; }
+.band-links { list-style: none; padding: 0; margin: 0.25rem 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.band-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.5rem; }
 .directory li, .favorite-bands li { position: relative; }
 .favorite-bands ul { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
 .favorite-bands li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.25rem 0.75rem; border: 1px solid var(--accent); border-radius: var(--radius-sm); }

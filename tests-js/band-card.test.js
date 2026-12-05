@@ -116,3 +116,57 @@ describe("band card heart", () => {
     expect(heart.dataset.slug).toBe("los-uno");
   });
 });
+
+describe("renderBandCard: perfil (BOLO-71)", () => {
+  const profile = { website: "https://itaca.example", social: { spotify: "https://open.spotify.com/artist/x", bandcamp: "https://itaca.bandcamp.com" },
+    bio: { es: "Banda de prueba", en: "Test band." } };
+
+  it("without profile data it has only the avatar", () => {
+    const card = renderBandCard(band, STYLES);
+    expect(card.querySelector(".band-bio")).toBeNull();
+    expect(card.querySelector(".band-links")).toBeNull();
+    expect(card.querySelector(".band-avatar").textContent).toBe("LU");
+  });
+
+  it("avatar is decorative, uses a hue class and no inline style or images", () => {
+    const card = renderBandCard({ ...band, ...profile }, STYLES);
+    const avatar = card.querySelector(".band-avatar");
+    expect(avatar.getAttribute("aria-hidden")).toBe("true");
+    expect(avatar.className).toMatch(/\bhue-\d{1,2}\b/);
+    expect(card.querySelector("[style]")).toBeNull();
+    expect(card.querySelector("img, iframe")).toBeNull();
+  });
+
+  it("shows the bio only in the current language", () => {
+    expect(renderBandCard({ ...band, ...profile }, STYLES).querySelector(".band-bio").textContent).toBe("Banda de prueba");
+    setLanguage("en", { storage });
+    expect(renderBandCard({ ...band, ...profile }, STYLES).querySelector(".band-bio").textContent).toBe("Test band.");
+    expect(renderBandCard({ ...band, bio: { es: "Solo es" } }, STYLES).querySelector(".band-bio")).toBeNull();
+  });
+
+  it("links open in a new tab with rel and an accessible name that starts with the visible text", () => {
+    const card = renderBandCard({ ...band, ...profile }, STYLES);
+    const links = [...card.querySelectorAll("ul.band-links a")];
+    expect(links.map((a) => a.textContent)).toEqual(["Web oficial", "Spotify", "Bandcamp"]);
+    for (const a of links) {
+      expect(a.getAttribute("target")).toBe("_blank");
+      expect(a.getAttribute("rel")).toBe("noopener noreferrer");
+      expect(a.getAttribute("href").startsWith("https://")).toBe(true);
+      expect(a.getAttribute("aria-label").startsWith(a.textContent)).toBe(true);
+      expect(a.getAttribute("aria-label")).toContain("Los Uno");
+    }
+  });
+
+  it("ignores non-https links and unknown keys, and never injects HTML", () => {
+    const card = renderBandCard({ ...band, website: "javascript:alert(1)", social: { spotify: "http://x", tiktok: "https://t.co" }, bio: { es: "<b>x</b>" } }, STYLES);
+    expect(card.querySelector(".band-links")).toBeNull();
+    expect(card.querySelector("b")).toBeNull();
+  });
+
+  it("has no axe-detectable structure problems", async () => {
+    const { default: axe } = await import("axe-core");
+    document.body.replaceChildren(renderBandCard({ ...band, ...profile }, STYLES));
+    const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
+    expect(result.violations.map((v) => v.id)).toEqual([]);
+  });
+});

@@ -20,3 +20,6 @@ Copia este texto en la descripción del ticket Jira (tipo `Tarea`, resumen «Añ
   - Si no hay 2 fuentes para ningún concierto futuro, el ticket se bloquea sin inventar datos.
 
 Nota (BOLO-73): el buscador de la agenda enlaza «Sugiere un grupo» al formulario de issues de GitHub con el título «Band suggestion: <búsqueda>». Esos issues pueden usar esta plantilla para el alta.
+
+## Campos opcionales de perfil (BOLO-71)
+`website`, `social` (spotify, youtube, instagram, bandcamp, x, facebook) y `bio` (es/en, máx. 200 caracteres). Solo se rellenan si se verifican en la web oficial del grupo; la bio se redacta en 1-2 líneas, no se copia. Ver `data/README.md`.
