@@ -81,7 +81,8 @@ describe("renderCalendar", () => {
     section.querySelector("[data-nav=prev]").click();
     section.querySelector("[data-nav=prev]").click();
     expect(title()).toContain("2026");
-    expect(section.querySelector(".day-detail").textContent).toBe(es.noConcertsThisMonth);
+    expect(section.querySelector(".day-detail").textContent).toContain(es.noConcertsThisMonth);
+    expect(section.querySelector("button[data-jump=next]")).not.toBeNull();
     expect(document.activeElement.dataset.nav).toBe("prev");
   });
 
@@ -267,5 +268,60 @@ describe("BOLO-52: band in the detail and deselection", () => {
     section.querySelector("button.has-concert").click();
     section.querySelector("[data-nav=next]").click();
     expect(calls).toEqual(["2027-02-05", null]);
+  });
+});
+
+describe("BOLO-69: empty month with jump buttons", () => {
+  const list = [
+    { date: "2027-02-05", city: "A", venue: "V" },
+    { date: "2027-11-10", city: "B", venue: "W" },
+  ];
+  const at = (year, month) => mount(list, { month: { year, month } });
+
+  it("middle empty month offers prev and next with the target month", () => {
+    at(2027, 5);
+    const detail = section.querySelector(".day-detail");
+    expect(detail.textContent).toContain(es.noConcertsThisMonth);
+    const prev = detail.querySelector("button[data-jump=prev]");
+    const next = detail.querySelector("button[data-jump=next]");
+    expect(prev.textContent).toContain("febrero de 2027");
+    expect(next.textContent).toContain("Siguiente con conciertos: noviembre de 2027");
+    for (const b of [prev, next]) {
+      const label = b.getAttribute("aria-label");
+      if (label) expect(label.startsWith(b.textContent.replace(/[←→]/g, "").trim())).toBe(true);
+    }
+  });
+
+  it("clicking jumps to the month, paints the day and focuses the nav", () => {
+    at(2027, 5);
+    section.querySelector("button[data-jump=next]").click();
+    expect(section.querySelector(".month-title").textContent).toBe("Noviembre de 2027");
+    expect(section.querySelector("button.has-concert").dataset.date).toBe("2027-11-10");
+    expect(section.querySelector("[data-jump]")).toBeNull();
+    expect(document.activeElement.dataset.nav).toBe("next");
+  });
+
+  it("only next before the first concert, only prev after the last", () => {
+    at(2027, 1);
+    expect(section.querySelector("[data-jump=prev]")).toBeNull();
+    expect(section.querySelector("[data-jump=next]")).not.toBeNull();
+    at(2028, 1);
+    expect(section.querySelector("[data-jump=next]")).toBeNull();
+    expect(section.querySelector("[data-jump=prev]")).not.toBeNull();
+  });
+
+  it("a month with concerts has no jump buttons and keeps the hint", () => {
+    at(2027, 2);
+    expect(section.querySelector("[data-jump]")).toBeNull();
+    expect(section.querySelector(".day-detail").textContent).toBe(es.selectDay);
+  });
+
+  it("English text, and arrows still move one month", () => {
+    setLanguage("en", { storage: null });
+    at(2027, 5);
+    expect(section.querySelector("[data-jump=next]").textContent).toContain("Next month with concerts: November 2027");
+    expect(section.querySelector("[data-jump=prev]").textContent).toContain("Previous month with concerts: February 2027");
+    section.querySelector("[data-nav=next]").click();
+    expect(section.querySelector(".month-title").textContent).toBe("June 2027");
   });
 });

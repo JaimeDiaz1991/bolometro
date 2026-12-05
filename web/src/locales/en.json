@@ -24,6 +24,8 @@
   "dayWithConcerts_other": "{{date}}, {{count}} concerts",
   "time": "Time",
   "noConcertsThisMonth": "No concerts this month.",
+  "jumpPrevConcerts": "Previous month with concerts: {{month}}",
+  "jumpNextConcerts": "Next month with concerts: {{month}}",
   "listHeading": "All concerts",
   "timeTbc": "Time to be confirmed",
   "doors": "Doors {{time}}",

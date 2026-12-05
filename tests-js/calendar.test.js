@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, buildMonthGrid, initialMonth, monthLabel, monthTitle, weekdayLabels } from "../web/src/calendar.js";
+import { addMonths, adjacentConcertMonth, buildMonthGrid, initialMonth, monthLabel, monthTitle, weekdayLabels } from "../web/src/calendar.js";
 
 const c = (date) => ({ date, city: "X", venue: "Y" });
 
@@ -88,5 +88,32 @@ describe("buildMonthGrid with unconfirmed day (BOLO-55)", () => {
     const cells = weeks.flat();
     expect(cells.find((x) => x.date === "2027-04-29").concerts).toHaveLength(0);
     expect(cells.find((x) => x.date === "2027-04-30").concerts).toHaveLength(1);
+  });
+});
+
+describe("adjacentConcertMonth (BOLO-69)", () => {
+  const list = ["2027-02-10", "2027-03-01", "2027-04-20", "2027-11-05", "2027-12-31"].map((date) => ({ date }));
+  it("finds the next and previous month with concerts", () => {
+    expect(adjacentConcertMonth(list, { year: 2027, month: 4 }, 1)).toEqual({ year: 2027, month: 11 });
+    expect(adjacentConcertMonth(list, { year: 2027, month: 11 }, -1)).toEqual({ year: 2027, month: 4 });
+    expect(adjacentConcertMonth(list, { year: 2027, month: 7 }, -1)).toEqual({ year: 2027, month: 4 });
+  });
+  it("crosses the year", () => {
+    const l = [{ date: "2026-12-05" }, { date: "2027-02-01" }];
+    expect(adjacentConcertMonth(l, { year: 2027, month: 1 }, -1)).toEqual({ year: 2026, month: 12 });
+    expect(adjacentConcertMonth(l, { year: 2026, month: 12 }, 1)).toEqual({ year: 2027, month: 2 });
+  });
+  it("returns null with nothing further and does not count the month itself", () => {
+    expect(adjacentConcertMonth(list, { year: 2027, month: 12 }, 1)).toBeNull();
+    expect(adjacentConcertMonth(list, { year: 2027, month: 2 }, -1)).toBeNull();
+    expect(adjacentConcertMonth([{ date: "2027-05-01" }], { year: 2027, month: 5 }, 1)).toBeNull();
+  });
+  it("ignores invalid dates and unconfirmed days", () => {
+    const l = [{ date: "x" }, { date: "2027-02-30" }, { date: "2027-06-10", dateConfirmed: false }, { date: "2027-08-01" }];
+    expect(adjacentConcertMonth(l, { year: 2027, month: 1 }, 1)).toEqual({ year: 2027, month: 8 });
+  });
+  it("empty or undefined list gives null", () => {
+    expect(adjacentConcertMonth([], { year: 2027, month: 1 }, 1)).toBeNull();
+    expect(adjacentConcertMonth(undefined, { year: 2027, month: 1 }, -1)).toBeNull();
   });
 });
