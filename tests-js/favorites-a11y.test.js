@@ -86,6 +86,7 @@ describe("axe-core", () => {
     ["band page", "/bands/uno", undefined],
     ["/favorites without favorites", "/favorites", undefined],
     ["/favorites with favorites", "/favorites", ["uno", "dos"]],
+    ["/favorites with a shared link", "/favorites?g=uno,dos,fantasma", undefined],
   ])("no violations in %s", async (_name, path, slugs) => {
     ctx = await mountApp({ path, storage: slugs ? withFavs(...slugs) : fakeStorage() });
     expect(await run()).toEqual([]);

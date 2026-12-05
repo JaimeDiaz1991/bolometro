@@ -5,6 +5,7 @@ import { bandsWithConcerts, bandsWithStyle, hasFilters, NO_FILTERS, readFilters,
 import { track } from "./analytics.js";
 import { favorites } from "./favorites.js";
 import { paintFavorites } from "./favorites-view.js";
+import { parseShareParam } from "./favorites-share.js";
 import { paintAccessibility } from "./accessibility-view.js";
 import { paintPrivacy } from "./privacy-view.js";
 import { paintMetrics } from "./metrics-view.js";
@@ -337,7 +338,13 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
       const bands = bandsResult.status === "fulfilled" ? bandsResult.value.bands ?? [] : null;
       // Only drop orphans when the list of bands really loaded
       if (bands?.length) favorites.prune(bands.map((b) => b.slug));
-      const state = { filters: { ...NO_FILTERS } };
+      const state = { filters: { ...NO_FILTERS }, share: null };
+      // Shared link: only existing bands are offered; nothing is saved until the user confirms
+      const shared = parseShareParam(location.search);
+      if (shared.length) {
+        const known = bands?.length ? shared.filter((s) => bands.some((b) => b.slug === s)) : shared;
+        state.share = { slugs: known, unknown: shared.length - known.length };
+      }
       const paint = () => paintFavorites(listing, { bands, data: concertsResult.value, state });
       redraws.set(listing, paint);
       stopFavorites = favorites.subscribe(() => {
@@ -349,6 +356,7 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
     }
     headNames.set(listing, { route });
     refresh(listing);
+    if (listing.querySelector("#share-incoming")) listing.querySelector("#share-incoming").focus();
     applyRouteHead(listing, route);
     listing.setAttribute("aria-busy", "false");
     finish();

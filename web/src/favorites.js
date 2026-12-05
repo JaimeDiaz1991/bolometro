@@ -83,6 +83,15 @@ export function createFavorites({ storage = defaultStorage(), target = globalThi
       notify();
       return { ok, favorite: false };
     },
+    /** Adds several slugs with a single write and a single notification. Returns how many were added. */
+    addMany(list) {
+      const fresh = [...new Set(list)].filter((s) => validSlug(s) && !slugs.includes(s)).slice(0, MAX_FAVORITES - slugs.length);
+      if (fresh.length === 0) return { ok: true, added: 0 };
+      slugs = [...slugs, ...fresh];
+      const ok = save();
+      notify();
+      return { ok, added: fresh.length };
+    },
     toggle: (slug) => (slugs.includes(slug) ? api.remove(slug) : api.add(slug)),
     subscribe(fn) {
       listeners.add(fn);

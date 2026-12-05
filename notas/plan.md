@@ -1,46 +1,61 @@
-# Plan BOLO-74: Conciertos cerca de mí (radio en km) y mapa SVG
+# Plan BOLO-76: pasar favoritos entre dispositivos
 
 ## Objetivo
-Permitir filtrar la agenda por radio (25/50/100 km) desde una ciudad elegida o la geolocalización opcional, y ver los conciertos en un mapa SVG propio con pines por sala agrupados por ciudad. Todo el cálculo se hace en el cliente y la ubicación nunca se guarda ni se envía.
+Permitir llevar los favoritos a otro dispositivo sin cuenta ni servidor: enlace compartible `/favorites?g=a,b` que ofrece importar la lista, y exportar/importar un archivo JSON, todo en el cliente.
 
-## Decisiones
-- Sin tiles ni librerías de mapas (CSP y privacidad): SVG propio con proyección equirrectangular simple de la Península (+ Baleares/Canarias fuera del recuadro, ver riesgos), sin contorno detallado (silueta simplificada opcional como un único `<path>` estático en el módulo JS, creado con `createElementNS`; nada inline).
-- Coordenadas en `data/venues-coords.json` (fichero único, no por grupo). Clave de ciudad = `area ?? city` NO; se usa `city` tal cual aparece en los conciertos (los municipios del área tienen su propia entrada, así el radio resuelve el problema de BOLO-58). Sala opcional con coordenadas propias; si falta la sala, se usa la de la ciudad.
-- Formato:
-  ```json
-  { "updated_on": "2026-12-05",
-    "cities": [ { "city": "Zaragoza", "lat": 41.6488, "lon": -0.8891, "source": "https://www.ine.es/..." } ],
-    "venues": [ { "city": "Zaragoza", "venue": "Sala López", "lat": 41.65, "lon": -0.88, "source": "https://..." } ] }
-  ```
-  `source` https obligatorio (coordenadas aproximadas de ciudad, de Wikipedia/Wikidata/INE; el investigador no inventa: sala sin fuente = no se pone, cae a la ciudad). Redondeo a 4 decimales. `lat` en [27, 44], `lon` en [-19, 5] (España incl. Canarias), números JSON.
-- Autónomo sin internet fiable: el investigador rellena las ciudades de `data/bands/*.json` con coordenadas de conocimiento general (centro del municipio, precisión ~1 km, suficiente para radios de 25+ km) y marca en `notas/investigacion.md` cuáles quedan por verificar. Las salas se dejan vacías en el MVP salvo las verificables.
-- Cobertura: un concierto sin coordenadas (ciudad ausente del fichero) no aparece con el filtro de radio activo ni en el mapa, pero sí en el listado normal; un test sobre los datos reales exige que todas las ciudades de `data/bands/` estén en `cities`.
-- Privacidad: `navigator.geolocation.getCurrentPosition` solo tras pulsar el botón; la posición vive en memoria (variable del módulo), nunca en localStorage, URL, analítica ni Worker. En la URL va solo `?near=<ciudad>&r=50` (ciudad elegida, compartible); con geolocalización no se escribe nada en la URL. Se permite también `Permissions-Policy: geolocation=(self)` si `security-headers.js` hoy lo bloquea (comprobar).
-- Datos al cliente: el Worker añade `lat`/`lon` (o `null`) a cada concierto de `/api/concerts` en `worker/repository.js`/`concerts.js` uniendo por (city, venue) y, si no, por city; sin endpoint nuevo. Documentar en `docs/openapi.yaml` y `data/README.md`. `worker/data-index.generated.js` incorpora el fichero vía `scripts/build-data-index.mjs`.
+## Alcance recomendado
+- DENTRO: (1) enlace compartible con importación confirmada; (2) copiar enlace; (3) exportar e importar archivo JSON (copia de seguridad).
+- FUERA, QR (opción 2): un QR sin dependencia exige escribir un codificador propio (Reed-Solomon, máscaras, versiones), unas 300 líneas y difícil de verificar sin lector real. Con el enlace copiable, el móvil ya recibe la lista por AirDrop, mensajería o correo. Se propone ticket aparte; si se hace, que sea un módulo propio `web/src/qr.js` que pinte SVG con `createElementNS` (sin style inline por la CSP) o una librería pequeña revisada.
+- FUERA, sincronización con código de 6 palabras en KV/D1 (opción 3): rompe la política actual de «solo cliente, sin login, sin datos en servidor» (`docs/favoritos-decisiones.md`, BOLO-40, pendiente de validación legal/privacidad). Un código de 6 palabras es un secreto al portador, lo que exige limitar peticiones, caducidad, borrado y política de privacidad, y aparece un dato de usuario persistente. Además la analítica de BOLO-47 es opt-in y anónima. Requiere decisión de producto y legal antes de diseñarlo.
+
+## Diseño
+- El enlace lleva solo slugs públicos de grupos (nada personal). Formato `?g=slug1,slug2` (coma, tope `MAX_FAVORITES` = 200). Sin cambios en el Worker: `/favorites` ya se sirve con `run_worker_first`, es `noindex` y está fuera del sitemap. Revisar que el router y `head.js` conserven el query string.
+- Funciones puras nuevas en `web/src/favorites-share.js`:
+  - `parseShareParam(search)` devuelve slugs únicos y válidos (mismo patrón `^[a-z0-9-]+$`), con tope; ignora basura.
+  - `buildShareUrl(slugs, origin)` devuelve `${origin}/favorites?g=...` (usar `SITE_ORIGIN` de `web/src/site.js` o `location.origin`; respetar el prefijo `/en` con `localHref`).
+  - `exportJson(slugs)` devuelve `{ v: 1, slugs }` (mismo formato que localStorage) y `parseImport(text)` reutiliza `parseStored` (exportarlo ya está hecho).
+  - `mergeFavorites(current, incoming)` devuelve la unión sin duplicados con tope 200 y `{ added, skipped }`.
+- `favorites.js`: añadir `addMany(slugs)` (una sola escritura y un solo `notify`, respeta el tope) y `replaceAll(slugs)` si hace falta. No cambiar la clave ni el formato (`v1`).
+- Importación nunca silenciosa: al abrir `/favorites?g=...` se muestra un aviso en la página (no toast que desaparece), con texto «Te han compartido N grupos» y botones «Añadir a mis favoritos» y «Descartar». Solo se aplican slugs que existan en `/api/bands` (los desconocidos se descartan y se avisa). Tras aplicar o descartar, `history.replaceState` quita `?g=` de la URL. No se guarda nada sin pulsar el botón.
+- Vista `web/src/favorites-view.js`: bloque «Compartir y copia de seguridad» con botones «Copiar enlace» (usa `navigator.clipboard`, con respaldo a un `<input readonly>` seleccionable), «Descargar copia (JSON)» (`Blob` + `a[download]`, sin inline) y «Importar copia» (`<input type=file accept=application/json>`, límite 10 KB, lee con `File.text()`). Con 0 favoritos se ocultan copiar y descargar. Resultado comunicado con `showToast`/`showError` y región `role=status`.
+- i18n: claves nuevas en `web/src/locales/es.json` y `en.json` (mismo conjunto en ambos). Actualizar `favoritesStorageNote` o añadir una frase que apunte a la copia.
+- Analítica: no añadir eventos con slug. Si se cuenta, solo eventos locales sin slug (`favorites_share`, `favorites_import`) añadidos a la lista de `analytics.js` y a la validación de `worker/metrics.js` solo si ya hay patrón; si implica tocar el Worker, omitirlo.
+- CSP: nada inline; estilos en el CSS existente (`web/src/*.css` que use `.favorites-note`). Vigila `tests-js/no-unsafe-dom.test.js`. Usar `textContent`/`el()`, nunca `innerHTML`. `blob:` solo se usa para descarga, no para scripts ni imágenes.
+- Accesibilidad: botones con nombre visible, aviso de importación con `role=status`, foco al aviso al llegar con `?g=`; contraste según tema claro/oscuro.
 
 ## Pasos
-1. Python: `src/venues.py` (modelo, `validate_venues_coords`, comprobación de que cada `city` de los conciertos tiene entrada) y tests `tests/test_venues_coords.py` (rangos, source https, duplicados, ciudad sin coords, redondeo, claves en inglés).
-2. Datos: `data/venues-coords.json` con todas las ciudades de `data/bands/*.json` (ver lista con grep de `"city"`), cada una con `source`. Documentar el formato en `data/README.md`.
-3. JS paridad: `worker/venues-coords.js` (validación espejo) + `build-data-index.mjs` lo incluye; test de paridad con Python (mismos casos, como el de `status`).
-4. Worker: `lat`/`lon` en `/api/concerts` y `/api/concerts/:slug` (null si no hay); ETag/cache siguen igual; actualizar OpenAPI y tests `tests-js/worker-api.test.js`.
-5. Cliente puro `web/src/nearby.js`: `haversineKm(a, b)`, `withinRadius(concerts, origin, km)`, `RADIUS_OPTIONS = [25, 50, 100]`, `cityOrigin(concerts, city)` (coords de la ciudad elegida), `readNear(search)`/`writeNear` (validan radio y ciudad contra las opciones, ignoran lo inválido como BOLO-57). Tests `tests-js/nearby.test.js` (distancias conocidas Madrid-Toledo ~71 km, límites 25/50/100 inclusivos, concierto sin coords excluido, radio inválido -> por defecto 50).
-6. UI del filtro en la agenda: botón «Cerca de mí» (geolocalización; gestiona denegado/no soportado/timeout con mensaje `role="status"`), selector de ciudad de origen y `select` de radio con etiquetas accesibles; integrar en `filters.js` (`filterConcerts` acepta `near`) y en el aviso de «Grupos» (`bandsWithConcerts` ya cubre filtros: tratar `near` como filtro activo, BOLO-59). Textos en `web/src/locales/{es,en}.json`, sin innerHTML ni inline. Tests de DOM con happy-dom (geolocation simulada: éxito, denegado, ausente) y que `localStorage`/`fetch` no reciben la posición.
-7. Vista de mapa `web/src/concert-map.js`: conmutador «Lista | Mapa» (botones con `aria-pressed`, no pestañas), SVG con `role="img"` + `<title>`, proyección pura (`project(lat, lon, bbox)`), un pin por sala (círculo + `<a>`/botón focable) agrupados por ciudad con contador cuando se solapan (clúster por ciudad = un marcador por ciudad con nº de conciertos y panel de salas al activarlo), círculo del radio cuando hay origen. Alternativa textual: la lista sigue siendo la fuente accesible; al seleccionar una ciudad en el mapa se filtra el listado (como el día del calendario, sin ir a la URL). Estilos en CSS externo con soporte de tema claro/oscuro y contraste (`theme-contrast.test.js`). `?view=map` en la URL.
-8. Accesibilidad e i18n: nombres accesibles que empiezan por el texto visible, foco visible, teclado completo; añadir axe en `tests-js/` para el mapa y la barra de filtros; actualizar `docs/accesibilidad-revision-manual.md` con una línea.
-9. Documentación: sección en `CLAUDE.md` (BOLO-74), `data/README.md`, `docs/analitica-favoritos.md` NO cambia (no hay analítica nueva; confirmar que no se envía evento con la ubicación), `docs/seguridad-front.md` si se toca Permissions-Policy.
-10. `npm run check` y `python3 -m pytest -q` en verde.
+1. Crear `web/src/favorites-share.js` con las funciones puras y tests (sin DOM).
+2. Añadir `addMany` a `favorites.js` y tests.
+3. Verificar que router/`head.js`/`app.js` conservan `?g=` en `/favorites` (y `/en/favorites`) y que `localHref` lo mantiene.
+4. Aviso de importación en `favorites-view.js` + cableado en `app.js` (`renderFavoritesRoute`: validar contra `bands`, aplicar/descartar, limpiar la URL).
+5. Bloque de compartir/exportar/importar en la vista, con claves en `es.json` y `en.json`.
+6. Estilos mínimos en el CSS existente.
+7. Documentar en `docs/favoritos-decisiones.md` (qué se comparte: solo slugs públicos), nota en `CLAUDE.md` (línea de BOLO-76) y mención de que QR y sincronización quedan fuera con su motivo.
+8. `npm run check` (lint, tipos, tests, build) y `python3 -m pytest -q`.
 
-## Tests que lo demuestran
-- Python: `tests/test_venues_coords.py` (formato, rangos, https, cobertura de ciudades reales).
-- JS: `tests-js/venues-coords.test.js` (paridad y validación), `nearby.test.js` (haversine, radios, URL), `nearby-ui.test.js` (geolocalización con éxito/denegado/ausente, privacidad), `concert-map.test.js` (proyección, agrupado por ciudad, teclado, axe), ampliación de `worker-api.test.js` (`lat`/`lon`), `no-unsafe-dom.test.js` y `check-csp-dist` siguen en verde.
+## Tests (vitest, happy-dom)
+- `tests-js/favorites-share.test.js`: `parseShareParam` (válidos, duplicados, mayúsculas/`<script>`/vacíos, más de 200, parámetro ausente); `buildShareUrl` ES y EN; ida y vuelta build->parse; `parseImport` con JSON roto, versión distinta, slugs inválidos; `mergeFavorites` (tope, duplicados).
+- `tests-js/favorites.test.js` (ampliar): `addMany` guarda una vez, notifica una vez, respeta el tope, `status()` «error» si el almacenamiento falla.
+- `tests-js/favorites-import.test.js`: con `?g=a,b` aparece el aviso y NO se guarda nada hasta pulsar «Añadir»; «Descartar» no guarda y limpia la URL; slugs que no existen en la API se descartan con aviso; fusiona con los existentes; con `/en`, textos en inglés.
+- Archivo importado: JSON válido añade, JSON inválido muestra error y no modifica; archivo mayor del límite se rechaza.
+- Copiar enlace: usa `navigator.clipboard` simulado y el respaldo si falla.
+- Ampliar `tests-js/favorites-a11y.test.js` (axe) con el aviso y el bloque nuevos; `no-unsafe-dom` debe seguir en verde.
 
-## Datos para el investigador
-Fichero `data/venues-coords.json` (formato arriba). Lista: todas las `city` distintas de `data/bands/*.json` (y su `area` si procede) con lat/lon al centro del municipio y `source` https (Wikipedia/Wikidata/INE o similar). Sin internet fiable: usar conocimiento general, redondear a 4 decimales, listar en `notas/investigacion.md` qué entradas no se pudieron contrastar; no inventar coordenadas de salas (si no hay fuente, se omite la sala). Se pide un contorno simplificado de España para el SVG solo si hay fuente libre; si no, el mapa pinta solo ejes/cuadrícula y pines.
+## Criterios de aceptación
+1. Con favoritos, «Copiar enlace» da `https://…/favorites?g=a,b` con exactamente tus slugs; abrirlo en otro navegador ofrece importarlos.
+2. Abrir un enlace con `?g=` no modifica localStorage hasta confirmar; tras confirmar o descartar la URL queda en `/favorites`.
+3. Parámetros malformados o maliciosos se ignoran sin errores ni HTML inyectado; máximo 200.
+4. Se pueden descargar e importar los favoritos como JSON; el archivo roto no estropea la lista.
+5. Sin dependencias nuevas, sin cambios en el Worker ni en `data/`, sin datos personales en repo ni en el enlace; CSP sin inline.
+6. Textos ES y EN; axe sin violaciones; `npm run check` y pytest en verde.
+
+## Datos reales
+No hacen falta; no interviene el investigador.
 
 ## Riesgos y dudas
-- Coordenadas sin contrastar con fuente online: precisión de municipio, suficiente para 25 km, pero cada entrada lleva `source` y revisión pendiente.
-- Canarias y Baleares: un bbox único deja la Península diminuta; MVP: bbox ajustado a los puntos presentes y recuadros aparte para Canarias solo si hay conciertos.
-- Mapa SVG sin contorno es poco legible; el contorno propio requiere una fuente libre (Natural Earth, dominio público). Si no hay, MVP sin contorno y con etiquetas de ciudad.
-- Geolocalización puede estar bloqueada por `Permissions-Policy` en `worker/security-headers.js`: verificar.
-- `city` varía en formato («Mislata (Valencia)»): la clave de coordenadas debe coincidir exacta con `city`; test de cobertura.
-- Alcance: sin geocodificación automática, sin buscador de direcciones, sin tiles, sin guardar la última ubicación. Conmutador lista/mapa y verificación en navegador real quedan pendientes de `npm run test:e2e`.
+- Enlaces a grupos que luego se retiran: se filtran contra `/api/bands`.
+- Fusionar vs. reemplazar: se elige fusionar (no destructivo).
+- `navigator.clipboard` requiere contexto seguro y gesto del usuario; hay respaldo.
+- La descarga por Blob en iOS Safari puede abrir el archivo en una pestaña; aceptable y se documenta.
+- Si se quiere QR o sincronización, abrir tickets aparte (esta última necesita revisión legal/privacidad, relacionado con BOLO-46/BOLO-40).
+- No se puede verificar en navegador real (pendiente `npm run test:e2e`); valorar un test e2e Playwright sencillo del flujo del enlace.

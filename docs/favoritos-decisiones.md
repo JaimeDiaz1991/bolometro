@@ -76,3 +76,11 @@ Planteamiento: el almacenamiento es funcional estricto, iniciado por el usuario.
 - Cuándo implementar `?bands=` y el uso de cubos de nº de favoritos.
 
 Diseño visual: `docs/favoritos-diseno.md`.
+
+## Pasar favoritos entre dispositivos (BOLO-76)
+
+- Enlace compartible `/favorites?g=a,b` (y `/en/favorites?g=...`): solo lleva slugs públicos de grupos (máx. 200), nada personal. El Worker no cambia.
+- Importación nunca silenciosa: la página muestra un aviso (`role=status`) con «Añadir a mis favoritos» y «Descartar». No se guarda nada hasta confirmar; se descartan los slugs que ya no existen en `/api/bands`; tras confirmar o descartar se quita `?g=` de la URL. Se fusiona con la lista actual (no destructivo).
+- «Copiar enlace» (con respaldo a un campo de texto seleccionable), «Descargar copia (JSON)» (mismo formato `{ v: 1, slugs }` de localStorage) e «Importar copia» (máx. 10 KB; un archivo roto no modifica la lista). En iOS Safari la descarga puede abrirse en una pestaña.
+- Sin eventos de analítica nuevos.
+- Fuera de alcance: QR (exige un codificador propio o una librería revisada; ticket aparte) y sincronización con código en KV/D1 (rompe la política «solo cliente, sin login, sin datos en servidor»; necesita decisión de producto y revisión legal/privacidad, relacionado con BOLO-40 y BOLO-46).
