@@ -654,8 +654,8 @@ describe("search without results", () => {
     const empty = container.querySelector("#no-concerts");
     expect(empty.hidden).toBe(false);
     const a = empty.querySelector("a.suggest-band");
-    expect(a.href).toContain("zzz");
-    expect(a.getAttribute("rel")).toContain("noopener");
+    expect(a.getAttribute("href")).toContain("/sugerir?name=zzz");
+    expect(a.hasAttribute("data-link")).toBe(true);
   });
 });
 

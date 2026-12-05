@@ -1,7 +1,7 @@
 // Combobox (ARIA 1.2) to search bands, venues and cities. DOM only through createElement/textContent.
 import { localHref, t } from "./i18n.js";
 import { buildIndex, search } from "./search.js";
-import { ISSUES_URL } from "./shared/accessibility.js";
+import { SUGGEST_PATH } from "./shared/paths.ts";
 
 let counter = 0;
 const TYPE_KEYS = { band: "searchTypeBand", venue: "searchTypeVenue", city: "searchTypeCity" };
@@ -15,8 +15,8 @@ function el(tag, attributes = {}, ...children) {
 
 /** «Suggest a band» link to the issue tracker; reused by the box and the empty list. */
 export function suggestBandLink(query) {
-  const url = `${ISSUES_URL}?title=${encodeURIComponent(`Band suggestion: ${String(query).trim()}`)}`;
-  return el("a", { class: "suggest-band", href: url, target: "_blank", rel: "noopener noreferrer" }, t("suggestBand"));
+  const href = `${localHref(SUGGEST_PATH)}?name=${encodeURIComponent(String(query).trim().slice(0, 80))}`;
+  return el("a", { class: "suggest-band", href, "data-link": "" }, t("suggestBand"));
 }
 
 /**

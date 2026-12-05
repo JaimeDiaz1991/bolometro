@@ -1,40 +1,43 @@
-# Plan BOLO-77: feed iCal suscribible por grupo y por favoritos (talla M, MVP)
+# Plan BOLO-79: formularios «Sugiere un grupo» y «Reportar error»
 
 ## Objetivo
-Servir calendarios vivos `/ical/bands/:slug.ics` y `/ical/favorites.ics?g=a,b` (UID estable por concierto, cancelaciones como `STATUS:CANCELLED`) y ofrecer «Suscribirse al calendario» en la página de grupo y en `/favorites`.
+Permitir, sin cuenta y con Turnstile como anti-spam, sugerir un grupo y reportar un error de un concierto mediante `POST /api/feedback`, que reenvía a un destino abstracto (webhook opcional).
 
-## Pasos
-1. `worker/ical.js` (puro, sin dependencias, mismo estilo que `web/src/ics.js`; copiar la lógica de fecha/hora/duración/escape/fold en vez de importar del front, o extraerla a `web/src/shared/` si es trivial):
-   `buildFeed({ name, concerts:[{band, concert, slug}], now, origin })` -> VCALENDAR (`PRODID`, `X-WR-CALNAME`, `REFRESH-INTERVAL;VALUE=DURATION:PT12H`, `X-PUBLISHED-TTL:PT12H`), CRLF, líneas plegadas a 75 octetos.
-   - `UID:<concertSlug>@bolometro` (usa `worker/concert-slug.js`; estable aunque cambie la hora). `DTSTAMP` = `checked_on` (determinista, para que el ETag no cambie cada petición), `SEQUENCE` = nº de entradas de `history` si existe. `URL` = ficha `/conciertos/:slug`.
-   - Hora desconocida -> evento de día completo (`VALUE=DATE`); si no, hora local Europe/Madrid con `DTSTART;TZID=Europe/Madrid` y bloque `VTIMEZONE` mínimo (o UTC calculado; decidir y documentar).
-   - `status: cancelled` -> `STATUS:CANCELLED` y se mantiene en el feed (no se omite); `postponed`/`venue_changed`/`confirmed` -> `STATUS:TENTATIVE`/`CONFIRMED` según corresponda; el cambio de sala va en `LOCATION` y `DESCRIPTION`.
-   - Incluir los conciertos pasados recientes (últimos 30 días) para que las cancelaciones lleguen al cliente; omitir los más antiguos.
-2. Repositorio: usar `getBand`/`listAllConcerts`/`getBands` existentes; sin cambios salvo que falte un método.
-3. Rutas en `worker/index.js` (antes de la delegación en assets; `run_worker_first` ya es `/*`, sin tocar `wrangler.jsonc` salvo el comentario):
-   - `/ical/bands/:slug.ics` (slug desconocido o inválido: 404 sin cachear).
-   - `/ical/favorites.ics?g=a,b`: reutilizar la validación de `bandIds` (máx. 100, slugs válidos; vacío o inválido: 400; desconocidos se ignoran, si ninguno existe 404).
-   - Solo GET/HEAD (405 el resto). `Content-Type: text/calendar; charset=utf-8`, `Content-Disposition: inline; filename=...`, ETag/304 y `s-maxage`+`stale-while-revalidate` desde `worker/cache-control.js` (nueva constante `ICAL` con TTL corto, p. ej. 1 h). Errores sin caché.
-   - `/ical/*` fuera de `/en`; `robots.txt`: `Disallow: /ical/` (no indexar); fuera del sitemap. Revisar `seo.js` por si rutas desconocidas caen en 404 HTML.
+## Pasos (primera parte mínima)
+1. `worker/feedback.js` (puro, sin I/O salvo `fetch` inyectable):
+   - `validateFeedback(body)`: `type` = `suggest_band` | `report_error`.
+     - `suggest_band`: `name` (1-80) y `url` (https; web o Spotify, host en lista permitida o cualquier https).
+     - `report_error`: `slug` (formato de `worker/concert-slug.js`), `field` en `date|venue|price|tickets|cancelled`, `text` opcional (máx. 300).
+     - Más `token` (Turnstile) obligatorio y un honeypot `website_hp` que debe venir vacío.
+     - Rechaza claves desconocidas, tipos incorrectos y `<`/`>` (sanitiza con trim y colapso de espacios). Devuelve `{ok, value}` o `{ok:false, error}`.
+   - `verifyTurnstile(token, env, fetchFn)`: POST a `https://challenges.cloudflare.com/turnstile/v0/siteverify` con `env.TURNSTILE_SECRET`. Si falta el secreto, falla cerrado (503), salvo que `env.TURNSTILE_MODE === "off"` (solo dev/test). No se envía la IP.
+   - `deliverFeedback(value, env, fetchFn)`: si hay `env.FEEDBACK_WEBHOOK_URL` (https), hace POST JSON con `labels: ["feedback-usuario"]`. Si no, solo `console.log` de `{type, field}` sin datos personales.
+2. `worker/index.js`: ruta `POST /api/feedback` siguiendo `postEvent` (límite de tamaño 413, 400 de validación, 403 de Turnstile, 503 sin secreto, 502 si falla el webhook, 204 correcto, `no-store`, sin cookies). Documentar en `docs/openapi.yaml`.
+3. CSP en `worker/security-headers.js`: añadir `https://challenges.cloudflare.com` a `script-src`, `frame-src` y `connect-src`. Documentarlo en `docs/seguridad-front.md`. Sigue sin haber nada inline.
 4. Front:
-   - `web/src/shared/ical.js` (o en `site.js`): `bandFeedUrl(slug)`, `favoritesFeedUrl(slugs)` con origen `SITE_ORIGIN` y esquema `webcal://` para el botón principal más enlace «copiar URL https».
-   - `render.js` (`renderBandCard`) y `favorites-view.js`: botón/enlace «Suscribirse al calendario» (sin innerHTML, sin inline). En favoritos, deshabilitado/oculto sin favoritos; la URL se recalcula al cambiar los favoritos. Máx. 100 slugs: recortar y avisar.
-   - Textos en `web/src/locales/{es,en}.json` (etiqueta, nombre accesible con el nombre del grupo, «copiar enlace», aviso de privacidad: los slugs viajan en la URL a nuestro Worker; sin analítica de slugs, ver `analytics.js`).
-5. Docs: `docs/openapi.yaml` (dos paths con `text/calendar`, 304/400/404), sección en `data/README.md` o `docs/` (UID, semántica de cancelación, refresco), línea en `CLAUDE.md` Estructura (BOLO-77).
+   - `web/src/turnstile.js`: carga perezosa del script externo solo al abrir un formulario. La clave de sitio sale de `web/src/site.js` (`TURNSTILE_SITE_KEY`, vacía = widget oculto y envío sin token, el Worker decide).
+   - `web/src/feedback-form.js`: formularios con DOM API (sin `innerHTML`), etiquetas accesibles, estado de envío y errores `role="status"`.
+   - Ruta `/sugerir` (`router.js`, `head.js`, noindex, fuera del sitemap, `run_worker_first`): formulario «Sugiere un grupo». Enlazar desde el «sin resultados» del buscador y el pie (sustituye al enlace a issues).
+   - `web/src/actions-menu.js` + `render.js`: entrada «Reportar error» en el menú ⋯ que abre un `<dialog>` por tarjeta (mismo patrón que Compartir, `command="show-modal"`) con el formulario de reporte (`slug` de la tarjeta).
+5. i18n: claves nuevas en `web/src/locales/es.json` y `en.json`.
+6. Docs: `data/README.md` o `docs/feedback.md` con el contrato, las variables (`TURNSTILE_SECRET`, `FEEDBACK_WEBHOOK_URL`) y el pendiente. Actualizar el CLAUDE.md del repo con una línea.
 
-## Tests
-- `tests-js/ical.test.js`: estructura VCALENDAR, CRLF y plegado, escape de `,;\n`, UID estable ante cambio de hora, `STATUS:CANCELLED`, día completo sin hora, `SEQUENCE` con history, salida determinista (mismo input = mismo texto), sin concierto -> calendario válido vacío.
-- `tests-js/worker-ical.test.js`: 200 con cabeceras (`text/calendar`, ETag, cache-control), 304 con `If-None-Match`, 404 slug desconocido, 400 `g` vacío/inválido/>100, favoritos con mezcla de conocidos y desconocidos, HEAD, 405 con POST, `robots.txt` con `Disallow: /ical/`.
-- Front: tests de render del botón en grupo y `/favorites` (URL `webcal://` correcta, estado sin favoritos, ES/EN) y que `no-unsafe-dom.test.js` y los tests de a11y de favoritos siguen en verde.
-- Ejecutar `npm run check` y `python3 -m pytest -q` (no se tocan datos).
+## Tests (vitest)
+- `tests-js/feedback.test.js`: validación (válidos, claves extra, `<>`, longitudes, honeypot, URL no https), Turnstile (ok, ko, sin secreto = cerrado, fetch caído), reparto (webhook con etiqueta, sin webhook solo log sin datos personales).
+- `tests-js/feedback-endpoint.test.js`: la ruta con Worker simulado (204/400/403/413/503/405 con GET).
+- `tests-js/feedback-form.test.js` (happy-dom): envía el payload correcto, muestra errores, el dialog se abre desde el menú ⋯.
+- Ajustar `tests-js/no-unsafe-dom.test.js` y los tests de CSP para el nuevo origen. Regresión: `npm run check` y `pytest -q`.
 
-## Datos de internet
-No hacen falta; el feed se genera de `data/*.json` ya validado. Sin investigador.
+## Datos reales
+No hacen falta; no interviene el `investigador`.
 
-## Riesgos y dudas
-- Zona horaria: VTIMEZONE vs UTC; los clientes (Apple/Google) tratan distinto `TZID` sin VTIMEZONE. Decisión propuesta: incluir VTIMEZONE Europe/Madrid fijo (reglas UE).
-- Google Calendar refresca los feeds suscritos cada 8-24 h aunque se pida menos; documentar la limitación.
-- Privacidad: `/ical/favorites.ics?g=` envía slugs al servidor (mismo patrón que `/api/bands?ids=`); informar en `/privacidad` y en `docs/favoritos-decisiones.md`; URL larga con 100 slugs (~2 KB, aceptable).
-- Un concierto que desaparece de los datos (borrado) no se marca como cancelado en el feed; convención: cancelar siempre con `status`, no borrar.
-- `webcal://` no funciona en todos los navegadores de escritorio; por eso el enlace «copiar URL».
-- Sin verificar en cliente real (Apple/Google/Outlook): checklist manual en docs; validar con un parser (`ical.js`/`node-ical` solo como devDependency, solo si ya existe alguna; si no, validación manual de estructura en tests).
+## Fuera de alcance (tickets pendientes)
+- Crear el ticket Jira real desde el webhook (automatización o Worker intermedio con etiqueta `feedback-usuario`).
+- Alta de claves Turnstile (sitekey y secreto, `wrangler secret put TURNSTILE_SECRET`).
+- Límite de frecuencia por IP/DO, QR y revisión de privacidad del texto libre.
+
+## Riesgos
+- Sin claves, en producción el endpoint falla cerrado (503): el front debe mostrar un error amable.
+- El widget externo exige la CSP ampliada (primero Report-Only). La interacción real con el widget no se prueba en happy-dom.
+- Los textos libres pueden contener datos personales: no loguearlos y avisar en el formulario.
+- El `<dialog>` dentro de las tarjetas puede chocar con el menú popover; reutilizar el patrón de Compartir de BOLO-93.

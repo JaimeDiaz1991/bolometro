@@ -166,6 +166,36 @@ paths:
                         name: { type: object }
                         concerts: { type: integer, minimum: 0 }
         "304": { description: Not modified }
+  /api/feedback:
+    post:
+      summary: Suggest a band or report a concert error (BOLO-79)
+      description: |
+        Body up to 2 KB, unknown properties rejected, `<` and `>` not allowed. `token` is the Turnstile response (required);
+        `website_hp` is a honeypot and must be empty. 403 on failed verification or `Sec-Fetch-Site: cross-site`,
+        503 when `TURNSTILE_SECRET` is not configured (fails closed), 502 if Turnstile or the webhook (`FEEDBACK_WEBHOOK_URL`) fail. Never cached, no cookies.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, token]
+              properties:
+                type: { type: string, enum: [suggest_band, report_error] }
+                token: { type: string }
+                website_hp: { type: string, maxLength: 0 }
+                name: { type: string, maxLength: 80, description: "suggest_band" }
+                url: { type: string, format: uri, description: "suggest_band, https only" }
+                slug: { type: string, description: "report_error, concert slug" }
+                field: { type: string, enum: [date, venue, price, tickets, cancelled], description: "report_error" }
+                text: { type: string, maxLength: 300, description: "report_error, optional" }
+      responses:
+        "204": { description: Received }
+        "400": { description: Invalid body }
+        "403": { description: Verification failed or cross-site }
+        "413": { description: Body too large }
+        "502": { description: Turnstile or webhook unavailable }
+        "503": { description: Feedback not configured }
   /api/events:
     post:
       summary: Anonymous favorites event (only sent by browsers with analytics consent)

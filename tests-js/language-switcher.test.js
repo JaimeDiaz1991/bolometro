@@ -103,7 +103,7 @@ describe("language switcher", () => {
     expect(footer.textContent).toContain("Versi\u00f3n 1.2.3");
     mountLanguageSwitcher(select, { storage, onChange: () => renderSiteFooter(footer, info) });
     change("en");
-    expect(footer.textContent).toBe("Site deployed: 2026-12-03Version 1.2.3Accessibility · Privacy · Analytics preferences");
+    expect(footer.textContent).toBe("Site deployed: 2026-12-03Version 1.2.3Accessibility · Privacy · Suggest a band · Analytics preferences");
     expect(footer.querySelectorAll("p")).toHaveLength(3);
   });
 

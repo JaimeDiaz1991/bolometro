@@ -3,7 +3,6 @@ import axe from "axe-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderSearchBox } from "../web/src/search-box.js";
 import { setLanguage } from "../web/src/i18n.js";
-import { ISSUES_URL } from "../web/src/shared/accessibility.js";
 
 const concerts = [
   { artist: "Bol\u00f3metro", bandSlug: "bolometro", venue: "Sala Estraperlo", city: "Badalona" },
@@ -63,8 +62,7 @@ describe("search box", () => {
   it("no results links to suggest a band", () => {
     type("zzzz");
     const a = box.querySelector("a.suggest-band");
-    expect(a.href.startsWith(ISSUES_URL)).toBe(true);
-    expect(a.getAttribute("rel")).toContain("noopener");
+    expect(a.getAttribute("href")).toBe("/sugerir?name=zzzz");
   });
   it("does not parse HTML", () => {
     type("img");

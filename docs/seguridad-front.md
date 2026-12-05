@@ -1,4 +1,6 @@
 # Seguridad del front: CSP y cabeceras (BOLO-98)
+> BOLO-79: la CSP admite `https://challenges.cloudflare.com` en `script-src`, `connect-src` y `frame-src` (widget Turnstile de los formularios de feedback).
+
 
 Todas las respuestas del Worker (API, HTML, assets, 304, 404, sitemap, robots) pasan por `applySecurityHeaders`
 (`worker/security-headers.js`), que es el único punto de verdad. Los assets estáticos llevan las cabeceras porque
@@ -53,3 +55,9 @@ ruta del documento sin query ni hash, `disposition`, código de estado y fichero
 
 - Auditoría de `dist/` (sin inline) cubierta por tests y por `tests-js/no-unsafe-dom.test.js` sobre el código fuente.
 - Manual, pendiente: nota en securityheaders.com y MDN Observatory (la A+ llega con `enforce`, la herramienta puntúa la CSP aplicada) y revisar en un navegador real (`npm run test:e2e`) que no hay violaciones en menú, toast, diálogo de compartir, view transitions, favoritos y calendario.
+
+## Formularios de feedback (BOLO-79)
+
+- `POST /api/feedback` responde 503 si no hay `FEEDBACK_WEBHOOK_URL` https válido (o falta `TURNSTILE_SECRET`): nunca un 204 que pierda el aviso. Honeypot relleno: 204 falso sin verificar ni entregar.
+- `TURNSTILE_MODE=off` es solo para desarrollo local (`.dev.vars`); no debe definirse en `wrangler.jsonc` (lo vigila un test).
+- Turnstile se carga y monta al abrir el formulario (primer foco o apertura del diálogo), una vez por formulario, no al pintar la lista.

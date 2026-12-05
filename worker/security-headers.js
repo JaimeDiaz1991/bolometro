@@ -8,11 +8,12 @@ export const REPORT_PATH = "/api/csp-report";
 export function buildCsp() {
   return [
     "default-src 'none'",
-    "script-src 'self'",
+    "script-src 'self' https://challenges.cloudflare.com", // widget Turnstile (BOLO-79)
     "style-src 'self'",
     "img-src 'self'",
     "font-src 'self'",
-    "connect-src 'self'",
+    "connect-src 'self' https://challenges.cloudflare.com",
+    "frame-src https://challenges.cloudflare.com",
     "manifest-src 'self'",
     "worker-src 'none'",
     "object-src 'none'",

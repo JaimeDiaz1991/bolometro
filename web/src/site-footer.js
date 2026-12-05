@@ -2,7 +2,7 @@
 import { BUILD_INFO } from "./build-info.js";
 import { localHref, t } from "./i18n.js";
 import { openConsentSettings } from "./consent-banner.js";
-import { ACCESSIBILITY_PATH, PRIVACY_PATH } from "./shared/paths.ts";
+import { ACCESSIBILITY_PATH, PRIVACY_PATH, SUGGEST_PATH } from "./shared/paths.ts";
 
 export function renderSiteFooter(container, info = BUILD_INFO) {
   container.replaceChildren();
@@ -22,12 +22,16 @@ export function renderSiteFooter(container, info = BUILD_INFO) {
   privacy.href = localHref(PRIVACY_PATH);
   privacy.setAttribute("data-link", "");
   privacy.textContent = t("privacyFooterLink");
+  const suggest = document.createElement("a");
+  suggest.href = localHref(SUGGEST_PATH);
+  suggest.setAttribute("data-link", "");
+  suggest.textContent = t("suggestBand");
   const prefs = document.createElement("button");
   prefs.type = "button";
   prefs.className = "link-button";
   prefs.textContent = t("consentSettings");
   prefs.addEventListener("click", () => openConsentSettings(prefs));
   const p = document.createElement("p");
-  p.append(link, " · ", privacy, " · ", prefs);
+  p.append(link, " · ", privacy, " · ", suggest, " · ", prefs);
   container.append(p);
 }

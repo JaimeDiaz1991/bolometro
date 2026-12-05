@@ -35,6 +35,7 @@ import { SPECULATION_RULES } from "./speculation-rules.js";
 import { CACHE_CONTROL, ICAL_CACHE_CONTROL } from "./cache-control.js";
 import { buildFeed } from "./ical.js";
 import { buildMusicEvent, jsonLdScript } from "./jsonld.js";
+import { deliverFeedback, validateFeedback, verifyTurnstile } from "./feedback.js";
 import { applySecurityHeaders } from "./security-headers.js";
 import { MAX_REPORT_BYTES, normalizeReport } from "./csp-report.js";
 import { SITE_ORIGIN } from "../web/src/site.js";
@@ -94,6 +95,33 @@ async function postEvent(request, repository, metrics) {
   const { event, error } = await validateEvent(body, async (slug) => Boolean(await repository.getBand(slug)));
   if (error) return json({ error }, 400, noStore);
   await metrics.record(event);
+  return new Response(null, { status: 204, headers: noStore });
+}
+
+// POST /api/feedback (BOLO-79): suggest a band / report an error. Turnstile + honeypot; never cached, no cookies
+const MAX_FEEDBACK_BODY = 2048;
+async function postFeedback(request, env, fetchFn = fetch) {
+  const noStore = { "cache-control": "no-store" };
+  if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, { allow: "POST", ...noStore });
+  if (request.headers.get("sec-fetch-site") === "cross-site") return json({ error: "Forbidden" }, 403, noStore);
+  if (Number(request.headers.get("content-length")) > MAX_FEEDBACK_BODY) return json({ error: "Body too large" }, 413, noStore);
+  const text = await request.text();
+  if (new TextEncoder().encode(text).length > MAX_FEEDBACK_BODY) return json({ error: "Body too large" }, 413, noStore);
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return json({ error: "Invalid JSON" }, 400, noStore);
+  }
+  const result = validateFeedback(body);
+  // Honeypot relleno: 204 falso, sin verificar ni entregar
+  if (!result.ok && result.honeypot) return new Response(null, { status: 204, headers: noStore });
+  if (!result.ok) return json({ error: result.error }, 400, noStore);
+  const verdict = await verifyTurnstile(result.token, env, fetchFn);
+  if (verdict === "unconfigured") return json({ error: "Feedback unavailable" }, 503, noStore);
+  if (verdict !== "ok") return json({ error: "Verification failed" }, verdict === "denied" ? 403 : 502, noStore);
+  if (!env?.FEEDBACK_WEBHOOK_URL) return json({ error: "Feedback unavailable" }, 503, noStore);
+  if (!(await deliverFeedback(result.value, env, fetchFn))) return json({ error: "Delivery failed" }, 502, noStore);
   return new Response(null, { status: 204, headers: noStore });
 }
 
@@ -334,7 +362,7 @@ async function withHtml(request, asset, meta, status = 200) {
 }
 
 // Paths (unprefixed) the Worker serves as SPA; the rest under /en goes to the assets (404 page)
-const isFrontRoute = (path) => /^\/(bands|styles|conciertos)\/[^/.]+\/?$/.test(path) || /^\/(favorites|metrics|accesibilidad|privacidad)\/?$/.test(path) || path === "/";
+const isFrontRoute = (path) => /^\/(bands|styles|conciertos)\/[^/.]+\/?$/.test(path) || /^\/(favorites|metrics|accesibilidad|privacidad|sugerir)\/?$/.test(path) || path === "/";
 
 /**
  * Handles a request. `options` lets tests inject the time and the repository.
@@ -343,7 +371,7 @@ export async function handle(request, env, options = {}) {
   return applySecurityHeaders(await route(request, env, options), env);
 }
 
-async function route(request, env, { now = new Date(), repository = defaultRepository, metrics = durableMetrics(env) } = {}) {
+async function route(request, env, { now = new Date(), repository = defaultRepository, metrics = durableMetrics(env), fetchFn = fetch } = {}) {
   const url = new URL(request.url);
   const { pathname } = url;
 
@@ -363,13 +391,15 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
     const metricsPage = /^\/metrics\/?$/.test(path);
     const accessibility = /^\/accesibilidad\/?$/.test(path);
     const privacy = /^\/privacidad\/?$/.test(path);
-    const spa = page || favorites || metricsPage || accessibility || privacy || path === "/";
+    const suggest = /^\/sugerir\/?$/.test(path);
+    const spa = page || favorites || metricsPage || accessibility || privacy || suggest || path === "/";
     if (spa && (request.method === "GET" || request.method === "HEAD")) {
       const res = await env.ASSETS.fetch(new Request(new URL("/", url), request));
       if (res.status !== 200) return res;
       if (favorites) return withHtml(request, res, pageMeta({ route: "favorites", lang }));
       if (metricsPage) return withHtml(request, res, pageMeta({ route: "metrics", lang }));
       if (accessibility) return withHtml(request, res, pageMeta({ route: "accessibility", lang }));
+      if (suggest) return withHtml(request, res, pageMeta({ route: "suggest", lang }));
       if (privacy) return withHtml(request, res, pageMeta({ route: "privacy", lang }));
       if (page) return withMeta(request, res, page[1], page[2], repository, todayInMadrid(now), lang);
       return homePage(request, res, repository, todayInMadrid(now), lang);
@@ -377,6 +407,7 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
     return env.ASSETS.fetch(request);
   }
 
+  if (pathname === "/api/feedback") return postFeedback(request, env, fetchFn);
   if (pathname === "/api/events") return postEvent(request, repository, metrics);
   if (pathname === "/api/csp-report") return postCspReport(request);
   if (pathname === "/api/metrics") return getMetrics(request, repository, metrics, todayInMadrid(now));
