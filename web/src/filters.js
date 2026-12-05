@@ -80,3 +80,9 @@ export function bandsWithStyle(bands, styles, style) {
   };
   return bands.filter((b) => [b.styles?.primary, ...(b.styles?.secondary ?? [])].some((s) => s && matches(s)));
 }
+
+/** Bands with at least one of `concerts` (by `bandSlug`), in the order of `bands`. */
+export function bandsWithConcerts(bands, concerts) {
+  const slugs = new Set(concerts.map((c) => c.bandSlug).filter(Boolean));
+  return bands.filter((b) => slugs.has(b.slug));
+}

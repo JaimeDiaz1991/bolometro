@@ -389,7 +389,7 @@ function cleanInvalidParams(filters, onFilters, { checkStyle, checkRest }) {
  * the user changes the filters (the caller syncs the URL).
  */
 export function renderList(container, view, state = {}, opts = {}) {
-  const { onFilters, styles: styleList, onStyleChange, linkBands, header, emptyKey, hideFavoritesFilter } = opts;
+  const { onFilters, styles: styleList, onStyleChange, linkBands, header, emptyKey, hideFavoritesFilter, onVisible } = opts;
   const styles = styleList?.length ? styleList : undefined;
   // With a style filter the city/month options come from the unfiltered list, so they do not disappear
   const optionSource = view.optionConcerts ?? view.concerts;
@@ -422,6 +422,8 @@ export function renderList(container, view, state = {}, opts = {}) {
     const items = listed.map((c) => concertItem(c, anchors.get(c), shareStatus, linkBands));
     list.replaceChildren(...groupByMonth(listed, items));
     dayNote.hidden = !day;
+    // The caller learns which concerts are visible (filters + day), e.g. to filter the directory of bands
+    onVisible?.(listed, state);
     if (!day) return dayNote.replaceChildren();
     const clear = el("button", { type: "button", class: "clear-day" }, t("clearDayFilter"));
     clear.addEventListener("click", () => {
@@ -502,7 +504,7 @@ export function renderDirectory(bands, styles, heading = t("bandsHeading"), sour
   return el("section", { class: "directory", "aria-labelledby": "directory-heading" },
     el("h2", { id: "directory-heading" }, heading),
     el("p", { class: "count", "aria-live": "polite" }, t("directoryCount", { count: bands.length })),
-    el("ul", {}, ...items));
+    bands.length ? el("ul", {}, ...items) : null);
 }
 
 /** Band card: name and links to its styles (primary first). `styles` is the /api/styles list (may be null). */
