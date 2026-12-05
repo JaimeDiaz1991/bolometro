@@ -61,6 +61,31 @@ describe("share button", () => {
     expect(ids).toEqual(["2027-02-05-burgos", "2027-02-05-burgos-2"]);
   });
 
+  it("without navigator.share the button opens the card dialog declaratively", () => {
+    renderList(container, view(concert()));
+    const button = container.querySelector("button.share");
+    const dialog = container.querySelector("dialog.share-dialog");
+    expect(button.getAttribute("command")).toBe("show-modal");
+    expect(button.getAttribute("commandfor")).toBe(dialog.id);
+    expect(dialog.id).toBe("2027-02-05-burgos-compartir");
+    expect(dialog.getAttribute("aria-labelledby")).toBe(`${dialog.id}-titulo`);
+    expect(dialog.querySelector("input[readonly]").value).toMatch(/#2027-02-05-burgos$/);
+    expect(dialog.closest("ul.actions-menu")).toBeNull(); // outside the popover
+    expect(dialog.open).toBe(false);
+    button.click();
+    expect(dialog.open).toBe(true);
+    dialog.querySelector(".share-close").click();
+    expect(dialog.open).toBe(false);
+    expect(dialog.querySelector(".share-close").getAttribute("command")).toBe("close");
+  });
+
+  it("with navigator.share there is no dialog and the button has no command", () => {
+    Object.defineProperty(navigator, "share", { value: vi.fn(), configurable: true });
+    renderList(container, view(concert()));
+    expect(container.querySelector("dialog")).toBeNull();
+    expect(container.querySelector("button.share").hasAttribute("command")).toBe(false);
+  });
+
   it("calls navigator.share with title, text and url", async () => {
     const share = vi.fn().mockResolvedValue();
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
@@ -81,7 +106,8 @@ describe("share button", () => {
     expect(status.getAttribute("aria-live")).toBe("polite");
     expect(status.textContent).toBe("");
     vi.useFakeTimers();
-    container.querySelector("button.share").click();
+    container.querySelector("button.share").click(); // opens the card dialog (no navigator.share)
+    container.querySelector("dialog .share-copy").click();
     await vi.advanceTimersByTimeAsync(0);
     expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1);
     expect(status.textContent).toBe("Enlace copiado");
@@ -89,10 +115,28 @@ describe("share button", () => {
     expect(status.textContent).toBe("");
   });
 
+  it("announces the copy inside the dialog too (the page behind is inert while it is modal)", async () => {
+    renderList(container, view(concert()));
+    const region = container.querySelector("dialog .share-dialog-status");
+    expect(region.getAttribute("role")).toBe("status");
+    container.querySelector("dialog .share-copy").click();
+    await flush();
+    expect(region.textContent).toBe("Enlace copiado");
+  });
+
+  it("opening the dialog hides a visible toast", async () => {
+    const { showToast, mountToast } = await import("../web/src/toast.js");
+    mountToast();
+    showToast({ message: "x" });
+    renderList(container, view(concert()));
+    container.querySelector("button.share").click();
+    expect(document.getElementById("toast").hidden).toBe(true);
+  });
+
   it("announces in English", async () => {
     setLanguage("en", { storage: null });
     renderList(container, view(concert()));
-    container.querySelector("button.share").click();
+    container.querySelector("dialog .share-copy").click();
     await flush();
     expect(container.querySelector(".share-status").textContent).toBe("Link copied");
   });

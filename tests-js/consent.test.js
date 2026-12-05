@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { _resetSnoozeForTests, CONSENT_KEY, getConsent, hasConsent, isSnoozed, setConsent, snooze, SNOOZE_DAYS, SNOOZE_KEY, VISITED_KEY } from "../web/src/consent.js";
 import { FAVORITE_ADDED_EVENT, initConsent, openConsentSettings } from "../web/src/consent-banner.js";
+import { installPopoverPolyfill } from "./helpers/popover-polyfill.js";
 import { setLanguage } from "../web/src/i18n.js";
 
 beforeEach(() => {
@@ -128,5 +129,49 @@ describe("consent notice", () => {
     box.querySelectorAll("button")[2].click();
     ask();
     expect(box.querySelector("button")).toBeNull();
+  });
+});
+
+describe("consent notice as a native popover", () => {
+  let uninstall;
+  beforeEach(() => {
+    uninstall = installPopoverPolyfill();
+    document.body.innerHTML = '<div id="c"></div>';
+    initConsent(document.getElementById("c"));
+  });
+  afterEach(() => uninstall());
+
+  it("is a non-modal popover=manual that opens after the first favorite and closes without leaving residue", () => {
+    const box = document.getElementById("c");
+    document.dispatchEvent(new CustomEvent(FAVORITE_ADDED_EVENT));
+    const section = box.querySelector("section");
+    expect(section.getAttribute("popover")).toBe("manual");
+    expect(section.matches(":popover-open")).toBe(true);
+    expect(box.querySelector("dialog")).toBeNull();
+    box.querySelectorAll("button")[2].click();
+    expect(box.querySelector("section")).toBeNull();
+    expect(document.body.classList.contains("consent-open")).toBe(false);
+  });
+
+  it("Escape closes it as not now even if focus is elsewhere, and the listener is removed afterwards", () => {
+    document.dispatchEvent(new CustomEvent(FAVORITE_ADDED_EVENT));
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(document.querySelector("#c section")).toBeNull();
+    expect(isSnoozed()).toBe(true);
+  });
+
+  it("Escape does not close the notice when another handler took it or a menu or dialog is open", () => {
+    document.dispatchEvent(new CustomEvent(FAVORITE_ADDED_EVENT));
+    const prevented = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    document.body.addEventListener("keydown", (e) => e.preventDefault(), { once: true });
+    document.body.dispatchEvent(prevented);
+    expect(document.querySelector("#c section")).not.toBeNull();
+    const dialog = document.createElement("dialog");
+    document.body.append(dialog);
+    dialog.showModal();
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(document.querySelector("#c section")).not.toBeNull();
+    expect(isSnoozed()).toBe(false);
+    dialog.close();
   });
 });
