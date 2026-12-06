@@ -97,7 +97,8 @@ describe("css rules", () => {
   it("loads no remote resources", () => {
     expect(CSS).not.toMatch(/@import\s+(url\()?["']?(https?:)?\/\//);
     expect(CSS).not.toMatch(/url\(\s*["']?http/);
-    expect(CSS).not.toMatch(/@font-face/);
+    // Only self-hosted fonts (BOLO-106): every @font-face src points to /fonts/
+    for (const m of CSS.matchAll(/@font-face[^}]*\}/g)) expect(m[0]).toMatch(/url\("\/fonts\//);
   });
 
   it("styles disabled controls with solid colors, not opacity, and a muted text that passes AA", () => {
