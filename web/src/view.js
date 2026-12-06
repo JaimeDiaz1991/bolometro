@@ -104,6 +104,7 @@ export function toViewModel(data, locale, today = todayMadrid()) {
         ? { ...formatDateParts(c.date, locale), weekday: `\u2013 ${formatDateRange(c.date_end, c.date_end, locale).split(" \u2013 ")[0]}` }
         : formatDateParts(c.date, locale),
       isNext,
+      daysTo: days,
       daysLeft: days !== null && days < COUNTDOWN_DAYS ? days : null,
       timeInfo: timeInfo(c, locale),
       when: when(c, locale),

@@ -23,6 +23,7 @@ import { avatarHue, initials } from "./band-avatar.js";
 import { canShareNatively } from "./native-ui.js";
 import { bandFeedUrl } from "./shared/ical.js";
 import { renderSubscribe } from "./subscribe.js";
+import { pickFeatured, stampKind } from "./featured.js";
 import { shareConcert, shareUrl, uniqueAnchors } from "./share.js";
 
 function el(tag, attributes = {}, ...children) {
@@ -254,6 +255,56 @@ function concertItem(c, anchor, status, linkBands, pageLink = true, rowNo = 0) {
     renderActionsMenu({ id: `${anchor}-acciones`, label: menuLabel, items: menu, extras: [share.dialog, report?.dialog].filter(Boolean) }));
   li.append(actions, fixed);
   return li;
+}
+
+
+// BOLO-109: featured next-concert block in poster format (negative on the left, band and actions on the right)
+function renderFeatured(c, anchor) {
+  const lang = currentLanguage();
+  const label = labelParams(c);
+  const [y, m, d] = c.date.split("-").map(Number);
+  const when = new Date(Date.UTC(y, m - 1, d));
+  const fmt = (opts) => new Intl.DateTimeFormat(lang, { ...opts, timeZone: "UTC" }).format(when);
+  const kind = stampKind(c.daysTo);
+  const stampText = kind === "days" ? t("daysLeft", { count: c.daysTo }) : kind ? t(kind) : null;
+  const left = el("div", { class: "featured-date" },
+    ...(stampText ? [el("span", { class: "featured-stamp" }, stampText)] : []),
+    el("span", { class: "featured-day", "aria-hidden": "true" }, String(d)),
+    el("span", { class: "featured-month", "aria-hidden": "true" }, `${fmt({ month: "long" })}, ${fmt({ weekday: "long" })}`));
+  const name = c.bandSlug && c.artist
+    ? el("a", { href: localHref(`/bands/${encodeURIComponent(c.bandSlug)}`), "data-link": "" }, c.artist) : (c.artist ?? "");
+  const kicker = el("p", { class: "featured-kicker" }, t("featuredKicker"));
+  if (c.styleName) kicker.append(" ", el("span", { class: "featured-style" }, c.styleName));
+  const off = c.status === "cancelled" || c.status === "postponed";
+  const actions = el("div", { class: "featured-actions" });
+  const ticket = ticketAction(c);
+  const named = (text) => t("featuredTicketsFor", { label: text, band: label.band, place: label.place, date: label.date });
+  if (ticket) {
+    const sold = ticket.kind === "soldOut";
+    // Never a dangling separator with an empty price: the amount is only appended when there is one
+    const text = !sold && c.price?.text ? t("featuredTickets", { price: c.price.text }) : t(sold ? "ticketsSoldOut" : "tickets");
+    const link = externalLink(ticket.url, text, sold ? "tickets secondary" : "tickets");
+    link.setAttribute("aria-label", named(text));
+    link.addEventListener("click", trackTicketClick);
+    actions.append(link);
+  } else if (c.slug) {
+    const text = t("concertPage");
+    const page = el("a", { href: localHref(concertPath(c.slug)), "data-link": "", class: "concert-link", "aria-label": named(text) }, text);
+    actions.append(page);
+  }
+  const options = { artist: c.artist ?? "", doorsLabel: t("doorsLabel"), tbcLabel: t("dateTbcCalendar") };
+  const concert = { date: c.date, dateEnd: c.dateEnd ?? null, dateConfirmed: c.dateConfirmed, time: c.time, doors: c.doors, city: c.city, venue: c.venue, ticketUrl: c.ticketUrl };
+  if (!off) {
+    const calText = t("featuredCalendar");
+    const cal = el("button", { type: "button", class: "add-to-calendar", "aria-label": t("featuredCalendarFor", label) }, calText);
+    cal.addEventListener("click", () => fileDownloader.download(icsFilename(concert, options.artist), buildIcs(concert, options)));
+    actions.append(cal);
+  }
+  if (!c.price && !off && c.status !== "free") actions.append(el("span", { class: "featured-pending" }, t("pricePending")));
+  const right = el("div", { class: "featured-body" }, kicker, el("h2", { class: "featured-band" }, name),
+    el("p", { class: "featured-place" }, el("strong", {}, String(c.city ?? "").toUpperCase()), ` \u2014 ${c.venue ?? ""} \u00b7 ${c.timeInfo ?? c.when ?? ""}`),
+    actions);
+  return el("section", { id: anchor, tabindex: "-1", class: "featured", "aria-label": t("featuredLabel"), "data-date": c.date }, left, right);
 }
 
 const MAX_INLINE_SOURCES = 5;
@@ -493,7 +544,7 @@ function cleanInvalidParams(filters, onFilters, { checkStyle, checkRest }) {
  * the user changes the filters (the caller syncs the URL).
  */
 export function renderList(container, view, state = {}, opts = {}) {
-  const { onFilters, styles: styleList, onStyleChange, linkBands, header, emptyKey, hideFavoritesFilter, onVisible } = opts;
+  const { onFilters, styles: styleList, onStyleChange, linkBands, header, emptyKey, hideFavoritesFilter, onVisible, featured: wantFeatured } = opts;
   const styles = styleList?.length ? styleList : undefined;
   // With a style filter the city/month options come from the unfiltered list, so they do not disappear
   const optionSource = view.optionConcerts ?? view.concerts;
@@ -516,6 +567,7 @@ export function renderList(container, view, state = {}, opts = {}) {
   const dayNote = el("p", { class: "day-filter-note" });
   const cityNote = el("p", { class: "day-filter-note map-city-note" });
   const list = el("ul", { id: "concerts", class: "concerts" });
+  const featuredSlot = el("div", { class: "featured-slot" });
   // Anchors are computed over all the concerts so they do not change with the filters
   const anchors = new Map(view.concerts.map((c, i) => [c, uniqueAnchors(view.concerts)[i]]));
   // Live region: it must exist before its text changes
@@ -526,7 +578,11 @@ export function renderList(container, view, state = {}, opts = {}) {
     // A city chosen on the map filters the list like the day does (not in the URL)
     const listed = state.mapCity ? byDay.filter((c) => c.city === state.mapCity) : byDay;
     count.textContent = t("concertCount", { count: listed.length });
-    list.replaceChildren(...groupByMonth(listed, (i, n) => concertItem(listed[i], anchors.get(listed[i]), shareStatus, linkBands, true, n)));
+    // BOLO-109: without filters the first upcoming concert is featured and the list starts at the second
+    const top = wantFeatured ? pickFeatured(listed, state) : null;
+    const rest = top ? listed.filter((c) => c !== top) : listed;
+    featuredSlot.replaceChildren(...(top ? [renderFeatured(top, anchors.get(top))] : []));
+    list.replaceChildren(...groupByMonth(rest, (i, n) => concertItem(rest[i], anchors.get(rest[i]), shareStatus, linkBands, true, n)));
     dayNote.hidden = !day;
     cityNote.hidden = !state.mapCity;
     if (state.mapCity) {
@@ -579,7 +635,7 @@ export function renderList(container, view, state = {}, opts = {}) {
   // The calendar gets `filtered` so the other days stay available
   if (hasConcerts) nodes.push(renderCalendar(filtered, state, { linkBands, onSelect: paintList }));
   paintList();
-  nodes.push(count, dayNote, cityNote, heading, list,
+  nodes.push(featuredSlot, count, dayNote, cityNote, heading, list,
     shareStatus,
     empty,
     sourcesFooter(view));

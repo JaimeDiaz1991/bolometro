@@ -219,7 +219,7 @@ describe("home directory and style filter", () => {
     await renderRoute({ listing, extras }, { name: "home" }, fakeApi());
     expect(listed()).toEqual(["/bands/los-uno", "/bands/los-dos"]);
     expect(extras.querySelector(".directory").textContent).toContain("Punk");
-    expect(listing.querySelector('li a[data-link][href="/bands/los-uno"]')).toBeTruthy();
+    expect(listing.querySelector('.featured a[data-link][href="/bands/los-uno"]')).toBeTruthy();
   });
 
   it("?estilo=punk asks the API with the style and lists only its bands", async () => {

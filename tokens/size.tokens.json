@@ -205,6 +205,16 @@
       "$value": "clamp(3.5rem, 10vw, 8rem)",
       "$description": "Nombre del mes en la cabecera del cartel"
     },
+    "size-featured-day": {
+      "$type": "dimension",
+      "$value": "clamp(96px, 14vw, 180px)",
+      "$description": "Dia del concierto destacado"
+    },
+    "size-featured-band": {
+      "$type": "dimension",
+      "$value": "clamp(48px, 8vw, 112px)",
+      "$description": "Grupo del concierto destacado"
+    },
     "size-day": {
       "$type": "dimension",
       "$value": "clamp(2.5rem, 9vw, 4rem)",

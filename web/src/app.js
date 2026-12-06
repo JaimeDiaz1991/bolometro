@@ -49,7 +49,7 @@ const popstateStates = new WeakMap();
 // Counter of loads per container: only the last launched one may paint
 const loadIds = new WeakMap();
 
-export async function loadAndRender(container, fetcher = fetchConcerts, { focus = false, onNotFound, styles, linkBands, onStyleChange, header, emptyKey, onVisible } = {}) {
+export async function loadAndRender(container, fetcher = fetchConcerts, { focus = false, onNotFound, styles, linkBands, onStyleChange, header, emptyKey, onVisible, featured } = {}) {
   const id = (loadIds.get(container) ?? 0) + 1;
   loadIds.set(container, id);
   const superseded = () => loadIds.get(container) !== id;
@@ -84,7 +84,7 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
     }
     // The filters live in the URL (replaceState: the history is not filled with every change)
     const onFilters = (filters) => history.replaceState(null, "", `${location.pathname}${writeFilters(filters)}${location.hash}`);
-    const paint = () => renderList(container, withOptions(), state, { onFilters, styles, linkBands, onStyleChange, header, emptyKey, onVisible });
+    const paint = () => renderList(container, withOptions(), state, { onFilters, styles, linkBands, onStyleChange, header, emptyKey, onVisible, featured });
     lastGood.set(container, paint);
     redraws.set(container, paint);
     // Back/forward or an edited URL: read the filters again
@@ -105,7 +105,7 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
       return;
     }
     console.error(error);
-    const retry = () => loadAndRender(container, fetcher, { focus: true, styles, linkBands, onStyleChange, onNotFound, header, emptyKey, onVisible });
+    const retry = () => loadAndRender(container, fetcher, { focus: true, styles, linkBands, onStyleChange, onNotFound, header, emptyKey, onVisible, featured });
     const previous = lastGood.get(container);
     redraws.set(container, previous
       ? () => { previous(); renderStaleNotice(container, retry); }
@@ -472,6 +472,7 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   if (route.name === "style") loadOptions.emptyKey = "noConcertsStyleOnly";
   if (home) {
     loadOptions.onStyleChange = onStyleChange;
+    loadOptions.featured = true;
     loadOptions.styles = [];
   }
   await loadAndRender(listing, fetcher, loadOptions);
