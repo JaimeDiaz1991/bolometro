@@ -117,7 +117,7 @@ describe("only-favorites filter", () => {
     await ctx.app.renderRoute({ listing: ctx.listing, extras: ctx.extras }, { name: "home" }, ctx.api);
     await settle();
     const names = () => [...ctx.listing.querySelectorAll("#concerts .band a")].map((a) => a.textContent);
-    expect(names().length).toBe(4);
+    expect(names().length).toBe(3); // the first concert is featured (BOLO-109)
     ctx.listing.querySelector("#filter-fav").click();
     expect(location.search).toContain("fav=1");
     expect(names()).toEqual(["Dos", "Dos"]);
