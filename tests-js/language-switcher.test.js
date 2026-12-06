@@ -103,8 +103,8 @@ describe("language switcher", () => {
     expect(footer.textContent).toContain("Versi\u00f3n 1.2.3");
     mountLanguageSwitcher(select, { storage, onChange: () => renderSiteFooter(footer, info) });
     change("en");
-    expect(footer.textContent).toBe("Site deployed: 2026-12-03Version 1.2.3Accessibility · Privacy · Suggest a band · Analytics preferences");
-    expect(footer.querySelectorAll("p")).toHaveLength(3);
+    expect(footer.textContent).toBe("Bol\u00f3metro \u2014 Printed in SpainSite deployed: 2026-12-03Version 1.2.3Accessibility · Privacy · Suggest a band · Analytics preferences");
+    expect(footer.querySelectorAll("p")).toHaveLength(4);
   });
 
   it("re-renders the error state with a working retry button", async () => {
@@ -142,6 +142,25 @@ describe("language switcher", () => {
     applyStaticTranslations(document);
     applyStaticTranslations(document);
     expect(document.querySelector("h1").textContent).toBe("Próximos conciertos");
+  });
+});
+
+describe("segmented selector (BOLO-107)", () => {
+  it("buttons with aria-pressed follow the language and switch it on click", () => {
+    document.body.innerHTML = `<div id="lang-switch" role="group"><button data-lang="es" aria-pressed="true">ES</button><button data-lang="en" lang="en" aria-label="English" aria-pressed="false">EN</button></div>`;
+    history.replaceState(null, "", "/");
+    const group = document.getElementById("lang-switch");
+    mountLanguageSwitcher(group, { storage });
+    const [es, en] = group.querySelectorAll("button");
+    expect(es.getAttribute("aria-pressed")).toBe("true");
+    en.click();
+    expect(currentLanguage()).toBe("en");
+    expect(en.getAttribute("aria-pressed")).toBe("true");
+    expect(es.getAttribute("aria-pressed")).toBe("false");
+    expect(group.getAttribute("aria-label")).toBe("Language");
+    expect(location.pathname).toBe("/en");
+    es.click();
+    expect(location.pathname).toBe("/");
   });
 });
 

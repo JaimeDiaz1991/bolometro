@@ -51,10 +51,11 @@ def test_index_accessible_and_mobile():
 
 def test_index_has_accessible_language_selector():
     html = INDEX.read_text(encoding="utf-8")
-    assert re.search(r'<label\b[^>]*for="lang-select"', html), "the selector needs a <label for>"
-    select = re.search(r'<select\b[^>]*id="lang-select"[^>]*>(.*?)</select>', html, flags=re.S)
-    assert select, "missing <select id=lang-select>"
-    assert re.findall(r'<option value="(\w+)" lang="\1"', select.group(1)) == ["es", "en"]
+    group = re.search(r'<div\b[^>]*id="lang-switch"[^>]*role="group"[^>]*aria-label="[^"]+"[^>]*>(.*?)</div>', html, flags=re.S)
+    assert group, "missing the segmented language group"
+    buttons = re.findall(r'<button\b[^>]*data-lang="(\w+)"[^>]*aria-pressed="(true|false)"', group.group(1))
+    assert buttons == [("es", "true"), ("en", "false")]
+    assert 'aria-label="English"' in group.group(1)
     assert 'data-i18n="heading"' in html and 'data-i18n="pageTitle"' in html
 
 

@@ -354,5 +354,11 @@
   "designUtilities": "Borders and utilities (touch, dvh/svh, safe area)",
   "designStyleTints": "Style inks (ink text, 2px border; substyles inherit; never red)",
   "designContainers": "Containers: main and .concerts are container-type: inline-size; bottom sheets use a modal dialog.",
-  "designDarkNote": "Poster dark mode: only paper, ink, red and gray change in dark; style inks do not. Pending: review the whole poster in dark."
+  "designDarkNote": "Poster dark mode: only paper, ink, red and gray change in dark; style inks do not. Pending: review the whole poster in dark.",
+  "stripTag": "Concert listings — Spain Tour 2026/27",
+  "suggestNavLink": "Suggest a band",
+  "stampText": "Season 26/27 · No. {{n}} dates",
+  "colophon": "Bolómetro — Printed in Spain",
+  "footerSources": "Sources: {{hosts}}",
+  "languageGroup": "Language"
 }

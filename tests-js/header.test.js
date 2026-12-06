@@ -1,5 +1,5 @@
 // The page header keeps its brand and heading, carries the SVG logo and has no inline script.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -7,20 +7,17 @@ import { describe, expect, it } from "vitest";
 const HTML = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "web/index.html"), "utf8");
 
 describe("index.html header", () => {
-  it("has the SVG logo, decorative and with fixed size", () => {
-    expect(HTML).toMatch(/<img class="brand-logo" src="\/logo\.svg" alt="" width="40" height="40">/);
-    expect(existsSync("web/public/logo.svg")).toBe(true);
-    expect(HTML).not.toContain("🎸");
-  });
-
-  it("sizes the logo in CSS to avoid layout shift", () => {
-    const css = readFileSync("web/src/styles.css", "utf8");
-    expect(css).toMatch(/\.brand-logo\s*\{[^}]*width:\s*2\.5rem/);
-  });
-
-  it("keeps the brand and the translated heading", () => {
-    expect(HTML).toContain('class="brand"');
+  it("has the wordmark as the only h1, with accessible text and a decorative stamp", () => {
+    expect(HTML).toMatch(/<h1 class="wordmark-h1"><span class="wordmark" aria-hidden="true">BOL<em>\u00d3<\/em>METRO<\/span>/);
     expect(HTML).toContain('data-i18n="heading"');
+    expect(HTML).toMatch(/<p class="stamp" id="stamp" aria-hidden="true"/);
+    expect(HTML.match(/<h1\b/g)).toHaveLength(1);
+  });
+
+  it("has the segmented language selector with aria-pressed", () => {
+    expect(HTML).toContain('id="lang-switch" role="group"');
+    expect(HTML).toMatch(/data-lang="en" lang="en" aria-label="English" aria-pressed="false"/);
+    expect(HTML).not.toContain("lang-select");
   });
 
   it("has no inline script", () => {

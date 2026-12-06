@@ -34,7 +34,7 @@ test("axe: home with the consent notice visible (after the first favorite)", asy
 test("axe: home in English", async ({ page }, testInfo) => {
   await seedStorage(page);
   await open(page, "/");
-  await page.selectOption("#lang-select", "en");
+  await page.locator("#lang-switch button[data-lang=en]").click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expectNoSeriousViolations(page, testInfo);
 });
