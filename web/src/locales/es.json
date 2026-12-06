@@ -349,5 +349,10 @@
   "designShadows": "Sombras",
   "designTypography": "Tipografía",
   "designIntro": "Fuente: tokens/*.tokens.json. Cada muestra usa la propiedad CSS generada, así que sigue el tema claro u oscuro.",
-  "designDark": "oscuro"
+  "designDark": "oscuro",
+  "designSteps": "Escala tipográfica fluida (320–1440 px)",
+  "designUtilities": "Bordes y utilidades (táctil, dvh/svh, zona segura)",
+  "designStyleTints": "Tintas de estilo (texto tinta, borde 2px; subestilos heredan; nunca rojo)",
+  "designContainers": "Contenedores: main y .concerts son container-type: inline-size; las hojas inferiores usan dialog modal.",
+  "designDarkNote": "Modo oscuro del cartel: solo papel, tinta, rojo y gris cambian en oscuro; las tintas de estilo no. Pendiente: revisar el cartel completo en oscuro."
 }

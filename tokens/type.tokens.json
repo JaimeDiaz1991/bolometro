@@ -2,12 +2,12 @@
   "type": {
     "font-body": {
       "$type": "fontFamily",
-      "$value": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+      "$value": "\"Archivo\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
       "$description": "Texto"
     },
     "font-display": {
       "$type": "fontFamily",
-      "$value": "ui-rounded, \"Avenir Next\", system-ui, sans-serif",
+      "$value": "\"Anton\", Impact, \"Arial Narrow Bold\", sans-serif",
       "$description": "Títulos"
     }
   }

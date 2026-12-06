@@ -1,10 +1,10 @@
 {
-  "$description": "Colores. Claro en $value, oscuro en $extensions.mode.dark (convención propia).",
+  "$description": "Colores. Claro en $value, oscuro en $extensions.mode.dark (convenci\u00f3n propia).",
   "color": {
     "bg": {
       "$type": "color",
       "$value": "oklch(0.9771 0.0074 80.72)",
-      "$description": "Fondo de página",
+      "$description": "Fondo de p\u00e1gina",
       "$extensions": {
         "mode": {
           "dark": "oklch(0.1805 0.0064 55.94)"
@@ -24,7 +24,7 @@
     "surface-next": {
       "$type": "color",
       "$value": "oklch(0.958 0.0219 58.78)",
-      "$description": "Superficie del próximo concierto",
+      "$description": "Superficie del pr\u00f3ximo concierto",
       "$extensions": {
         "mode": {
           "dark": "oklch(0.2575 0.0189 52.58)"
@@ -95,6 +95,206 @@
       "$type": "color",
       "$value": "{color.accent}",
       "$description": "Enlaces (alias del acento)"
+    },
+    "paper": {
+      "$type": "color",
+      "$value": "oklch(0.9332 0.0177 81.33)",
+      "$description": "Cartel: papel (fondo)",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.1805 0.0064 55.94)"
+        }
+      }
+    },
+    "paper-light": {
+      "$type": "color",
+      "$value": "oklch(0.9628 0.0119 79.78)",
+      "$description": "Cartel: papel claro",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.2225 0.0098 52.96)"
+        }
+      }
+    },
+    "ink": {
+      "$type": "color",
+      "$value": "oklch(0.186 0.0089 59.06)",
+      "$description": "Cartel: tinta (texto y bordes)",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.9488 0.0114 71.9)"
+        }
+      }
+    },
+    "red": {
+      "$type": "color",
+      "$value": "oklch(0.4706 0.1646 32.4)",
+      "$description": "Cartel: rojo (acento, nunca en etiquetas de estilo)",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.778 0.1487 53.97)"
+        }
+      }
+    },
+    "on-red": {
+      "$type": "color",
+      "$value": "oklch(0.9332 0.0177 81.33)",
+      "$description": "Cartel: texto sobre rojo (siempre papel)",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.1805 0.0064 55.94)"
+        }
+      }
+    },
+    "gray": {
+      "$type": "color",
+      "$value": "oklch(0.5021 0.017 64.09)",
+      "$description": "Cartel: gris de texto secundario",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.7537 0.02 67.52)"
+        }
+      }
+    },
+    "cell": {
+      "$type": "color",
+      "$value": "oklch(0.8968 0.022 83.26)",
+      "$description": "Cartel: relleno de celda vac\u00eda",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.2575 0.0189 52.58)"
+        }
+      }
+    },
+    "ink-fixed": {
+      "$type": "color",
+      "$value": "oklch(0.186 0.0089 59.06)",
+      "$description": "Cartel: tinta fija (texto sobre tintas de estilo, igual en oscuro)",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.186 0.0089 59.06)"
+        }
+      }
+    },
+    "tint-default": {
+      "$type": "color",
+      "$value": "oklch(0.8968 0.022 83.26)",
+      "$description": "Tinta de estilo: default (estilos sin tinta propia)",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.8968 0.022 83.26)"
+        }
+      }
+    },
+    "tint-blues": {
+      "$type": "color",
+      "$value": "oklch(0.7849 0.0876 266.35)",
+      "$description": "Tinta de estilo: blues",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.7849 0.0876 266.35)"
+        }
+      }
+    },
+    "tint-electronica": {
+      "$type": "color",
+      "$value": "oklch(0.8386 0.0758 210.77)",
+      "$description": "Tinta de estilo: electronica",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.8386 0.0758 210.77)"
+        }
+      }
+    },
+    "tint-indie": {
+      "$type": "color",
+      "$value": "oklch(0.8421 0.0837 155.45)",
+      "$description": "Tinta de estilo: indie",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.8421 0.0837 155.45)"
+        }
+      }
+    },
+    "tint-reggae": {
+      "$type": "color",
+      "$value": "oklch(0.864 0.1321 121.81)",
+      "$description": "Tinta de estilo: reggae",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.864 0.1321 121.81)"
+        }
+      }
+    },
+    "tint-folk": {
+      "$type": "color",
+      "$value": "oklch(0.8477 0.0835 100.39)",
+      "$description": "Tinta de estilo: folk",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.8477 0.0835 100.39)"
+        }
+      }
+    },
+    "tint-funk": {
+      "$type": "color",
+      "$value": "oklch(0.8469 0.1435 87.02)",
+      "$description": "Tinta de estilo: funk",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.8469 0.1435 87.02)"
+        }
+      }
+    },
+    "tint-jazz": {
+      "$type": "color",
+      "$value": "oklch(0.8248 0.0887 61.64)",
+      "$description": "Tinta de estilo: jazz",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.8248 0.0887 61.64)"
+        }
+      }
+    },
+    "tint-flamenco": {
+      "$type": "color",
+      "$value": "oklch(0.7701 0.111 34.77)",
+      "$description": "Tinta de estilo: flamenco",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.7701 0.111 34.77)"
+        }
+      }
+    },
+    "tint-punk": {
+      "$type": "color",
+      "$value": "oklch(0.7866 0.1141 358.79)",
+      "$description": "Tinta de estilo: punk",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.7866 0.1141 358.79)"
+        }
+      }
+    },
+    "tint-hip-hop": {
+      "$type": "color",
+      "$value": "oklch(0.7951 0.0976 303.38)",
+      "$description": "Tinta de estilo: hip-hop",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.7951 0.0976 303.38)"
+        }
+      }
+    },
+    "tint-metal": {
+      "$type": "color",
+      "$value": "oklch(0.7662 0.0132 75.34)",
+      "$description": "Tinta de estilo: metal",
+      "$extensions": {
+        "mode": {
+          "dark": "oklch(0.7662 0.0132 75.34)"
+        }
+      }
     }
   }
 }

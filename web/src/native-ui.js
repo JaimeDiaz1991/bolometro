@@ -93,3 +93,31 @@ export function bindNativeFallbacks() {
 export function overlayOpen() {
   return [...document.querySelectorAll("[popover=auto], dialog")].some((n) => (n.tagName === "DIALOG" ? n.open : isPopoverOpen(n)));
 }
+
+// Bottom sheet (BOLO-106): modal <dialog class="sheet">. The browser closes it with Esc; so do the [data-sheet-close] button,
+// closedby="any" and, as a fallback, a click on the backdrop (the target is the dialog itself).
+let sheetOpener = null;
+
+export function initSheet(dialog) {
+  dialog.setAttribute("closedby", "any");
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog || event.target.closest?.("[data-sheet-close]")) closeSheet(dialog);
+  });
+  dialog.addEventListener("close", () => {
+    if (sheetOpener?.isConnected) sheetOpener.focus();
+    sheetOpener = null;
+  });
+}
+
+export function openSheet(dialog) {
+  if (dialog.hasAttribute("open")) return;
+  sheetOpener = document.activeElement;
+  if (typeof dialog.showModal === "function") dialog.showModal();
+  else dialog.setAttribute("open", "");
+}
+
+export function closeSheet(dialog) {
+  if (!dialog.hasAttribute("open")) return;
+  if (typeof dialog.close === "function") dialog.close();
+  else dialog.removeAttribute("open");
+}

@@ -34,6 +34,17 @@ function section(title, tokens, className, swatchOf) {
   return [el("h2", {}, title), el("ul", { className: "design-grid" }, ...items)];
 }
 
+// Scale samples carry text to show their size; style inks show their name
+function textSample(node) {
+  if (node.tagName === "UL") for (const li of node.children) li.firstChild.textContent = "Aa";
+  return node;
+}
+
+function tintSample(node) {
+  if (node.tagName === "UL") for (const li of node.children) li.firstChild.textContent = li.dataset.token.replace("tint-", "");
+  return node;
+}
+
 export function paintDesign(container) {
   const by = (type) => TOKENS.filter((token) => token.type === type);
   const byPrefix = (prefix) => by("dimension").filter((token) => token.name.startsWith(prefix));
@@ -45,9 +56,14 @@ export function paintDesign(container) {
   });
   container.replaceChildren(
     el("p", {}, t("designIntro")),
-    ...section(t("designColors"), by("color"), "design-swatch", (token) => `var(--${token.name})`),
+    ...section(t("designColors"), by("color").filter((token) => !token.name.startsWith("tint-")), "design-swatch", (token) => `var(--${token.name})`),
+    ...section(t("designStyleTints"), by("color").filter((token) => token.name.startsWith("tint-")), "design-tint", (token) => `var(--${token.name})`).map(tintSample),
     ...section(t("designSpacing"), byPrefix("space-"), "design-space", (token) => `var(--${token.name})`),
     ...section(t("designRadii"), byPrefix("radius-"), "design-radius", (token) => `var(--${token.name})`),
+    ...section(t("designSteps"), byPrefix("step-"), "design-step", (token) => `var(--${token.name})`).map(textSample),
+    ...section(t("designUtilities"), by("dimension").filter((token) => !/^(space|radius|step)-/.test(token.name)), "design-util", (token) => `var(--${token.name})`),
+    el("p", {}, t("designContainers")),
+    el("p", {}, t("designDarkNote")),
     ...section(t("designShadows"), by("shadow"), "design-shadow", (token) => `var(--${token.name})`),
     el("h2", {}, t("designTypography")),
     el("ul", { className: "design-grid" }, ...fonts),
