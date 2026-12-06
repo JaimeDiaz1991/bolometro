@@ -1,17 +1,22 @@
+import { monthRange, overlaps, validRange } from "./date-range.js";
+import { todayInMadrid } from "./shared/dates.ts";
 import { getUserPosition, originCities, originOf, readNear, withinRadius, writeNear } from "./nearby.js";
 import { matchesQuery, readQuery } from "./search.js";
-// Concert filters by city and month (pure, no DOM). URL: ?ciudad=Burgos&mes=2027-03
+// Concert filters by city and date range (pure, no DOM). URL: ?ciudad=Burgos&from=2027-03-01&to=2027-03-31
 const STYLE_PATTERN = /^[a-z0-9-]+$/;
-const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-export const NO_FILTERS = Object.freeze({ city: "", month: "", style: "" });
+export const NO_FILTERS = Object.freeze({ city: "", style: "" });
 
-/** Query string -> { city, month }. A malformed month is ignored. */
+/** Query string -> filters. The range is validated later by sanitizeFilters; the old ?mes= / ?month= become a range. */
 export function readFilters(search) {
   const params = new URLSearchParams(search ?? "");
-  const month = params.get("mes") ?? "";
   const style = params.get("estilo") ?? "";
-  const filters = { city: params.get("ciudad") ?? "", month: MONTH_PATTERN.test(month) ? month : "", style: STYLE_PATTERN.test(style) ? style : "" };
+  const filters = { city: params.get("ciudad") ?? "", style: STYLE_PATTERN.test(style) ? style : "" };
+  const from = params.get("from");
+  const to = params.get("to");
+  const month = monthRange(params.get("mes") ?? params.get("month"), todayInMadrid());
+  if (from || to) Object.assign(filters, { from: from ?? "", to: to ?? "" });
+  else if (month) Object.assign(filters, month);
   // Only present when active, so the shape without favorites stays the same
   if (params.get("fav") === "1") filters.onlyFavorites = true;
   const q = readQuery(search);
@@ -23,13 +28,16 @@ export function readFilters(search) {
   return filters;
 }
 
-/** { city, month } -> query string ("" if there are no filters). */
-export function writeFilters({ city, month, style, onlyFavorites, q, near, view, hideFestivals }) {
+/** Filters -> query string ("" if there are no filters). */
+export function writeFilters({ city, from, to, style, onlyFavorites, q, near, view, hideFestivals }) {
   const params = new URLSearchParams();
   if (onlyFavorites) params.set("fav", "1");
   if (style) params.set("estilo", style);
   if (city) params.set("ciudad", city);
-  if (month) params.set("mes", month);
+  if (from && to) {
+    params.set("from", from);
+    params.set("to", to);
+  }
   if (q) params.set("q", q);
   writeNear(params, near);
   if (view === "map") params.set("view", "map");
@@ -39,8 +47,8 @@ export function writeFilters({ city, month, style, onlyFavorites, q, near, view,
 }
 
 // The map view is not a filter
-export function hasFilters({ city, month, style, onlyFavorites, q, near, hideFestivals }) {
-  return Boolean(city || month || style || onlyFavorites || q || near || hideFestivals);
+export function hasFilters({ city, from, style, onlyFavorites, q, near, hideFestivals }) {
+  return Boolean(city || from || style || onlyFavorites || q || near || hideFestivals);
 }
 
 /** Filter area of a concert: its `area` or, without one, its city. */
@@ -50,32 +58,32 @@ export const areaOf = (c) => c.area ?? c.city;
 /** True if some concert belongs to a festival (the "include festivals" checkbox is only shown then). */
 export const hasFestivals = (concerts) => concerts.some((c) => c.festival);
 
-export function filterConcerts(concerts, { city, month, onlyFavorites, q, near, hideFestivals }, favorites = []) {
+export function filterConcerts(concerts, { city, from, to, onlyFavorites, q, near, hideFestivals }, favorites = []) {
   const favSet = new Set(favorites);
   // "Near" (BOLO-74): the radius is measured from the chosen city or from the in-memory position
   const base = near ? withinRadius(concerts, originOf(near, concerts), near.radius) : concerts;
-  return base.filter((c) => !(hideFestivals && c.festival)).filter((c) => (!city || areaOf(c) === city) && (!month || c.date.startsWith(month))
+  return base.filter((c) => !(hideFestivals && c.festival)).filter((c) => (!city || areaOf(c) === city) && (!from || overlaps(c, from, to))
     && (!onlyFavorites || favSet.has(c.bandSlug)) && matchesQuery(c, q));
 }
 
 /**
- * Unique areas (sorted in Spanish) and "YYYY-MM" months present in the data. `metro` lists the areas that group
+ * Unique areas (sorted in Spanish) present in the data. `metro` lists the areas that group
  * some municipality different from the area itself (they are labelled "X and metropolitan area" (i18n)).
  */
 export function filterOptions(concerts) {
   const cities = [...new Set(concerts.map(areaOf))].sort((a, b) => a.localeCompare(b, "es"));
   const metro = cities.filter((a) => concerts.some((c) => areaOf(c) === a && c.city !== a));
-  const months = [...new Set(concerts.map((c) => c.date.slice(0, 7)))].sort();
   // Cities with coordinates: possible origins of "near" (BOLO-74)
-  return { cities, metro, months, places: originCities(concerts) };
+  return { cities, metro, places: originCities(concerts) };
 }
 
 /** Drops values that do not exist in the data; cities match ignoring case (hand-written links). */
-export function sanitizeFilters({ city, month, style, onlyFavorites, q, near, view, hideFestivals }, { cities, months, styles, places }) {
+export function sanitizeFilters({ city, from, to, style, onlyFavorites, q, near, view, hideFestivals }, { cities, styles, places, today = todayInMadrid() }) {
   const found = cities.find((c) => c.toLowerCase() === (city ?? "").toLowerCase());
-  const result = { city: found ?? "", month: months.includes(month) ? month : "",
+  const result = { city: found ?? "",
     // Without a styles list (band page) the style does not apply
     style: styles?.includes(style) ? style : "" };
+  Object.assign(result, validRange(from, to, today));
   if (onlyFavorites) result.onlyFavorites = true;
   if (q) result.q = q;
   if (view === "map") result.view = "map";

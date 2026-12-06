@@ -22,20 +22,13 @@ test("tarjeta de concierto: acciones con grupo, sala, ciudad y fecha en el nombr
   `);
 });
 
-test("calendario: navegación con el mes destino, días con botón y tabla con nombre", async ({ page }) => {
+test("fechas: botón, días con nombre y flechas con el mes destino", async ({ page }) => {
   await open(page, "/");
-  await expect(page.locator("section.calendar").first()).toMatchAriaSnapshot(`
-    - 'button /Mes anterior: .+ de .+/': ‹
-    - heading /.+ de .+/ [level=2]
-    - 'button /Mes siguiente: .+ de .+/': ›
-    - table "Calendario de conciertos":
-      - rowgroup:
-        - row "lun mar mié jue vie sáb dom":
-          - columnheader "lun"
-          - columnheader "dom"
-  `);
-  const day = page.locator("section.calendar button.has-concert").first();
-  await expect(day).toHaveAttribute("aria-pressed", "false");
+  await page.locator("#dates-toggle").click();
+  await expect(page.getByRole("dialog", { name: "Fechas" })).toBeVisible();
+  await expect(page.locator("#dates-next")).toHaveAccessibleName(/Mes siguiente: .+ de .+/);
+  const day = page.locator("#dates-panel .picker-day.has-concert").first();
+  await expect(day).toHaveAccessibleName(/\d+ de .+, hay conciertos/);
   await day.click();
   await expect(day).toHaveAttribute("aria-pressed", "true");
   await expect(day).toBeFocused();
@@ -46,6 +39,7 @@ test("filtros: barra de búsqueda, chips y panel con controles etiquetados", asy
   await expect(page.getByRole("search", { name: "Filtrar conciertos" })).toMatchAriaSnapshot(`
     - search "Filtrar conciertos":
       - combobox "Buscar grupo, sala o ciudad"
+      - button /Fechas: .+/
       - button "Filtros"
   `);
   await expect(page.getByRole("group", { name: "Estilo" }).getByRole("button", { name: "Todos los estilos" })).toHaveAttribute("aria-pressed", "true");
@@ -56,7 +50,6 @@ test("filtros: barra de búsqueda, chips y panel con controles etiquetados", asy
       - button "Cerrar"
       - group "Ciudad":
         - button "Todas las ciudades" [pressed]
-      - combobox "Mes"
       - button /Solo favoritos/ [disabled]
       - button "Quitar filtros" [disabled]
       - button /Ver \\d+ conciertos/

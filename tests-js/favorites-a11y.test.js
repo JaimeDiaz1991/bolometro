@@ -56,7 +56,7 @@ describe("/favorites page", () => {
   it("one h1, h2 headings, ul/li and an aria-live counter", async () => {
     ctx = await mountApp({ path: "/favorites", storage: withFavs("uno", "dos") });
     expect(document.querySelectorAll("h1").length).toBe(1);
-    const headings = [...ctx.listing.querySelectorAll("h1, h2, h3:not(.month-heading):not(.band)")].map((h) => h.tagName);
+    const headings = [...ctx.listing.querySelectorAll("h1, h2, h3:not(.month-heading):not(.band):not(.dates-month-title)")].map((h) => h.tagName);
     expect(headings.every((h) => h === "H2")).toBe(true); // the page h1 lives outside the listing
     expect(ctx.listing.querySelector(".favorite-bands ul").children.length).toBe(2);
     expect([...ctx.listing.querySelector(".favorite-bands ul").children].every((li) => li.tagName === "LI")).toBe(true);

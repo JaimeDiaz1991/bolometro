@@ -40,7 +40,7 @@ describe("search bar", () => {
 
 describe("filters panel", () => {
   it("counts the active filters and toggles aria-expanded", () => {
-    renderList(container, view(), { filters: { city: "Burgos", month: "2027-03" } });
+    renderList(container, view(), { filters: { city: "Burgos", onlyFavorites: true } });
     const toggle = $("#filters-toggle");
     expect(toggle.textContent).toBe(`${es.filtersButton} (2)`);
     expect(toggle.getAttribute("aria-controls")).toBe("filters-panel");
@@ -87,7 +87,7 @@ describe("style chips", () => {
 
 describe("status line and empty state", () => {
   it("shows the checked date and one removable tag per filter", () => {
-    renderList(container, view(), { filters: { city: "Burgos", month: "2027-04" } });
+    renderList(container, view(), { filters: { city: "Burgos", from: "2027-04-01", to: "2027-04-30" } });
     expect($(".count").textContent).toBe("1 concierto");
     expect($(".checked-on").textContent).toContain("Datos comprobados el");
     const tags = () => [...container.querySelectorAll(".filter-tag")];

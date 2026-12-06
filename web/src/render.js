@@ -2,12 +2,12 @@
 import { isSafeHttpsUrl } from "./shared/safe-url.js";
 import { renderReportDialog } from "./feedback-form.js";
 import { renderActionsMenu } from "./actions-menu.js";
-import { renderCalendar } from "./calendar-render.js";
 import { renderConcertMap } from "./concert-map.js";
 import { favorites } from "./favorites.js";
 import { originOf } from "./nearby.js";
 import { suggestBandLink } from "./search-box.js";
-import { announceCount, announcer, changeLabel, monthText, renderFilterBar, renderFilterTags, renderStyleChips, restorePanel, viewToggle } from "./filter-bar.js";
+import { announceCount, announcer, changeLabel, renderFilterBar, renderFilterTags, renderStyleChips, restorePanel, viewToggle } from "./filter-bar.js";
+import { datesText } from "./date-picker.js";
 import { renderFavoriteButton } from "./favorite-button.js";
 import { filterConcerts, filterOptions, hasFilters, NO_FILTERS, sanitizeFilters } from "./filters.js";
 import { buildIcs, googleCalendarUrl, icsFilename } from "./ics.js";
@@ -357,13 +357,13 @@ function emptyText(filters, styleLabel, emptyKey = "noConcerts") {
   if (filters.q && !filters.onlyFavorites) return t("noConcertsSearch", { q: filters.q });
   if (filters.onlyFavorites) return t(favorites.list().length ? "noConcertsFavorites" : "noFavoritesFilter");
   if (filters.style) {
-    const more = filters.city || filters.month;
+    const more = filters.city || filters.from;
     return t(more ? "noConcertsStyleMore" : "noConcertsStyle", { style: styleLabel });
   }
-  const params = { city: filters.city, month: filters.month && monthText(filters.month) };
-  if (filters.city && filters.month) return t("noConcertsCityMonth", params);
+  const params = { city: filters.city, dates: filters.from && datesText(filters) };
+  if (filters.city && filters.from) return t("noConcertsCityDates", params);
   if (filters.city) return t("noConcertsCity", params);
-  if (filters.month) return t("noConcertsMonth", params);
+  if (filters.from) return t("noConcertsDates", params);
   return t(emptyKey);
 }
 
@@ -374,16 +374,21 @@ function styleNameIn(styles, slug, lang) {
 }
 
 // URL params (param, getter, label key) whose value is not valid are removed from the URL (BOLO-57)
-const FILTER_PARAMS = [["estilo", (f) => f.style, "filterStyle"], ["ciudad", (f) => f.city, "filterCity"], ["mes", (f) => f.month, "filterMonth"]];
+const FILTER_PARAMS = [["estilo", (f) => f.style, "filterStyle"], ["ciudad", (f) => f.city, "filterCity"]];
 
 // Only validates what can be validated: without a styles list or without concerts the values are kept
 function cleanInvalidParams(filters, onFilters, { checkStyle, checkRest }) {
   if (!onFilters || typeof location === "undefined") return;
   const params = new URLSearchParams(location.search);
-  const invalid = FILTER_PARAMS.filter(([param, get]) => (param === "estilo" ? checkStyle : checkRest) && params.get(param) && !get(filters));
-  if (!invalid.length) return;
+  const invalid = FILTER_PARAMS.filter(([param, get]) => (param === "estilo" ? checkStyle : checkRest) && params.get(param) && !get(filters))
+    .map(([, , key]) => key);
+  // Dates do not depend on the data (BOLO-111). The old ?mes= / ?month= and a clipped start are rewritten silently
+  const old = params.has("mes") || params.has("month");
+  if ((old || params.has("from") || params.has("to")) && !filters.from) invalid.push("datesTitle");
+  const rewrite = old || (params.has("from") && params.get("from") !== filters.from);
+  if (!invalid.length && !rewrite) return;
   onFilters(filters); // the caller rewrites the URL (replaceState) without the invalid values
-  showToast({ message: t("invalidFilters", { filters: invalid.map(([, , key]) => t(key)).join(", ") }) });
+  if (invalid.length) showToast({ message: t("invalidFilters", { filters: invalid.map((key) => t(key)).join(", ") }) });
 }
 
 // Change made by the user still to be announced (it survives the reload of a style change)
@@ -391,6 +396,8 @@ let pending = null;
 
 function focusAfterRepaint(container, focus) {
   if (!focus) return;
+  // Inside the dates sheet the scroll has just been restored: focusing must not move it
+  if (/^(day|preset|month|date|dates)-/.test(focus)) return container.querySelector(`#${focus}`)?.focus({ preventScroll: true });
   if (focus.startsWith("city:")) {
     [...container.querySelectorAll("#filter-city button")].find((b) => b.dataset.city === focus.slice(5))?.focus();
   } else if (focus === "style-chip") container.querySelector('#filter-style [aria-pressed="true"]')?.focus();
@@ -398,14 +405,14 @@ function focusAfterRepaint(container, focus) {
 }
 
 /**
- * Filters + calendar + list + sources in the same container. `state` ({ month, selectedDate, filters }) belongs
+ * Filters + list + sources in the same container. `state` ({ filters, mapCity, panelOpen, dates* }) belongs
  * to the caller so it survives repaints (for example a language change). `onFilters(filters)` is called when
  * the user changes the filters (the caller syncs the URL).
  */
 export function renderList(container, view, state = {}, opts = {}) {
   const { onFilters, styles: styleList, onStyleChange, linkBands, header, emptyKey, hideFavoritesFilter, onVisible, featured: wantFeatured } = opts;
   const styles = styleList?.length ? styleList : undefined;
-  // With a style filter the city/month options come from the unfiltered list, so they do not disappear
+  // With a style filter the city options come from the unfiltered list, so they do not disappear
   const optionSource = view.optionConcerts ?? view.concerts;
   const options = { ...filterOptions(optionSource), styles: styles?.map((s) => s.slug) };
   state.filters = sanitizeFilters(state.filters ?? NO_FILTERS, options);
@@ -430,8 +437,6 @@ export function renderList(container, view, state = {}, opts = {}) {
   let listedCount = 0;
   const heading = el("h2", { class: "list-heading" }, t("listHeading"));
   heading.hidden = !hasConcerts;
-  // Calendar day filter: repaints only the counter, note and list (the calendar keeps focus)
-  const dayNote = el("p", { class: "day-filter-note" });
   const cityNote = el("p", { class: "day-filter-note map-city-note" });
   const list = el("ul", { id: "concerts", class: "concerts", tabindex: "-1" });
   const featuredSlot = el("div", { class: "featured-slot" });
@@ -440,10 +445,8 @@ export function renderList(container, view, state = {}, opts = {}) {
   // Live region: it must exist before its text changes
   const shareStatus = el("p", { class: "share-status", role: "status", "aria-live": "polite" });
   const paintList = () => {
-    const day = state.selectedDate;
-    const byDay = day ? filtered.filter((c) => c.date === day) : filtered;
-    // A city chosen on the map filters the list like the day does (not in the URL)
-    const listed = state.mapCity ? byDay.filter((c) => c.city === state.mapCity) : byDay;
+    // A city chosen on the map filters the list (not in the URL)
+    const listed = state.mapCity ? filtered.filter((c) => c.city === state.mapCity) : filtered;
     listedCount = listed.length;
     count.textContent = t("concertCount", { count: listed.length });
     // BOLO-109: without filters the first upcoming concert is featured and the list starts at the second
@@ -451,7 +454,6 @@ export function renderList(container, view, state = {}, opts = {}) {
     const rest = top ? listed.filter((c) => c !== top) : listed;
     featuredSlot.replaceChildren(...(top ? [renderFeatured(top, anchors.get(top))] : []));
     list.replaceChildren(...groupByMonth(rest, (i, n) => concertItem(rest[i], anchors.get(rest[i]), shareStatus, linkBands, true, n)));
-    dayNote.hidden = !day;
     cityNote.hidden = !state.mapCity;
     if (state.mapCity) {
       const clearCity = el("button", { type: "button", class: "clear-day" }, t("mapClearCity"));
@@ -464,17 +466,8 @@ export function renderList(container, view, state = {}, opts = {}) {
       });
       cityNote.replaceChildren(t("mapShowingCity", { city: state.mapCity }), " ", clearCity);
     } else cityNote.replaceChildren();
-    // The caller learns which concerts are visible (filters + day), e.g. to filter the directory of bands
+    // The caller learns which concerts are visible (filters + map city), e.g. to filter the directory of bands
     onVisible?.(listed, state);
-    if (!day) return dayNote.replaceChildren();
-    const clear = el("button", { type: "button", class: "clear-day" }, t("clearDayFilter"));
-    clear.addEventListener("click", () => {
-      state.selectedDate = null;
-      pending = { label: "" };
-      renderList(container, view, state, opts);
-      container.querySelector(`button.has-concert[data-date="${day}"]`)?.focus();
-    });
-    dayNote.replaceChildren(t("showingDay", { date: filtered.find((c) => c.date === day)?.fullDate ?? day }), " ", clear);
   };
   const update = (filters, focus) => {
     const styleChanged = filters.style !== state.filters.style;
@@ -484,8 +477,6 @@ export function renderList(container, view, state = {}, opts = {}) {
     onFilters?.(filters);
     // The server resolves the style: the caller reloads and repaints
     if (styleChanged && onStyleChange) return onStyleChange(filters);
-    delete state.month; // the calendar starts again from the filtered data
-    state.selectedDate = null;
     state.mapCity = null;
     renderList(container, view, state, opts);
     focusAfterRepaint(container, focus); // the repaint replaced the DOM
@@ -495,7 +486,7 @@ export function renderList(container, view, state = {}, opts = {}) {
   const withFavorites = Boolean(linkBands) && !hideFavoritesFilter;
   const withViewToggle = Boolean(options.places?.length && linkBands);
   if (styles || optionSource.length >= 2) {
-    nodes.push(renderFilterBar({ options, filters: state.filters, update, withFavorites, concerts: optionSource, state, total: filtered.length, withViewToggle }));
+    nodes.push(renderFilterBar({ options, filters: state.filters, update, withFavorites, concerts: optionSource, listed: view.concerts, state, total: filtered.length, withViewToggle }));
   } else if (withViewToggle) nodes.push(viewToggle(state.filters, update));
   if (styles) nodes.push(renderStyleChips({ styles, styleName, filters: state.filters, update }));
   const checked = el("span", { class: "checked-on" }, view.updated ? `· ${t("filtersCheckedOn", { date: formatDate(view.updated, lang) })}` : "");
@@ -512,13 +503,8 @@ export function renderList(container, view, state = {}, opts = {}) {
         (city ? pinFor(container, city) : container.querySelector("#view-map"))?.focus();
       } }));
   }
-  // The calendar gets `filtered` so the other days stay available
-  if (hasConcerts) nodes.push(renderCalendar(filtered, state, { linkBands, onSelect: () => {
-    paintList();
-    announceCount("", listedCount);
-  } }));
   paintList();
-  nodes.push(featuredSlot, dayNote, cityNote, heading, list,
+  nodes.push(featuredSlot, cityNote, heading, list,
     shareStatus,
     empty,
     sourcesFooter(view));

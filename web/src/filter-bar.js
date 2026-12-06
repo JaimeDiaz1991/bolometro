@@ -1,10 +1,10 @@
 // Sticky search bar, "Filters" panel, style chips and active filter tags (BOLO-110). The URL and the filtering stay in filters.js.
-import { monthLabel } from "./calendar.js";
+import { datesText, renderDateFilter, restoreDatesScroll, withRange } from "./date-picker.js";
 import { favorites } from "./favorites.js";
 import { DEFAULT_RADIUS, RADIUS_OPTIONS, requestPosition, setUserPosition } from "./nearby.js";
 import { renderSearchBox } from "./search-box.js";
 import { navigate } from "./router.js";
-import { hasFestivals, hasFilters, NO_FILTERS, writeFilters } from "./filters.js";
+import { filterConcerts, hasFestivals, hasFilters, NO_FILTERS, writeFilters } from "./filters.js";
 import { track } from "./analytics.js";
 import { currentLanguage, t } from "./i18n.js";
 import { initSheet, openSheet, closeSheet } from "./native-ui.js";
@@ -16,8 +16,6 @@ function el(tag, attributes = {}, ...children) {
   node.append(...children); // strings are inserted as text nodes
   return node;
 }
-
-export const monthText = (value) => monthLabel({ year: Number(value.slice(0, 4)), month: Number(value.slice(5, 7)) }, currentLanguage());
 
 function selectField(id, labelText, allText, values, selected, labelOf, onChange, disabledOf = () => "") {
   const select = el("select", { id, name: id });
@@ -158,15 +156,15 @@ function openPanel(dialog) {
     if (typeof dialog.show === "function") dialog.show();
     else dialog.setAttribute("open", "");
   } else openSheet(dialog);
-  dialog.parentElement.querySelector("#filters-toggle").setAttribute("aria-expanded", "true");
+  dialog.parentElement.querySelector(`[aria-controls="${dialog.id}"]`).setAttribute("aria-expanded", "true");
 }
 
 // The anchored panel is not modal: Escape and outside clicks are handled here (one global listener each).
 // Capture phase: the target is still in the DOM, before a click inside the panel repaints it.
-const anchoredPanel = () => document.querySelector("#filters-panel[data-anchored][open]");
+const anchoredPanel = () => document.querySelector(".filters-sheet[data-anchored][open]");
 document.addEventListener("click", (event) => {
   const dialog = anchoredPanel();
-  if (dialog && !dialog.contains(event.target) && !event.target.closest?.("#filters-toggle")) closeSheet(dialog);
+  if (dialog && !dialog.contains(event.target) && !event.target.closest?.(`[aria-controls="${dialog.id}"]`)) closeSheet(dialog);
 }, true);
 document.addEventListener("keydown", (event) => {
   const dialog = anchoredPanel();
@@ -175,13 +173,35 @@ document.addEventListener("keydown", (event) => {
 
 /** After a repaint, opens the new panel again (without repeating the entry animation). */
 export function restorePanel(container, state) {
-  const dialog = container.querySelector("#filters-panel");
-  if (!state.panelOpen || !dialog) return;
+  const dialog = state.panelOpen && container.querySelector(`#${state.panelOpen}-panel`);
+  if (!dialog) return;
   dialog.classList.add("no-anim");
   openPanel(dialog);
+  if (state.panelOpen === "dates") restoreDatesScroll(dialog, state);
 }
 
-const activeInPanel = (f) => [f.city, f.month, f.near, f.onlyFavorites, f.hideFestivals].filter(Boolean).length;
+// Open/close behaviour shared by the "Filters" and "Dates" sheets (`name` is the id prefix)
+function wirePanel(name, toggle, dialog, state) {
+  initSheet(dialog);
+  dialog.addEventListener("close", () => {
+    if (!dialog.isConnected) return;
+    // The close event is asynchronous: the other panel may already be the open one
+    if (state.panelOpen === name) state.panelOpen = false;
+    dialog.removeAttribute("data-anchored");
+    dialog.classList.remove("no-anim");
+    toggle.setAttribute("aria-expanded", "false");
+    // Do not steal the focus from something outside the panel that was just clicked
+    if (document.activeElement === document.body || dialog.contains(document.activeElement)) toggle.focus();
+  });
+  toggle.addEventListener("click", () => {
+    if (dialog.open) return closeSheet(dialog);
+    state.panelOpen = name;
+    openPanel(dialog);
+    if (name === "dates") restoreDatesScroll(dialog, state);
+  });
+}
+
+const activeInPanel = (f) => [f.city, f.near, f.onlyFavorites, f.hideFestivals].filter(Boolean).length;
 
 function filtersPanel({ options, filters, update, withFavorites, concerts, state, total }) {
   const n = activeInPanel(filters);
@@ -195,40 +215,27 @@ function filtersPanel({ options, filters, update, withFavorites, concerts, state
       button({ class: "sheet-close", "data-sheet-close": "" }, t("close"))),
     el("div", { class: "sheet-body" },
       cityGroup(options, filters, update),
-      selectField("filter-month", t("filterMonth"), t("allMonths"), options.months, filters.month, monthText,
-        (month) => update({ ...filters, month }, "filter-month")),
       ...(withFavorites ? favoritesFilterButton(filters, update) : []),
       ...(withFavorites && hasFestivals(concerts) ? [festivalsToggle(filters, update)] : []),
       ...(withFavorites && options.places?.length ? nearControls(options, filters, update, state) : [])),
     el("div", { class: "sheet-footer" }, clear, button({ class: "show-results", "data-sheet-close": "" }, t("filtersShow", { count: total }))));
-  initSheet(dialog);
-  dialog.addEventListener("close", () => {
-    if (!dialog.isConnected) return;
-    state.panelOpen = false;
-    dialog.removeAttribute("data-anchored");
-    dialog.classList.remove("no-anim");
-    toggle.setAttribute("aria-expanded", "false");
-    // Do not steal the focus from something outside the panel that was just clicked
-    if (document.activeElement === document.body || dialog.contains(document.activeElement)) toggle.focus();
-  });
-  toggle.addEventListener("click", () => {
-    if (dialog.open) return closeSheet(dialog);
-    state.panelOpen = true;
-    openPanel(dialog);
-  });
+  wirePanel("filters", toggle, dialog, state);
   return [toggle, dialog];
 }
 
-/** Sticky bar: search box, "Filters" button, list/map switch and the panel. */
-export function renderFilterBar({ options, filters, update, withFavorites, concerts, state, total, withViewToggle }) {
+/** Sticky bar: search box, "Dates" and "Filters" buttons, list/map switch and the panel. */
+export function renderFilterBar({ options, filters, update, withFavorites, concerts, listed = concerts, state, total, withViewToggle }) {
   const searchBox = withFavorites ? [renderSearchBox({ concerts, query: filters.q ?? "",
     // Enter or choosing a result moves the focus to the list, which closes the on-screen keyboard
     onQuery: (q, { submit } = {}) => update({ ...filters, q }, submit ? "concerts" : "search-box-input"),
     onCity: (city) => update({ ...filters, city, q: "" }, "concerts"),
     onNavigate: navigate })] : [];
   const [toggle, dialog] = filtersPanel({ options, filters, update, withFavorites, concerts, state, total });
+  const [datesToggle, datesDialog] = renderDateFilter({ filters, state, update, total, allConcerts: concerts,
+    concerts: filterConcerts(listed, withRange(filters), favorites.list()) });
+  wirePanel("dates", datesToggle, datesDialog, state);
   const form = el("form", { class: "filters", role: "search", "aria-label": t("filtersLabel") },
-    ...searchBox, toggle, ...(withViewToggle ? [viewToggle(filters, update)] : []), dialog);
+    ...searchBox, datesToggle, toggle, ...(withViewToggle ? [viewToggle(filters, update)] : []), datesDialog, dialog);
   form.addEventListener("submit", (event) => event.preventDefault());
   return form;
 }
@@ -258,11 +265,11 @@ function activeTags(filters, styleName, options) {
     if (empty === undefined) delete next[key];
     return next;
   };
-  const { style, city, month, q, near, onlyFavorites, hideFestivals } = filters;
+  const { style, city, from, q, near, onlyFavorites, hideFestivals } = filters;
   return [
     style && ["style", styleName(style), without("style", "")],
     city && ["city", cityLabel(options, city), without("city", "")],
-    month && ["month", monthText(month), without("month", "")],
+    from && ["dates", datesText(filters), withRange(filters)],
     q && ["q", `«${q}»`, without("q")],
     near && ["near", `${near.geo ? t("nearGeo") : near.city} · ${kilometers(near.radius)}`, without("near")],
     onlyFavorites && ["onlyFavorites", t("onlyFavorites"), without("onlyFavorites")],
@@ -299,7 +306,7 @@ export function announceCount(label, count) {
   const text = t("concertCount", { count });
   const message = label ? `${label}: ${text}` : text;
   clearTimeout(sheetTimer);
-  const modal = document.querySelector("#filters-panel[open]:not([data-anchored])");
+  const modal = document.querySelector(".filters-sheet[open]:not([data-anchored])");
   if (!modal) {
     announcer().textContent = message;
     return;

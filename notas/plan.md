@@ -1,59 +1,48 @@
-# Plan BOLO-110 - Cartel 5/7: barra fija, panel «Filtros», chips y filtros activos
+# Plan BOLO-111: filtro de rango de fechas (Cartel 6/7)
 
-## Objetivo
-Sustituir los 7 filtros apilados por barra sticky + panel «Filtros» + chips de estilo + línea de estado, sin cambiar la URL ni la lógica de filtrado.
+**Objetivo:** sustituir el filtro de mes y el calendario grande por un botón de fechas en la barra, con atajos y selector de rango. Sin datos nuevos de internet.
 
 ## Decisiones
-- Solo front. No cambian `readFilters`/`writeFilters`/`sanitizeFilters`/`cleanInvalidParams` ni la API.
-- Código nuevo en `web/src/filter-bar.js`: mover desde `render.js` `selectField`, favoritos, festivales, `nearControls`, `viewToggle` y `renderFilters`; importar desde `render.js`.
-- DOM (hijos directos del contenedor, en orden): `form.filters[role=search]` (barra: buscador, `#filters-toggle`, `.view-toggle`, `dialog#filters-panel.sheet.filters-sheet`), `div#filter-style.style-chips[role=group]`, `.filter-status`, mapa, calendario, resto.
-- Se conservan ids y clases: `#filter-month`, `#filter-near`, `#filter-radius` (selects), `#near-me`, `#filter-fav`, `#filter-festivals`, `#view-list`, `#view-map`, `.count`, `#no-concerts`, `.clear-filters`.
-- N de «Filtros (N)» cuenta ciudad, mes, cerca, favoritos y festivales ocultos (estilo y `q` ya se ven fuera).
+- Estado: `filters.from`/`filters.to` (ISO, solo presentes si hay rango; un día = from==to) sustituye a `filters.month`.
+- URL: `?from=&to=`. Antiguos `?mes=` (el real en el código) y `?month=` (el del ticket) -> día 1..último del mes (desde hoy si es el actual).
+- Validación (como BOLO-57): formato/fecha imposible, from>to, solo uno de los dos o rango entero pasado => se limpia de la URL con toast `invalidFilters`. from pasado con to futuro => se recorta a hoy. Un rango válido sin conciertos se conserva.
+- Solape: un festival entra si `c.date <= to && (c.dateEnd ?? c.date) >= from`; los puntos rojos marcan todos sus días.
+- `state.selectedDate` desaparece; `state.mapCity` sigue igual.
 
 ## Pasos
-1. Buscador (`search-box.js`): label `.visually-hidden` (añadir la clase al selector existente `.search-status`, sin literales nuevos), `enterkeyhint="search"`; Enter sin opción activa llama `onQuery(texto, { submit: true })`. En `render.js`, con submit el foco va a `#concerts` (`tabindex="-1"`), lo que cierra el teclado; elegir una sala igual. Escape no mueve el foco a la lista. Sigue habiendo un solo `aria-live` en la caja.
-2. Panel: `#filters-toggle` con `aria-expanded`/`aria-controls`. Dentro: asa decorativa (`aria-hidden`), título, «Cerrar» (`data-sheet-close`), `.sheet-body` y `.sheet-footer` con `.clear-filters` (disabled sin filtros) y «Ver N conciertos» (`data-sheet-close`).
-   - Ciudad: `div#filter-city[role=group][aria-labelledby]` con botones `data-city` y `aria-pressed` («Todas» = ""), etiqueta `metroArea` como hoy.
-3. Apertura: móvil con `initSheet`/`openSheet` (modal, tocar fuera cierra). Escritorio (`matchMedia` min-width, protegido si no existe) con `dialog.show()` bajo la barra; Esc y clic fuera cierran a mano (un solo listener global).
-4. Repintado: `renderList` reemplaza todo el DOM. Guardar `state.panelOpen`; tras `replaceChildren`, reabrir el diálogo nuevo y devolver el foco al control pulsado (en ciudad: el botón con el mismo `data-city`). Al cerrar: `panelOpen=false`, `aria-expanded=false`, foco a `#filters-toggle`. Al reabrir no repetir la animación de entrada (clase `.no-anim`).
-5. Chips (solo con `styles`): «Todos» + `button[data-style][aria-pressed]` con texto «Folk 4», clase `styleTint(slug, styles)`, `disabled` si 0 conciertos y no está activo (nombre accesible con `styleNoConcerts`). Pulsar el activo lo quita. En `app.js` `onStyleChange`, enfocar `#filter-style [aria-pressed="true"]`.
-6. Línea de estado: `.count` + « · Datos comprobados el {fecha}» (`formatDate(view.updated)`, en un span aparte para que `.count` siga siendo solo el número). Etiquetas `button.filter-tag` por estilo, ciudad, mes, `q`, cerca, favoritos y festivales, con «✕» `aria-hidden` y `aria-label="Quitar filtro: X"`. Las notas de día y de ciudad del mapa no cambian.
-7. Anuncio: nodo único `#filter-announcer[role=status]` (visualmente oculto) en `document.body`, que sobrevive a repintados y recargas por estilo. Tras un cambio del usuario: «{etiqueta}: N conciertos» (al quitar: «N conciertos»). No anunciar en la carga inicial. Quitar `aria-live` de `.count` para no duplicar.
-8. Vacío: `#no-concerts.empty` en negativo, con título «Nada en cartel con estos filtros» + el texto actual de `emptyText` + botón `.empty-clear` «Quitar filtros» (y `suggestBandLink` con `q`). Sin filtros activos: texto actual sin título ni botón.
-9. «Solo favoritos (N)»: N = `favorites.list().length`, repintado en `paintFavoritesFilter`.
-10. CSS (`styles.css`, antes del bloque final BOLO-101; solo tokens):
-    - `.filters` sticky `top:0`, fondo `--paper`, `border-bottom: var(--line-thick) solid var(--ink)`, z-index sobre `.month-heading`.
-    - Móvil: buscador 100% y debajo botones (Filtros al 50% o repartido con Lista/Mapa). `@container (min-width: 560px)`: una fila.
-    - `--search-bar-h` (hoy `0px`) sobrescrito con `calc()` de tokens según ancho, para que el mes se pegue debajo.
-    - Chips: `overflow-x:auto`, `scroll-snap-type:x proximity`, `scrollbar-width:none`, margen negativo + padding. Chips no sticky. Barra + chips <= ~170px en 375px. Objetivos >= `--target`/44px.
-    - Compactado: `@supports (animation-timeline: scroll())` dentro de `prefers-reduced-motion: no-preference`, solo padding/sombra.
-    - Quitar CSS muerto de `.filters`/`.filter` y, si encoge, regenerar baseline (`node scripts/update-tokens-baseline.mjs`). Conservar el bloque `base-select` y la regla `.clear-filters:disabled` (tests).
-11. Locales es/en: `filtersButton`, `filtersTitle`, `filtersShow_one/_other`, `filtersCheckedOn`, `removeFilter`, `filterAnnounce`, `emptyTitle`; reutilizar `close`, `clearFilters`, `allCities`, `allStyles`.
-12. `CLAUDE.md`: una línea BOLO-110 (con pendientes).
+1. `web/src/date-range.js` (nuevo, puro, sobre `shared/dates.ts`; hoy = `todayInMadrid()`):
+   - `presetRange(id, today)`: any, today, weekend (vie-dom; sáb/dom desde hoy hasta dom), 7d (hoy+6), 30d (hoy+29), 3m (hasta el día anterior a hoy+3 meses).
+   - `pickDay({from,to,pending}, day)`: 1º fija from=to=day y pending; 2º ordena y cierra; 3º reinicia.
+   - `monthRange(ym, today)`, `rangeLabel(from,to,locale)` («Cualquier fecha»/«12 dic»/«10 ene – 15 feb»), `daysWithConcerts(concerts)`, `overlaps(c, from, to)`.
+   - Mover aquí de `calendar.js` lo reutilizado: `addMonths`, `buildMonthGrid`, `monthTitle`, `weekdayLabels`, `dayLabel`.
+2. `filters.js`: `readFilters` (from/to/mes/month), `writeFilters`, `hasFilters`, `filterConcerts` (usa `overlaps`), `sanitizeFilters`; quitar `months`.
+3. `web/src/date-picker.js` (nuevo, DOM con `el`): `renderDateFilter({filters, concerts, state, update, countFor})` -> `[boton#dates-toggle, dialog#dates-panel.sheet]`.
+   - Botón con icono SVG (createElementNS), `aria-expanded`, `aria-controls`. Reutilizar `initSheet`/`openSheet`/`closeSheet` y el patrón anclado en >=48rem de `filter-bar.js` (generalizar `openPanel`, listeners Escape/clic fuera y `restorePanel` a ambos paneles, `state.panelOpen = "filters"|"dates"`).
+   - Asa, «Fechas», «Cerrar»; atajos `aria-pressed`; «Desde → Hasta» (pulsar Desde reinicia); meses desde el actual en carril `scroll-snap-type: x mandatory`. Renderizar como mínimo 3 y hasta el mes del último concierto o de `to`.
+   - Flechas con `aria-label` del mes destino, deshabilitada la anterior en el mes actual (`scrollTo`/`scrollBy`, con guarda para happy-dom). Escritorio 2 meses visibles.
+   - Día = `button` con `aria-label` «10 de enero, hay conciertos», `aria-current="date"` hoy, `disabled` pasados, `aria-pressed` si está en el rango, punto `aria-hidden`. Botón «Todo enero» por mes. Leyenda «Hay conciertos».
+   - Vista previa en `pointerenter`/`focus` solo si `matchMedia("(hover:hover)")` y hay pending: clase `.preview` y texto «10 ene – 25 ene: N concierto(s). Pulsa para confirmar». En táctil: «Ahora toca el último día».
+   - Pie fijo: resumen `role="status"`, «Borrar», «Ver N conciertos» (cierra).
+   - **Repintado:** cada toque llama a `update()`, que repinta todo. Guardar en `state` `datesPending`, el mes visible (scroll) y el día enfocado, y restaurar foco y scroll tras repintar (ampliar `focusAfterRepaint` en `render.js`).
+   - Los puntos usan `filterConcerts(concerts, {...filters, from:"", to:""}, favorites.list())`; el estilo ya viene filtrado del servidor (usar `view.concerts`, no `optionConcerts`).
+4. `filter-bar.js`: meter el botón en la barra; quitar `selectField("filter-month")`, `monthText` del panel y `month` de `activeInPanel`; etiqueta quitable de rango en `activeTags` (borra from y to). El botón existe también donde no hay `withFavorites`. `announceCount`: contemplar `#dates-panel` modal (hoy solo `#filters-panel`).
+5. `render.js`: quitar `renderCalendar`, `dayNote`, `selectedDate`, `delete state.month`; `emptyText` y `FILTER_PARAMS` con el rango (claves `noConcertsDates`, `noConcertsCityDates`). Revisar `pickFeatured`.
+6. `app.js`: `matchesFilters` con `overlaps`; quitar `delete current.month` y poner a cero `datesPending`.
+7. Borrar `calendar.js` y `calendar-render.js` (mirar antes con Grep `isIsoDate`, `monthLabel` y otros importadores). No tocar `.calendar-actions` ni los `.ics` (añadir al calendario).
+8. `locales/{es,en}.json`: textos nuevos; quitar los del calendario y mes sin uso.
+9. `styles.css`: quitar CSS del calendario; nuevo bloque con container queries, celdas `aspect-ratio: 1` y min 44px (`--target`), pasados atenuados, hoy en `--red`, vista previa `dashed` dentro de `@media (hover: hover)`, atajos en fila deslizable. Nota: 7x44 = 308px, así que en 375px (y 320px) reducir el padding lateral del mes y sin gap. Solo tokens; si el baseline encoge, `node scripts/update-tokens-baseline.mjs`. Nada de `style=` inline.
+10. Docs: `CLAUDE.md` (sustituir líneas BOLO-52/69, BOLO-59, BOLO-110 «botón Fechas» pendiente) y `/design` si menciona el calendario.
 
 ## Tests
-Se rompen y hay que actualizar:
-- `filters-render.test.js`: `#filter-city`/`#filter-style` dejan de ser select (valor, `options`, `label[for]`), y `aria-live` de `.count`.
-- `app-routes.test.js` (~212-260), `day-filter.test.js` (~75), `favorites-e2e.test.js` (~125-132), `home-bands-filters.test.js` (`choose("#filter-city")`): pasar a clic en botones.
-- `render.test.js` ~142 (`form.filters + section.calendar`); revisar `nearby-ui`, `search-box` y `favorites-a11y` (axe).
-- `e2e/aria.spec.js` (~44): nuevo snapshot; revisar `e2e/target-size.spec.js`.
-
-Nuevos:
-- `tests-js/filter-bar.test.js`: atributos del buscador y foco a `#concerts` con Enter; N y `aria-expanded`; panel sigue abierto tras elegir ciudad; chips (recuento, tinta, disabled, URL `estilo`); etiquetas y su ✕; anuncio «Indie: 9 conciertos»; vacío con botón.
-- `filters.test.js` (URL) debe pasar sin cambios.
-- `e2e/filter-bar.spec.js` a 375px (escrito, no ejecutado): abrir la hoja y cerrar tocando fuera y con «Ver N», filtrar por ciudad, medir barra+chips <= 170px, captura.
-- Cierre: `npm run check`.
-
-## Datos de internet
-Ninguno.
-
-## Pendiente (fuera de esta pasada)
-- `::scroll-button` en los chips.
-- Botón «Fechas» (Cartel 6/7): el mes queda dentro del panel.
-- «Reaparece al subir» según dirección: `scroll()` solo conoce la posición, así que se compacta al alejarse del inicio y se expande al volver. La dirección exigiría JS o `scroll-state()`.
-- Verificación en navegador real.
+- Nuevo `tests-js/date-range-filter.test.js` (`date-range.test.js` ya existe, es de festivales): atajos con hoy viernes, sábado, domingo y lunes; orden inverso; doble toque; 3er toque; «Todo mes»; etiqueta; solape festival.
+- Nuevo `tests-js/date-picker.test.js`: aria del botón y los días, pasados deshabilitados, puntos según otros filtros, flechas, teclado (botones nativos, foco conservado), Borrar, «Ver N».
+- `filters.test.js`/`filters-render.test.js`: URL from/to, inválidos, conversión de `mes`/`month`.
+- Borrar `calendar.test.js`, `calendar-render.test.js`, `day-filter.test.js`; adaptar los que usen mes o calendario (`render`, `filter-bar`, `home-bands-filters`, `month-groups`, `featured`, `nearby-ui`, `band-card`, `poster-row`, etc.). Fijar «hoy» con fake timers.
+- `e2e/date-filter.spec.js` (375px, no se ejecuta): Este finde, rango deslizando al mes siguiente, «Ver N», captura. Actualizar `e2e/aria.spec.js`.
+- Verificación: `npm run check`.
 
 ## Riesgos
-- Repintado con el diálogo abierto (foco, parpadeo): lo cubre el paso 4. El cambio de estilo recarga datos, pero los chips están fuera del panel.
-- happy-dom no calcula layout ni `matchMedia` fiable: alturas y sticky solo se comprueban en e2e.
-- La ficha de grupo y la ruta de estilo comparten `renderList`: allí la barra va sin buscador ni favoritos, como hoy.
+- Repintado completo con la hoja abierta (foco, scroll, anuncios): es lo más delicado.
+- El ticket dice `?month=` pero la app usa `?mes=`: se aceptan ambos.
+- Arrastre con el dedo fuera de alcance. Sin verificar en navegador real.
+- Presupuesto: muchos tests antiguos dependen del calendario; ejecutar vitest pronto y corregir solo lo que falle.
