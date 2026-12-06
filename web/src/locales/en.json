@@ -360,5 +360,8 @@
   "stampText": "Season 26/27 · No. {{n}} dates",
   "colophon": "Bolómetro — Printed in Spain",
   "footerSources": "Sources: {{hosts}}",
-  "languageGroup": "Language"
+  "languageGroup": "Language",
+  "rowNumber": "No. {{n}}",
+  "monthCount_one": "{{n}} date",
+  "monthCount_other": "{{n}} dates"
 }

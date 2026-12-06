@@ -18,7 +18,7 @@ const view = () => ({
 });
 
 let container, state;
-const items = () => container.querySelectorAll("ul#concerts > li");
+const items = () => container.querySelectorAll("ul#concerts li.concert");
 const dayButton = (date) => container.querySelector(`button.has-concert[data-date="${date}"]`);
 const count = () => container.querySelector(".count").textContent;
 function mount(lang = "es") {

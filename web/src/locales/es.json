@@ -360,5 +360,8 @@
   "stampText": "Temporada 26/27 · Nº {{n}} fechas",
   "colophon": "Bolómetro — Impreso en España",
   "footerSources": "Fuentes: {{hosts}}",
-  "languageGroup": "Idioma"
+  "languageGroup": "Idioma",
+  "rowNumber": "Nº {{n}}",
+  "monthCount_one": "{{n}} fecha",
+  "monthCount_other": "{{n}} fechas"
 }
