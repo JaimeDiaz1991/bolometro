@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 // End-to-end favorites flows (real app in happy-dom, no network or browser).
+import { clickCity } from "./helpers/filter-bar.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import es from "../web/src/locales/es.json";
 import { fakeStorage, mountApp, settle, unmountApp } from "./helpers/favorites-e2e.js";
@@ -122,21 +123,19 @@ describe("only-favorites filter", () => {
     expect(location.search).toContain("fav=1");
     expect(names()).toEqual(["Dos", "Dos"]);
     // combined with city
-    const city = ctx.listing.querySelector("#filter-city");
-    city.value = "Madrid";
-    city.dispatchEvent(new Event("change", { bubbles: true }));
+    clickCity(ctx.listing, "Madrid");
     expect(names()).toEqual(["Dos"]);
     expect(location.search).toContain("fav=1");
     // removing the favorite keeps the filter on, with no results
     ctx.fav.remove("dos");
-    ctx.listing.querySelector("#filter-city").dispatchEvent(new Event("change", { bubbles: true }));
+    clickCity(ctx.listing, "Madrid");
     expect(names()).toEqual([]);
   });
 
   it("favorites without concerts show noConcertsFavorites", async () => {
     ctx = await mountApp({ path: "/?fav=1", storage: fakeStorage({ "bolometro.favorites.v1": JSON.stringify({ v: 1, slugs: ["otro"] }) }) });
     expect(ctx.listing.querySelector("#no-concerts").hidden).toBe(false);
-    expect(ctx.listing.querySelector("#no-concerts").textContent).toBe(es.noConcertsFavorites);
+    expect(ctx.listing.querySelector("#no-concerts p").textContent).toBe(es.noConcertsFavorites);
   });
 
   it("a fav=1 URL is honoured on load", async () => {

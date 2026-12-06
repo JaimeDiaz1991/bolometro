@@ -139,7 +139,7 @@ describe("renderList", () => {
     renderList(container, viewModel());
     expect(container.querySelector("section.calendar table.month-grid")).not.toBeNull();
     expect(container.querySelectorAll("li.concert")).toHaveLength(2);
-    expect(container.querySelector("form.filters + section.calendar")).not.toBeNull();
+    expect(container.querySelector(".filter-status + section.calendar")).not.toBeNull();
   });
 
   it("with no concerts there is no calendar, only the empty message", () => {
@@ -152,7 +152,7 @@ describe("renderList", () => {
     renderList(container, viewModel(), state);
     container.querySelector("button.has-concert").click();
     renderList(container, viewModel(), state);
-    expect(container.querySelector("button[aria-pressed=true]").dataset.date).toBe("2027-01-15");
+    expect(container.querySelector(".calendar button[aria-pressed=true]").dataset.date).toBe("2027-01-15");
   });
 
   it("with concerts, the empty message is hidden", () => {

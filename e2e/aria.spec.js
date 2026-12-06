@@ -41,15 +41,25 @@ test("calendario: navegación con el mes destino, días con botón y tabla con n
   await expect(day).toBeFocused();
 });
 
-test("filtros: formulario de búsqueda con selects etiquetados y botones", async ({ page }) => {
+test("filtros: barra de búsqueda, chips y panel con controles etiquetados", async ({ page }) => {
   await open(page, "/");
   await expect(page.getByRole("search", { name: "Filtrar conciertos" })).toMatchAriaSnapshot(`
     - search "Filtrar conciertos":
-      - combobox "Estilo"
-      - combobox "Ciudad"
+      - combobox "Buscar grupo, sala o ciudad"
+      - button "Filtros"
+  `);
+  await expect(page.getByRole("group", { name: "Estilo" }).getByRole("button", { name: "Todos los estilos" })).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#filters-toggle").click();
+  await expect(page.locator("#filters-panel")).toMatchAriaSnapshot(`
+    - dialog "Filtros":
+      - heading "Filtros"
+      - button "Cerrar"
+      - group "Ciudad":
+        - button "Todas las ciudades" [pressed]
       - combobox "Mes"
-      - button "Solo favoritos"
-      - button "Quitar filtros"
+      - button /Solo favoritos/ [disabled]
+      - button "Quitar filtros" [disabled]
+      - button /Ver \\d+ conciertos/
   `);
 });
 

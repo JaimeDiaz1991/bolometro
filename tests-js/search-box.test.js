@@ -53,11 +53,11 @@ describe("search box", () => {
     type("badalona"); key("ArrowDown"); key("Enter");
     expect(onCity).toHaveBeenCalledWith("Badalona");
     type("estraperlo"); key("ArrowDown"); key("Enter");
-    expect(onQuery).toHaveBeenCalledWith("Sala Estraperlo");
+    expect(onQuery).toHaveBeenCalledWith("Sala Estraperlo", { submit: true });
   });
   it("Enter sin opci\u00f3n activa aplica q libre", () => {
     type("zzz"); key("Enter");
-    expect(onQuery).toHaveBeenCalledWith("zzz");
+    expect(onQuery).toHaveBeenCalledWith("zzz", { submit: true });
   });
   it("no results links to suggest a band", () => {
     type("zzzz");
@@ -121,6 +121,6 @@ describe("search box: extra", () => {
     expect(box.querySelectorAll("[role=option]").length).toBe(0);
     expect(box.querySelector(".search-empty").hidden).toBe(true);
     key("Enter");
-    expect(onQuery).toHaveBeenCalledWith("b"); // the explicit free filter has no minimum
+    expect(onQuery).toHaveBeenCalledWith("b", { submit: true }); // the explicit free filter has no minimum
   });
 });

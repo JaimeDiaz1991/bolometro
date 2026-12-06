@@ -27,7 +27,7 @@ export function renderSearchBox({ concerts, bands = [], query = "", onQuery, onC
   const id = counter++ === 0 ? "search-box-input" : `search-box-input-${counter}`;
   const index = buildIndex(concerts, bands);
   const input = el("input", { id, type: "search", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false",
-    "aria-controls": `${id}-list`, autocomplete: "off", maxlength: "80", placeholder: t("searchPlaceholder") });
+    "aria-controls": `${id}-list`, autocomplete: "off", maxlength: "80", enterkeyhint: "search", placeholder: t("searchPlaceholder") });
   input.value = query;
   const list = el("ul", { id: `${id}-list`, role: "listbox", "aria-label": t("searchLabel"), class: "search-list" });
   list.hidden = true;
@@ -53,7 +53,7 @@ export function renderSearchBox({ concerts, bands = [], query = "", onQuery, onC
     close();
     if (entry.type === "band" && entry.slug) onNavigate?.(localHref(`/bands/${encodeURIComponent(entry.slug)}`));
     else if (entry.type === "city") onCity?.(entry.label);
-    else onQuery?.(entry.label);
+    else onQuery?.(entry.label, { submit: true });
   };
   const paint = () => {
     results = search(index, input.value);
@@ -88,7 +88,7 @@ export function renderSearchBox({ concerts, bands = [], query = "", onQuery, onC
       case "Enter":
         event.preventDefault();
         if (open && active >= 0) choose(results[active]);
-        else { close(); onQuery?.(input.value.trim()); }
+        else { close(); onQuery?.(input.value.trim(), { submit: true }); }
         break;
       case "Escape":
         if (open) { event.stopPropagation(); close(); } else if (input.value) { input.value = ""; paint(); onQuery?.(""); }
@@ -96,7 +96,7 @@ export function renderSearchBox({ concerts, bands = [], query = "", onQuery, onC
       default:
     }
   });
-  const box = el("div", { class: "filter search-box" }, el("label", { for: id }, t("searchLabel")), input, list, status, empty);
+  const box = el("div", { class: "filter search-box" }, el("label", { for: id, class: "visually-hidden" }, t("searchLabel")), input, list, status, empty);
   box.addEventListener("focusout", (event) => { if (!box.contains(event.relatedTarget)) close(); });
   return box;
 }

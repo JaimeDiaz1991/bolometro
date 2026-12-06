@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { clickCity } from "./helpers/filter-bar.js";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { favorites } from "../web/src/favorites.js";
@@ -23,11 +24,6 @@ let listing, extras;
 const slugs = () => [...extras.querySelectorAll(".directory li > a")].map((a) => a.getAttribute("href").replace(/^.*\/bands\//, ""));
 const count = () => extras.querySelector(".directory .count").textContent;
 const heading = () => extras.querySelector(".directory h2").textContent;
-const choose = (id, value) => {
-  const select = listing.querySelector(id);
-  select.value = value;
-  select.dispatchEvent(new Event("change", { bubbles: true }));
-};
 const home = async (search = "") => {
   history.replaceState(null, "", `/${search}`);
   await renderRoute({ listing, extras }, { name: "home" }, api);
@@ -58,9 +54,9 @@ describe("home: the bands block follows the filters", () => {
 
   it("changing the city repaints the directory without reloading", async () => {
     await home();
-    choose("#filter-city", "Vigo");
+    clickCity(document, "Vigo");
     expect(slugs()).toEqual(["los-dos"]);
-    choose("#filter-city", "");
+    clickCity(document, "");
     expect(slugs()).toHaveLength(4);
   });
 

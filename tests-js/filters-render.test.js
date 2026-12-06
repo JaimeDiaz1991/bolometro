@@ -15,6 +15,8 @@ const view = () => ({
     concert("2027-04-02", "Burgos")],
 });
 
+import { cityButtons, clickCity, clickStyle, pressedCity, pressedStyle, styleButtons } from "./helpers/filter-bar.js";
+
 let container;
 beforeEach(() => {
   setLanguage("es", { storage: null });
@@ -24,6 +26,7 @@ beforeEach(() => {
 });
 
 const city = () => container.querySelector("#filter-city");
+const cityValues = () => cityButtons(container).map((b) => b.dataset.city);
 const month = () => container.querySelector("#filter-month");
 const items = () => container.querySelectorAll("ul#concerts li.concert");
 function choose(select, value) {
@@ -36,11 +39,11 @@ describe("metropolitan area label (BOLO-58)", () => {
     concert("2027-03-05", "Barcelona", { isNext: true }),
     concert("2027-03-20", "L'Hospitalet de Llobregat (Barcelona)", { area: "Barcelona" }),
     concert("2027-04-02", "Burgos")] });
-  const labels = () => [...city().options].map((o) => o.textContent);
+  const labels = () => cityButtons(container).map((b) => b.textContent);
   it("labels only the grouping area and groups its concerts", () => {
     renderList(container, metroView(), {});
     expect(labels()).toEqual(["Todas las ciudades", "Barcelona y \u00e1rea metropolitana", "Burgos"]);
-    choose(city(), "Barcelona");
+    clickCity(container, "Barcelona");
     expect(items()).toHaveLength(2);
   });
   it("is translated to English", () => {
@@ -51,52 +54,42 @@ describe("metropolitan area label (BOLO-58)", () => {
 });
 
 describe("filters in renderList", () => {
-  it("has two selects with an associated label", () => {
+  it("has a labelled city group and month select inside the search form", () => {
     renderList(container, view(), {});
-    for (const select of [city(), month()]) {
-      const label = container.querySelector(`label[for="${select.id}"]`);
-      expect(label.textContent.length).toBeGreaterThan(0);
-    }
-    expect(container.querySelector("form[role=search]")).not.toBeNull();
-    expect(city().options[0].textContent).toBe(es.allCities);
-    expect([...city().options].map((o) => o.value)).toEqual(["", "Bilbao", "Burgos"]);
-  });
-
-  it("hides the filters with fewer than 2 concerts", () => {
-    const v = view();
-    v.concerts = v.concerts.slice(0, 1);
-    renderList(container, v, {});
-    expect(city()).toBeNull();
+    expect(container.querySelector(`#${city().getAttribute("aria-labelledby")}`).textContent).toBe(es.filterCity);
+    expect(container.querySelector('label[for="filter-month"]').textContent.length).toBeGreaterThan(0);
+    expect(cityValues()).toEqual(["", "Bilbao", "Burgos"]);
+    expect(container.querySelector("form[role=search] dialog#filters-panel")).not.toBeNull();
   });
 
   it("filters the list and updates the counter", () => {
     const state = {};
     renderList(container, view(), state);
-    choose(city(), "Burgos");
+    clickCity(container, "Burgos");
     expect(items()).toHaveLength(2);
     expect(container.querySelector(".count").textContent).toBe("2 conciertos");
     choose(month(), "2027-04");
     expect(items()).toHaveLength(1);
     expect(container.querySelector(".count").textContent).toBe("1 concierto");
-    expect(container.querySelector(".count").getAttribute("aria-live")).toBe("polite");
+    expect(document.querySelector("#filter-announcer").textContent).toContain("1 concierto");
   });
 
   it("keeps focus on the changed control", () => {
     document.body.append(container);
     renderList(container, view(), {});
-    choose(city(), "Burgos");
-    expect(document.activeElement).toBe(city());
+    clickCity(container, "Burgos");
+    expect(document.activeElement.dataset.city).toBe("Burgos");
   });
 
-  it("clear button restores everything and focuses the first select", () => {
+  it("clear button restores everything and focuses all cities", () => {
     const onFilters = vi.fn();
     renderList(container, view(), {}, { onFilters });
     expect(container.querySelector("button.clear-filters").disabled).toBe(true);
-    choose(city(), "Burgos");
+    clickCity(container, "Burgos");
     container.querySelector("button.clear-filters").click();
     expect(items()).toHaveLength(3);
     expect(onFilters).toHaveBeenLastCalledWith({ city: "", month: "", style: "" });
-    expect(document.activeElement).toBe(city());
+    expect(document.activeElement.dataset.city).toBe("");
   });
 
   it("calls onFilters with the new filters", () => {
@@ -108,7 +101,7 @@ describe("filters in renderList", () => {
 
   it("preselects initial filters and ignores invalid ones", () => {
     renderList(container, view(), { filters: { city: "Burgos", month: "2027-04" } });
-    expect(city().value).toBe("Burgos");
+    expect(pressedCity(container)).toBe("Burgos");
     expect(month().value).toBe("2027-04");
     const state = { filters: { city: "Lugo", month: "2030-01" } };
     renderList(container, view(), state);
@@ -118,11 +111,11 @@ describe("filters in renderList", () => {
 
   it("shows a specific empty state with the clear button available", () => {
     renderList(container, view(), {});
-    choose(city(), "Bilbao");
+    clickCity(container, "Bilbao");
     choose(month(), "2027-04");
     const empty = container.querySelector("#no-concerts");
     expect(empty.hidden).toBe(false);
-    expect(empty.textContent).toBe("Ning\u00fan concierto en Bilbao en abril de 2027");
+    expect(empty.querySelector("p").textContent).toBe("Ning\u00fan concierto en Bilbao en abril de 2027");
     expect(container.querySelector("button.clear-filters").disabled).toBe(false);
     expect(city()).not.toBeNull();
   });
@@ -138,7 +131,7 @@ describe("filters in renderList", () => {
     const v = view();
     v.concerts[0].city = "<b>X</b>";
     renderList(container, v, {});
-    choose(city(), "<b>X</b>");
+    clickCity(container, "<b>X</b>");
     expect(container.querySelector("b")).toBeNull();
     expect(items()).toHaveLength(1);
   });
@@ -146,18 +139,18 @@ describe("filters in renderList", () => {
   it("keeps filters after a language change", () => {
     const state = {};
     renderList(container, view(), state);
-    choose(city(), "Burgos");
+    clickCity(container, "Burgos");
     setLanguage("en", { storage: null });
     renderList(container, view(), state);
-    expect(city().value).toBe("Burgos");
-    expect(container.querySelector("label[for=filter-city]").textContent).toBe(en.filterCity);
+    expect(pressedCity(container)).toBe("Burgos");
+    expect(container.querySelector("#filter-city-label").textContent).toBe(en.filterCity);
     expect(container.querySelector(".count").textContent).toBe("2 concerts");
   });
 
   it("resets the calendar month when filters change", () => {
     const state = { month: { year: 2027, month: 4 } };
     renderList(container, view(), state);
-    choose(city(), "Bilbao");
+    clickCity(container, "Bilbao");
     expect(state.month).toEqual({ year: 2027, month: 3 });
   });
 });
@@ -166,15 +159,16 @@ describe("style select", () => {
   const styles = [{ slug: "punk", name: { es: "Punk", en: "Punk" } }, { slug: "rock", name: { es: "Roca", en: "Rock" } }];
   const style = () => container.querySelector("#filter-style");
 
-  it("has a label, options in the current language and is shown even with one concert", () => {
+  it("has a named chip group in the current language and is shown even with one concert", () => {
     const v = view();
     v.concerts = v.concerts.slice(0, 1);
+    const texts = () => styleButtons(container).map((b) => b.textContent);
     renderList(container, v, {}, { styles });
-    expect(container.querySelector('label[for="filter-style"]').textContent).toBe(es.filterStyle);
-    expect([...style().options].map((o) => o.textContent)).toEqual([es.allStyles, "Punk", "Roca"]);
+    expect(style().getAttribute("aria-label")).toBe(es.filterStyle);
+    expect(texts()).toEqual([es.allStyles, "Punk", "Roca"]);
     setLanguage("en", { storage: null });
     renderList(container, v, {}, { styles });
-    expect([...style().options].map((o) => o.textContent)).toEqual([en.allStyles, "Punk", "Rock"]);
+    expect(texts()).toEqual([en.allStyles, "Punk", "Rock"]);
   });
 
   it("no style select without styles", () => {
@@ -185,7 +179,7 @@ describe("style select", () => {
   it("a change calls onStyleChange (no local repaint) with the new filters", () => {
     const onStyleChange = vi.fn();
     renderList(container, view(), {}, { styles, onStyleChange });
-    choose(style(), "punk");
+    clickStyle(container, "punk");
     expect(onStyleChange).toHaveBeenCalledWith({ city: "", month: "", style: "punk" });
   });
 
@@ -194,9 +188,9 @@ describe("style select", () => {
     v.optionConcerts = v.concerts;
     v.concerts = v.concerts.slice(0, 1);
     renderList(container, v, { filters: { city: "Bilbao", month: "", style: "punk" } }, { styles });
-    expect([...city().options].map((o) => o.value)).toEqual(["", "Bilbao", "Burgos"]);
-    expect(city().value).toBe("Bilbao");
-    expect(style().value).toBe("punk");
+    expect(cityValues()).toEqual(["", "Bilbao", "Burgos"]);
+    expect(pressedCity(container)).toBe("Bilbao");
+    expect(pressedStyle(container)).toBe("punk");
   });
 
   it("empty state mentions the style", () => {
@@ -204,7 +198,7 @@ describe("style select", () => {
     v.concerts = [];
     v.optionConcerts = [concert("2027-03-05", "Burgos"), concert("2027-04-05", "Bilbao")];
     renderList(container, v, { filters: { city: "", month: "", style: "punk" } }, { styles });
-    expect(container.querySelector("#no-concerts").textContent).toBe(es.noConcertsStyle.replace("{{style}}", "Punk"));
+    expect(container.querySelector("#no-concerts p").textContent).toBe(es.noConcertsStyle.replace("{{style}}", "Punk"));
   });
 
   it("links the band name when linkBands is set", () => {
@@ -234,12 +228,11 @@ describe("style select with counters", () => {
     { slug: "punk", name: { es: "Punk", en: "Punk" }, concerts: 3 },
     { slug: "metal", name: { es: "Metal", en: "Metal" }, concerts: 0 },
   ];
-  const style = () => container.querySelector("#filter-style");
-  const opts = () => [...style().options];
+  const opts = () => styleButtons(container);
 
   it("shows the counter and disables styles with 0", () => {
     renderList(container, view(), {}, { styles });
-    expect(opts().map((o) => o.textContent)).toEqual([es.allStyles, "Punk (3)", "Metal (0)"]);
+    expect(opts().map((o) => o.textContent)).toEqual([es.allStyles, "Punk 3", "Metal 0"]);
     expect(opts().map((o) => o.disabled)).toEqual([false, false, true]);
     expect(opts()[2].getAttribute("aria-label")).toBe(`Metal, ${es.styleNoConcerts}`);
   });
@@ -247,7 +240,7 @@ describe("style select with counters", () => {
   it("keeps the active style selectable even with 0", () => {
     renderList(container, view(), { filters: { city: "", month: "", style: "metal" } }, { styles });
     expect(opts()[2].disabled).toBe(false);
-    expect(style().value).toBe("metal");
+    expect(pressedStyle(container)).toBe("metal");
   });
 
   it("does not disable anything when concerts is missing", () => {
