@@ -50,19 +50,7 @@ a.brand:hover .brand-name, a.brand:focus-visible .brand-name { text-decoration: 
 /* Focus set from JS after "Retry" needs no outline unless navigating with the keyboard */
 #listing:focus:not(:focus-visible) { outline: none; }
 .concerts { list-style: none; margin: 0; padding: 0; }
-.concert {
-  display: flex; flex-direction: row; align-items: flex-start; gap: 0.875rem;
-  padding: var(--space-3); margin-bottom: var(--space-3);
-  background: var(--surface); border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
-}
-.concert:hover { box-shadow: var(--shadow-md); }
-.date-block {
-  display: flex; flex-direction: column; align-items: center; flex: none; width: 4.5rem;
-  padding: 0.375rem 0.25rem; border: 2px solid currentColor; border-radius: var(--radius-sm); line-height: 1.1;
-}
-.date-day { font-family: var(--font-display); font-size: 2rem; font-weight: 700; }
-.date-month { font-size: 0.9375rem; font-weight: 600; text-transform: uppercase; }
-.date-weekday { font-size: 0.8125rem; text-transform: capitalize; }
+/* Fila del cartel: ver bloque «Cartel 3/7» al final */
 .details { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
 .place { font-size: 1.125rem; overflow-wrap: anywhere; }
 .place strong { font-size: 1.25rem; }
@@ -76,7 +64,7 @@ a.brand:hover .brand-name, a.brand:focus-visible .brand-name { text-decoration: 
 }
 .countdown { font-weight: 600; }
 .concert.next { border-left: 4px solid var(--accent); background: var(--surface-next); }
-.concert.next .date-block { border-color: var(--accent); }
+.concert.next .date-block { color: var(--red); }
 a { color: var(--link); }
 .tickets {
   display: inline-flex; align-items: center; justify-content: center; align-self: flex-start;
@@ -100,7 +88,6 @@ a { color: var(--link); }
 .history summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 .history ul { margin: 0; padding-left: 1.25rem; }
 .concert--off { opacity: 0.85; }
-.concert--off .date-block { border-style: dashed; }
 .concert--off .place strong { text-decoration: line-through; }
 .concert--off.concert--off .place { text-decoration-thickness: 2px; }
 .tickets.secondary { border-style: dotted; border-color: var(--text-muted); color: var(--text-muted); font-weight: 400; }
@@ -257,7 +244,6 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 
 /* Ticket price: text only, muted colour keeps AA contrast */
 .price { font-weight: 600; }
-.price-pending { font-weight: 400; color: var(--text-muted); }
 
 /* Directory of bands: one column on mobile, a grid on wide screens */
 .directory ul { list-style: none; padding: 0; display: grid; gap: 0.5rem; grid-template-columns: 1fr; }
@@ -265,7 +251,6 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 .directory li { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem 0.75rem; border: 1px solid var(--accent); border-radius: var(--radius-sm); }
 .directory li a, #extras li a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
 .band-styles { font-size: 0.875rem; }
-.concert .band a { display: inline-flex; align-items: center; min-height: 44px; font-weight: bold; }
 
 /* Band card (/bands/:slug) */
 .band-card { margin: 1rem 0; padding: 0.5rem 0.75rem; border: 1px solid var(--accent); border-radius: var(--radius-sm); }
@@ -310,7 +295,6 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 .directory li, .favorite-bands li { position: relative; }
 .favorite-bands ul { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
 .favorite-bands li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.25rem 0.75rem; border: 1px solid var(--accent); border-radius: var(--radius-sm); }
-.concert .band { display: inline-flex; align-items: center; gap: 0.5rem; }
 .filter-fav { min-height: 44px; }
 .filter-fav[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 /* Standalone links in the extras block (e.g. "all concerts of the band", statement links) are controls, not inline text */
@@ -354,26 +338,6 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 
 
 /* Actions row: primary action + "more actions" menu (BOLO-67) */
-.concert-actions { align-items: center; flex-wrap: nowrap; }
-.actions-wrap { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
-.more-actions {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 0.75rem;
-  border: 2px solid var(--accent); border-radius: var(--radius-sm); background: transparent; color: var(--accent);
-  font: inherit; font-size: 1.25rem; font-weight: 700; line-height: 1; cursor: pointer;
-}
-.more-actions:hover, .more-actions[aria-expanded="true"] { background: var(--accent); color: var(--on-accent); }
-/* The panel stays in the flow (the card grows when it opens): it is never clipped nor hidden under the sticky heading */
-.actions-menu { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
-/* Popover panel (auto): above the card in the top layer. Anchored to its own button by CSS (no inline style):
-   anchor-scope isolates the names per .actions-wrap. Without anchor positioning it stays where it would be in the flow. */
-.actions-menu[popover] { position: absolute; inset: auto; top: 100%; left: 0; z-index: 5; margin: 0; width: max-content; max-width: calc(100vw - 1rem); overflow: visible;
-  padding: 0.5rem; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-md); }
-.actions-menu[popover]:not(:popover-open) { display: none; }
-@supports (anchor-scope: --menu) {
-  .actions-wrap { anchor-scope: --menu; }
-  .more-actions { anchor-name: --menu; }
-  .actions-menu[popover] { position: fixed; top: auto; left: auto; position-anchor: --menu; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline; }
-}
 .actions-menu .calendar-actions { margin-top: 0; }
 /* Share dialog (one per card, only without navigator.share) */
 .share-dialog { max-width: min(28rem, calc(100vw - 2rem)); padding: 1rem; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-md); }
@@ -382,37 +346,7 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 .share-dialog-status { min-height: 1.5em; margin: 0.5rem 0 0; }
 .share-dialog-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
 .share-dialog-actions button { min-height: 44px; }
-.concert-actions .actions-wrap { flex-basis: auto; }
 
-/* Month groups with sticky headings */
-.month-group { list-style: none; }
-.month-concerts { list-style: none; margin: 0; padding: 0; }
-.month-heading {
-  position: sticky; top: 0; z-index: 2; margin: 0 0 var(--space-2); padding: var(--space-2) 0;
-  background: var(--bg); color: var(--text); font-size: 1.0625rem; border-bottom: 2px solid var(--border);
-}
-.month-group .concert { scroll-margin-top: 4rem; }
-
-/* Compact card on mobile: smaller date block, tighter padding, one-line action row */
-@media (max-width: 639px) {
-  .concert { gap: 0.625rem; padding: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
-  .date-block { width: 3.25rem; padding: 0.125rem; }
-  .date-day { font-size: 1.5rem; }
-  .date-month { font-size: 0.8125rem; }
-  .date-weekday { font-size: 0.75rem; }
-  .details { gap: 0; }
-  .place { font-size: 1rem; }
-  .place strong { font-size: 1.0625rem; }
-  .concert .band a { min-height: 44px; }
-  .tickets { margin-top: 0; }
-  .concert-actions { margin-top: 0.125rem; }
-}
-/* Page / directions link as primary action: same size as the other controls */
-.concert-actions > .concert-link, .concert-actions > .directions {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 1rem;
-  border: 2px solid var(--accent); border-radius: var(--radius-sm); font-weight: 600; text-decoration: none;
-}
-.concert-actions > .concert-link:hover { background: var(--accent); color: var(--on-accent); }
 }
 
 /* BOLO-69: jumps from an empty month */
@@ -565,3 +499,89 @@ h1.wordmark-h1 { margin: 0; font-size: inherit; line-height: 1; }
 .stamp { position: absolute; right: 0; bottom: 0; margin: 0; padding: var(--space-1) var(--space-2); max-width: 60%; transform: rotate(-4deg); border: var(--line-thick) solid var(--red); color: var(--red); font-family: var(--font-display); text-transform: uppercase; font-size: var(--step--1); line-height: 1.1; text-align: center; background: var(--paper); }
 .build-info :focus-visible { outline-color: var(--paper); }
 h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
+
+/* Cartel 3/7 (BOLO-108): lista agrupada por mes, filas numeradas y precio en troquel */
+.concerts { container-type: inline-size; }
+.month-group { list-style: none; }
+.month-concerts { list-style: none; margin: 0; padding: 0; }
+.month-heading {
+  position: sticky; top: var(--search-bar-h); z-index: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2xs) var(--space-s);
+  margin: var(--space-m) 0 0; padding: var(--space-xs) 0; background: var(--paper); color: var(--ink);
+  font-family: var(--font-display); font-weight: 400; line-height: 1; text-transform: uppercase;
+  border-top: var(--line-thick) solid var(--ink); border-bottom: var(--line-thin) solid var(--ink);
+}
+.month-name { font-size: var(--size-month); }
+.month-year { font-size: var(--size-month); color: transparent; -webkit-text-stroke: var(--line-thick) var(--ink); }
+.month-count { margin-inline-start: auto; padding: var(--space-3xs) var(--space-xs); background: var(--ink); color: var(--paper); font-size: var(--step--1); }
+.month-group .concert { scroll-margin-top: var(--size-month); }
+/* Fila: movil = fecha / info / corazon+menu */
+.concert {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--space-xs);
+  padding: var(--space-xs) 0; border-bottom: var(--line-thin) dashed var(--gray); background: transparent;
+}
+.concert:hover { background: var(--cell); }
+.date-block { display: flex; flex-direction: column; align-items: center; min-width: var(--target); line-height: 1; font-family: var(--font-display); text-transform: uppercase; }
+.row-no { font-size: var(--step--1); color: var(--gray); }
+.date-day { font-size: var(--size-day); font-weight: 400; }
+.date-month, .date-weekday { font-size: var(--step--1); font-weight: 400; }
+.details { gap: var(--space-3xs); overflow-wrap: anywhere; }
+.band { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: var(--step-2); line-height: 1.05; text-transform: uppercase; }
+.band a { display: inline-block; min-height: var(--target); line-height: 1.2; color: inherit; text-decoration-thickness: var(--line-thin); }
+.place { font-size: var(--step-0); }
+.place strong { font-size: inherit; text-transform: uppercase; }
+.price-short { font-size: var(--step--1); font-weight: 700; }
+.price-pending { font-weight: 400; color: var(--gray); }
+.row-actions { display: none; }
+.row-fixed { display: flex; align-items: center; gap: var(--space-3xs); }
+.row-fixed .fav, .more-actions { min-width: var(--target); min-height: var(--target); }
+.menu-tickets { display: inline-flex; align-items: center; min-height: var(--target); font-weight: 700; }
+.actions-wrap { position: relative; }
+.more-actions {
+  display: inline-flex; align-items: center; justify-content: center; padding: 0 var(--space-xs);
+  border: var(--line-thick) solid var(--ink); border-radius: var(--radius-sm); background: transparent; color: var(--ink);
+  font: inherit; font-size: var(--step-1); font-weight: 700; line-height: 1; cursor: pointer;
+}
+.more-actions:hover, .more-actions[aria-expanded="true"] { background: var(--ink); color: var(--paper); }
+.actions-menu { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-xs); }
+.actions-menu li > a, .actions-menu li > button { min-height: var(--target); }
+/* Escritorio: popover anclado a su boton por CSS (sin style inline) */
+.actions-menu[popover] {
+  position: absolute; inset: auto; top: 100%; right: 0; z-index: 5; margin: 0; width: max-content; max-width: calc(100vw - var(--space-m)); overflow: visible;
+  padding: var(--space-xs); background: var(--paper); color: var(--ink); border: var(--line-thick) solid var(--ink); border-radius: var(--radius-md);
+}
+.actions-menu[popover]:not(:popover-open) { display: none; }
+@supports (anchor-scope: --menu) {
+  .actions-wrap { anchor-scope: --menu; }
+  .more-actions { anchor-name: --menu; }
+  .actions-menu[popover] { position: fixed; top: auto; right: auto; position-anchor: --menu; position-area: bottom span-left; position-try-fallbacks: flip-block, flip-inline; }
+}
+.actions-menu .calendar-actions { margin-top: 0; }
+.share-dialog { max-width: min(28rem, calc(100vw - 2rem)); padding: var(--space-s); background: var(--paper); color: var(--ink); border: var(--line-thick) solid var(--ink); border-radius: var(--radius-md); }
+.share-dialog-title { margin: 0 0 var(--space-xs); font-weight: bold; }
+.share-dialog input { width: 100%; min-height: var(--target); box-sizing: border-box; font: inherit; }
+.share-dialog-status { min-height: 1.5em; margin: var(--space-xs) 0 0; }
+.share-dialog-actions { display: flex; gap: var(--space-xs); flex-wrap: wrap; margin-top: var(--space-xs); }
+.share-dialog-actions button { min-height: var(--target); }
+/* Movil (<560px): el menu sale como hoja inferior; en ancho se oculta «Entradas» del menu */
+@container (max-width: 559px) {
+  .actions-menu[popover] {
+    position: fixed; inset: auto 0 0 0; width: auto; max-width: none; max-height: 80dvh; overflow-y: auto;
+    padding: var(--space-s) var(--space-s) calc(var(--space-s) + env(safe-area-inset-bottom)); border-radius: var(--radius-md) var(--radius-md) 0 0;
+  }
+}
+@container (min-width: 560px) {
+  .concert { grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-s); }
+  .price-short, .menu-only-narrow, .actions-menu li:has(> .menu-only-narrow) { display: none; }
+  .row-actions { display: flex; align-items: center; gap: var(--space-xs); }
+  /* Troquel: borde grueso y muesca lateral */
+  .price-die {
+    padding: var(--space-xs) var(--space-s); border: var(--line-thick) solid var(--ink); font-family: var(--font-display); font-weight: 400; font-size: var(--step-1);
+    -webkit-mask: radial-gradient(circle at 0 50%, transparent var(--space-2xs), black calc(var(--space-2xs) + 1px)); mask: radial-gradient(circle at 0 50%, transparent var(--space-2xs), black calc(var(--space-2xs) + 1px));
+  }
+  .price-die.price-pending { border-style: dashed; font-family: inherit; font-size: var(--step--1); }
+  .row-actions .tickets, .row-actions > .concert-link, .row-actions > .directions {
+    display: inline-flex; align-items: center; justify-content: center; min-height: var(--target); min-width: var(--target); padding: 0 var(--space-s); margin: 0;
+    border: var(--line-thick) solid var(--ink); border-radius: var(--radius-sm); font-weight: 700; text-decoration: none; color: var(--ink);
+  }
+  .row-actions .tickets { background: var(--red); border-color: var(--red); color: var(--paper); }
+}

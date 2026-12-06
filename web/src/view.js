@@ -138,3 +138,15 @@ export function toViewModel(data, locale, today = todayMadrid()) {
     }),
   };
 }
+
+/** Poster row number with 2 digits: 7 -> "07". */
+export function rowNumber(n) {
+  return String(n).padStart(2, "0");
+}
+
+/** Short price for mobile (the formatted text); "price to be confirmed" if unknown; null when free. */
+export function priceShort(c) {
+  if (c.price?.text) return c.price.text;
+  if (c.status === "free") return null;
+  return t("pricePending");
+}

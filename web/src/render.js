@@ -3,7 +3,7 @@ import { isSafeHttpsUrl } from "./shared/safe-url.js";
 import { renderReportDialog } from "./feedback-form.js";
 import { renderActionsMenu } from "./actions-menu.js";
 import { renderCalendar } from "./calendar-render.js";
-import { monthLabel, monthTitle } from "./calendar.js";
+import { monthLabel } from "./calendar.js";
 import { renderConcertMap } from "./concert-map.js";
 import { favorites } from "./favorites.js";
 import { DEFAULT_RADIUS, originOf, RADIUS_OPTIONS, requestPosition, setUserPosition } from "./nearby.js";
@@ -15,7 +15,7 @@ import { buildIcs, googleCalendarUrl, icsFilename } from "./ics.js";
 import { track, trackTicketClick } from "./analytics.js";
 import { currentLanguage, localHref, t } from "./i18n.js";
 import { mapsUrl } from "./map.js";
-import { STATUS_KEYS, statusText, ticketAction } from "./view.js";
+import { priceShort, rowNumber, STATUS_KEYS, statusText, ticketAction } from "./view.js";
 import { formatDate } from "./format.ts";
 import { concertPath } from "./shared/paths.ts";
 import { hideToast, showToast } from "./toast.js";
@@ -164,7 +164,7 @@ function provenanceLine(c) {
   return line;
 }
 
-function concertItem(c, anchor, status, linkBands, pageLink = true) {
+function concertItem(c, anchor, status, linkBands, pageLink = true, rowNo = 0) {
   const parts = c.dateParts ?? { day: "", month: "", weekday: "" };
   // The visual block is split in three; aria-label gives screen readers the full date (role=group: aria-label is not allowed on a bare <time>)
   const dateBlock = el("time", { class: "date-block", datetime: c.date, role: "group", "aria-label": c.fullDate ?? c.date },
@@ -172,11 +172,15 @@ function concertItem(c, anchor, status, linkBands, pageLink = true) {
     el("span", { class: "date-month", "aria-hidden": "true" }, parts.month),
     el("span", { class: "date-weekday", "aria-hidden": "true" }, parts.weekday),
   );
+  // Row number within the month (decorative: the list already gives the order)
+  if (rowNo) dateBlock.prepend(el("span", { class: "row-no", "aria-hidden": "true" }, t("rowNumber", { n: rowNumber(rowNo) })));
   const timeInfo = el("span", { class: c.timePending ? "time-info time-pending" : "time-info" }, c.timeInfo ?? c.when);
   const details = el("div", { class: "details" });
+  let heart = null;
   if (linkBands && c.bandSlug && c.artist) {
     const a = el("a", { href: localHref(`/bands/${encodeURIComponent(c.bandSlug)}`), "data-link": "" }, c.artist);
-    details.append(el("span", { class: "band" }, a, renderFavoriteButton({ slug: c.bandSlug, name: c.artist, source: "concert" })));
+    details.append(el("h3", { class: "band" }, a));
+    heart = renderFavoriteButton({ slug: c.bandSlug, name: c.artist, source: "concert" });
   }
   details.append(
     el("span", { class: "place" }, el("strong", {}, c.city), ` · ${c.venue}`),
@@ -206,7 +210,10 @@ function concertItem(c, anchor, status, linkBands, pageLink = true) {
     details.append(el("p", { class: "festival-tag" }, el("a", { href: localHref(`/festivals/${encodeURIComponent(c.festival)}`), "data-link": "", "aria-label": t("festivalPageFor", { city: c.city, date: c.fullDate ?? c.date }) }, t("festivalPage"))));
   }
   const priceNode = priceElement(c, off);
-  if (priceNode) details.append(priceNode);
+  if (priceNode) priceNode.classList.add("price-die");
+  // Mobile: short price in the metadata (the die-cut price shows on wide rows)
+  const short = priceShort(c);
+  if (short && !off) details.append(el("span", { class: c.price ? "price-short" : "price-short price-pending" }, short));
   // Visible primary action: tickets, else concert page, else directions. The rest goes in the "more actions" menu
   const primary = [];
   const menu = [];
@@ -227,15 +234,25 @@ function concertItem(c, anchor, status, linkBands, pageLink = true) {
     directions = externalLink(mapLink, t("directions"), "directions");
     directions.setAttribute("aria-label", t("directionsFor", { venue: c.venue ?? "", city: c.city ?? "" }));
   }
+  // Mobile hides .row-actions: the primary action also lives in the menu (hidden on wide rows)
+  let narrowCopy = null;
+  const narrowOf = (node, cls) => { const copy = node.cloneNode(true); copy.className = `${cls} menu-only-narrow`; return copy; };
   if (!ticket) {
-    if (page) { primary.push(page); page = null; } else if (directions) { primary.push(directions); directions = null; }
+    if (page) { primary.push(page); narrowCopy = narrowOf(page, "menu-page"); page = null; }
+    else if (directions) { primary.push(directions); narrowCopy = narrowOf(directions, "menu-directions"); directions = null; }
   }
   const calendar = off ? null : calendarActions(c); // an event that does not happen is not saved to the calendar
   const share = shareButton(c, anchor, status);
   const report = c.slug ? renderReportDialog({ id: `${anchor}-reportar`, slug: c.slug, buttonLabel: t("reportErrorFor", labelParams(c)) }) : null;
-  menu.push(...[page, directions, calendar, share.button, report?.button].filter(Boolean));
+  // Mobile: "Tickets" moves into the menu (the class hides it on wide rows via container query)
+  const ticketCopy = ticket ? externalLink(ticket.url, t(ticket.kind === "soldOut" ? "ticketsSoldOut" : "tickets"), "menu-tickets menu-only-narrow") : null;
+  if (ticketCopy) ticketCopy.addEventListener("click", trackTicketClick);
+  menu.push(...[ticketCopy, narrowCopy, page, directions, calendar, share.button, report?.button].filter(Boolean));
   const menuLabel = t("moreActionsFor", labelParams(c));
-  details.append(el("div", { class: "concert-actions" }, ...primary, renderActionsMenu({ id: `${anchor}-acciones`, label: menuLabel, items: menu, extras: [share.dialog, report?.dialog].filter(Boolean) })));
+  const actions = el("div", { class: "row-actions concert-actions" }, ...(priceNode ? [priceNode] : []), ...primary);
+  const fixed = el("div", { class: "row-fixed" }, ...(heart ? [heart] : []),
+    renderActionsMenu({ id: `${anchor}-acciones`, label: menuLabel, items: menu, extras: [share.dialog, report?.dialog].filter(Boolean) }));
+  li.append(actions, fixed);
   return li;
 }
 
@@ -281,20 +298,24 @@ function selectField(id, labelText, allText, values, selected, labelOf, onChange
 
 const monthText = (value) => monthLabel({ year: Number(value.slice(0, 4)), month: Number(value.slice(5, 7)) }, currentLanguage());
 
-const monthHeading = (value) => monthTitle({ year: Number(value.slice(0, 4)), month: Number(value.slice(5, 7)) }, currentLanguage());
-
-// With more than one month, groups concerts under a sticky heading per month; with one month, a flat list
-function groupByMonth(concerts, items) {
-  const months = new Set(concerts.map((c) => c.date.slice(0, 7)));
-  if (months.size < 2) return items;
+// Always groups by month: sticky h2 (name, outlined year, count) and rows numbered within the month
+function groupByMonth(concerts, build) {
   const groups = new Map();
   concerts.forEach((c, i) => {
     const key = c.date.slice(0, 7);
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(items[i]);
+    groups.get(key).push(i);
   });
-  return [...groups].map(([key, nodes]) =>
-    el("li", { class: "month-group" }, el("h3", { class: "month-heading" }, monthHeading(key)), el("ul", { class: "month-concerts" }, ...nodes)));
+  return [...groups].map(([key, indexes]) => {
+    const year = Number(key.slice(0, 4));
+    const month = Number(key.slice(5, 7));
+    const name = month >= 1 && month <= 12
+      ? new Intl.DateTimeFormat(currentLanguage(), { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, 1))) : key;
+    const heading = el("h2", { class: "month-heading" },
+      el("span", { class: "month-name" }, name), " ", el("span", { class: "month-year" }, String(year)), " ",
+      el("span", { class: "month-count" }, t("monthCount", { count: indexes.length, n: rowNumber(indexes.length) })));
+    return el("li", { class: "month-group" }, heading, el("ul", { class: "month-concerts" }, ...indexes.map((i, n) => build(i, n + 1))));
+  });
 }
 
 // "Include festivals" checkbox (BOLO-80): unchecked = ?festivals=0
@@ -505,8 +526,7 @@ export function renderList(container, view, state = {}, opts = {}) {
     // A city chosen on the map filters the list like the day does (not in the URL)
     const listed = state.mapCity ? byDay.filter((c) => c.city === state.mapCity) : byDay;
     count.textContent = t("concertCount", { count: listed.length });
-    const items = listed.map((c) => concertItem(c, anchors.get(c), shareStatus, linkBands));
-    list.replaceChildren(...groupByMonth(listed, items));
+    list.replaceChildren(...groupByMonth(listed, (i, n) => concertItem(listed[i], anchors.get(listed[i]), shareStatus, linkBands, true, n)));
     dayNote.hidden = !day;
     cityNote.hidden = !state.mapCity;
     if (state.mapCity) {

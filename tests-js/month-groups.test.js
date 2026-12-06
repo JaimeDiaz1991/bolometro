@@ -24,21 +24,24 @@ describe("grouping by month", () => {
     renderList(container, view(concert("2027-02-05"), concert("2027-02-20", "Vigo"), concert("2027-03-01", "Leon")));
     const groups = [...container.querySelectorAll("ul#concerts > li.month-group")];
     expect(groups).toHaveLength(2);
-    expect(groups.map((g) => g.querySelector("h3.month-heading").textContent.toLowerCase())).toEqual(["febrero de 2027", "marzo de 2027"]);
+    expect(groups.map((g) => g.querySelector("h2.month-heading .month-name").textContent.toLowerCase() + " " + g.querySelector(".month-year").textContent)).toEqual(["febrero 2027", "marzo 2027"]);
+    expect(groups.map((g) => g.querySelector(".month-count").textContent)).toEqual(["02 fechas", "01 fecha"]);
+    // filas numeradas dentro del mes
+    expect([...groups[0].querySelectorAll(".row-no")].map((n) => n.textContent)).toEqual(["Nº 01", "Nº 02"]);
     expect(groups[0].querySelectorAll("li.concert")).toHaveLength(2);
     expect(groups[1].querySelectorAll("li.concert")).toHaveLength(1);
   });
 
-  it("renders no headings with a single month", () => {
+  it("also renders the heading with a single month", () => {
     renderList(container, view(concert("2027-02-05"), concert("2027-02-20", "Vigo")));
-    expect(container.querySelector(".month-heading")).toBeNull();
-    expect(container.querySelectorAll("ul#concerts > li.concert")).toHaveLength(2);
+    expect(container.querySelectorAll("h2.month-heading")).toHaveLength(1);
+    expect(container.querySelectorAll("ul#concerts li.concert")).toHaveLength(2);
   });
 
-  it("selecting a day leaves one month and drops the heading", () => {
+  it("selecting a day leaves one month with a single heading", () => {
     renderList(container, view(concert("2027-02-05"), concert("2027-03-01", "Leon")), {});
     container.querySelector('button.has-concert[data-date="2027-02-05"]').click();
-    expect(container.querySelector(".month-heading")).toBeNull();
+    expect(container.querySelectorAll(".month-heading")).toHaveLength(1);
     expect(container.querySelectorAll("li.concert")).toHaveLength(1);
   });
 
@@ -64,9 +67,11 @@ describe("actions in the card", () => {
   const menuOf = () => container.querySelector("li.concert .actions-menu");
   it("tickets is the primary action and the rest goes in the menu", () => {
     renderList(container, view(concert("2027-02-05", "Burgos", { ticketUrl: "https://t.example/x", slug: "a-b" })));
-    const row = container.querySelector(".concert-actions");
+    const row = container.querySelector(".row-actions");
     expect(row.querySelector(":scope > a.tickets")).not.toBeNull();
-    expect(row.querySelector(":scope > .actions-wrap button.more-actions")).not.toBeNull();
+    expect(container.querySelector(".row-fixed > .actions-wrap button.more-actions")).not.toBeNull();
+    // mobile: tickets also inside the menu (hidden on wide rows by CSS)
+    expect(menuOf().querySelector("a.menu-only-narrow")).not.toBeNull();
     for (const sel of [".share", ".add-to-calendar", ".google-calendar", ".directions"]) expect(menuOf().querySelector(sel)).not.toBeNull();
     expect(menuOf().hidden).toBe(true);
   });

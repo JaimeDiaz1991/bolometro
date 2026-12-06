@@ -48,7 +48,7 @@ describe("link to the concert page", () => {
 describe("renderList", () => {
   it("renders an <li class=concert data-date> with <time datetime> per concert", () => {
     renderList(container, viewModel());
-    const items = container.querySelectorAll("ul#concerts.concerts > li.concert");
+    const items = container.querySelectorAll("ul#concerts.concerts li.concert");
     expect(items).toHaveLength(2);
     expect(items[0].dataset.date).toBe("2027-01-15");
     const time = items[0].querySelector("time");
