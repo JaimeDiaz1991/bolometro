@@ -325,6 +325,7 @@
   "feedbackThanks": "Gracias, lo revisaremos.",
   "feedbackInvalid": "Revisa los datos: hay algún campo no válido.",
   "feedbackError": "No se ha podido enviar. Inténtalo más tarde.",
+  "feedbackUnavailable": "El envío no está disponible ahora mismo. Estamos en ello.",
   "feedbackPrivacy": "No escribas datos personales: no te pedimos ni correo ni nombre.",
   "reportError": "Reportar error",
   "reportErrorFor": "Reportar error de {{band}} en {{place}}, {{date}}",

@@ -74,7 +74,7 @@ export function renderFeedbackForm({ type, slug = "", name = "", idPrefix = "fee
       onDone();
       return;
     }
-    status.textContent = res?.status === 400 ? t("feedbackInvalid") : t("feedbackError");
+    status.textContent = res?.status === 400 ? t("feedbackInvalid") : res?.status === 503 ? t("feedbackUnavailable") : t("feedbackError");
     if (res?.status === 400) {
       // If the server names the field ("Invalid name"), mark it; otherwise the generic message stays
       const info = await res.json().catch(() => null);

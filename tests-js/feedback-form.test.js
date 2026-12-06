@@ -36,7 +36,8 @@ describe("feedback form", () => {
     await flush();
     expect(send.mock.calls.at(-1)[0]).toMatchObject({ type: "report_error", slug: "a-b", field: "price" });
     expect(send.mock.calls.at(-1)[0]).not.toHaveProperty("text");
-    expect(form.querySelector("[role=status]").textContent).toContain("No se ha podido");
+    expect(form.querySelector("[role=status]").textContent).toContain("no está disponible");
+    expect(form.querySelector("[role=status]").textContent).not.toContain("Inténtalo más tarde");
     send.mockRejectedValue(new Error("red"));
     submit(form);
     await flush();
