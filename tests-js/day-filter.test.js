@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { clickCity } from "./helpers/filter-bar.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import axe from "axe-core";
 import { renderList } from "../web/src/render.js";
@@ -72,9 +73,7 @@ describe("calendar day filter (BOLO-52)", () => {
     expect(items()).toHaveLength(3);
     container.querySelector("[data-nav=prev]").click();
     dayButton("2027-03-05").click();
-    const city = container.querySelector("#filter-city");
-    city.value = "Burgos";
-    city.dispatchEvent(new Event("change", { bubbles: true }));
+    clickCity(container, "Burgos");
     expect(state.selectedDate).toBeNull();
     expect(items()).toHaveLength(1);
     expect(container.querySelector("button.clear-day")).toBeNull();

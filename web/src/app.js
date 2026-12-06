@@ -454,7 +454,7 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
     await loadAndRender(listing, fetcher, loadOptions);
     if (routeIds.get(listing) !== id) return;
     extrasRedraws.get(extras)?.();
-    listing.querySelector("#filter-style")?.focus();
+    listing.querySelector('#filter-style [aria-pressed="true"]')?.focus();
   };
   const loadOptions = { onNotFound: showNotFound, linkBands: route.name !== "band" };
   // Home: the listing reports what is visible and the directory of bands follows it

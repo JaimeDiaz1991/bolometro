@@ -146,7 +146,6 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
   }
 }
 
-.filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; margin: 1rem 0; }
 /* min-width/max-width: a select with a long option must not widen the page beyond 320px (WCAG 1.4.10 reflow) */
 .filter { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 10rem; min-width: 0; }
 .filter select { max-width: 100%; }
@@ -359,7 +358,7 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 /* Near me and map view (BOLO-74) */
 .near-me, .view-option { min-height: 44px; cursor: pointer; }
 .near-me:focus-visible, .view-option:focus-visible, .map-pin:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.near-status { flex-basis: 100%; margin: 0; color: var(--text-muted); }
+.near-status { margin: 0; color: var(--text-muted); }
 .near-status:empty { display: none; }
 .view-toggle { display: flex; gap: 0.5rem; margin: 0.5rem 0; }
 .view-option[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
@@ -393,6 +392,71 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 .feedback-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .feedback-privacy { font-size: 0.875rem; margin: 0; }
 
+/* Poster 5/7 (BOLO-110): sticky bar, style chips, active filters, panel and reversed empty state */
+/* --search-bar-h = real height of the bar: one row without search box (band page), two with it on narrow `main` */
+:root:has(form.filters) { --search-bar-h: calc(var(--touch-target) + 2 * var(--space-3xs) + var(--line-thick)); }
+:root:has(form.filters .search-box) { --search-bar-h: calc(var(--target) + var(--touch-target) + var(--space-2xs) + 2 * var(--space-3xs) + var(--line-thick)); }
+/* Same container query as the bar layout; it cannot target :root, so it is set on the list */
+@container (min-width: 560px) {
+  :root:has(form.filters .search-box) .concerts { --search-bar-h: calc(var(--target) + 2 * var(--space-3xs) + var(--line-thick)); }
+}
+.filters {
+  position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs);
+  padding: var(--space-3xs) 0; background: var(--paper); border-bottom: var(--line-thick) solid var(--ink);
+}
+.filters .search-box { flex: 1 1 100%; }
+.filters .search-box input[type="search"] { width: 100%; min-height: var(--target); }
+.filters-toggle, .filters .view-toggle { flex: 1; margin: 0; }
+.filters .view-option { flex: 1; }
+@container (min-width: 560px) {
+  .filters .search-box { flex: 1 1 0; }
+  .filters-toggle, .filters .view-toggle { flex: none; }
+}
+.filters-toggle, .city-option, .chip, .filter-tag, .show-results, .sheet-close, .empty-clear {
+  min-height: var(--touch-target); padding: 0 var(--space-xs); font: inherit; font-weight: 700; cursor: pointer;
+  background: transparent; color: inherit; border: var(--line-thick) solid var(--ink); border-radius: var(--radius-sm);
+}
+.city-option[aria-pressed="true"], .show-results { background: var(--ink); color: var(--paper); }
+.style-chips {
+  display: flex; gap: var(--space-2xs); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+  margin: 0 calc(-1 * var(--space-2xs)); padding: var(--space-3xs) var(--space-2xs);
+}
+.chip { flex: none; scroll-snap-align: start; white-space: nowrap; border-radius: var(--radius-pill); background: var(--tint, transparent); color: var(--tint-ink, inherit); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.chip:disabled { color: var(--text-muted); background: transparent; border-color: var(--border); cursor: default; }
+.chip.tint-blues { --tint: var(--tint-blues); --tint-ink: var(--ink-fixed); }
+.chip.tint-electronica { --tint: var(--tint-electronica); --tint-ink: var(--ink-fixed); }
+.chip.tint-indie { --tint: var(--tint-indie); --tint-ink: var(--ink-fixed); }
+.chip.tint-reggae { --tint: var(--tint-reggae); --tint-ink: var(--ink-fixed); }
+.chip.tint-folk { --tint: var(--tint-folk); --tint-ink: var(--ink-fixed); }
+.chip.tint-funk { --tint: var(--tint-funk); --tint-ink: var(--ink-fixed); }
+.chip.tint-jazz { --tint: var(--tint-jazz); --tint-ink: var(--ink-fixed); }
+.chip.tint-flamenco { --tint: var(--tint-flamenco); --tint-ink: var(--ink-fixed); }
+.chip.tint-punk { --tint: var(--tint-punk); --tint-ink: var(--ink-fixed); }
+.chip.tint-hip-hop { --tint: var(--tint-hip-hop); --tint-ink: var(--ink-fixed); }
+.chip.tint-metal { --tint: var(--tint-metal); --tint-ink: var(--ink-fixed); }
+.chip.tint-default { --tint: var(--tint-default); --tint-ink: var(--ink-fixed); }
+.filter-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); margin-bottom: var(--space-s); }
+.filters-sheet .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-s); padding: var(--space-xs) var(--space-m) 0; }
+.sheet-handle { align-self: center; width: var(--target); border-top: var(--line-thick) solid var(--ink); margin-top: var(--space-2xs); }
+.filters-sheet .sheet-body { display: flex; flex-direction: column; gap: var(--space-s); }
+.filters-sheet .filter { flex: none; }
+.city-group { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+.city-label { flex-basis: 100%; }
+@media (min-width: 48rem) {
+  .sheet.filters-sheet[data-anchored] { position: absolute; inset: 100% 0 auto auto; max-height: var(--sheet-max-height); }
+}
+.empty { font-style: normal; }
+div.empty:not([hidden]) { padding: var(--space-m); background: var(--ink); color: var(--paper); }
+.empty .empty-clear { border-color: var(--paper); }
+.empty .suggest-band { color: inherit; }
+@media (prefers-reduced-motion: no-preference) {
+  .filters-sheet.no-anim, .filters-sheet.no-anim::backdrop { transition: none; }
+  @supports (animation-timeline: scroll()) {
+    @keyframes bar-compact { to { box-shadow: var(--shadow-md); } }
+    .filters { animation: bar-compact linear both; animation-timeline: scroll(root block); animation-range: 0 var(--target); }
+  }
+}
 /* Microinteracciones (BOLO-101): solo CSS, sin cambios de caja (opacity/translate/box-shadow) */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: scroll()) {

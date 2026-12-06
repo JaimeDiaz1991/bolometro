@@ -370,5 +370,13 @@
   "languageGroup": "Language",
   "rowNumber": "No. {{n}}",
   "monthCount_one": "{{n}} date",
-  "monthCount_other": "{{n}} dates"
+  "monthCount_other": "{{n}} dates",
+  "filtersButton": "Filters",
+  "filtersTitle": "Filters",
+  "filtersShow_one": "Show {{count}} concert",
+  "filtersShow_other": "Show {{count}} concerts",
+  "filtersCheckedOn": "Data checked on {{date}}",
+  "removeFilter": "Remove filter: {{filter}}",
+  "filterNoFestivals": "No festivals",
+  "emptyTitle": "Nothing on the bill with these filters"
 }

@@ -370,5 +370,13 @@
   "languageGroup": "Idioma",
   "rowNumber": "Nº {{n}}",
   "monthCount_one": "{{n}} fecha",
-  "monthCount_other": "{{n}} fechas"
+  "monthCount_other": "{{n}} fechas",
+  "filtersButton": "Filtros",
+  "filtersTitle": "Filtros",
+  "filtersShow_one": "Ver {{count}} concierto",
+  "filtersShow_other": "Ver {{count}} conciertos",
+  "filtersCheckedOn": "Datos comprobados el {{date}}",
+  "removeFilter": "Quitar filtro: {{filter}}",
+  "filterNoFestivals": "Sin festivales",
+  "emptyTitle": "Nada en cartel con estos filtros"
 }

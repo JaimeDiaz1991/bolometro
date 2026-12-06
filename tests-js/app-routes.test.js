@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { cityButtons, clickStyle, pressedStyle } from "./helpers/filter-bar.js";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setLanguage, t } from "../web/src/i18n.js";
@@ -208,11 +209,7 @@ describe("renderRoute", () => {
 
 describe("home directory and style filter", () => {
   const listed = () => [...extras.querySelectorAll(".directory li a")].map((a) => a.getAttribute("href"));
-  const choose = (value) => {
-    const select = listing.querySelector("#filter-style");
-    select.value = value;
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  };
+  const choose = (value) => clickStyle(listing, value);
   const tick = () => new Promise((r) => setTimeout(r, 0));
 
   it("paints a directory of all bands with their styles and a band link in each concert", async () => {
@@ -229,7 +226,7 @@ describe("home directory and style filter", () => {
     await renderRoute({ listing, extras }, { name: "home" }, api);
     expect(calls).toContainEqual({ style: "punk" });
     expect(listed()).toEqual(["/bands/los-dos"]);
-    expect(listing.querySelector("#filter-style").value).toBe("punk");
+    expect(pressedStyle(listing)).toBe("punk");
   });
 
   it("a descendant style is included by its ancestor", async () => {
@@ -256,8 +253,8 @@ describe("home directory and style filter", () => {
     expect(location.search).toBe("?estilo=punk");
     expect(listed()).toEqual(["/bands/los-dos"]);
     expect(listing.querySelector("ul#concerts").textContent).not.toContain("Vigo");
-    expect(listing.querySelector("#filter-city").options.length).toBeGreaterThan(2); // options from the full list
-    expect(document.activeElement.id).toBe("filter-style");
+    expect(cityButtons(listing).length).toBeGreaterThan(2); // options from the full list
+    expect(document.activeElement.dataset.style).toBe("punk");
   });
 
   it("a failed style change keeps the last listing with a notice", async () => {
@@ -344,7 +341,7 @@ describe("favorites route", () => {
     await renderRoute(c, { name: "home" }, fakeApi());
     document.body.append(c.listing);
     const toggle = c.listing.querySelector("#filter-fav");
-    expect(toggle.textContent).toBe(t("onlyFavorites"));
+    expect(toggle.textContent).toBe(`${t("onlyFavorites")} (0)`);
     expect(toggle.getAttribute("title")).toBeNull();
     const hint = c.listing.querySelector("#" + toggle.getAttribute("aria-describedby"));
     expect(hint.textContent).toBe(t("noFavoritesFilter"));
