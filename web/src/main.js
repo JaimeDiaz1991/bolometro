@@ -12,6 +12,7 @@ import { renderSiteFooter } from "./site-footer.js";
 import { mountToast } from "./toast.js";
 import { localizeLinks, markCurrentNav } from "./site-nav.js";
 import { updateFavoriteButtons } from "./favorite-button.js";
+import { fetchConcerts } from "./api.js";
 import { suggestLanguage } from "./language-suggestion.js";
 
 const listing = document.getElementById("listing");
@@ -31,12 +32,23 @@ const paintFavCount = () => {
 };
 paintFavCount();
 favorites.subscribe(paintFavCount);
-renderSiteFooter(siteFooter);
+let siteData = null; // agenda summary (count, sources, check date) for the stamp and the footer
+const paintStamp = () => {
+  const stamp = document.getElementById("stamp");
+  if (!stamp) return;
+  const n = siteData?.concerts?.length;
+  stamp.hidden = typeof n !== "number";
+  if (typeof n === "number") stamp.textContent = t("stampText", { n });
+};
+const paintFooter = () => renderSiteFooter(siteFooter, undefined, siteData);
+paintFooter();
+fetchConcerts().then((data) => { siteData = data; paintStamp(); paintFooter(); }).catch(() => {});
 const consentBox = document.getElementById("consent");
 whenActivated(() => { initConsent(consentBox); trackVisit(); });
-mountLanguageSwitcher(document.getElementById("lang-select"), { onChange: () => {
+mountLanguageSwitcher(document.getElementById("lang-switch"), { onChange: () => {
   refreshRoute({ listing, extras });
-  renderSiteFooter(siteFooter);
+  paintStamp();
+  paintFooter();
   refreshConsent();
   paintFavCount();
   updateFavoriteButtons();

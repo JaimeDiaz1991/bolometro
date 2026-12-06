@@ -14,24 +14,20 @@ const mount = () => {
 };
 
 describe("static header", () => {
-  it("the brand links to / and sits outside the h1", () => {
+  it("the h1 is the wordmark, outside the nav", () => {
     mount();
-    const brand = document.querySelector("a.brand");
-    expect(brand.getAttribute("href")).toBe("/");
-    expect(brand.hasAttribute("data-link")).toBe(true);
-    expect(brand.textContent.trim()).toBe("Bol\u00f3metro");
     const h1s = document.querySelectorAll("h1");
     expect(h1s).toHaveLength(1);
-    expect(h1s[0].querySelector(".brand")).toBeNull();
-    expect(h1s[0].textContent).not.toContain("Bol\u00f3metro");
-    expect(h1s[0].getAttribute("data-i18n")).toBe("heading");
+    expect(h1s[0].querySelector(".wordmark").textContent).toBe("BOL\u00d3METRO");
+    expect(h1s[0].closest("nav")).toBeNull();
+    expect(document.querySelector("a.brand")).toBeNull();
   });
 
-  it("the nav has Concerts and My favorites", () => {
+  it("the nav has Concerts, My favorites and Suggest a band", () => {
     const nav = mount();
     const links = [...nav.querySelectorAll("a")];
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/", "/favorites"]);
-    expect(links.map((a) => a.dataset.i18n)).toEqual(["homeLink", "favoritesLink"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/", "/favorites", "/sugerir"]);
+    expect(links.map((a) => a.dataset.i18n)).toEqual(["homeLink", "favoritesLink", "suggestNavLink"]);
     expect(es.homeLink).toBe("Conciertos");
     expect(en.homeLink).toBe("Concerts");
   });
@@ -80,7 +76,7 @@ describe("nav links per language (BOLO-72)", () => {
     setLanguage("en", { storage: null });
     localizeLinks(nav.parentElement);
     markCurrentNav(nav, { name: "favorites" });
-    expect(document.querySelector("a.brand").getAttribute("href")).toBe("/en");
+    expect(nav.querySelector('a[href="/en"]')).not.toBeNull();
     expect(nav.querySelector('a[href="/en/favorites"]').getAttribute("aria-current")).toBe("page");
     expect(nav.querySelector('a[href="/en"]').hasAttribute("aria-current")).toBe(false);
     setLanguage("es", { storage: null });

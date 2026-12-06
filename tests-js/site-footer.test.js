@@ -12,7 +12,7 @@ beforeEach(() => {
   footer = document.getElementById("site-footer");
 });
 
-const lines = () => [...footer.querySelectorAll("p")].filter((p) => !p.querySelector("a")).map((p) => p.textContent);
+const lines = () => [...footer.querySelectorAll("p")].filter((p) => !p.querySelector("a") && !p.classList.contains("colophon")).map((p) => p.textContent);
 
 describe("renderSiteFooter", () => {
   it("paints the build date and the version in Spanish", () => {
@@ -25,6 +25,17 @@ describe("renderSiteFooter", () => {
     setLanguage("en", { storage: null });
     renderSiteFooter(footer, INFO);
     expect(lines()).toEqual(["Site deployed: 2026-12-03", "Version 1.2.3"]);
+  });
+
+  it("paints the colophon in Anton text (BOLO-107)", () => {
+    renderSiteFooter(footer, INFO);
+    expect(footer.querySelector(".colophon").textContent).toBe("Bol\u00f3metro \u2014 Impreso en Espa\u00f1a");
+  });
+
+  it("shows the data sources and check date when given (BOLO-107)", () => {
+    renderSiteFooter(footer, INFO, { sources: ["https://a.example/x", "https://a.example/y", "https://b.example"], updated_on: "2026-12-01" });
+    expect(lines()).toContain("Fuentes: a.example, b.example");
+    expect(lines()).toContain("Datos revisados: 2026-12-01");
   });
 
   it("links to the accessibility statement as a client-side route", () => {
@@ -55,7 +66,7 @@ describe("renderSiteFooter", () => {
 
   it("paints only the link when both are missing", () => {
     renderSiteFooter(footer, { version: "", date: "" });
-    expect(footer.children).toHaveLength(1);
+    expect(footer.children).toHaveLength(2); // colophon + links
     expect(lines()).toEqual([]);
   });
 });

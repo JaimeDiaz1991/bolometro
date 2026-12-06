@@ -354,5 +354,11 @@
   "designUtilities": "Bordes y utilidades (táctil, dvh/svh, zona segura)",
   "designStyleTints": "Tintas de estilo (texto tinta, borde 2px; subestilos heredan; nunca rojo)",
   "designContainers": "Contenedores: main y .concerts son container-type: inline-size; las hojas inferiores usan dialog modal.",
-  "designDarkNote": "Modo oscuro del cartel: solo papel, tinta, rojo y gris cambian en oscuro; las tintas de estilo no. Pendiente: revisar el cartel completo en oscuro."
+  "designDarkNote": "Modo oscuro del cartel: solo papel, tinta, rojo y gris cambian en oscuro; las tintas de estilo no. Pendiente: revisar el cartel completo en oscuro.",
+  "stripTag": "Agenda de conciertos — Gira España 2026/27",
+  "suggestNavLink": "Sugerir un grupo",
+  "stampText": "Temporada 26/27 · Nº {{n}} fechas",
+  "colophon": "Bolómetro — Impreso en España",
+  "footerSources": "Fuentes: {{hosts}}",
+  "languageGroup": "Idioma"
 }

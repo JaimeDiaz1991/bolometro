@@ -4,9 +4,16 @@ import { localHref, t } from "./i18n.js";
 import { openConsentSettings } from "./consent-banner.js";
 import { ACCESSIBILITY_PATH, PRIVACY_PATH, SUGGEST_PATH } from "./shared/paths.ts";
 
-export function renderSiteFooter(container, info = BUILD_INFO) {
+export function renderSiteFooter(container, info = BUILD_INFO, data = null) {
   container.replaceChildren();
+  const colophon = document.createElement("p");
+  colophon.className = "colophon";
+  colophon.textContent = t("colophon");
+  container.append(colophon);
   const lines = [];
+  const hosts = [...new Set((data?.sources ?? []).map((u) => { try { return new URL(u).hostname; } catch { return null; } }).filter(Boolean))];
+  if (hosts.length) lines.push(t("footerSources", { hosts: hosts.join(", ") }));
+  if (data?.updated_on) lines.push(t("dataUpdated", { date: data.updated_on }));
   if (info.date) lines.push(t("updated", { date: info.date }));
   if (info.version) lines.push(t("version", { version: info.version }));
   for (const text of lines) {

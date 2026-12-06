@@ -92,6 +92,6 @@ test("un solo h1 por ruta y el foco va al h1 al navegar por enlace", async ({ pa
   await page.getByRole("link", { name: "Accesibilidad", exact: true }).click();
   await expect(page).toHaveURL(/\/accesibilidad$/);
   await expect(page.locator("h1")).toBeFocused();
-  await expect(page.locator("h1")).toHaveText("Declaración de accesibilidad");
+  await expect(page.locator("h1")).toContainText("Declaración de accesibilidad");
   await expect(page.getByRole("link", { name: "Accesibilidad", exact: true })).toHaveAttribute("aria-current", "page");
 });
