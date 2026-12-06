@@ -325,6 +325,7 @@
   "feedbackThanks": "Thanks, we will review it.",
   "feedbackInvalid": "Check the data: a field is not valid.",
   "feedbackError": "Could not send it. Please try again later.",
+  "feedbackUnavailable": "Sending is not available right now. We are working on it.",
   "feedbackPrivacy": "Do not write personal data: we do not ask for an email or a name.",
   "reportError": "Report an error",
   "reportErrorFor": "Report an error for {{band}} at {{place}}, {{date}}",
