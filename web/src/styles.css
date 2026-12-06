@@ -516,8 +516,8 @@ h1, .date-day { font-synthesis-weight: none; }
 .safe-padding { padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
 /* Coarse pointer: minimum touch target */
 @media (pointer: coarse) {
-  a, button, select, input, summary, [role="button"] { min-height: var(--touch-target); }
-  button, select, input { min-width: var(--touch-target); }
+  a, button, select, input:not([type="checkbox"], [type="radio"]), summary, [role="button"] { min-height: var(--touch-target); }
+  button, select, input:not([type="checkbox"], [type="radio"]) { min-width: var(--touch-target); }
 }
 /* Reusable bottom sheet: <dialog class="sheet"> with showModal() (native-ui.js: initSheet/openSheet) */
 .sheet {
