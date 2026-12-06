@@ -135,26 +135,6 @@ describe("renderList", () => {
     expect(links[0].getAttribute("target")).toBe("_blank");
   });
 
-  it("paints the calendar above the list and keeps the list", () => {
-    renderList(container, viewModel());
-    expect(container.querySelector("section.calendar table.month-grid")).not.toBeNull();
-    expect(container.querySelectorAll("li.concert")).toHaveLength(2);
-    expect(container.querySelector(".filter-status + section.calendar")).not.toBeNull();
-  });
-
-  it("with no concerts there is no calendar, only the empty message", () => {
-    renderList(container, viewModel({ concerts: [] }));
-    expect(container.querySelector(".calendar")).toBeNull();
-  });
-
-  it("calendar state survives a repaint", () => {
-    const state = {};
-    renderList(container, viewModel(), state);
-    container.querySelector("button.has-concert").click();
-    renderList(container, viewModel(), state);
-    expect(container.querySelector(".calendar button[aria-pressed=true]").dataset.date).toBe("2027-01-15");
-  });
-
   it("with concerts, the empty message is hidden", () => {
     renderList(container, viewModel());
     expect(container.querySelector("#no-concerts").hidden).toBe(true);

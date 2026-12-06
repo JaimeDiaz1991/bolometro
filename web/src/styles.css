@@ -106,32 +106,6 @@ a { color: var(--link); }
 .filter option { color: var(--text); background: var(--surface); }
 .count { font-weight: 600; margin: 0; }
 
-/* Calendar */
-.calendar { margin: 0 0 1.5rem; }
-.month-header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.month-title { margin: 0; font-size: 1.125rem; text-align: center; flex: 1; }
-.nav {
-  min-height: 44px; min-width: 44px; border: 2px solid var(--accent); border-radius: var(--radius-sm);
-  background: transparent; color: var(--accent); font: inherit; font-size: 1.25rem; cursor: pointer;
-}
-.month-grid { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 0.5rem; }
-.month-grid th { font-size: 0.8125rem; font-weight: 600; padding: 0.25rem 0; text-transform: capitalize; }
-.month-grid td { padding: 2px; text-align: center; }
-.month-grid td.outside { color: var(--text-muted); }
-.day {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 100%; min-height: 44px; min-width: 40px; border-radius: var(--radius-sm);
-  border: 2px solid transparent; background: transparent; color: inherit; font: inherit;
-}
-/* Not only color: a thick border and underline mark the days with a concert */
-button.has-concert {
-  border-color: var(--accent); font-weight: 700; text-decoration: underline; cursor: pointer;
-}
-button.has-concert.selected { background: var(--accent); color: var(--on-accent); }
-.day[aria-current="date"] { box-shadow: inset 0 0 0 2px currentColor; border-style: dashed; }
-.day-detail { margin-top: 0.75rem; min-height: 3rem; }
-.day-detail h3 { margin: 0 0 0.25rem; font-size: 1rem; }
-.detail-list { list-style: none; margin: 0; padding: 0; }
 .detail-item { padding: 0.25rem 0; }
 .hint { font-style: italic; margin: 0; }
 .list-heading { font-size: 1.125rem; margin: 1.5rem 0 0.5rem; }
@@ -141,7 +115,7 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
   background: var(--accent); color: var(--on-accent);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .day, .nav, .tickets, .share, .add-to-calendar, .google-calendar, .directions, .retry, .clear-filters, .concert {
+  .tickets, .share, .add-to-calendar, .google-calendar, .directions, .retry, .clear-filters, .concert {
     transition: background-color 0.15s, box-shadow 0.15s;
   }
 }
@@ -193,7 +167,6 @@ button.has-concert.selected { background: var(--accent); color: var(--on-accent)
 }
 .clear-day:hover { background: var(--accent); color: var(--on-accent); }
 .day-filter-note { margin: 0.5rem 0; }
-.detail-band { font-weight: 700; }
 /* Disabled controls: solid theme colors (no opacity, which would drop the contrast below 4.5:1) */
 .clear-filters:disabled, .filter-fav:disabled { color: var(--text-muted); background: var(--surface); border-color: var(--border); cursor: default; }
 .calendar-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.25rem; }
@@ -346,13 +319,6 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 .share-dialog-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
 .share-dialog-actions button { min-height: 44px; }
 
-}
-
-/* BOLO-69: jumps from an empty month */
-.month-jump { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
-.month-jump .link-button {
-  min-height: 2.75rem; padding: 0 var(--space-3); font: inherit; color: var(--link); background: none;
-  border: 2px solid var(--link); border-radius: var(--radius-sm); cursor: pointer; text-decoration: underline;
 }
 
 /* Near me and map view (BOLO-74) */
@@ -669,3 +635,36 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
 .featured-actions .tickets { background: var(--red); border-color: var(--red); color: var(--paper); }
 .featured-pending { padding: var(--space-2xs) var(--space-xs); border: var(--line-thin) dashed var(--ink); font-size: var(--step--1); }
 @container (max-width: 560px) { .featured { grid-template-columns: 1fr; } }
+
+/* Date range sheet (BOLO-111). Seven columns without gaps so the cells stay touchable at 320px */
+.dates-toggle { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2xs); }
+.dates-icon { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; }
+.sheet-body.dates-body { container-type: inline-size; padding-inline: var(--space-3xs); }
+.date-presets { display: flex; flex: none; gap: var(--space-2xs); overflow-x: auto; }
+.date-presets > * { flex: none; }
+.date-bounds { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); margin: 0; }
+.dates-nav { display: flex; justify-content: space-between; }
+.dates-months { position: relative; display: flex; flex: none; align-items: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; }
+.dates-month { flex: 0 0 100%; scroll-snap-align: start; text-align: center; }
+.dates-month-title { margin: 0; font-size: var(--step-1); }
+.picker-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.picker-weekday { font-size: var(--step--1); color: var(--gray); }
+.picker-day {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; aspect-ratio: 1;
+  min-width: 0; min-height: var(--target); padding: 0; font: inherit; color: var(--ink); background: transparent;
+  border: var(--line-thick) solid transparent; cursor: pointer;
+}
+.picker-day:disabled { color: var(--gray); cursor: default; }
+.picker-day[aria-current="date"] { color: var(--red); border-color: var(--red); font-weight: 700; }
+.picker-day[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.date-dot { display: inline-block; width: var(--space-2xs); height: var(--space-2xs); border-radius: 50%; background: var(--red); }
+.dates-legend, .dates-hint, .dates-summary { margin: 0; font-size: var(--step--1); }
+@media (hover: hover) {
+  .picker-day.preview { border-style: dashed; border-color: var(--ink); }
+}
+@container (min-width: 36rem) {
+  .dates-month { flex-basis: 50%; }
+}
+@media (min-width: 48rem) {
+  .sheet.dates-sheet[data-anchored] { width: min(calc(var(--sheet-panel-width) * 2), 100%); }
+}

@@ -2,6 +2,7 @@
 import * as defaultApi from "./api.js";
 import { fetchConcerts } from "./api.js";
 import { bandsWithConcerts, bandsWithStyle, hasFilters, NO_FILTERS, readFilters, writeFilters } from "./filters.js";
+import { overlaps } from "./date-range.js";
 import { track } from "./analytics.js";
 import { favorites } from "./favorites.js";
 import { paintFavorites } from "./favorites-view.js";
@@ -27,7 +28,7 @@ function decodeURIComponentSafe(text) {
   }
 }
 
-const matchesFilters = (c, { city, month }) => (!city || (c.area ?? c.city).toLowerCase() === city.toLowerCase()) && (!month || c.date.startsWith(month));
+const matchesFilters = (c, { city, from, to }) => (!city || (c.area ?? c.city).toLowerCase() === city.toLowerCase()) && (!from || !to || overlaps(c, from, to));
 
 // Last thing painted in each container, to repaint it in another language without calling the API
 const redraws = new WeakMap();
@@ -67,7 +68,7 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
     const data = await fetcher();
     if (superseded()) return;
     // A new load starts with a fresh calendar (month chosen from the data)
-    const state = { filters: readFilters(location.search) }; // { month, selectedDate, filters }: survives language changes
+    const state = { filters: readFilters(location.search) }; // { filters, ... }: survives language changes
     // An anchored concert hidden by the URL filters: drop the filters so it is visible
     const all = toViewModel(data, currentLanguage()).concerts;
     const withOptions = () => {
@@ -92,7 +93,7 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
       window.addEventListener("popstate", () => {
         const current = popstateStates.get(container);
         current.filters = readFilters(location.search);
-        delete current.month;
+        current.datesPending = false;
         refresh(container);
       });
     }
@@ -461,7 +462,7 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   let visible = null;
   if (home) {
     loadOptions.onVisible = (listed, state) => {
-      visible = { concerts: listed, filtered: hasFilters(state.filters) || Boolean(state.selectedDate) };
+      visible = { concerts: listed, filtered: hasFilters(state.filters) };
       extrasRedraws.get(extras)?.();
     };
   }

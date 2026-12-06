@@ -29,9 +29,9 @@ describe("featured next concert", () => {
     expect(container.querySelector("ul#concerts").textContent).not.toContain("Banda Burgos");
     expect(container.querySelector(".featured-stamp").textContent).toBe(es.daysLeft_other.replace("{{count}}", "3"));
   });
-  it("hidden with city, search, day or map-city filters", () => {
+  it("hidden with city, search, dates or map-city filters", () => {
     for (const state of [{ filters: { city: "Burgos", month: "", style: "" } }, { filters: { city: "", month: "", style: "", q: "banda" } },
-      { filters: { city: "", month: "", style: "" }, selectedDate: "2027-03-05" }, { filters: { city: "", month: "", style: "" }, mapCity: "Burgos" }]) {
+      { filters: { city: "", style: "", from: "2027-03-01", to: "2027-12-31" } }, { filters: { city: "", month: "", style: "" }, mapCity: "Burgos" }]) {
       paint(view(), state);
       expect(container.querySelector(".featured")).toBeNull();
       expect(container.querySelectorAll("ul#concerts li.concert").length).toBeGreaterThan(0);

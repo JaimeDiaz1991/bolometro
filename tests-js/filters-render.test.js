@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFilters, writeFilters } from "../web/src/filters.js";
 import { renderList } from "../web/src/render.js";
 import { setLanguage } from "../web/src/i18n.js";
 import es from "../web/src/locales/es.json";
@@ -19,6 +20,8 @@ import { cityButtons, clickCity, clickStyle, pressedCity, pressedStyle, styleBut
 
 let container;
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-07T12:00:00Z"));
   setLanguage("es", { storage: null });
   document.body.innerHTML = "";
   container = document.createElement("div");
@@ -27,12 +30,8 @@ beforeEach(() => {
 
 const city = () => container.querySelector("#filter-city");
 const cityValues = () => cityButtons(container).map((b) => b.dataset.city);
-const month = () => container.querySelector("#filter-month");
+const wholeMonth = (ym) => container.querySelector(`#month-${ym}`).click();
 const items = () => container.querySelectorAll("ul#concerts li.concert");
-function choose(select, value) {
-  select.value = value;
-  select.dispatchEvent(new Event("change", { bubbles: true }));
-}
 
 describe("metropolitan area label (BOLO-58)", () => {
   const metroView = () => ({ updated: "2026-12-02", sources: [], concerts: [
@@ -54,10 +53,10 @@ describe("metropolitan area label (BOLO-58)", () => {
 });
 
 describe("filters in renderList", () => {
-  it("has a labelled city group and month select inside the search form", () => {
+  it("has a labelled city group and dates button inside the search form", () => {
     renderList(container, view(), {});
     expect(container.querySelector(`#${city().getAttribute("aria-labelledby")}`).textContent).toBe(es.filterCity);
-    expect(container.querySelector('label[for="filter-month"]').textContent.length).toBeGreaterThan(0);
+    expect(container.querySelector("form.filters #dates-toggle").textContent).toBe(es.anyDate);
     expect(cityValues()).toEqual(["", "Bilbao", "Burgos"]);
     expect(container.querySelector("form[role=search] dialog#filters-panel")).not.toBeNull();
   });
@@ -68,7 +67,7 @@ describe("filters in renderList", () => {
     clickCity(container, "Burgos");
     expect(items()).toHaveLength(2);
     expect(container.querySelector(".count").textContent).toBe("2 conciertos");
-    choose(month(), "2027-04");
+    wholeMonth("2027-04");
     expect(items()).toHaveLength(1);
     expect(container.querySelector(".count").textContent).toBe("1 concierto");
     expect(document.querySelector("#filter-announcer").textContent).toContain("1 concierto");
@@ -88,34 +87,34 @@ describe("filters in renderList", () => {
     clickCity(container, "Burgos");
     container.querySelector("button.clear-filters").click();
     expect(items()).toHaveLength(3);
-    expect(onFilters).toHaveBeenLastCalledWith({ city: "", month: "", style: "" });
+    expect(onFilters).toHaveBeenLastCalledWith({ city: "", style: "" });
     expect(document.activeElement.dataset.city).toBe("");
   });
 
   it("calls onFilters with the new filters", () => {
     const onFilters = vi.fn();
     renderList(container, view(), {}, { onFilters });
-    choose(month(), "2027-03");
-    expect(onFilters).toHaveBeenCalledWith({ city: "", month: "2027-03", style: "" });
+    wholeMonth("2027-03");
+    expect(onFilters).toHaveBeenCalledWith({ city: "", style: "", from: "2027-03-01", to: "2027-03-31" });
   });
 
   it("preselects initial filters and ignores invalid ones", () => {
-    renderList(container, view(), { filters: { city: "Burgos", month: "2027-04" } });
+    renderList(container, view(), { filters: { city: "Burgos", from: "2027-04-01", to: "2027-04-30" } });
     expect(pressedCity(container)).toBe("Burgos");
-    expect(month().value).toBe("2027-04");
-    const state = { filters: { city: "Lugo", month: "2030-01" } };
+    expect(items()).toHaveLength(1);
+    const state = { filters: { city: "Lugo", from: "2027-05-01", to: "2027-04-01" } };
     renderList(container, view(), state);
     expect(items()).toHaveLength(3);
-    expect(state.filters).toEqual({ city: "", month: "", style: "" });
+    expect(state.filters).toEqual({ city: "", style: "" });
   });
 
   it("shows a specific empty state with the clear button available", () => {
     renderList(container, view(), {});
     clickCity(container, "Bilbao");
-    choose(month(), "2027-04");
+    wholeMonth("2027-04");
     const empty = container.querySelector("#no-concerts");
     expect(empty.hidden).toBe(false);
-    expect(empty.querySelector("p").textContent).toBe("Ning\u00fan concierto en Bilbao en abril de 2027");
+    expect(empty.querySelector("p").textContent).toBe("Ning\u00fan concierto en Bilbao en estas fechas: 1 abr \u2013 30 abr");
     expect(container.querySelector("button.clear-filters").disabled).toBe(false);
     expect(city()).not.toBeNull();
   });
@@ -123,7 +122,7 @@ describe("filters in renderList", () => {
   it("empty state with only a city", () => {
     const v = view();
     v.concerts = [concert("2027-03-05", "Burgos"), concert("2027-04-05", "Bilbao")];
-    renderList(container, v, { filters: { city: "Burgos", month: "2027-04" } });
+    renderList(container, v, { filters: { city: "Burgos", from: "2027-04-01", to: "2027-04-30" } });
     expect(container.querySelector("#no-concerts").textContent).toContain("Burgos");
   });
 
@@ -145,13 +144,6 @@ describe("filters in renderList", () => {
     expect(pressedCity(container)).toBe("Burgos");
     expect(container.querySelector("#filter-city-label").textContent).toBe(en.filterCity);
     expect(container.querySelector(".count").textContent).toBe("2 concerts");
-  });
-
-  it("resets the calendar month when filters change", () => {
-    const state = { month: { year: 2027, month: 4 } };
-    renderList(container, view(), state);
-    clickCity(container, "Bilbao");
-    expect(state.month).toEqual({ year: 2027, month: 3 });
   });
 });
 
@@ -180,14 +172,14 @@ describe("style select", () => {
     const onStyleChange = vi.fn();
     renderList(container, view(), {}, { styles, onStyleChange });
     clickStyle(container, "punk");
-    expect(onStyleChange).toHaveBeenCalledWith({ city: "", month: "", style: "punk" });
+    expect(onStyleChange).toHaveBeenCalledWith({ city: "", style: "punk" });
   });
 
   it("city and month options come from optionConcerts, not the filtered list", () => {
     const v = view();
     v.optionConcerts = v.concerts;
     v.concerts = v.concerts.slice(0, 1);
-    renderList(container, v, { filters: { city: "Bilbao", month: "", style: "punk" } }, { styles });
+    renderList(container, v, { filters: { city: "Bilbao", style: "punk" } }, { styles });
     expect(cityValues()).toEqual(["", "Bilbao", "Burgos"]);
     expect(pressedCity(container)).toBe("Bilbao");
     expect(pressedStyle(container)).toBe("punk");
@@ -197,7 +189,7 @@ describe("style select", () => {
     const v = view();
     v.concerts = [];
     v.optionConcerts = [concert("2027-03-05", "Burgos"), concert("2027-04-05", "Bilbao")];
-    renderList(container, v, { filters: { city: "", month: "", style: "punk" } }, { styles });
+    renderList(container, v, { filters: { city: "", style: "punk" } }, { styles });
     expect(container.querySelector("#no-concerts p").textContent).toBe(es.noConcertsStyle.replace("{{style}}", "Punk"));
   });
 
@@ -238,7 +230,7 @@ describe("style select with counters", () => {
   });
 
   it("keeps the active style selectable even with 0", () => {
-    renderList(container, view(), { filters: { city: "", month: "", style: "metal" } }, { styles });
+    renderList(container, view(), { filters: { city: "", style: "metal" } }, { styles });
     expect(opts()[2].disabled).toBe(false);
     expect(pressedStyle(container)).toBe("metal");
   });
@@ -259,22 +251,30 @@ describe("invalid URL params are normalized (BOLO-57)", () => {
   it("calls onFilters without invalid values and warns", () => {
     history.replaceState(null, "", "/?ciudad=Narnia&mes=2020-01&estilo=xxx");
     const onFilters = vi.fn();
-    renderList(container, view(), { filters: { city: "Narnia", month: "2020-01", style: "xxx" } }, { onFilters });
+    renderList(container, view(), { filters: { city: "Narnia", from: "2020-01-01", to: "2020-01-31", style: "xxx" } }, { onFilters });
     expect(onFilters).toHaveBeenCalledTimes(1);
-    expect(onFilters.mock.calls[0][0]).toMatchObject({ city: "", month: "", style: "" });
-    expect(document.getElementById("toast").textContent).toContain("Ciudad, Mes");
+    expect(onFilters.mock.calls[0][0]).toEqual({ city: "", style: "" });
+    expect(document.getElementById("toast").textContent).toContain("Ciudad, Fechas");
+  });
+  it("rewrites the old ?mes= as a range without warning", () => {
+    history.replaceState(null, "", "/?mes=2027-03");
+    const onFilters = vi.fn();
+    renderList(container, view(), { filters: readFilters(location.search) }, { onFilters });
+    expect(writeFilters(onFilters.mock.lastCall[0])).toBe("?from=2027-03-01&to=2027-03-31");
+    expect(document.getElementById("toast")?.textContent ?? "").not.toContain("Fechas");
+    history.replaceState(null, "", "/");
   });
   it("does nothing when the URL is valid", () => {
-    history.replaceState(null, "", "/?ciudad=Burgos&mes=2027-03");
+    history.replaceState(null, "", "/?ciudad=Burgos&from=2027-03-01&to=2027-03-31");
     const onFilters = vi.fn();
-    renderList(container, view(), { filters: { city: "Burgos", month: "2027-03", style: "" } }, { onFilters });
+    renderList(container, view(), { filters: { city: "Burgos", from: "2027-03-01", to: "2027-03-31", style: "" } }, { onFilters });
     expect(onFilters).not.toHaveBeenCalled();
     history.replaceState(null, "", "/");
   });
   it("keeps the URL when there is nothing to validate against", () => {
     history.replaceState(null, "", "/?ciudad=Burgos&estilo=metal");
     const onFilters = vi.fn();
-    renderList(container, { updated: "2026-12-02", sources: [], concerts: [] }, { filters: { city: "Burgos", month: "", style: "metal" } }, { onFilters });
+    renderList(container, { updated: "2026-12-02", sources: [], concerts: [] }, { filters: { city: "Burgos", style: "metal" } }, { onFilters });
     expect(onFilters).not.toHaveBeenCalled();
     history.replaceState(null, "", "/");
   });

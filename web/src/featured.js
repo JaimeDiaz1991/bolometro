@@ -3,7 +3,7 @@ import { hasFilters } from "./filters.js";
 
 /** True when the featured block may show: no filters, no search, no selected day, no map city. */
 export function canFeature(state = {}) {
-  return !hasFilters(state.filters ?? {}) && !state.selectedDate && !state.mapCity;
+  return !hasFilters(state.filters ?? {}) && !state.mapCity;
 }
 
 /** First upcoming concert (the one marked `isNext`) among those listed, or null. */

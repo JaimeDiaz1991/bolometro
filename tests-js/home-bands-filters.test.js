@@ -77,11 +77,11 @@ describe("home: the bands block follows the filters", () => {
     expect(slugs()).toEqual(["los-dos"]);
   });
 
-  it("selecting a calendar day narrows the bands and clearing it restores them", async () => {
+  it("picking a day narrows the bands and clearing it restores them", async () => {
     await home();
-    listing.querySelector('button.has-concert[data-date="2027-03-10"]').click();
+    listing.querySelector("#day-2027-03-10").click();
     expect(slugs()).toEqual(["los-dos"]);
-    listing.querySelector("button.clear-day").click();
+    listing.querySelector("#dates-clear").click();
     expect(slugs()).toHaveLength(4);
     expect(heading()).toBe(es.bandsHeading);
   });
