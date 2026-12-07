@@ -55,7 +55,7 @@ def test_index_has_accessible_language_selector():
     assert group, "missing the segmented language group"
     buttons = re.findall(r'<button\b[^>]*data-lang="(\w+)"[^>]*aria-pressed="(true|false)"', group.group(1))
     assert buttons == [("es", "true"), ("en", "false")]
-    assert 'aria-label="English"' in group.group(1)
+    assert 'aria-label="EN (English)"' in group.group(1)
     assert 'data-i18n="heading"' in html and 'data-i18n="pageTitle"' in html
 
 

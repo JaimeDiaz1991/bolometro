@@ -16,7 +16,7 @@ describe("index.html header", () => {
 
   it("has the segmented language selector with aria-pressed", () => {
     expect(HTML).toContain('id="lang-switch" role="group"');
-    expect(HTML).toMatch(/data-lang="en" lang="en" aria-label="English" aria-pressed="false"/);
+    expect(HTML).toMatch(/data-lang="en" lang="en" aria-label="EN \(English\)" aria-pressed="false"/);
     expect(HTML).not.toContain("lang-select");
   });
 

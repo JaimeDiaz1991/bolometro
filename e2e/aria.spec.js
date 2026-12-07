@@ -8,17 +8,18 @@ test.beforeEach(async ({ page }, testInfo) => {
   await seedStorage(page);
 });
 
-test("tarjeta de concierto: acciones con grupo, sala, ciudad y fecha en el nombre", async ({ page }) => {
+test("tarjeta de concierto: fecha, grupo, fuente, favorito y menú «Más acciones» con nombre", async ({ page }) => {
   await open(page, "/");
   await expect(page.locator(".concert").first()).toMatchAriaSnapshot(`
     - listitem:
-      - group
-      - link /.+/:
-        - /url: /^\\/bands\\/.+/
+      - group /.+/
+      - heading /.+/ [level=3]:
+        - link /.+/:
+          - /url: /^\\/bands\\/.+/
+      - link /.+, fuente del concierto de .+ en .+/:
+        - /url: /^https:.+/
       - button /Añadir .+ a favoritos/
-      - 'button /Añadir al calendario: concierto de .+ en .+, .+/'
-      - 'link /Añadir a Google Calendar: concierto de .+ en .+, .+/'
-      - button /Compartir concierto de .+ en .+, .+/: Compartir
+      - 'button /Más acciones: concierto de .+ en .+, .+/'
   `);
 });
 
@@ -39,7 +40,7 @@ test("filtros: barra de búsqueda, chips y panel con controles etiquetados", asy
   await expect(page.getByRole("search", { name: "Filtrar conciertos" })).toMatchAriaSnapshot(`
     - search "Filtrar conciertos":
       - combobox "Buscar grupo, sala o ciudad"
-      - button /Fechas: .+/
+      - 'button /Fechas: .+/'
       - button "Filtros"
   `);
   await expect(page.getByRole("group", { name: "Estilo" }).getByRole("button", { name: "Todos los estilos" })).toHaveAttribute("aria-pressed", "true");
@@ -59,11 +60,18 @@ test("filtros: barra de búsqueda, chips y panel con controles etiquetados", asy
 test("cabecera y pie: marca, navegación y enlace de accesibilidad", async ({ page }) => {
   await open(page, "/");
   await expect(page.locator("header")).toMatchAriaSnapshot(`
-    - link "Bolómetro":
-      - /url: /
+    - paragraph: /Agenda de conciertos.+/
     - navigation "Bolómetro":
-      - link "Conciertos"
-      - link "Mis favoritos"
+      - link "Conciertos":
+        - /url: /
+      - link "Mis favoritos":
+        - /url: /favorites
+      - link "Sugerir un grupo":
+        - /url: /sugerir
+    - group "Idioma":
+      - button "ES" [pressed]
+      - button "EN (English)": EN
+    - heading "Bolómetro — Próximos conciertos" [level=1]
   `);
   await expect(page.locator("#site-footer")).toMatchAriaSnapshot(`
     - paragraph:

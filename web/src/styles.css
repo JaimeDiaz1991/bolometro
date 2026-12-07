@@ -288,6 +288,8 @@ a { color: var(--link); }
 .toast[hidden] { display: none; }
 /* Native popover (manual): reset the UA box and keep it hidden while closed */
 .toast[popover] { inset: auto; left: 50%; bottom: 1rem; margin: 0; border: 0; overflow: visible; }
+/* Sin width, con left:50% el toast solo disponia de media pantalla y el texto se partia en muchas lineas */
+.toast[popover] { width: max-content; }
 .toast[popover]:not(:popover-open) { display: none; }
 .toast.error[popover] { border: 2px solid var(--accent); }
 .toast.error { border: 2px solid var(--accent); }
@@ -301,6 +303,8 @@ a { color: var(--link); }
 .consent-banner button, .link-button { min-height: 44px; }
 /* Room so the fixed notice never hides the end of the page or the toast */
 body.consent-open { padding-bottom: var(--consent-h, 9rem); scroll-padding-bottom: var(--consent-h, 9rem); }
+/* Foco no oculto (WCAG 2.4.11): scroll-padding debe estar en el contenedor de scroll (html), no en body; se suma el toast apilado sobre el aviso */
+html:has(body.consent-open) { scroll-padding-bottom: calc(var(--consent-h) + var(--space-3xl)); }
 body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 .link-button { background: none; border: 0; padding: 0 0.25rem; color: inherit; text-decoration: underline; cursor: pointer; font-size: 0.875rem; }
 .metrics-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.75rem; margin: 1rem 0; }
@@ -352,6 +356,7 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 
 /* Calendar subscription (BOLO-77) */
 .subscribe { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.75rem 0; }
+.subscribe-copy { min-height: var(--target); }
 .subscribe-note { flex-basis: 100%; margin: 0; font-size: 0.875rem; }
 
 /* Feedback forms (BOLO-79) */
@@ -546,12 +551,15 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
 .month-year { font-size: var(--size-month); color: transparent; -webkit-text-stroke: var(--line-thick) var(--ink); }
 .month-count { margin-inline-start: auto; padding: var(--space-3xs) var(--space-xs); background: var(--ink); color: var(--paper); font-size: var(--step--1); }
 .month-group .concert { scroll-margin-top: var(--size-month); }
+/* Foco no oculto (WCAG 2.4.11): al enfocar un control de la fila no debe quedar bajo la barra de busqueda ni la cabecera de mes fijas */
+.month-concerts :is(a, button) { scroll-margin-top: calc(var(--search-bar-h) + 2 * var(--size-month) + var(--space-m)); } /* 2 x: el titulo del mes puede pasar a dos lineas */
 /* Fila: movil = fecha / info / corazon+menu */
 .concert {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--space-xs);
   padding: var(--space-xs) 0; border-bottom: var(--line-thin) dashed var(--gray); background: transparent;
 }
-.concert:hover { background: var(--cell); }
+/* Hover: fondo suave para que enlaces y textos atenuados mantengan contraste AA (con --cell puro quedaban en 4,15:1) */
+.concert:hover { background: color-mix(in oklab, var(--cell) 45%, var(--surface)); }
 .date-block { display: flex; flex-direction: column; align-items: center; min-width: var(--target); line-height: 1; font-family: var(--font-display); text-transform: uppercase; }
 .row-no { font-size: var(--step--1); color: var(--gray); }
 .date-day { font-size: var(--size-day); font-weight: 400; }
@@ -596,6 +604,8 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
 .share-dialog-actions button { min-height: var(--target); }
 /* Movil (<560px): el menu sale como hoja inferior; en ancho se oculta «Entradas» del menu */
 @container (max-width: 559px) {
+  /* Sin esto el menu heredaba position-area del anclaje y se volteaba hacia arriba si bajo el boton quedaba poco sitio */
+  .actions-menu[popover] { position-area: none; position-try-fallbacks: none; }
   .actions-menu[popover] {
     position: fixed; inset: auto 0 0 0; width: auto; max-width: none; max-height: 80dvh; overflow-y: auto;
     padding: var(--space-s) var(--space-s) calc(var(--space-s) + env(safe-area-inset-bottom)); border-radius: var(--radius-md) var(--radius-md) 0 0;
