@@ -25,6 +25,8 @@
 //        security headers (worker/security-headers.js, BOLO-98). POST /api/csp-report receives the violation reports (204/400/403/405/413).
 // Every 200 carries a strong ETag (SHA-256 of the body) and answers 304 to If-None-Match;
 // Cache-Control: max-age for the browser, s-maxage for the edge, stale-while-revalidate. Errors are never cached.
+// /api/concerts (BOLO-15) is also kept in the Cache API, keyed by filters, data hash, Madrid day and deployment;
+// its TTL never goes past Madrid midnight.
 import { sanitizeFestival } from "./festivals.js";
 import { sanitizeProfile } from "./band-profile.js";
 import { defaultRepository } from "./repository.js";
@@ -33,7 +35,7 @@ export { MetricsDO } from "./metrics.js";
 import { bandNoscript, dateText, buildRobots, buildSitemap, concertNoscript, homeNoscript, pageMeta, renderHead } from "./seo.js";
 import { stripLangPrefix } from "../web/src/shared/paths.ts";
 import { SPECULATION_RULES } from "./speculation-rules.js";
-import { CACHE_CONTROL, ICAL_CACHE_CONTROL } from "./cache-control.js";
+import { CACHE_CONTROL, ICAL_CACHE_CONTROL, concertsCacheControl, storedCacheControl } from "./cache-control.js";
 import { buildFeed } from "./ical.js";
 import { buildMusicEvent, jsonLdScript } from "./jsonld.js";
 import { deliverFeedback, validateFeedback, verifyTurnstile } from "./feedback.js";
@@ -71,7 +73,11 @@ export function matchesEtag(header, etag) {
 // 200 (or 304) response with ETag and cache headers; no body for HEAD
 async function ok(request, body, cacheControl = CACHE_CONTROL) {
   const text = JSON.stringify(body);
-  const etag = await etagOf(text);
+  return respond(request, text, await etagOf(text), cacheControl);
+}
+
+// Same, from an already serialized body (fresh or coming from the edge cache)
+function respond(request, text, etag, cacheControl) {
   const headers = { ...JSON_HEADERS, etag, "cache-control": cacheControl };
   if (matchesEtag(request.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers });
   return new Response(request.method === "HEAD" ? null : text, { status: 200, headers });
@@ -154,7 +160,53 @@ async function getMetrics(request, repository, metrics, today) {
   return ok(request, report, "public, max-age=30, s-maxage=60, stale-while-revalidate=60");
 }
 
-async function concerts(request, url, repository, today) {
+// Parameters read by concerts(), in the fixed order of the cache key
+function concertsCacheKey(url, dataVersion, today, deployment) {
+  const q = url.searchParams;
+  const key = new URLSearchParams();
+  for (const name of ["band", "bandIds", "style", "city", "from", "to", "festivals"]) {
+    if (q.has(name)) key.set(name, q.get(name));
+  }
+  key.set("v", dataVersion);
+  key.set("d", today);
+  key.set("c", deployment);
+  return `${url.origin}/api/concerts?${key}`;
+}
+
+// GET/HEAD /api/concerts through the edge cache; any cache failure falls back to computing the answer
+async function cachedConcerts(request, url, env, repository, now, cache) {
+  const today = todayInMadrid(now);
+  const cacheControl = concertsCacheControl(now);
+  let key = null;
+  if (cache && repository.dataVersion) {
+    try {
+      key = concertsCacheKey(url, await repository.dataVersion(), today, env?.CF_VERSION_METADATA?.id ?? "");
+      // No client headers: conditional requests are answered here
+      const hit = await cache.match(new Request(key));
+      const etag = hit?.headers.get("etag");
+      if (etag) return respond(request, await hit.text(), etag, cacheControl);
+    } catch {
+      // treated as a miss
+    }
+  }
+
+  const body = await concerts(url, repository, today);
+  if (body instanceof Response) return body; // 400: not cached
+  const text = JSON.stringify(body);
+  const etag = await etagOf(text);
+  if (key) {
+    try {
+      const headers = { ...JSON_HEADERS, etag, "cache-control": storedCacheControl(now) };
+      await cache.put(new Request(key), new Response(text, { status: 200, headers }));
+    } catch {
+      // not stored; the answer is still valid
+    }
+  }
+  return respond(request, text, etag, cacheControl);
+}
+
+// Body of /api/concerts, or the 400 Response
+async function concerts(url, repository, today) {
   const q = url.searchParams;
   const from = q.get("from");
   const to = q.get("to");
@@ -185,14 +237,14 @@ async function concerts(request, url, repository, today) {
   const meta = data
     ? { updated_on: data.updated_on ?? null, sources: (data.sources ?? []).filter(isHttps) }
     : aggregateMeta((await repository.getBands([...new Set(result.map((x) => x.band?.slug).filter(Boolean))])).found);
-  return ok(request, {
+  return {
     ...(resolved && { notFound: resolved.notFound }),
     artist: data?.name ?? null,
     updated_on: meta.updated_on,
     today,
     sources: meta.sources,
     concerts: result,
-  });
+  };
 }
 
 // GET /api/bands?ids=: the requested bands (in order) with their next concert, plus the unknown ids
@@ -381,7 +433,7 @@ export async function handle(request, env, options = {}) {
   return applySecurityHeaders(await route(request, env, options), env);
 }
 
-async function route(request, env, { now = new Date(), repository = defaultRepository, metrics = durableMetrics(env), fetchFn = fetch } = {}) {
+async function route(request, env, { now = new Date(), repository = defaultRepository, metrics = durableMetrics(env), fetchFn = fetch, cache = globalThis.caches?.default } = {}) {
   const url = new URL(request.url);
   const { pathname } = url;
 
@@ -436,7 +488,7 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
   }
 
   const today = todayInMadrid(now);
-  if (pathname === "/api/concerts") return concerts(request, url, repository, today);
+  if (pathname === "/api/concerts") return cachedConcerts(request, url, env, repository, now, cache);
   if (pathname === "/api/bands") {
     const { ids, error } = parseIds(url.searchParams.get("ids"));
     if (error) return json({ error }, 400);

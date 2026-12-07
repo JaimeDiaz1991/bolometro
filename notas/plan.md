@@ -1,42 +1,34 @@
-# Plan BOLO-113: responsive de escritorio
+# Plan BOLO-15: caché de borde versionada para /api/concerts
 
-**Objetivo:** que la web aproveche el ancho en escritorio (2+ columnas, bandas a sangre) sin cambiar el móvil ni el orden del DOM.
+**Objetivo:** que GET/HEAD `/api/concerts` use `caches.default` con clave versionada (datos, despliegue y día de Madrid) y un TTL que no pase de la medianoche de Madrid.
 
-## Hechos del código (`web/src/styles.css`)
-- L31-37: `body` con `max-width: 40rem`; su fondo (papel + grano) ya cubre todo el lienzo.
-- Lista: `ul.concerts` (contenedor) > `li.month-group` > `h2.month-heading` + `ul.month-concerts` > `li.concert`. La cabecera de mes está fuera del `ul` interno: ocupa toda la fila sin hacer nada.
-- Las queries de 560px de `.concert` miden `.concerts`, no la columna: con 2 columnas hay que redefinir la fila.
-- `.concerts` sin `.month-concerts` (ficha de concierto, skeleton) no debe cambiar.
+**Ya hecho (BOLO-34), no rehacer:** `etagOf`, `matchesEtag`, 304 y HEAD. El resto de rutas conserva `CACHE_CONTROL`. Sin datos de internet.
 
 ## Pasos
-1. Tokens en `tokens/size.tokens.json`: `page-max` (90rem), `page-gutter` (`clamp(1rem, 4vw, 3.5rem)`), `column-min` (28rem), `measure` (65ch). Verificar: `npm run build:tokens` genera las variables.
-2. `body`: `max-width: var(--page-max)`; padding lateral `max(var(--page-gutter), var(--safe-left/right))`. Reescribir sin literales las líneas tocadas y quitarlas de `tests-js/tokens-baseline.json` (`node scripts/update-tokens-baseline.mjs`; solo puede encoger).
-3. `.site-header`: hoy es flex en fila con wrap; forzar apilado (`flex-direction: column; align-items: stretch`) para que tira y wordmark no se junten en ancho.
-4. A sangre (tira superior, barra `.filters`, pie `.build-info`): fondo y filete con `::before/::after` (o `border-image` con outset) hasta `calc(50% - 50vw)`, contenido en la rejilla, y `html { overflow-x: clip }` por la barra de scroll. No usar `clip-path` en `.filters` (recortaría el desplegable del buscador y el panel anclado). Los pseudo-elementos no deben capturar clics.
-5. Lista, con `@container (min-width: 64rem)` y después del bloque de 560px:
-   - `.month-concerts`: `display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--column-min)), 1fr))` + `column-gap`. Da 2 columnas a 1280/1440 y 3 a pantalla ancha; flujo por filas, Nº intacto.
-   - Fila dentro de columna (~500-700px), solo `.month-concerts > .concert`: fila 1 = fecha | `.details` (resto); fila 2 = `.row-actions` | `.row-fixed`; `.date-block` ocupa las dos. Así el orden visual coincide con el DOM. `.row-actions` con `flex-wrap`.
-6. Destacado `.featured`: en >=64rem columna de fecha más ancha (p. ej. `minmax(25%, auto) 1fr`), info a la derecha.
-7. Paneles: ya tienen ancho propio (`--sheet-panel-width`, doble en fechas). Solo comprobar que anclados quedan alineados con el borde derecho de la rejilla; no tocar si es así.
-8. Medida de lectura `max-width: var(--measure)`: `.band-bio`, textos de `privacy-view.js` y `accessibility-view.js` (añadir envoltorio o clase `.prose`), intro de `/sugerir` (`.feedback-form` ya limita a 32rem).
-9. Revisar `/bands/:slug` (`.band-card`), `/festivals/:slug`, `/conciertos/:slug`, `/favorites`, `/metrics`, `/design`, directorio, mapa (`.map-svg` tiene `max-height: 70vh`: centrar y limitar ancho si queda raro), toast y aviso de analítica.
+1. `worker/cache-control.js`: `secondsToMadridMidnight(now)`. Con la fecha siguiente a `todayInMadrid(now)`, probar 00:00 UTC de esa fecha menos 2 h y, si en Madrid aún no es ese día, menos 1 h (el cambio de hora nunca cae a medianoche). Redondear arriba, mínimo 1.
+2. Mismo archivo: `n = min(86400, segundos)`; cliente `public, max-age=min(300,n), s-maxage=n, stale-while-revalidate=300`; copia guardada `public, s-maxage=n`.
+3. `worker/repository.js`: `dataVersion()`, SHA-256 de `JSON.stringify({bands: rawBands, styles, coords, festivals})`, perezoso y memorizado (una vez por repositorio; nada de crypto en ámbito global).
+4. `worker/index.js`: función de clave: `url.origin + /api/concerts` con `band, bandIds, style, city, from, to, festivals` en orden fijo. Solo si `q.has(name)`, con `q.get(name)` (primer valor, como el handler), vía `URLSearchParams`. Ausente y vacío quedan distintos; no reordenar `bandIds`; ignorar desconocidos. Añadir `v=dataVersion`, `d=hoy Madrid`, `c=versión del despliegue`.
+5. `wrangler.jsonc`: `"version_metadata": { "binding": "CF_VERSION_METADATA" }`; `c = env.CF_VERSION_METADATA?.id ?? ""`. Cubre despliegues solo de código sin infraestructura nueva.
+6. `index.js`: `route` acepta `cache = globalThis.caches?.default` (inyectable). Sin caché, se calcula como hoy pero con el nuevo Cache-Control.
+7. Flujo: `match(new Request(clave))` sin cabeceras del cliente. Hit válido (con `etag`): responder 200, 304 o HEAD con cabeceras reconstruidas (`JSON_HEADERS`, `etag`, Cache-Control calculado con `now`, no el de la copia).
+8. Miss (o copia sin `etag`): calcular; si es 200, hacer `put` de una copia GET con cuerpo completo (también si llegó por HEAD o con `If-None-Match`) y responder según método y etag. Los 400 y 405 no se guardan.
+9. `match`, lectura de la copia y `put` en `try/catch`: cualquier fallo responde igualmente. `await put` basta (no hace falta `ctx`). `If-None-Match` null ya lo tolera `matchesEtag`.
+10. Código y comentarios nuevos en inglés y ASCII; `index.js` no exporta constantes.
+11. `CLAUDE.md`: en la línea de caché de `/api/*`, añadir la excepción de `/api/concerts` (TTL hasta medianoche, SWR 300, Cache API y clave). `docs/openapi.yaml` no fija valores: no tocar.
 
-## Tests
-- Nuevo `tests-js/desktop-layout-css.test.js`: sin `max-width: 40rem` en `body`; usa `--page-max`; existe `@container (min-width: 64rem)` con `.month-concerts` en `auto-fill`; sin `order`, `column-count` ni `grid-auto-flow: column` en la lista.
-- Nuevo `e2e/desktop-layout.spec.js` (solo proyectos desktop):
-  - 1440 y 1280: `#concerts` >= 80% del viewport; `grid-template-columns` de `.month-concerts` con >= 2 pistas; sin scroll horizontal; barra y pie llegan a los bordes.
-  - 320 y 375: una columna, sin scroll horizontal (comprobar también rects de los elementos, porque `overflow-x: clip` lo ocultaría).
-  - 768 y 1024: sin desbordes en las filas.
-- Siguen verdes: `npm run check` (incluye `poster-row-css`, `cartel-base`, tokens) y `python3 -m pytest -q`.
-- `npm run test:e2e` si hay Chromium instalado; si no, decirlo como pendiente (incluye `mobile-poster` y `filter-bar`).
-
-## Datos de internet
-No hacen falta.
+## Tests (`tests-js/worker-cache.test.js`)
+Caché falsa (Map por URL, guarda clones). Instantes fijos; **ningún bucle largo con Intl** (el intento anterior superó los 5 s en CI).
+- Actualizar el `it.each` de PATHS: `/api/concerts` ya no lleva `CACHE_CONTROL` (buscar con grep otros tests que lo asuman).
+- Segundos y cabecera: `2026-12-02T10:00Z` da 46800; `22:59Z` da 60 (max-age=60); 25 h (`2026-10-24T22:00Z`) da 86400; `2026-10-25T00:00Z` da 82800; 23 h (`2026-03-28T23:00Z`) da 82800.
+- Clave cambia con la fecha, el hash de datos y la versión de despliegue; `bandIds=` distinto de ausente; cada parámetro cuenta; orden y desconocidos no.
+- Hit (sin segundo `put`) con 200, 304 y HEAD; miss por HEAD guarda el cuerpo completo; copia con `public, s-maxage=n`.
+- `match` lanza, `put` lanza, copia sin `etag`: 200. 400 y 405: sin `put`.
+- Concierto de ayer: con la misma caché, sale a `22:59Z` y no a `23:00Z`.
+- `dataVersion` estable y distinta al cambiar bands, styles, coords o festivals.
 
 ## Riesgos y dudas
-- Con padding lateral de 1rem, 320/375 queda igual; en tablet el margen sube hasta ~2.5rem (aceptado).
-- A 1024px de viewport el contenedor mide menos de 64rem: una columna con la fila ancha actual (razonable).
-- Por encima de ~1600px quedan franjas >10% por `page-max`; el criterio solo exige 1280/1440.
-- Un mes con un solo concierto deja la otra columna vacía: es lo esperado.
-- «Filetes a sangre»: se interpreta como tira, barra y pie; los de la cabecera de mes quedan en la rejilla.
-- CLAUDE.md: añadir una línea sobre BOLO-113 al terminar.
+- En `*.workers.dev` (producción actual) la Cache API no guarda: hoy solo se notan las cabeceras; el caché real exige dominio propio y no se puede verificar.
+- `stale-while-revalidate=300` permite a cachés ajenas al Worker servir lo de ayer hasta 5 min tras medianoche (decisión del autor). El test de medianoche cubre el Worker, no esas cachés.
+- Si `version_metadata` no estuviera disponible, la clave no cambiaría en un despliegue solo de código hasta medianoche: documentarlo.
+- Un repositorio inyectado sin `dataVersion` debe saltarse la caché, no fallar.
