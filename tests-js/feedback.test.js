@@ -45,6 +45,13 @@ describe("deliverFeedback", () => {
     expect(JSON.parse(f.mock.calls[0][1].body).labels).toEqual(["feedback-usuario"]);
     expect(await deliverFeedback(value, { FEEDBACK_WEBHOOK_URL: "https://hook.test/x" }, async () => { throw new Error(); })).toBe(false);
   });
+  it("envia la cabecera del token solo si hay FEEDBACK_WEBHOOK_TOKEN", async () => {
+    const f = vi.fn(async () => new Response(null, { status: 200 }));
+    await deliverFeedback(value, { FEEDBACK_WEBHOOK_URL: "https://hook.test/x", FEEDBACK_WEBHOOK_TOKEN: "tok" }, f);
+    expect(f.mock.calls[0][1].headers["X-Automation-Webhook-Token"]).toBe("tok");
+    await deliverFeedback(value, { FEEDBACK_WEBHOOK_URL: "https://hook.test/x" }, f);
+    expect(f.mock.calls[1][1].headers["X-Automation-Webhook-Token"]).toBeUndefined();
+  });
   it("sin webhook valido falla y solo registra el tipo", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     expect(await deliverFeedback(value, {}, vi.fn())).toBe(false);

@@ -72,7 +72,11 @@ export async function deliverFeedback(value, env, fetchFn = fetch) {
   try {
     const res = await fetchFn(url, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        // Jira Automation authenticates incoming webhooks with this header (optional secret)
+        ...(env.FEEDBACK_WEBHOOK_TOKEN ? { "X-Automation-Webhook-Token": env.FEEDBACK_WEBHOOK_TOKEN } : {}),
+      },
       body: JSON.stringify({ labels: ["feedback-usuario"], ...value }),
     });
     return res.ok;
