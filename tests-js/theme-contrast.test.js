@@ -38,7 +38,7 @@ function contrast(a, b) {
 const modes = { light, dark };
 
 const COLOR_VARS = ["--bg", "--surface", "--surface-next", "--text", "--text-muted", "--border",
-  "--accent", "--on-accent", "--link", "--focus"];
+  "--accent", "--on-accent", "--link", "--focus", "--red", "--paper"];
 // [foreground, background, minimum ratio]
 const PAIRS = [
   ["--text", "--bg", 4.5], ["--text", "--surface", 4.5], ["--text", "--surface-next", 4.5],
@@ -47,6 +47,7 @@ const PAIRS = [
   ["--link", "--bg", 4.5], ["--link", "--surface", 4.5],
   ["--on-accent", "--accent", 4.5],
   ["--focus", "--bg", 3], ["--focus", "--surface", 3], ["--focus", "--surface-next", 3],
+  ["--red", "--paper", 3], ["--red", "--bg", 3], ["--red", "--surface", 3], ["--red", "--surface-next", 3],
   ["--border", "--bg", 3], ["--accent", "--bg", 3],
 ];
 
@@ -74,9 +75,8 @@ describe.each(Object.entries(modes))("%s theme", (_name, vars) => {
 
 describe("css rules", () => {
   it("has a global focus-visible outline of at least 2px", () => {
-    const m = CSS.match(/(^|\n):focus-visible\s*\{[^}]*outline:\s*(\d+)px/);
-    expect(m).not.toBeNull();
-    expect(Number(m[2])).toBeGreaterThanOrEqual(2);
+    expect(CSS).toMatch(/(^|\n):focus-visible\s*\{[^}]*outline:\s*var\(--focus-width\)/);
+    expect(parseInt(modes.light["--focus-width"], 10)).toBeGreaterThanOrEqual(2);
   });
 
   it("keeps every transition and animation inside a reduced-motion media query", () => {

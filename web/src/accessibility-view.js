@@ -27,7 +27,7 @@ export function paintAccessibility(container) {
     list(["a11yChecked1", "a11yChecked2", "a11yChecked3"]),
     el("p", {}, externalLink(MANUAL_REVIEW_URL, t("a11yManualLink"))),
     el("h2", {}, t("a11yLimitsHeading")),
-    list(["a11yLimit1", "a11yLimit2", "a11yLimit3"]),
+    list(["a11yLimit1", "a11yLimit2", "a11yLimit3", "a11yLimit4"]),
     el("h2", {}, t("a11yContactHeading")),
     el("p", {}, t("a11yContactText"), " ", externalLink(ISSUES_URL, t("a11yContactLink"))),
     el("p", {}, t("a11yDate", { date: STATEMENT_DATE })),

@@ -16,7 +16,7 @@ import { paintMetrics } from "./metrics-view.js";
 import { applyHead, setHeadContext } from "./head.js";
 import { renderFavoriteButton } from "./favorite-button.js";
 import { currentLanguage, localHref, t } from "./i18n.js";
-import { renderBandCard, renderConcertCard, renderDirectory, renderError, renderList, renderLoading, renderStaleNotice } from "./render.js";
+import { clearLoadAnnouncement, renderBandCard, renderConcertCard, renderDirectory, renderError, renderList, renderLoading, renderStaleNotice } from "./render.js";
 import { highlightFromHash, uniqueAnchors } from "./share.js";
 import { toViewModel } from "./view.js";
 
@@ -37,6 +37,7 @@ const lastGood = new WeakMap();
 
 /** Repaints the container's current state (listing or error) with the active language. */
 export function refresh(container) {
+  clearLoadAnnouncement();
   redraws.get(container)?.();
 }
 

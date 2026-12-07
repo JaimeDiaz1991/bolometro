@@ -514,6 +514,18 @@ export function renderList(container, view, state = {}, opts = {}) {
   pending = null;
 }
 
+// #listing is not a live region (it would read the whole list): loading and stale data go to the persistent one
+let loadMessage = "";
+
+function announceLoad(text) {
+  announcer().textContent = loadMessage = text;
+}
+
+export function clearLoadAnnouncement() {
+  if (loadMessage && announcer().textContent === loadMessage) announcer().textContent = "";
+  loadMessage = "";
+}
+
 /** Skeleton with the shape of the list; hidden from assistive tech, with a single status text. */
 export function renderLoading(container) {
   const items = [0, 1, 2].map(() =>
@@ -521,8 +533,9 @@ export function renderLoading(container) {
       el("span", { class: "skeleton-date" }),
       el("span", { class: "skeleton-lines" }, el("span", { class: "skeleton-line" }), el("span", { class: "skeleton-line short" }))));
   container.replaceChildren(
-    el("p", { class: "status", role: "status" }, t("loading")),
+    el("p", { class: "status" }, t("loading")),
     el("ul", { class: "concerts", "aria-hidden": "true" }, ...items));
+  announceLoad(t("loading"));
 }
 
 function errorText(kind) {
@@ -542,9 +555,10 @@ export function renderError(container, onRetry, kind) {
     el("div", { role: "alert" }, el("p", { class: "status error" }, errorText(kind)), retryButton(onRetry)));
 }
 
-/** Notice placed before the previous listing when a reload fails. No role="alert": the container is already aria-live. */
+/** Notice placed before the previous listing when a reload fails. No role="alert": it is not urgent. */
 export function renderStaleNotice(container, onRetry) {
   container.prepend(el("div", { class: "stale" }, el("p", { class: "status error" }, t("errorStale")), retryButton(onRetry)));
+  announceLoad(t("errorStale"));
 }
 
 /** Directory of bands: a list of links with their styles as text. */

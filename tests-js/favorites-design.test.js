@@ -47,7 +47,7 @@ describe("favorite button CSS", () => {
   it("has hover, focus-visible and error states", () => {
     expect(CSS).toMatch(/\.fav:hover/);
     expect(CSS).toMatch(/\.fav-on:hover/);
-    expect(CSS).toMatch(/\.fav:focus-visible/);
+    expect(CSS).toMatch(/\n:focus-visible \{/); // global ring (BOLO-112)
     expect(CSS).toMatch(/\.fav\.fav-error/);
   });
   it("only animates under prefers-reduced-motion: no-preference", () => {

@@ -42,7 +42,8 @@ def test_index_accessible_and_mobile():
     assert "<noscript>" in html
     listing = re.search(r'<[^>]+id="listing"[^>]*>', html)
     assert listing, "missing the #listing container"
-    for attribute in ('aria-live="polite"', 'aria-busy="true"', 'tabindex="-1"'):
+    assert "aria-live" not in listing.group(0), "#listing would read the whole list on every repaint"
+    for attribute in ('aria-busy="true"', 'tabindex="-1"'):
         assert attribute in listing.group(0), f"#listing must have {attribute}"
     # Static fallback text in Spanish (the default language) before JS translates it
     assert "Pr\u00f3ximos conciertos" in html

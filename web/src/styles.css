@@ -46,7 +46,7 @@ a.brand:hover .brand-name, a.brand:focus-visible .brand-name { text-decoration: 
 .site-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-1); }
 .brand-logo { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 0.5rem; }
 /* One visible focus style for every interactive element */
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+:focus-visible { outline: var(--focus-width) solid var(--red); outline-offset: var(--focus-offset); }
 /* Focus set from JS after "Retry" needs no outline unless navigating with the keyboard */
 #listing:focus:not(:focus-visible) { outline: none; }
 .concerts { list-style: none; margin: 0; padding: 0; }
@@ -159,7 +159,6 @@ a { color: var(--link); }
   .filter select option:checked { font-weight: 700; }
   .filter select option:checked::checkmark { content: "✓"; }
   .filter select option:disabled { color: var(--text-muted); background: transparent; }
-  .filter select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 }
 .clear-day {
   min-height: 44px; font: inherit; padding: 0 0.75rem; border-radius: var(--radius-sm); border: 2px solid var(--accent);
@@ -233,7 +232,6 @@ a { color: var(--link); }
 /* Favorites: heart button (44x44, glyph changes with the state, not only the colour) */
 .fav { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.5rem; line-height: 1;
   background: transparent; color: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-pill); cursor: pointer; }
-.fav:focus-visible, .filter-fav:focus-visible, .toast button:focus-visible, .site-nav a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .fav:hover { background: var(--surface-next); border-color: var(--accent); }
 .fav-on:hover { background: var(--accent); color: var(--on-accent); }
 .fav.fav-error { border: 2px solid var(--accent); }
@@ -329,7 +327,6 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 
 /* Near me and map view (BOLO-74) */
 .near-me, .view-option { min-height: 44px; cursor: pointer; }
-.near-me:focus-visible, .view-option:focus-visible, .map-pin:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .near-status { margin: 0; color: var(--text-muted); }
 .near-status:empty { display: none; }
 .view-toggle { display: flex; gap: 0.5rem; margin: 0.5rem 0; }
@@ -352,7 +349,6 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 .share-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .share-actions button, .share-link { min-height: 44px; padding: 0 0.75rem; }
 .share-link { width: 100%; box-sizing: border-box; margin-top: 0.5rem; }
-.share-actions button:focus-visible, .share-link:focus-visible, .share-incoming:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 /* Calendar subscription (BOLO-77) */
 .subscribe { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.75rem 0; }
@@ -522,6 +518,8 @@ h1, .date-day { font-synthesis-weight: none; }
 
 /* Cartel 2/7 (BOLO-107): tira superior, wordmark, sello y selector de idioma segmentado */
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* Above the wordmark: its line box overflows and would swallow clicks on the nav and ES | EN */
+.topstrip { position: relative; z-index: 1; }
 .topstrip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2xs); border-bottom: var(--line-thick) solid var(--ink); }
 .strip-tag { display: none; margin: 0; font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.04em; font-size: var(--step--1); }
 @media (min-width: 40rem) { .strip-tag { display: block; } }
@@ -533,8 +531,10 @@ h1, .date-day { font-synthesis-weight: none; }
 h1.wordmark-h1 { margin: 0; font-size: inherit; line-height: 1; }
 .wordmark { display: block; font-family: var(--font-display); font-weight: 400; font-size: var(--wordmark); line-height: 0.82; text-transform: uppercase; letter-spacing: 0.01em; overflow-wrap: normal; color: var(--ink); }
 .wordmark em { font-style: normal; color: var(--red); }
-.stamp { position: absolute; right: 0; bottom: 0; margin: 0; padding: var(--space-1) var(--space-2); max-width: 60%; transform: rotate(-4deg); border: var(--line-thick) solid var(--red); color: var(--red); font-family: var(--font-display); text-transform: uppercase; font-size: var(--step--1); line-height: 1.1; text-align: center; background: var(--paper); }
-.build-info :focus-visible { outline-color: var(--paper); }
+.stamp { position: absolute; right: 0; bottom: 0; margin: 0; padding: var(--space-1) var(--space-2); max-width: 60%; border: var(--line-thick) solid var(--red); color: var(--red); font-family: var(--font-display); text-transform: uppercase; font-size: var(--step--1); line-height: 1.1; text-align: center; background: var(--paper); }
+/* Ink backgrounds: the red ring does not stand out, use paper (the toast is inverted too) */
+.build-info :focus-visible, div.empty :focus-visible, .featured-date :focus-visible { outline-color: var(--paper); }
+.toast :focus-visible { outline-color: var(--bg); }
 h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
 
 /* Cartel 3/7 (BOLO-108): lista agrupada por mes, filas numeradas y precio en troquel */
@@ -560,6 +560,7 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
 }
 /* Hover: fondo suave para que enlaces y textos atenuados mantengan contraste AA (con --cell puro quedaban en 4,15:1) */
 .concert:hover { background: color-mix(in oklab, var(--cell) 45%, var(--surface)); }
+.provenance a { display: inline-flex; align-items: center; min-height: var(--target-min); }
 .date-block { display: flex; flex-direction: column; align-items: center; min-width: var(--target); line-height: 1; font-family: var(--font-display); text-transform: uppercase; }
 .row-no { font-size: var(--step--1); color: var(--gray); }
 .date-day { font-size: var(--size-day); font-weight: 400; }
@@ -612,9 +613,10 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
   }
 }
 @container (min-width: 560px) {
-  .concert { grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-s); }
+  /* fit-content: a long price must not squeeze the band name */
+  .concert { grid-template-columns: auto minmax(0, 1fr) fit-content(40%) auto; align-items: center; gap: var(--space-s); }
   .price-short, .menu-only-narrow, .actions-menu li:has(> .menu-only-narrow) { display: none; }
-  .row-actions { display: flex; align-items: center; gap: var(--space-xs); }
+  .row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-xs); }
   /* Troquel: borde grueso y muesca lateral */
   .price-die {
     padding: var(--space-xs) var(--space-s); border: var(--line-thick) solid var(--ink); font-family: var(--font-display); font-weight: 400; font-size: var(--step-1);
@@ -631,7 +633,7 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
 /* BOLO-109: featured next concert, poster format */
 .featured { display: grid; grid-template-columns: auto 1fr; margin: var(--space-m) 0; border: var(--line-thick) solid var(--ink); background: var(--paper); }
 .featured-date { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2xs); padding: var(--space-s); background: var(--ink); color: var(--paper); }
-.featured-stamp { align-self: flex-start; padding: var(--space-3xs) var(--space-xs); background: var(--red); color: var(--paper); font-family: var(--font-display); text-transform: uppercase; rotate: -3deg; }
+.featured-stamp { align-self: flex-start; padding: var(--space-3xs) var(--space-xs); background: var(--red); color: var(--paper); font-family: var(--font-display); text-transform: uppercase; }
 .featured-day { font-family: var(--font-display); font-size: var(--size-featured-day); line-height: 0.9; }
 .featured-month { text-transform: capitalize; font-weight: 700; }
 .featured-body { display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-s); min-width: 0; }
@@ -708,4 +710,9 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
   .filters { animation-name: none; } /* la sombra solo cubriria la rejilla */
   .build-info { padding-inline: 0; }
   .build-info::before { z-index: -1; top: calc(-1 * var(--rule-red)); bottom: 0; background: var(--ink); border-top: var(--rule-red) solid var(--red); }
+}
+/* Tilted stamps are decoration: straight when the user asks for less motion (BOLO-112) */
+@media (prefers-reduced-motion: no-preference) {
+  .stamp { rotate: -4deg; }
+  .featured-stamp { rotate: -3deg; }
 }

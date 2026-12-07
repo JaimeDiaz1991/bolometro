@@ -67,5 +67,7 @@ export function paintDesign(container) {
     ...section(t("designShadows"), by("shadow"), "design-shadow", (token) => `var(--${token.name})`),
     el("h2", {}, t("designTypography")),
     el("ul", { className: "design-grid" }, ...fonts),
+    el("h2", {}, t("designBehaviour")),
+    el("p", {}, t("designBehaviourText")),
   );
 }
