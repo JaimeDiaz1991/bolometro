@@ -39,9 +39,13 @@ describe("favorite button", () => {
     expect(b.getAttribute("aria-pressed")).toBe("true");
     expect(b.getAttribute("aria-label")).toBe(es.favoriteRemove.replace("{{name}}", "Los Uno"));
     expect(b.textContent).not.toBe(off);
-    expect(document.getElementById("toast").textContent).toContain(es.favoritesStorageNote);
+    expect(document.getElementById("toast").textContent).toContain(es.favoritesFirstNotice);
     b.click();
     expect(b.getAttribute("aria-pressed")).toBe("false");
+    // The storage notice is shown only the first time (BOLO-46)
+    b.click();
+    expect(document.getElementById("toast").textContent).not.toContain(es.favoritesFirstNotice);
+    expect(document.querySelector(".toast-action")).not.toBeNull();
   });
 
   it("undo from the toast reverts the change", () => {

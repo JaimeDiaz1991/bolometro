@@ -3,11 +3,11 @@ import { FAVORITE_ADDED_EVENT } from "./consent-banner.js";
 import { track } from "./analytics.js";
 import { favorites, MAX_FAVORITES } from "./favorites.js";
 import { t } from "./i18n.js";
+import { storageNotice } from "./storage-notice.js";
 import { showError, showToast } from "./toast.js";
 
 // Different glyph per state, so the state is not conveyed by colour alone
 const GLYPH = { on: "♥", off: "♡" };
-let noteShown = false;
 const errorTimers = new WeakMap();
 
 function paint(button) {
@@ -47,13 +47,12 @@ function onClick(button, source) {
   if (added) button.classList.add("fav-pop");
   if (added) document.dispatchEvent(new CustomEvent(FAVORITE_ADDED_EVENT));
   track(added ? "favorite_add" : "favorite_remove", { source, slug });
-  let message = t(added ? "favoriteAdded" : "favoriteRemoved", { name });
-  if (added && !noteShown) {
-    noteShown = true;
-    message += ` ${t("favoritesStorageNote")}`;
-  }
+  const first = added && !storageNotice.hasSeen();
+  if (first) storageNotice.markSeen();
   showToast({
-    message,
+    message: t(added ? "favoriteAdded" : "favoriteRemoved", { name }),
+    note: first ? t("favoritesFirstNotice") : undefined,
+    ms: first ? 10000 : undefined,
     actionLabel: t("undo"),
     onAction: () => {
       const undone = added ? favorites.remove(slug) : favorites.add(slug);

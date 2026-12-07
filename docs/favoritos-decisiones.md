@@ -92,3 +92,20 @@ Diseño visual: `docs/favoritos-diseno.md`.
 - Migración: `{ "v": 1, "slugs": [...] }` pasa a v2 al leer (orden conservado) y se reescribe. `addedAt` de los migrados es la fecha de migración (no hay dato real).
 - Datos corruptos o de versión desconocida: lista vacía, sin excepción.
 - `status()` es `"error"` si `localStorage` no está disponible o `setItem` falla; los datos siguen en memoria durante la sesión.
+
+## Aviso y casos límite del almacenamiento (BOLO-46)
+
+- Al primer favorito guardado se muestra una vez «Guardado en este dispositivo…»; se recuerda en `bolometro.favorites-notice.v1`. Si se borran los datos del navegador, vuelve a salir.
+- Sin `localStorage` o con cuota llena, cada guardado fallido avisa de que los favoritos solo durarán la sesión (en realidad, mientras no se recargue la página: viven en memoria).
+- `/privacidad` menciona este almacenamiento funcional. BOLO-40 sigue sin validación legal: el texto es una propuesta.
+
+### Navegadores que limpian el almacenamiento
+
+Según documentación pública de WebKit y MDN conocida al redactar; **no comprobado en navegadores reales**.
+
+- Safari (ITP): borra el almacenamiento escribible por scripts, `localStorage` incluido, tras 7 días de uso de Safari sin interacción con el sitio. Las webs añadidas a la pantalla de inicio llevan su propio contador.
+- Modo privado: el almacenamiento se descarta al cerrar la sesión privada, normalmente sin error al escribir, así que ahí **no se puede detectar** y no sale el aviso de sesión (solo el de primera vez). Safari antiguo (anterior a la 11) lanzaba error de cuota.
+- Chrome y Firefox: pueden expulsar datos «best effort» si falta espacio en disco.
+- Mitigaciones: el aviso y exportar/enlazar favoritos (BOLO-76). `navigator.storage.persist()` no se usa.
+
+Comprobación manual pendiente: marcar un favorito en Safari, no visitar la web durante 7 días de uso y volver.

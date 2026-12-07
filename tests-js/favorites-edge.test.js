@@ -21,9 +21,9 @@ describe("storage unavailable", () => {
     expect(ctx.fav.has("uno")).toBe(true); // en memoria
     expect(heartOf().classList.contains("fav-error")).toBe(true);
     expect(ctx.toast().getAttribute("role")).toBe("alert");
-    expect(ctx.toast().textContent).toContain("No se pudieron guardar");
+    expect(ctx.toast().textContent).toContain("No se pueden guardar");
     await ctx.go("/favorites");
-    expect(ctx.listing.querySelector("[role=alert]").textContent).toContain("No se pudieron guardar");
+    expect(ctx.listing.querySelector("[role=alert]").textContent).toContain("No se pueden guardar");
     expect(ctx.listing.querySelectorAll(".favorite-bands li").length).toBe(1);
   });
 });

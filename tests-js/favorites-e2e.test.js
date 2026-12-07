@@ -64,12 +64,12 @@ describe("undo", () => {
     expect(ctx.saved().bands.map((b) => b.id)).toEqual(["uno"]);
   });
 
-  it("the toast hides itself after 5 s", async () => {
+  it("the first toast, with the storage notice, hides itself after 10 s", async () => {
     ctx = await mountApp({ path: "/bands/uno" });
     vi.useFakeTimers();
     ctx.listing.querySelector(".band-card button.fav").click();
     expect(ctx.toast().hidden).toBe(false);
-    vi.advanceTimersByTime(5001);
+    vi.advanceTimersByTime(10001);
     expect(ctx.toast().hidden).toBe(true);
   });
 });

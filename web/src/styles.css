@@ -699,3 +699,6 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
   .build-info { padding-inline: 0; }
   .build-info::before { z-index: -1; top: calc(-1 * var(--rule-red)); bottom: 0; background: var(--ink); border-top: var(--rule-red) solid var(--red); }
 }
+
+/* First-favorite storage notice (BOLO-46) */
+.toast-note { display: block; }
