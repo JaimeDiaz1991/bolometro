@@ -1,48 +1,42 @@
-# Plan BOLO-111: filtro de rango de fechas (Cartel 6/7)
+# Plan BOLO-113: responsive de escritorio
 
-**Objetivo:** sustituir el filtro de mes y el calendario grande por un botón de fechas en la barra, con atajos y selector de rango. Sin datos nuevos de internet.
+**Objetivo:** que la web aproveche el ancho en escritorio (2+ columnas, bandas a sangre) sin cambiar el móvil ni el orden del DOM.
 
-## Decisiones
-- Estado: `filters.from`/`filters.to` (ISO, solo presentes si hay rango; un día = from==to) sustituye a `filters.month`.
-- URL: `?from=&to=`. Antiguos `?mes=` (el real en el código) y `?month=` (el del ticket) -> día 1..último del mes (desde hoy si es el actual).
-- Validación (como BOLO-57): formato/fecha imposible, from>to, solo uno de los dos o rango entero pasado => se limpia de la URL con toast `invalidFilters`. from pasado con to futuro => se recorta a hoy. Un rango válido sin conciertos se conserva.
-- Solape: un festival entra si `c.date <= to && (c.dateEnd ?? c.date) >= from`; los puntos rojos marcan todos sus días.
-- `state.selectedDate` desaparece; `state.mapCity` sigue igual.
+## Hechos del código (`web/src/styles.css`)
+- L31-37: `body` con `max-width: 40rem`; su fondo (papel + grano) ya cubre todo el lienzo.
+- Lista: `ul.concerts` (contenedor) > `li.month-group` > `h2.month-heading` + `ul.month-concerts` > `li.concert`. La cabecera de mes está fuera del `ul` interno: ocupa toda la fila sin hacer nada.
+- Las queries de 560px de `.concert` miden `.concerts`, no la columna: con 2 columnas hay que redefinir la fila.
+- `.concerts` sin `.month-concerts` (ficha de concierto, skeleton) no debe cambiar.
 
 ## Pasos
-1. `web/src/date-range.js` (nuevo, puro, sobre `shared/dates.ts`; hoy = `todayInMadrid()`):
-   - `presetRange(id, today)`: any, today, weekend (vie-dom; sáb/dom desde hoy hasta dom), 7d (hoy+6), 30d (hoy+29), 3m (hasta el día anterior a hoy+3 meses).
-   - `pickDay({from,to,pending}, day)`: 1º fija from=to=day y pending; 2º ordena y cierra; 3º reinicia.
-   - `monthRange(ym, today)`, `rangeLabel(from,to,locale)` («Cualquier fecha»/«12 dic»/«10 ene – 15 feb»), `daysWithConcerts(concerts)`, `overlaps(c, from, to)`.
-   - Mover aquí de `calendar.js` lo reutilizado: `addMonths`, `buildMonthGrid`, `monthTitle`, `weekdayLabels`, `dayLabel`.
-2. `filters.js`: `readFilters` (from/to/mes/month), `writeFilters`, `hasFilters`, `filterConcerts` (usa `overlaps`), `sanitizeFilters`; quitar `months`.
-3. `web/src/date-picker.js` (nuevo, DOM con `el`): `renderDateFilter({filters, concerts, state, update, countFor})` -> `[boton#dates-toggle, dialog#dates-panel.sheet]`.
-   - Botón con icono SVG (createElementNS), `aria-expanded`, `aria-controls`. Reutilizar `initSheet`/`openSheet`/`closeSheet` y el patrón anclado en >=48rem de `filter-bar.js` (generalizar `openPanel`, listeners Escape/clic fuera y `restorePanel` a ambos paneles, `state.panelOpen = "filters"|"dates"`).
-   - Asa, «Fechas», «Cerrar»; atajos `aria-pressed`; «Desde → Hasta» (pulsar Desde reinicia); meses desde el actual en carril `scroll-snap-type: x mandatory`. Renderizar como mínimo 3 y hasta el mes del último concierto o de `to`.
-   - Flechas con `aria-label` del mes destino, deshabilitada la anterior en el mes actual (`scrollTo`/`scrollBy`, con guarda para happy-dom). Escritorio 2 meses visibles.
-   - Día = `button` con `aria-label` «10 de enero, hay conciertos», `aria-current="date"` hoy, `disabled` pasados, `aria-pressed` si está en el rango, punto `aria-hidden`. Botón «Todo enero» por mes. Leyenda «Hay conciertos».
-   - Vista previa en `pointerenter`/`focus` solo si `matchMedia("(hover:hover)")` y hay pending: clase `.preview` y texto «10 ene – 25 ene: N concierto(s). Pulsa para confirmar». En táctil: «Ahora toca el último día».
-   - Pie fijo: resumen `role="status"`, «Borrar», «Ver N conciertos» (cierra).
-   - **Repintado:** cada toque llama a `update()`, que repinta todo. Guardar en `state` `datesPending`, el mes visible (scroll) y el día enfocado, y restaurar foco y scroll tras repintar (ampliar `focusAfterRepaint` en `render.js`).
-   - Los puntos usan `filterConcerts(concerts, {...filters, from:"", to:""}, favorites.list())`; el estilo ya viene filtrado del servidor (usar `view.concerts`, no `optionConcerts`).
-4. `filter-bar.js`: meter el botón en la barra; quitar `selectField("filter-month")`, `monthText` del panel y `month` de `activeInPanel`; etiqueta quitable de rango en `activeTags` (borra from y to). El botón existe también donde no hay `withFavorites`. `announceCount`: contemplar `#dates-panel` modal (hoy solo `#filters-panel`).
-5. `render.js`: quitar `renderCalendar`, `dayNote`, `selectedDate`, `delete state.month`; `emptyText` y `FILTER_PARAMS` con el rango (claves `noConcertsDates`, `noConcertsCityDates`). Revisar `pickFeatured`.
-6. `app.js`: `matchesFilters` con `overlaps`; quitar `delete current.month` y poner a cero `datesPending`.
-7. Borrar `calendar.js` y `calendar-render.js` (mirar antes con Grep `isIsoDate`, `monthLabel` y otros importadores). No tocar `.calendar-actions` ni los `.ics` (añadir al calendario).
-8. `locales/{es,en}.json`: textos nuevos; quitar los del calendario y mes sin uso.
-9. `styles.css`: quitar CSS del calendario; nuevo bloque con container queries, celdas `aspect-ratio: 1` y min 44px (`--target`), pasados atenuados, hoy en `--red`, vista previa `dashed` dentro de `@media (hover: hover)`, atajos en fila deslizable. Nota: 7x44 = 308px, así que en 375px (y 320px) reducir el padding lateral del mes y sin gap. Solo tokens; si el baseline encoge, `node scripts/update-tokens-baseline.mjs`. Nada de `style=` inline.
-10. Docs: `CLAUDE.md` (sustituir líneas BOLO-52/69, BOLO-59, BOLO-110 «botón Fechas» pendiente) y `/design` si menciona el calendario.
+1. Tokens en `tokens/size.tokens.json`: `page-max` (90rem), `page-gutter` (`clamp(1rem, 4vw, 3.5rem)`), `column-min` (28rem), `measure` (65ch). Verificar: `npm run build:tokens` genera las variables.
+2. `body`: `max-width: var(--page-max)`; padding lateral `max(var(--page-gutter), var(--safe-left/right))`. Reescribir sin literales las líneas tocadas y quitarlas de `tests-js/tokens-baseline.json` (`node scripts/update-tokens-baseline.mjs`; solo puede encoger).
+3. `.site-header`: hoy es flex en fila con wrap; forzar apilado (`flex-direction: column; align-items: stretch`) para que tira y wordmark no se junten en ancho.
+4. A sangre (tira superior, barra `.filters`, pie `.build-info`): fondo y filete con `::before/::after` (o `border-image` con outset) hasta `calc(50% - 50vw)`, contenido en la rejilla, y `html { overflow-x: clip }` por la barra de scroll. No usar `clip-path` en `.filters` (recortaría el desplegable del buscador y el panel anclado). Los pseudo-elementos no deben capturar clics.
+5. Lista, con `@container (min-width: 64rem)` y después del bloque de 560px:
+   - `.month-concerts`: `display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--column-min)), 1fr))` + `column-gap`. Da 2 columnas a 1280/1440 y 3 a pantalla ancha; flujo por filas, Nº intacto.
+   - Fila dentro de columna (~500-700px), solo `.month-concerts > .concert`: fila 1 = fecha | `.details` (resto); fila 2 = `.row-actions` | `.row-fixed`; `.date-block` ocupa las dos. Así el orden visual coincide con el DOM. `.row-actions` con `flex-wrap`.
+6. Destacado `.featured`: en >=64rem columna de fecha más ancha (p. ej. `minmax(25%, auto) 1fr`), info a la derecha.
+7. Paneles: ya tienen ancho propio (`--sheet-panel-width`, doble en fechas). Solo comprobar que anclados quedan alineados con el borde derecho de la rejilla; no tocar si es así.
+8. Medida de lectura `max-width: var(--measure)`: `.band-bio`, textos de `privacy-view.js` y `accessibility-view.js` (añadir envoltorio o clase `.prose`), intro de `/sugerir` (`.feedback-form` ya limita a 32rem).
+9. Revisar `/bands/:slug` (`.band-card`), `/festivals/:slug`, `/conciertos/:slug`, `/favorites`, `/metrics`, `/design`, directorio, mapa (`.map-svg` tiene `max-height: 70vh`: centrar y limitar ancho si queda raro), toast y aviso de analítica.
 
 ## Tests
-- Nuevo `tests-js/date-range-filter.test.js` (`date-range.test.js` ya existe, es de festivales): atajos con hoy viernes, sábado, domingo y lunes; orden inverso; doble toque; 3er toque; «Todo mes»; etiqueta; solape festival.
-- Nuevo `tests-js/date-picker.test.js`: aria del botón y los días, pasados deshabilitados, puntos según otros filtros, flechas, teclado (botones nativos, foco conservado), Borrar, «Ver N».
-- `filters.test.js`/`filters-render.test.js`: URL from/to, inválidos, conversión de `mes`/`month`.
-- Borrar `calendar.test.js`, `calendar-render.test.js`, `day-filter.test.js`; adaptar los que usen mes o calendario (`render`, `filter-bar`, `home-bands-filters`, `month-groups`, `featured`, `nearby-ui`, `band-card`, `poster-row`, etc.). Fijar «hoy» con fake timers.
-- `e2e/date-filter.spec.js` (375px, no se ejecuta): Este finde, rango deslizando al mes siguiente, «Ver N», captura. Actualizar `e2e/aria.spec.js`.
-- Verificación: `npm run check`.
+- Nuevo `tests-js/desktop-layout-css.test.js`: sin `max-width: 40rem` en `body`; usa `--page-max`; existe `@container (min-width: 64rem)` con `.month-concerts` en `auto-fill`; sin `order`, `column-count` ni `grid-auto-flow: column` en la lista.
+- Nuevo `e2e/desktop-layout.spec.js` (solo proyectos desktop):
+  - 1440 y 1280: `#concerts` >= 80% del viewport; `grid-template-columns` de `.month-concerts` con >= 2 pistas; sin scroll horizontal; barra y pie llegan a los bordes.
+  - 320 y 375: una columna, sin scroll horizontal (comprobar también rects de los elementos, porque `overflow-x: clip` lo ocultaría).
+  - 768 y 1024: sin desbordes en las filas.
+- Siguen verdes: `npm run check` (incluye `poster-row-css`, `cartel-base`, tokens) y `python3 -m pytest -q`.
+- `npm run test:e2e` si hay Chromium instalado; si no, decirlo como pendiente (incluye `mobile-poster` y `filter-bar`).
 
-## Riesgos
-- Repintado completo con la hoja abierta (foco, scroll, anuncios): es lo más delicado.
-- El ticket dice `?month=` pero la app usa `?mes=`: se aceptan ambos.
-- Arrastre con el dedo fuera de alcance. Sin verificar en navegador real.
-- Presupuesto: muchos tests antiguos dependen del calendario; ejecutar vitest pronto y corregir solo lo que falle.
+## Datos de internet
+No hacen falta.
+
+## Riesgos y dudas
+- Con padding lateral de 1rem, 320/375 queda igual; en tablet el margen sube hasta ~2.5rem (aceptado).
+- A 1024px de viewport el contenedor mide menos de 64rem: una columna con la fila ancha actual (razonable).
+- Por encima de ~1600px quedan franjas >10% por `page-max`; el criterio solo exige 1280/1440.
+- Un mes con un solo concierto deja la otra columna vacía: es lo esperado.
+- «Filetes a sangre»: se interpreta como tira, barra y pie; los de la cabecera de mes quedan en la rejilla.
+- CLAUDE.md: añadir una línea sobre BOLO-113 al terminar.

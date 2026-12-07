@@ -14,7 +14,7 @@ const list = (keys) => el("ul", {}, ...keys.map((key) => el("li", {}, t(key))));
 export function paintPrivacy(container) {
   const prefs = el("button", { type: "button", className: "link-button" }, t("consentSettings"));
   prefs.addEventListener("click", () => openConsentSettings(prefs));
-  container.replaceChildren(
+  container.replaceChildren(el("div", { className: "prose" },
     el("p", {}, t("privacyIntro")),
     el("h2", {}, t("privacyLocalHeading")),
     list(["privacyLocal1", "privacyLocal2"]),
@@ -24,5 +24,5 @@ export function paintPrivacy(container) {
     el("h2", {}, t("privacyChoiceHeading")),
     el("p", {}, t("privacyChoiceText")),
     el("p", {}, prefs),
-  );
+  ));
 }

@@ -102,5 +102,5 @@ export function renderReportDialog({ id, slug, buttonLabel }) {
 /** /sugerir page body. */
 export function paintSuggest(container) {
   const name = new URLSearchParams(location.search).get("name") ?? "";
-  container.replaceChildren(el("p", {}, t("suggestIntro")), renderFeedbackForm({ type: "suggest_band", name: name.slice(0, 80) }));
+  container.replaceChildren(el("div", { class: "prose" }, el("p", {}, t("suggestIntro"))), renderFeedbackForm({ type: "suggest_band", name: name.slice(0, 80) }));
 }
