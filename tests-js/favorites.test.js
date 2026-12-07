@@ -16,7 +16,7 @@ describe("favorites store", () => {
     const { fav, storage } = make();
     fav.add("los-uno");
     expect(KEY).toBe("bolometro.favorites.v1");
-    expect(JSON.parse(storage.data[KEY])).toEqual({ v: 1, slugs: ["los-uno"] });
+    expect(JSON.parse(storage.data[KEY])).toEqual({ version: 2, bands: [{ id: "los-uno", addedAt: expect.any(String) }] });
   });
 
   it("add/remove/toggle are idempotent", () => {

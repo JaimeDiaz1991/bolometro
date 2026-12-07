@@ -22,18 +22,18 @@ describe("add and remove from every source", () => {
     expect(heart.getAttribute("aria-label")).toBe(es.favoriteRemove.replace("{{name}}", "Uno"));
     expect(heart.textContent).toBe("♥");
     expect(ctx.toast().textContent).toContain(es.favoriteAdded.replace("{{name}}", "Uno"));
-    expect(ctx.saved()).toEqual({ v: 1, slugs: ["uno"] });
+    expect(ctx.saved()).toEqual({ version: 2, bands: [{ id: "uno", addedAt: expect.any(String) }] });
     heart.click();
     expect(on(heart)).toBe(false);
     expect(ctx.toast().textContent).toContain(es.favoriteRemoved.replace("{{name}}", "Uno"));
-    expect(ctx.saved().slugs).toEqual([]);
+    expect(ctx.saved().bands.map((b) => b.id)).toEqual([]);
   });
 
   it("concert card (concert)", async () => {
     ctx = await mountApp({ path: "/" });
     const heart = ctx.listing.querySelector("#concerts button.fav[data-slug='dos']");
     heart.click();
-    expect(ctx.saved().slugs).toEqual(["dos"]);
+    expect(ctx.saved().bands.map((b) => b.id)).toEqual(["dos"]);
     expect(ctx.toast().textContent).toContain(es.favoriteAdded.replace("{{name}}", "Dos"));
   });
 
@@ -42,7 +42,7 @@ describe("add and remove from every source", () => {
     const heart = ctx.extras.querySelector(".directory button.fav[data-slug='tres']");
     heart.click();
     expect(on(heart)).toBe(true);
-    expect(ctx.saved().slugs).toEqual(["tres"]);
+    expect(ctx.saved().bands.map((b) => b.id)).toEqual(["tres"]);
   });
 });
 
@@ -61,7 +61,7 @@ describe("undo", () => {
     ctx.toast().querySelector(".toast-action").click();
     expect(ctx.fav.has("uno")).toBe(true);
     expect(on(heart)).toBe(true);
-    expect(ctx.saved().slugs).toEqual(["uno"]);
+    expect(ctx.saved().bands.map((b) => b.id)).toEqual(["uno"]);
   });
 
   it("the toast hides itself after 5 s", async () => {

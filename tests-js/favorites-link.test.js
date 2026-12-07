@@ -13,7 +13,7 @@ describe("/favorites?g= in the real app", () => {
     expect(notice.textContent).toContain("2 grupos");
     expect(storage.data.size).toBe(0);
     ctx.listing.querySelector(".share-add").click();
-    expect(JSON.parse([...storage.data.values()][0]).slugs).toEqual(["uno", "dos"]);
+    expect(JSON.parse([...storage.data.values()][0]).bands.map((b) => b.id)).toEqual(["uno", "dos"]);
     expect(location.search).toBe("");
   });
 });

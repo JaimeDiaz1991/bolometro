@@ -84,3 +84,11 @@ Diseño visual: `docs/favoritos-diseno.md`.
 - «Copiar enlace» (con respaldo a un campo de texto seleccionable), «Descargar copia (JSON)» (mismo formato `{ v: 1, slugs }` de localStorage) e «Importar copia» (máx. 10 KB; un archivo roto no modifica la lista). En iOS Safari la descarga puede abrirse en una pestaña.
 - Sin eventos de analítica nuevos.
 - Fuera de alcance: QR (exige un codificador propio o una librería revisada; ticket aparte) y sincronización con código en KV/D1 (rompe la política «solo cliente, sin login, sin datos en servidor»; necesita decisión de producto y revisión legal/privacidad, relacionado con BOLO-40 y BOLO-46).
+
+## Persistencia local (BOLO-42)
+
+- Módulo `web/src/favorites-store.js` (`favoritesStore`: getAll, isFavorite, add, addMany, remove, toggle, subscribe, status, prune). `web/src/favorites.js` es un adaptador por slugs sobre él.
+- Formato v2: `{ "version": 2, "bands": [{ "id": "<slug>", "addedAt": "<ISO>" }] }`, con la misma clave `bolometro.favorites.v1` (el formato se detecta por su forma).
+- Migración: `{ "v": 1, "slugs": [...] }` pasa a v2 al leer (orden conservado) y se reescribe. `addedAt` de los migrados es la fecha de migración (no hay dato real).
+- Datos corruptos o de versión desconocida: lista vacía, sin excepción.
+- `status()` es `"error"` si `localStorage` no está disponible o `setItem` falla; los datos siguen en memoria durante la sesión.
