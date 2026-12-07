@@ -38,7 +38,7 @@ describe("storage full", () => {
     storage.mode = "ok"; // el usuario libera espacio
     expect(ctx.fav.add("dos").ok).toBe(true);
     expect(ctx.fav.status()).toBe("ok");
-    expect(JSON.parse(storage.data.get(KEY)).slugs).toEqual(["uno", "dos"]);
+    expect(JSON.parse(storage.data.get(KEY)).bands.map((b) => b.id)).toEqual(["uno", "dos"]);
   });
 
   it("the click shows the save error (not the limit one)", async () => {
@@ -74,7 +74,7 @@ describe("corrupt data", () => {
     expect(ctx.fav.list()).toEqual([]);
     heartOf().click();
     // the next save overwrites the corrupt value
-    expect(JSON.parse(storage.data.get(KEY))).toEqual({ v: 1, slugs: ["uno"] });
+    expect(JSON.parse(storage.data.get(KEY))).toEqual({ version: 2, bands: [{ id: "uno", addedAt: expect.any(String) }] });
   });
 
   it("duplicates and more than 200: cleaned and truncated", async () => {
@@ -91,7 +91,7 @@ describe("deleted band", () => {
     const storage = fakeStorage(seed(["uno", "borrado"]));
     ctx = await mountApp({ path: "/favorites", storage });
     expect(ctx.fav.list()).toEqual(["uno"]);
-    expect(JSON.parse(storage.data.get(KEY)).slugs).toEqual(["uno"]);
+    expect(JSON.parse(storage.data.get(KEY)).bands.map((b) => b.id)).toEqual(["uno"]);
   });
 
   it("with an empty or failed /api/bands nothing is pruned and the slug is shown", async () => {
