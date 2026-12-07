@@ -98,7 +98,7 @@ describe("deleted band", () => {
     for (const fetchBands of [async () => ({ bands: [] }), async () => { throw new Error("down"); }]) {
       ctx = await mountApp({ path: "/favorites", storage: fakeStorage(seed(["uno", "borrado"])), api: fakeApi({ fetchBands }) });
       expect(ctx.fav.list()).toEqual(["uno", "borrado"]);
-      const names = [...ctx.listing.querySelectorAll(".favorite-bands li a")].map((a) => a.textContent);
+      const names = [...ctx.listing.querySelectorAll(".favorite-bands li a:not(.favorite-tickets)")].map((a) => a.textContent);
       expect(names).toEqual(["uno", "borrado"]);
       unmountApp(ctx);
     }
@@ -110,7 +110,7 @@ describe("no network or API down", () => {
   it("/favorites paints slugs if /api/bands fails and hearts keep working", async () => {
     const api = fakeApi({ fetchBands: async () => { throw Object.assign(new Error("x"), { kind: "offline" }); } });
     ctx = await mountApp({ path: "/favorites", storage: fakeStorage(seed(["dos"])), api });
-    expect(ctx.listing.querySelector(".favorite-bands li a").textContent).toBe("dos");
+    expect(ctx.listing.querySelector(".favorite-bands li a:not(.favorite-tickets)").textContent).toBe("dos");
     ctx.heart("dos", ctx.listing).click();
     expect(ctx.fav.has("dos")).toBe(false);
     expect(ctx.listing.querySelector("#favorites-empty")).toBeTruthy();
@@ -143,5 +143,25 @@ describe("no network or API down", () => {
     expect(ctx.toast().hidden).toBe(false);
     vi.advanceTimersByTime(1500);
     expect(ctx.toast().hidden).toBe(true);
+  });
+});
+
+describe("favorites page with bandIds (BOLO-45)", () => {
+  it("removes notFound, asks again for a new favorite and not after a removal", async () => {
+    const asked = [];
+    const fetchConcerts = async ({ bandIds }) => {
+      asked.push(bandIds);
+      return { concerts: [], sources: [], notFound: bandIds.filter((s) => s === "borrado") };
+    };
+    const fetchBands = async () => { throw new Error("down"); };
+    ctx = await mountApp({ path: "/favorites", storage: fakeStorage(seed(["uno", "borrado"])), api: fakeApi({ fetchConcerts, fetchBands }) });
+    expect(ctx.fav.list()).toEqual(["uno"]);
+    expect(asked).toEqual([["uno", "borrado"]]);
+    ctx.fav.add("dos");
+    await settle();
+    expect(asked.at(-1)).toEqual(["uno", "dos"]);
+    ctx.fav.remove("dos");
+    await settle();
+    expect(asked).toHaveLength(2);
   });
 });

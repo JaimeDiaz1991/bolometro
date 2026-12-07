@@ -373,12 +373,13 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
     finish();
   }
 
-  // Favorites page: bands (to prune and name them) and concerts are fetched once; the page repaints when the store changes
+  // Favorites page: concerts of the favorites only (bandIds), fetched again when a new favorite appears (also from another tab)
   async function renderFavoritesRoute() {
     listing.setAttribute("aria-busy", "true");
     redraws.set(listing, () => renderLoading(listing));
     refresh(listing);
-    const [bandsResult, concertsResult] = await Promise.allSettled([api.fetchBands(), api.fetchConcerts()]);
+    const requested = favorites.list();
+    const [bandsResult, concertsResult] = await Promise.allSettled([api.fetchBands(), api.fetchConcerts({ bandIds: requested })]);
     if (superseded()) return;
     if (concertsResult.status === "rejected") {
       console.error(concertsResult.reason);
@@ -387,6 +388,12 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
       const bands = bandsResult.status === "fulfilled" ? bandsResult.value.bands ?? [] : null;
       // Only drop orphans when the list of bands really loaded
       if (bands?.length) favorites.prune(bands.map((b) => b.slug));
+      // Drop the favorites the API says do not exist (never after a failed request)
+      const dropMissing = (answer) => answer.notFound?.forEach((slug) => favorites.remove(slug));
+      let data = concertsResult.value;
+      let loaded = new Set(requested);
+      let latest = 0;
+      dropMissing(data);
       const state = { filters: { ...NO_FILTERS }, share: null };
       // Shared link: only existing bands are offered; nothing is saved until the user confirms
       const shared = parseShareParam(location.search);
@@ -394,12 +401,29 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
         const known = bands?.length ? shared.filter((s) => bands.some((b) => b.slug === s)) : shared;
         state.share = { slugs: known, unknown: shared.length - known.length };
       }
-      const paint = () => paintFavorites(listing, { bands, data: concertsResult.value, state });
+      const paint = () => paintFavorites(listing, { bands, data, loaded, state });
+      // Removing needs no request; a slug without data does. Only the newest answer wins.
+      const reload = async () => {
+        const slugs = favorites.list();
+        if (slugs.every((slug) => loaded.has(slug))) return;
+        const turn = ++latest;
+        try {
+          const answer = await api.fetchConcerts({ bandIds: slugs });
+          if (turn !== latest || superseded()) return;
+          data = answer;
+          loaded = new Set(slugs);
+          paint();
+          dropMissing(answer);
+        } catch (error) {
+          console.error(error); // keep what is on screen; the next change retries
+        }
+      };
       redraws.set(listing, paint);
       stopFavorites = favorites.subscribe(() => {
         paint();
         listing.querySelector("#favorites-heading, #favorites-empty")?.setAttribute("tabindex", "-1");
         listing.querySelector("#favorites-heading, #favorites-empty")?.focus();
+        reload();
       });
       track("favorites_view");
     }

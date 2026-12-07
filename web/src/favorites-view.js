@@ -7,7 +7,8 @@ import { currentLanguage, localHref, t } from "./i18n.js";
 import { favoritesFeedUrl, MAX_FEED_SLUGS } from "./shared/ical.js";
 import { renderSubscribe } from "./subscribe.js";
 import { renderDirectory, renderList } from "./render.js";
-import { toViewModel } from "./view.js";
+import { ticketAction, toViewModel } from "./view.js";
+import { avatarHue, initials } from "./band-avatar.js";
 
 const SUGGESTIONS = 5;
 
@@ -137,9 +138,9 @@ let current = null;
  * Paints the page in `container`. `bands`: /api/bands list or null if it failed (names fall back to slugs).
  * `data`: /api/concerts response. `state`: filter/calendar state owned by the caller so it survives repaints.
  */
-export function paintFavorites(container, { bands, data, state }) {
+export function paintFavorites(container, { bands, data, loaded, state }) {
   current = container;
-  const repaint = () => paintFavorites(container, { bands, data, state });
+  const repaint = () => paintFavorites(container, { bands, data, loaded, state });
   const slugs = favorites.list();
   const nodes = [];
   if (state.share) nodes.push(renderIncoming(state, repaint));
@@ -160,17 +161,25 @@ export function paintFavorites(container, { bands, data, state }) {
   const nextOf = (slug) => (data?.concerts ?? [])
     .filter((c) => c.band?.slug === slug && (c.date_end ?? c.date) >= today && c.status !== "cancelled" && c.status !== "postponed")
     .sort((a, b) => a.date.localeCompare(b.date))[0];
-  const nextText = (slug) => {
-    if (!data?.concerts) return null;
-    const c = nextOf(slug);
+  const nextText = (slug, c) => {
+    if (!data?.concerts || (loaded && !loaded.has(slug))) return null;
     return c ? t(c.city ? "favoritesNext" : "favoritesNextNoCity", { date: c.date_end ? formatDateRange(c.date, c.date_end, currentLanguage()) : formatDate(c.date, currentLanguage()), city: c.city }) : t("favoritesNoNext");
   };
   const items = slugs.map((slug) => {
     const a = el("a", { href: localHref(`/bands/${encodeURIComponent(slug)}`) }, nameOf(slug));
     a.dataset.link = "";
-    const next = nextText(slug);
+    const concert = nextOf(slug);
+    const next = nextText(slug, concert);
+    const action = concert && ticketAction({ ticketUrl: concert.ticket_url, status: concert.status, ticketCheck: concert.ticket_check?.state });
+    const avatar = el("span", { className: `band-avatar hue-${avatarHue(slug)}`, "aria-hidden": "true" }, initials(nameOf(slug)));
     const info = el("div", { className: "favorite-info" }, a, ...(next ? [el("span", { className: "favorite-next" }, next)] : []));
-    return el("li", {}, info, renderFavoriteButton({ slug, name: nameOf(slug), source: "favorites" }));
+    if (action?.kind === "buy") {
+      const tickets = el("a", { className: "favorite-tickets", href: action.url, target: "_blank", rel: "noopener noreferrer" }, t("tickets"));
+      // Accessible name starts with the visible text and tells the concerts apart (WCAG 2.5.3)
+      tickets.setAttribute("aria-label", `${t("tickets")}: ${nameOf(slug)}, ${[concert.venue, concert.city, formatDate(concert.date, currentLanguage())].filter(Boolean).join(", ")}`);
+      info.append(tickets);
+    }
+    return el("li", {}, avatar, info, renderFavoriteButton({ slug, name: nameOf(slug), source: "favorites" }));
   });
   nodes.push(el("section", { className: "favorite-bands" },
     el("h2", { id: "favorites-heading", tabIndex: -1 }, t("favoritesBands")),
