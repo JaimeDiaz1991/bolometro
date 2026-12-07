@@ -6,6 +6,8 @@
   "compatibility_date": "2026-12-02",
   // CSP mode (BOLO-98): "report-only" (default) or "enforce". See docs/seguridad-front.md
   "vars": { "CSP_MODE": "report-only" },
+  // Deployment id, part of the edge cache key of /api/concerts (BOLO-15): a code-only deploy invalidates it
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "observability": {
     "enabled": true
   },

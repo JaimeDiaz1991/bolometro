@@ -24,7 +24,18 @@ export function createRepository({ bands: rawBands, styles, coords, festivals = 
   // A band matches a style if it has it, or one of its styles descends from it
   const hasStyle = (b, style) => own(b).some((s) => s === style || ancestors(s).includes(style));
 
+  // SHA-256 of the raw data, computed on first use (no crypto in global scope)
+  let version;
+  const hashData = async () => {
+    const text = JSON.stringify({ bands: rawBands, styles, coords, festivals });
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  };
+
   return {
+    dataVersion() {
+      return (version ??= hashData());
+    },
     async listBands() {
       return bands.map(summary).sort(byName);
     },
