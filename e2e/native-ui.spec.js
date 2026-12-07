@@ -12,7 +12,8 @@ test("menú «⋯»: Enter abre, Tab recorre las opciones, Esc cierra y el foco 
   const panel = page.locator(`[id="${await button.getAttribute("aria-controls")}"]`);
   await expect(panel).toBeVisible();
   await page.keyboard.press("Tab");
-  await expect(panel.locator("a, button").first()).toBeFocused();
+  // En ancho «Entradas» (.menu-only-narrow) va oculto en el menú: el primer control es el primero visible
+  await expect(panel.locator("a:visible, button:visible").first()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(button).toHaveAttribute("aria-expanded", "false");
   await expect(panel).toBeHidden();

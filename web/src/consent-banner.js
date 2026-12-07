@@ -25,7 +25,7 @@ const onKey = (event) => {
 function reserveSpace(section) {
   const apply = () => {
     const h = section.offsetHeight;
-    if (h) document.body.style.setProperty("--consent-h", `${h + 24}px`);
+    if (h) document.documentElement.style.setProperty("--consent-h", `${h + 24}px`);
   };
   apply();
   if (typeof ResizeObserver === "function") {
@@ -46,7 +46,7 @@ const button = (text, onClick, className = "") => {
 function close({ restoreFocus = false } = {}) {
   open = false;
   observer?.disconnect();
-  document.body.style.removeProperty("--consent-h");
+  document.documentElement.style.removeProperty("--consent-h");
   document.removeEventListener("keydown", onKey);
   for (const popover of box?.children ?? []) closePopover(popover);
   box?.replaceChildren();

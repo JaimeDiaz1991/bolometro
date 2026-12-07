@@ -5,14 +5,14 @@ import { open, realTargets, seedStorage } from "./helpers/page.js";
 
 const MIN = 24;
 
-// Exención de WCAG 2.5.8 «en línea»: los enlaces dentro de texto corrido (p, li con más texto que el enlace) se excluyen.
+// Exención de WCAG 2.5.8 «en línea»: los enlaces dentro de texto corrido (p, li o span con más texto que el enlace, p. ej. «Fuente: <enlace> (directo)») se excluyen.
 // Los botones y los enlaces que son un control propio (nav, acciones de tarjeta, pie) sí se miden.
 async function smallTargets(page) {
   return page.evaluate((min) => {
     const inline = (el) => {
       if (el.tagName !== "A") return false;
       const parent = el.parentElement;
-      if (!parent || !["P", "LI"].includes(parent.tagName)) return false;
+      if (!parent || !["P", "LI", "SPAN"].includes(parent.tagName)) return false;
       const own = [...parent.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent.trim()).join("");
       return own.length > 0;
     };
@@ -63,7 +63,7 @@ test("con el aviso de analítica visible, el foco por teclado no queda tapado", 
       active.scrollIntoView({ block: "nearest" }); // el navegador ya lo hace al enfocar; se repite para medir tras el scroll
       const r = active.getBoundingClientRect();
       const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return top && (active === top || active.contains(top) || top.contains(active)) ? false : (top?.className ?? "fuera");
+      return top && (active === top || active.contains(top) || top.contains(active)) ? false : `${top?.className ?? "fuera"} cubre a ${active.outerHTML.slice(0, 140)}`;
     });
     expect(covered, `Tab ${i + 1}`).not.toBeTruthy();
   }
