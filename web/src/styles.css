@@ -29,9 +29,9 @@ main:focus { outline: none; }
 /* Without this, display:flex on .concert overrides the hidden attribute */
 [hidden] { display: none !important; }
 body {
-  margin: 0 auto; max-width: 40rem; padding: 1rem;
-  padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right));
-  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  margin: 0 auto; max-width: var(--page-max); padding: var(--page-pad);
+  padding-left: max(var(--page-gutter), var(--safe-left)); padding-right: max(var(--page-gutter), var(--safe-right));
+  padding-bottom: max(var(--page-pad), var(--safe-bottom));
   overflow-wrap: anywhere;
   background-color: var(--paper); background-image: url("/grain.svg"); color: var(--ink);
   font: var(--step-0)/1.5 var(--font-body);
@@ -261,7 +261,7 @@ a { color: var(--link); }
 .band-avatar.hue-9 { background: hsl(270, 55%, 28%); }
 .band-avatar.hue-10 { background: hsl(300, 55%, 28%); }
 .band-avatar.hue-11 { background: hsl(330, 55%, 28%); }
-.band-bio { margin: 0.5rem 0; max-width: 60ch; }
+.band-bio { margin: 0.5rem 0; max-width: var(--measure); }
 .band-links { list-style: none; padding: 0; margin: 0.25rem 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .band-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.5rem; }
 .directory li, .favorite-bands li { position: relative; }
@@ -667,4 +667,33 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
 }
 @media (min-width: 48rem) {
   .sheet.dates-sheet[data-anchored] { width: min(calc(var(--sheet-panel-width) * 2), 100%); }
+}
+
+/* Escritorio (BOLO-113): lista en columnas y bandas a sangre */
+.prose p, .prose li { max-width: var(--measure); }
+@container (min-width: 64rem) {
+  .month-concerts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--column-min)), 1fr)); column-gap: var(--space-l); }
+  /* En columna: fecha | datos arriba; acciones y corazon+menu debajo (mismo orden que el DOM) */
+  .month-concerts > .concert { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto 1fr; align-items: start; }
+  .month-concerts > .concert > .date-block { grid-column: 1; grid-row: 1 / span 2; }
+  .month-concerts > .concert > .details { grid-column: 2 / -1; grid-row: 1; }
+  .month-concerts > .concert > .row-actions { grid-column: 2; grid-row: 2; flex-wrap: wrap; }
+  .month-concerts > .concert > .row-fixed { grid-column: 3; grid-row: 2; }
+  .featured { grid-template-columns: minmax(25%, auto) 1fr; }
+}
+/* A sangre: el contenido sigue en la rejilla; fondo y filete llegan a los bordes de la ventana */
+@media (min-width: 48rem) {
+  html { overflow-x: clip; }
+  .site-header { flex-direction: column; align-items: stretch; }
+  .stamp { bottom: var(--space-xs); }
+  .filters .view-option { white-space: nowrap; }
+  .topstrip, .build-info { position: relative; isolation: isolate; }
+  .topstrip::after, .filters::before, .build-info::before {
+    content: ""; position: absolute; left: calc(50% - 50vw); right: calc(50% - 50vw); pointer-events: none;
+  }
+  .topstrip::after { bottom: calc(-1 * var(--line-thick)); border-bottom: var(--line-thick) solid var(--ink); }
+  .filters::before { z-index: -1; top: 0; bottom: calc(-1 * var(--line-thick)); background: var(--paper); border-bottom: var(--line-thick) solid var(--ink); }
+  .filters { animation-name: none; } /* la sombra solo cubriria la rejilla */
+  .build-info { padding-inline: 0; }
+  .build-info::before { z-index: -1; top: calc(-1 * var(--rule-red)); bottom: 0; background: var(--ink); border-top: var(--rule-red) solid var(--red); }
 }

@@ -229,6 +229,31 @@
       "$type": "dimension",
       "$value": "0px",
       "$description": "Altura de la barra de busqueda pegajosa (top de la cabecera de mes)"
+    },
+    "page-max": {
+      "$type": "dimension",
+      "$value": "90rem",
+      "$description": "Ancho maximo de la pagina"
+    },
+    "page-gutter": {
+      "$type": "dimension",
+      "$value": "clamp(1rem, 4vw, 3.5rem)",
+      "$description": "Margen lateral de la pagina"
+    },
+    "page-pad": {
+      "$type": "dimension",
+      "$value": "1rem",
+      "$description": "Margen vertical de la pagina"
+    },
+    "column-min": {
+      "$type": "dimension",
+      "$value": "28rem",
+      "$description": "Ancho minimo de una columna de la lista"
+    },
+    "measure": {
+      "$type": "dimension",
+      "$value": "65ch",
+      "$description": "Medida de lectura"
     }
   }
 }

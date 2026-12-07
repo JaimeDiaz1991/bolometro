@@ -17,7 +17,7 @@ const externalLink = (url, text) => {
 const list = (keys) => el("ul", {}, ...keys.map((key) => el("li", {}, t(key))));
 
 export function paintAccessibility(container) {
-  container.replaceChildren(
+  container.replaceChildren(el("div", { className: "prose" },
     el("p", {}, t("a11yIntro")),
     el("h2", {}, t("a11yStandardHeading")),
     el("p", {}, t("a11yStandardText")),
@@ -31,5 +31,5 @@ export function paintAccessibility(container) {
     el("h2", {}, t("a11yContactHeading")),
     el("p", {}, t("a11yContactText"), " ", externalLink(ISSUES_URL, t("a11yContactLink"))),
     el("p", {}, t("a11yDate", { date: STATEMENT_DATE })),
-  );
+  ));
 }
