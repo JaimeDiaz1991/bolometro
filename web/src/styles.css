@@ -238,6 +238,8 @@ a { color: var(--link); }
 .fav-on:hover { background: var(--accent); color: var(--on-accent); }
 .fav.fav-error { border: 2px solid var(--accent); }
 .favorite-info { display: flex; flex-direction: column; gap: 0.125rem; }
+.favorite-bands .favorite-info { flex: 1; }
+.favorite-tickets { align-self: flex-start; padding-block: var(--space-3xs); }
 .favorite-next { font-size: 0.875rem; color: var(--text-muted); }
 @media (prefers-reduced-motion: no-preference) {
   .fav { transition: background-color 0.15s, border-color 0.15s; }

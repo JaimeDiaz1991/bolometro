@@ -39,9 +39,28 @@ async function getJson(url, fetchFn, valid, what) {
 const defaultFetch = (...args) => fetch(...args);
 const hasList = (key) => (data) => Boolean(data) && Array.isArray(data[key]);
 
+const MAX_BAND_IDS = 100; // limit of the Worker per request
+
+// Concerts of those bands only, in batches; no ids => no request
+async function fetchByBandIds(ids, fetchFn) {
+  const batches = [];
+  for (let i = 0; i < ids.length; i += MAX_BAND_IDS) batches.push(ids.slice(i, i + MAX_BAND_IDS));
+  const answers = await Promise.all(batches.map((batch) =>
+    getJson(`${API_URL}?bandIds=${batch.map(encodeURIComponent).join(",")}`, fetchFn, hasList("concerts"), "concerts list")));
+  if (answers.length === 1) return answers[0];
+  return {
+    ...answers[0],
+    concerts: answers.flatMap((a) => a.concerts).sort((a, b) => a.date.localeCompare(b.date)),
+    sources: [...new Set(answers.flatMap((a) => a.sources ?? []))],
+    updated_on: answers.map((a) => a.updated_on).filter(Boolean).sort()[0],
+    notFound: answers.flatMap((a) => a.notFound ?? []),
+  };
+}
+
 /** fetchConcerts(), fetchConcerts({ band, style }) or fetchConcerts(fetchFn) / fetchConcerts(query, fetchFn). */
 export function fetchConcerts(query = {}, fetchFn = defaultFetch) {
   if (typeof query === "function") [query, fetchFn] = [{}, query];
+  if (query?.bandIds) return fetchByBandIds(query.bandIds, fetchFn);
   const params = new URLSearchParams();
   if (query?.band) params.set("band", query.band);
   if (query?.style) params.set("style", query.style);
