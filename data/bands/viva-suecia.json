@@ -26,13 +26,19 @@
       ],
       "checked_on": "2026-12-04",
       "price": {
-        "min": 34,
-        "max": 45,
+        "min": 38.0,
+        "max": 38.0,
         "currency": "EUR",
         "fees_included": null,
         "door_min": null,
+        "fees": null,
         "source": "https://feverup.com/m/531128",
-        "checked_on": "2026-12-04"
+        "checked_on": "2026-12-07"
+      },
+      "ticket_check": {
+        "state": "ok",
+        "checked_on": "2026-12-07",
+        "source": "https://feverup.com/m/531128"
       }
     }
   ]

@@ -3,10 +3,19 @@
   "name": "Ginebras",
   "styles": {
     "primary": "indie",
-    "secondary": ["pop"]
+    "secondary": [
+      "pop"
+    ]
   },
   "updated_on": "2026-12-04",
-  "sources": ["https://www.laganzua.net/noticias/32052-ginebras-gira-donde-nada-es-para-tanto-en-febrero-de-2027-por-una-decena-de-ciudades", "https://www.laganzua.net/conciertos/entradas-ginebras", "https://www.ticketmaster.es/artist/ginebras-tickets/1404404", "https://blog.ticketmaster.es/post/ginebras-39266/", "https://www.songkick.com/artists/9987319-ginebras", "https://www.taquilla.com/entradas/ginebras"],
+  "sources": [
+    "https://www.laganzua.net/noticias/32052-ginebras-gira-donde-nada-es-para-tanto-en-febrero-de-2027-por-una-decena-de-ciudades",
+    "https://www.laganzua.net/conciertos/entradas-ginebras",
+    "https://www.ticketmaster.es/artist/ginebras-tickets/1404404",
+    "https://blog.ticketmaster.es/post/ginebras-39266/",
+    "https://www.songkick.com/artists/9987319-ginebras",
+    "https://www.taquilla.com/entradas/ginebras"
+  ],
   "concerts": [
     {
       "date": "2027-02-05",
@@ -16,9 +25,17 @@
       "venue": "Sala Capitol",
       "ticket_url": "https://www.bringthenoise.events/evento/ginebras-santiago-de-compostela-2027/",
       "source": "https://www.laganzua.net/conciertos/ginebras-santiago-de-compostela-1015977",
-      "confirmed_by": ["https://www.songkick.com/concerts/43200145-ginebras-at-sala-capitol", "https://www.salacapitol.com/"],
+      "confirmed_by": [
+        "https://www.songkick.com/concerts/43200145-ginebras-at-sala-capitol",
+        "https://www.salacapitol.com/"
+      ],
       "checked_on": "2026-12-04",
-      "notes": "Fecha reprogramada: las entradas anteriores siguen siendo válidas"
+      "notes": "Fecha reprogramada: las entradas anteriores siguen siendo válidas",
+      "ticket_check": {
+        "state": "ok",
+        "checked_on": "2026-12-07",
+        "source": "https://www.bringthenoise.events/evento/ginebras-santiago-de-compostela-2027/"
+      }
     },
     {
       "date": "2027-02-19",
@@ -28,7 +45,9 @@
       "venue": "Sala Zentral",
       "ticket_url": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-pamplona-tickets-Z1FM2R",
       "source": "https://www.laganzua.net/conciertos/ginebras-pamplona-1015978",
-      "confirmed_by": ["https://www.songkick.com/concerts/43198470-ginebras-at-zentral-kafe-teatro"],
+      "confirmed_by": [
+        "https://www.songkick.com/concerts/43198470-ginebras-at-zentral-kafe-teatro"
+      ],
       "checked_on": "2026-12-03",
       "price": {
         "min": 27.5,
@@ -49,7 +68,9 @@
       "venue": "Kafe Antzokia",
       "ticket_url": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-bilbao-tickets-9F0N5Q",
       "source": "https://www.laganzua.net/conciertos/ginebras-bilbao-1015979",
-      "confirmed_by": ["https://www.songkick.com/concerts/43198472-ginebras-at-kafe-antzokia"],
+      "confirmed_by": [
+        "https://www.songkick.com/concerts/43198472-ginebras-at-kafe-antzokia"
+      ],
       "checked_on": "2026-12-03",
       "price": {
         "min": 27.5,
@@ -70,7 +91,9 @@
       "venue": "Sala Oasis",
       "ticket_url": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-zaragoza-tickets-GVQ0B4",
       "source": "https://www.laganzua.net/conciertos/ginebras-zaragoza-1015980",
-      "confirmed_by": ["https://www.songkick.com/concerts/43198473-ginebras-at-oasis-club-teatro"],
+      "confirmed_by": [
+        "https://www.songkick.com/concerts/43198473-ginebras-at-oasis-club-teatro"
+      ],
       "checked_on": "2026-12-03",
       "price": {
         "min": 27.5,
@@ -91,7 +114,11 @@
       "venue": "Sala Razzmatazz 1",
       "ticket_url": "https://www.festival-millenni.com/concert/ginebras-2/",
       "source": "https://www.laganzua.net/conciertos/ginebras-barcelona-1015981",
-      "confirmed_by": ["https://www.songkick.com/concerts/43200155-ginebras-at-razzmatazz", "https://www.taquilla.com/entradas/ginebras", "https://www.salarazzmatazz.com/agenda/27-02-2027-ginebras/"],
+      "confirmed_by": [
+        "https://www.songkick.com/concerts/43200155-ginebras-at-razzmatazz",
+        "https://www.taquilla.com/entradas/ginebras",
+        "https://www.salarazzmatazz.com/agenda/27-02-2027-ginebras/"
+      ],
       "checked_on": "2026-12-04",
       "price": {
         "min": 25,
@@ -112,7 +139,9 @@
       "venue": "La Riviera",
       "ticket_url": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-madrid-4-marzo-tickets-TDQW0K",
       "source": "https://www.laganzua.net/conciertos/ginebras-madrid-1015982",
-      "confirmed_by": ["https://www.songkick.com/concerts/43198464-ginebras-at-la-riviera"],
+      "confirmed_by": [
+        "https://www.songkick.com/concerts/43198464-ginebras-at-la-riviera"
+      ],
       "checked_on": "2026-12-03",
       "price": {
         "min": 33,
@@ -134,7 +163,9 @@
       "notes": "Segunda fecha en La Riviera",
       "ticket_url": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-madrid-5-marzo-tickets-XZT7GS",
       "source": "https://www.laganzua.net/conciertos/ginebras-segunda-fecha-madrid-madrid-1015983",
-      "confirmed_by": ["https://www.songkick.com/concerts/43198457-ginebras-at-la-riviera"],
+      "confirmed_by": [
+        "https://www.songkick.com/concerts/43198457-ginebras-at-la-riviera"
+      ],
       "checked_on": "2026-12-03",
       "price": {
         "min": 33,
@@ -155,7 +186,11 @@
       "venue": "Sala Pandora",
       "ticket_url": "https://entradas.crashmusic.es/event/concierto-ginebras-sevilla-pandora-viernes-12-de-marzo",
       "source": "https://www.laganzua.net/conciertos/ginebras-sevilla-1015984",
-      "confirmed_by": ["https://www.songkick.com/concerts/43200160-ginebras-at-pandora", "https://www.taquilla.com/entradas/ginebras", "https://pandorasevilla.com/agenda/ginebras-12-03-2027/"],
+      "confirmed_by": [
+        "https://www.songkick.com/concerts/43200160-ginebras-at-pandora",
+        "https://www.taquilla.com/entradas/ginebras",
+        "https://pandorasevilla.com/agenda/ginebras-12-03-2027/"
+      ],
       "checked_on": "2026-12-04",
       "price": {
         "min": 24.2,
@@ -176,7 +211,10 @@
       "venue": "Sala La Trinchera",
       "ticket_url": "https://entradas.crashmusic.es/event/concierto-ginebras-malaga-sala-trinchera-sabado-13-de-marzo",
       "source": "https://www.laganzua.net/conciertos/ginebras-malaga-1015985",
-      "confirmed_by": ["https://www.taquilla.com/entradas/ginebras", "https://salatrinchera.com/13-03-donde-nada-es-para-tanto-de-ginebras/"],
+      "confirmed_by": [
+        "https://www.taquilla.com/entradas/ginebras",
+        "https://salatrinchera.com/13-03-donde-nada-es-para-tanto-de-ginebras/"
+      ],
       "checked_on": "2026-12-04",
       "price": {
         "min": 24.2,
@@ -197,7 +235,9 @@
       "venue": "Sala Mamba!",
       "ticket_url": "https://www.universe.com/events/ginebras-donde-nada-es-para-tanto-murcia-tickets-ZMGPYX",
       "source": "https://www.laganzua.net/conciertos/ginebras-murcia-1015986",
-      "confirmed_by": ["https://www.ticketmaster.es/artist/ginebras-tickets/1404404"],
+      "confirmed_by": [
+        "https://www.ticketmaster.es/artist/ginebras-tickets/1404404"
+      ],
       "checked_on": "2026-12-03",
       "price": {
         "min": 27.5,
@@ -219,7 +259,9 @@
       "venue": "Sala Industrial Copera",
       "ticket_url": "https://entradas.crashmusic.es/event/concierto-ginebras-granada-sala-industrial-copera-sabado-24-de-abril",
       "source": "https://www.laganzua.net/conciertos/ginebras-granada-1015987",
-      "confirmed_by": ["https://www.taquilla.com/entradas/ginebras"],
+      "confirmed_by": [
+        "https://www.taquilla.com/entradas/ginebras"
+      ],
       "checked_on": "2026-12-04",
       "price": {
         "min": 24.2,
