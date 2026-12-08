@@ -1,6 +1,10 @@
 // Analytics consent: opt-in, undecided by default. Only "granted" lets events leave the browser.
 export const CONSENT_KEY = "bolometro.analytics-consent.v1";
 export const VISITED_KEY = "bolometro.visited.v1";
+// BOLO-97: version of the consent text. Whoever accepted before vitals existed (no version) keeps favorites analytics
+// but does NOT send vitals until accepting again.
+export const CONSENT_VERSION_KEY = "bolometro.analytics-consent-version.v1";
+export const CONSENT_VERSION = "2";
 export const SESSION_KEY = "bolometro.visit-sent.v1";
 // Closing the notice means "not for now": ask again only after SNOOZE_DAYS
 export const SNOOZE_KEY = "bolometro.analytics-snooze.v1";
@@ -26,6 +30,20 @@ export function getConsent() {
 
 export const hasConsent = () => getConsent() === "granted";
 
+function storedVersion() {
+  try {
+    return storage()?.getItem(CONSENT_VERSION_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Consent that also covers Web Vitals: granted with the current version. */
+export const hasVitalsConsent = () => hasConsent() && storedVersion() === CONSENT_VERSION;
+
+/** Accepted an older text (favorites only): the notice must be shown again to measure vitals. */
+export const needsReconsent = () => hasConsent() && storedVersion() !== CONSENT_VERSION;
+
 /** Saves the decision. Denying also forgets the "already visited" flag. Returns false if it could not be saved. */
 export function setConsent(value) {
   if (value !== "granted" && value !== "denied") return false;
@@ -33,6 +51,8 @@ export function setConsent(value) {
     const store = storage();
     if (!store) return false;
     store.setItem(CONSENT_KEY, value);
+    if (value === "granted") store.setItem(CONSENT_VERSION_KEY, CONSENT_VERSION);
+    else store.removeItem(CONSENT_VERSION_KEY);
     store.removeItem(SNOOZE_KEY);
     memorySnooze = 0;
     if (value === "denied") {

@@ -76,4 +76,5 @@ export const fetchFestival = (slug, fetchFn = defaultFetch) =>
   getJson(`/api/festivals/${encodeURIComponent(slug)}`, fetchFn, (d) => Boolean(d) && Array.isArray(d.lineup), "festival");
 export const fetchStyles = (fetchFn = defaultFetch) => getJson("/api/styles", fetchFn, hasList("styles"), "styles list");
 export const fetchMetrics = (fetchFn = defaultFetch) => getJson("/api/metrics", fetchFn, (d) => Boolean(d) && typeof d.visits === "number", "metrics");
+export const fetchVitals = (fetchFn = defaultFetch) => getJson("/api/vitals", fetchFn, (d) => Boolean(d) && Array.isArray(d.series), "vitals");
 export const fetchBands = (fetchFn = defaultFetch) => getJson("/api/bands", fetchFn, hasList("bands"), "bands list");

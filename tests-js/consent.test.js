@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { _resetSnoozeForTests, CONSENT_KEY, getConsent, hasConsent, isSnoozed, setConsent, snooze, SNOOZE_DAYS, SNOOZE_KEY, VISITED_KEY } from "../web/src/consent.js";
+import { _resetSnoozeForTests, hasVitalsConsent, needsReconsent, CONSENT_KEY, getConsent, hasConsent, isSnoozed, setConsent, snooze, SNOOZE_DAYS, SNOOZE_KEY, VISITED_KEY } from "../web/src/consent.js";
 import { FAVORITE_ADDED_EVENT, initConsent, openConsentSettings } from "../web/src/consent-banner.js";
 import { installPopoverPolyfill } from "./helpers/popover-polyfill.js";
 import { setLanguage } from "../web/src/i18n.js";
@@ -41,6 +41,32 @@ describe("consent state", () => {
     vi.stubGlobal("localStorage", { getItem: () => { throw new Error("x"); }, setItem: () => { throw new Error("x"); } });
     expect(getConsent()).toBeNull();
     expect(setConsent("granted")).toBe(false);
+  });
+});
+
+describe("consent version (BOLO-97)", () => {
+  it("a new acceptance covers vitals; the legacy one only covers favorites", () => {
+    localStorage.setItem(CONSENT_KEY, "granted");
+    expect(hasConsent()).toBe(true);
+    expect(hasVitalsConsent()).toBe(false);
+    expect(needsReconsent()).toBe(true);
+    setConsent("granted");
+    expect(hasVitalsConsent()).toBe(true);
+    expect(needsReconsent()).toBe(false);
+    setConsent("denied");
+    expect(hasVitalsConsent()).toBe(false);
+    expect(needsReconsent()).toBe(false);
+  });
+  it("the notice is shown again to a legacy acceptance and is snoozed if closed", () => {
+    document.body.innerHTML = '<div id="c"></div>';
+    const box = document.getElementById("c");
+    initConsent(box);
+    localStorage.setItem(CONSENT_KEY, "granted");
+    document.dispatchEvent(new CustomEvent(FAVORITE_ADDED_EVENT));
+    const buttons = box.querySelectorAll("button");
+    expect(buttons).toHaveLength(3);
+    buttons[2].click();
+    expect(isSnoozed()).toBe(true);
   });
 });
 

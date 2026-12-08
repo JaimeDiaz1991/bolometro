@@ -8,6 +8,7 @@ import { mountLanguageSwitcher } from "./language-switcher.js";
 import { parseRoute, startRouter } from "./router.js";
 import { initConsent, refreshConsent } from "./consent-banner.js";
 import { trackVisit } from "./analytics.js";
+import { startVitals } from "./vitals.js";
 import { renderSiteFooter } from "./site-footer.js";
 import { mountToast } from "./toast.js";
 import { localizeLinks, markCurrentNav } from "./site-nav.js";
@@ -44,7 +45,7 @@ const paintFooter = () => renderSiteFooter(siteFooter, undefined, siteData);
 paintFooter();
 fetchConcerts().then((data) => { siteData = data; paintStamp(); paintFooter(); }).catch(() => {});
 const consentBox = document.getElementById("consent");
-whenActivated(() => { initConsent(consentBox); trackVisit(); });
+whenActivated(() => { initConsent(consentBox); trackVisit(); startVitals(); });
 mountLanguageSwitcher(document.getElementById("lang-switch"), { onChange: () => {
   refreshRoute({ listing, extras });
   paintStamp();

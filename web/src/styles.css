@@ -316,6 +316,9 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 .metrics-cards dd { margin: 0.25rem 0 0; font-size: 1.5rem; font-weight: bold; }
 .metrics-top { border-collapse: collapse; }
 .metrics-top th, .metrics-top td { padding: 0.25rem 0.75rem; text-align: left; }
+.vitals-trends { list-style: none; padding: 0; display: grid; gap: var(--space-2xs); }
+.vitals-trends svg { vertical-align: middle; color: var(--text-muted); }
+.vital-poor { font-weight: bold; text-decoration: underline; }
 
 
 /* Actions row: primary action + "more actions" menu (BOLO-67) */
@@ -739,4 +742,9 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
   .stamp { rotate: -4deg; }
   .featured-stamp { rotate: -3deg; }
 }
+}
+
+/* BOLO-97: the footer stays below the fold, so it does not jump when the listing arrives (short pages included) */
+@layer layout {
+  #listing { min-height: var(--vh-small); }
 }

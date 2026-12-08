@@ -261,10 +261,10 @@ def test_multi_band_data_layout():
     assert (ROOT / "data" / "bands" / "itaca-band.json").is_file()
 
 
-def test_package_json_exact_versions_and_only_i18next_at_runtime():
+def test_package_json_exact_versions_and_only_i18next_and_web_vitals_at_runtime():
     package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
     assert package.get("private") is True
-    assert set(package.get("dependencies", {})) == {"i18next"}
+    assert set(package.get("dependencies", {})) == {"i18next", "web-vitals"}  # web-vitals: RUM con consentimiento (BOLO-97)
     dev = package["devDependencies"]
     assert {"vite", "vitest", "happy-dom", "wrangler"} <= dev.keys()
     for name, version in {**package["dependencies"], **dev}.items():
