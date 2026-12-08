@@ -275,8 +275,10 @@ a { color: var(--link); }
 .favorites-note { font-size: 0.875rem; color: var(--text-muted); }
 
 /* Header link to the favorites page */
-.site-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
-.site-nav a { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
+.site-nav { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }
+.site-nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.site-nav { flex-wrap: wrap; }
+.site-nav a { white-space: nowrap; }
 .site-nav a[aria-current="page"] { font-weight: bold; text-decoration: none; }
 
 /* Toast: fixed at the bottom, outside the listing so it is not announced twice */
