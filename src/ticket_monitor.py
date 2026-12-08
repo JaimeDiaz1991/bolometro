@@ -5,6 +5,7 @@
 Offline (default): reads the saved page DIR/<band-slug>_<YYYY-MM-DD>.html; a concert without a saved page is skipped.
 Online: one GET per URL, with timeout, a generic User-Agent and a pause between requests. Manual and opt-in:
 check the terms of use and robots.txt of every ticketing site before automating it.
+Entradas.com blocks automated reads: online it is not fetched and is reported as unverified.
 Affiliate links are unwrapped (ticketing.unwrap_affiliate) before fetching. Without --write it only reports; with --write it applies ticketing.apply_verification to the data files.
 """
 import argparse
@@ -28,6 +29,7 @@ FETCH_TIMEOUT = 15  # seconds
 PAUSE_BETWEEN_REQUESTS = 2  # seconds
 PRICE_EXPIRY_WARN_DAYS = 7  # warn this many days before a price stops being "current"
 MANUAL_PROVIDERS = ("hfmn_crew", "entradas_com")  # prices that need a hand-saved page or an aggregator
+NOT_FETCHED_PROVIDERS = ("entradas_com",)  # never requested online: a timeout would look like a broken link
 # Reasons that explain a missing price (besides a sold out / cancelled / postponed status)
 NO_PRICE_NOTES = ("free", "door_only", "not_on_sale_yet")
 NO_PRICE_STATUSES = ("sold_out", "cancelled", "postponed")
@@ -177,7 +179,9 @@ def render_text(report):
 
 
 def verify_concert(band, concert, url_ok, html, today):
-    """(updated concert dict, result for the report). url_ok None (403): ticket_check, price and status stay as they are."""
+    """(updated concert dict, result for the report).
+
+    url_ok None (403 or provider not fetched): ticket_check, price and status stay as they are."""
     info = extract(html, concert["ticket_url"]) if url_ok else None
     if url_ok is None:
         updated = concert
@@ -189,7 +193,9 @@ def verify_concert(band, concert, url_ok, html, today):
     alerts = []
     where = {"band": band, "date": concert["date"]}
     if url_ok is None:
-        alerts.append({**where, "kind": "unverified", "detail": f"HTTP 403, not checked: {concert['ticket_url']}"})
+        skipped = detect_provider(concert["ticket_url"]) in NOT_FETCHED_PROVIDERS
+        reason = "manual provider, not fetched" if skipped else "HTTP 403, not checked"
+        alerts.append({**where, "kind": "unverified", "detail": f"{reason}: {concert['ticket_url']}"})
     elif not url_ok:
         alerts.append({**where, "kind": "broken_link", "detail": f"unreachable: {concert['ticket_url']}"})
     elif verdict == "mismatch":
@@ -223,6 +229,8 @@ def run(data_dir, today, offline=None, write=False, fetcher=fetch, pause=PAUSE_B
                 if not page.exists():
                     continue
                 url_ok, html = True, page.read_text(encoding="utf-8")
+            elif detect_provider(concert["ticket_url"]) in NOT_FETCHED_PROVIDERS:
+                url_ok, html = None, ""
             else:
                 if requests_done:
                     time.sleep(pause)
