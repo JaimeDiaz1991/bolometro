@@ -12,6 +12,7 @@ import datetime as dt
 import json
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -34,13 +35,17 @@ USER_AGENT = "BolometroMonitor/1.0 (concert data check)"
 
 
 def fetch(url):
-    """(url_ok, html). Any network or HTTP error gives (False, "")."""
+    """(url_ok, html). A 403 gives (None, ""): the site rejects the monitor, so the link is unverified.
+
+    Any other network or HTTP error gives (False, "")."""
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT) as response:
             if response.status >= 400:
                 return False, ""
             return True, response.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as error:
+        return (None if error.code == 403 else False), ""
     except Exception:  # timeouts, DNS, HTTP errors, bad URLs...
         return False, ""
 
@@ -172,14 +177,20 @@ def render_text(report):
 
 
 def verify_concert(band, concert, url_ok, html, today):
-    """(updated concert dict, result for the report)."""
+    """(updated concert dict, result for the report). url_ok None (403): ticket_check, price and status stay as they are."""
     info = extract(html, concert["ticket_url"]) if url_ok else None
-    updated = apply_verification(concert, info, url_ok, today) if info else apply_verification(
-        concert, extract("", None), False, today)
+    if url_ok is None:
+        updated = concert
+    elif info:
+        updated = apply_verification(concert, info, url_ok, today)
+    else:
+        updated = apply_verification(concert, extract("", None), False, today)
     verdict = cross_check(concert, info).state if info else "unverifiable"
     alerts = []
     where = {"band": band, "date": concert["date"]}
-    if not url_ok:
+    if url_ok is None:
+        alerts.append({**where, "kind": "unverified", "detail": f"HTTP 403, not checked: {concert['ticket_url']}"})
+    elif not url_ok:
         alerts.append({**where, "kind": "broken_link", "detail": f"unreachable: {concert['ticket_url']}"})
     elif verdict == "mismatch":
         for a in cross_check(concert, info).alerts:

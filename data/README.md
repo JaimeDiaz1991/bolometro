@@ -116,6 +116,7 @@ Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier
 - `ticket_check` (opcional): resultado de la verificación automática del enlace de entradas: `{"state": "ok" | "broken" | "mismatch", "checked_on": "AAAA-MM-DD", "source": "https://..."}`.
   Ausente = sin verificar (el enlace se muestra como siempre). `broken` (enlace caído) o `mismatch` (la página no coincide en fecha, ciudad o sala)
   hacen que la API y la web oculten «Entradas». Lo escribe `src/ticket_monitor.py --write`, no se rellena a mano.
+  Un 403 (la web rechaza al monitor) no cambia `ticket_check`, precio ni estado: el informe lo marca como `unverified`, no como `broken_link` (BOLO-118).
 - Frescura del precio: un `price` con `checked_on` de hace más de 14 días (`PRICE_STALE_AFTER_DAYS`, en `web/src/staleness.js` y `src/ticketing.py`) o sin `source` se trata como desconocido («Precio por confirmar»).
 - Monitor de entradas (BOLO-85): `python3 -m src.ticket_monitor --offline DIR [--json] [--write] [--report notas/monitor-entradas.md]`
   lee páginas guardadas `DIR/<slug>_<AAAA-MM-DD>.html` (`--online` hace un GET por URL, manual y opt-in), extrae fecha, hora, puertas, sala, precio y disponibilidad
