@@ -4,7 +4,7 @@ Presupuesto de rendimiento, medición de laboratorio (Lighthouse CI) y medición
 Solo se anotan cifras medidas en este repositorio; lo que no se ha podido medir figura como `PENDIENTE`. No hay cifras de CrUX inventadas.
 
 ## Contexto
-- Versión base: 0.59.0 (commit `2e15538`, BOLO-95). Medido en local (macOS, Chrome estable, Lighthouse 13.6.0) el 2026-12-05.
+- Versión medida: `main` v0.87.0 más los cambios de BOLO-97. Local (macOS, Chrome estable, Lighthouse 13.6.0), 2026-12-09.
 - Lighthouse: móvil por defecto (Moto G, Slow 4G simulado: 1,6 Mbps / 150 ms de RTT, CPU x4), 3 ejecuciones por URL, mediana. Servidor: `wrangler dev --local` (sirve en gzip).
 
 ## Presupuesto del ticket frente a la realidad (remedido el 2026-12-09 sobre `main` v0.87.0)
@@ -40,10 +40,10 @@ Cómo repetirlo: `npm run build && npm run size && npx lhci autorun` (con Chrome
 
 ## Seguimiento: reducir JS hacia 30 KB
 Hoy el JS inicial son ~71 KB gzip (objetivo del ticket: 30 KB, no cumplido). Propuesta concreta, en tickets aparte:
-1. Cargar con `import()` las vistas que no son la agenda (`/metrics`, `/privacidad`, `/accesibilidad`, `/favorites`) y el calendario: son rutas poco visitadas y salen del bundle inicial (estimación a medir con `npm run size`; objetivo a medir).
+1. Cargar con `import()` las vistas que no son la agenda (`/metrics`, `/privacidad`, `/accesibilidad`, `/favorites`) y el selector de fechas: son rutas poco visitadas y salen del bundle inicial (estimación a medir con `npm run size`; objetivo a medir).
 2. Diferir `consent-banner`, `analytics`, `vitals` y `toast` hasta el primer favorito o la primera interacción (hoy se cargan al inicio).
 3. Cargar i18next con solo el idioma activo y el otro bajo demanda (el JSON del idioma no activo no debería viajar).
-4. Revisar `i18next` frente a un traductor mínimo propio (es el mayor candidato individual; medir con `vite build --mode analyze` o `rollup-plugin-visualizer` antes de decidir).
+4. Revisar `i18next` frente a un traductor mínimo propio (es el mayor candidato individual; medir con `rollup-plugin-visualizer` antes de decidir).
 5. Bajar el presupuesto de `npm run size` y de Lighthouse tras cada paso hasta 30.720 B.
 
 ## Sesgo de muestra del RUM

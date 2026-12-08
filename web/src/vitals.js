@@ -1,10 +1,12 @@
 // BOLO-97: anonymous Core Web Vitals (LCP, INP, CLS) measurement, only with consent (consent.js).
 // The `web-vitals` library is loaded with a dynamic import() only with consent: it is not on the critical path.
-// Limitation: in a SPA the route is taken when reporting (hard navigation); soft navigations are not measured separately.
+// Limitation: in a SPA everything is attributed to the route of the initial load; soft navigations are not measured separately.
 import { hasVitalsConsent } from "./consent.js";
 import { ACCESSIBILITY_PATH, CONCERT_SEGMENT, PRIVACY_PATH, stripLangPrefix } from "./shared/paths.ts";
 
 export const VITALS_URL = "/api/vitals";
+// Read when the module loads: consent (and the report) may arrive after navigating inside the app
+const ENTRY_PATH = globalThis.location?.pathname ?? "/";
 const NAVS = ["navigate", "reload", "back-forward", "prerender"];
 const LCP_PHASES = [["ttfb", "timeToFirstByte"], ["load-delay", "resourceLoadDelay"], ["load-time", "resourceLoadDuration"], ["render-delay", "elementRenderDelay"]];
 const INP_PHASES = [["input-delay", "inputDelay"], ["processing", "processingDuration"], ["presentation-delay", "presentationDelay"]];
@@ -78,7 +80,7 @@ export async function startVitals({ load = () => import("web-vitals/attribution"
     const report = (metric) => {
       try {
         if (!hasVitalsConsent()) return; // consent withdrawn: nothing leaves the browser
-        const payload = toPayload(metric, pathname ?? location.pathname, device ?? deviceClass());
+        const payload = toPayload(metric, pathname ?? ENTRY_PATH, device ?? deviceClass());
         if (payload) send(payload);
       } catch {
         // never breaks the page

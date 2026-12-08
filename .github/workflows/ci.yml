@@ -95,6 +95,7 @@ jobs:
         with:
           name: lighthouse-report
           path: .lighthouseci/reports/
+          include-hidden-files: true # the folder starts with a dot
           retention-days: 7
 
   # Deploy: only on push to main and after the tests pass. Replaces scripts/publish.sh (alias scripts/publicar.sh) in the dispatcher.

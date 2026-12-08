@@ -77,6 +77,19 @@ describe("startVitals", () => {
     // second call: not registered twice
     expect(await startVitals({ load: async () => lib, send })).toBe(false);
   });
+  it("attributes the metric to the entry route, even after navigating inside the app", async () => {
+    setConsent("granted");
+    const entry = normalizeRoute(location.pathname);
+    let report;
+    const send = vi.fn();
+    history.pushState({}, "", "/conciertos/otro");
+    await startVitals({ load: async () => ({ onLCP: () => {}, onINP: () => {}, onCLS: (fn) => (report = fn) }), send, device: "mobile" });
+    report({ name: "CLS", value: 0.01, rating: "good" });
+    expect(send.mock.calls[0][0].route).toBe(entry);
+    expect(entry).not.toBe("/conciertos/:slug");
+    history.pushState({}, "", "/");
+  });
+
   it("consent accepted before vitals existed (no version) does not measure", async () => {
     localStorage.setItem(CONSENT_KEY, "granted");
     const load = vi.fn();
