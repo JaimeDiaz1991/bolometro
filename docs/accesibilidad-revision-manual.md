@@ -31,3 +31,16 @@ trasladan a «Limitaciones conocidas» de la declaración.
 
 ## Cerca de mí y mapa (BOLO-74)
 - Comprobar con lector de pantalla que el estado de «Cerca de mí» (`role="status"`) se anuncia tras pulsar, que los pines del mapa (`role="button"`, `aria-pressed`) se activan con Intro y Espacio y que el foco vuelve al pin o al botón «Mapa» al repintar. La lista sigue siendo la alternativa textual del mapa.
+
+## Pendiente manual (BOLO-112, cartel)
+
+Nada de esta lista se ha ejecutado todavía.
+
+| Navegador o prueba | Qué comprobar | Resultado |
+|---|---|---|
+| Safari (macOS e iOS) | Anillo de foco, hojas inferiores (cierre al pulsar el fondo), menú sin anclaje, precarga de fuentes | |
+| Firefox | Selects nativos, chips alcanzables con teclado y desplazamiento, barra y meses fijos | |
+| VoiceOver y NVDA | Carga, datos antiguos y recuento tras filtrar se anuncian una sola vez | |
+| Dispositivos reales | Áreas táctiles, safe-area, capturas | |
+| Tema oscuro | Contraste visual del cartel completo | |
+| Rendimiento | INP, CLS y LCP | |

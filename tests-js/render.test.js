@@ -205,7 +205,7 @@ describe("loading and error states", () => {
     const items = container.querySelectorAll("ul.concerts > li.concert.skeleton");
     expect(items.length).toBeGreaterThanOrEqual(3);
     items.forEach((li) => expect(li.getAttribute("aria-hidden")).toBe("true"));
-    expect(container.querySelector("[role=status]").textContent).toBe(es.loading);
+    expect(document.getElementById("filter-announcer").textContent).toBe(es.loading);
   });
 
   it("renderError picks a different message for offline and server, in es and en", () => {
@@ -392,10 +392,9 @@ describe("loadAndRender", () => {
     quiet.mockRestore();
   });
 
-  it("the stale notice is not a role=alert inside the aria-live container (no double announcement)", async () => {
+  it("the stale notice is not a role=alert (it is announced by the persistent status)", async () => {
     const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
     const fetcher = vi.fn().mockResolvedValueOnce(DATA).mockRejectedValueOnce(new Error("503"));
-    container.setAttribute("aria-live", "polite");
     await loadAndRender(container, fetcher);
     await loadAndRender(container, fetcher);
     const notice = container.querySelector(".stale");

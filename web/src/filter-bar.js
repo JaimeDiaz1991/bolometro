@@ -183,6 +183,7 @@ export function restorePanel(container, state) {
 // Open/close behaviour shared by the "Filters" and "Dates" sheets (`name` is the id prefix)
 function wirePanel(name, toggle, dialog, state) {
   initSheet(dialog);
+  dialog.append(sheetStatus()); // in place before any announcement inside the modal sheet
   dialog.addEventListener("close", () => {
     if (!dialog.isConnected) return;
     // The close event is asynchronous: the other panel may already be the open one
@@ -283,7 +284,10 @@ export function renderFilterTags({ filters, styleName, update, options }) {
     () => update(next, "filters-toggle"))).map((b) => (b.append(" ", el("span", { "aria-hidden": "true" }, "✕")), b));
 }
 
-// One live region in <body>: it survives repaints and the reload of a style change
+// One live region in <body> (shipped by index.html): it survives repaints and the reload of a style change.
+// The creation below is only a fallback for documents without it (tests).
+const sheetStatus = () => el("p", { class: "sheet-status visually-hidden", role: "status" });
+
 export function announcer() {
   let node = document.getElementById("filter-announcer");
   if (!node) {
@@ -313,11 +317,7 @@ export function announceCount(label, count) {
   }
   // A modal sheet makes <body> inert: announce inside it, once the new region is in the accessibility tree
   announcer().textContent = "";
-  let region = modal.querySelector(".sheet-status");
-  if (!region) {
-    region = el("p", { class: "sheet-status visually-hidden", role: "status" });
-    modal.append(region);
-  }
+  const region = modal.querySelector(".sheet-status");
   region.textContent = "";
   sheetTimer = setTimeout(() => { region.textContent = message; }, 100);
 }

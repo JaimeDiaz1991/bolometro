@@ -1,5 +1,15 @@
 {
   "size": {
+    "focus-width": {
+      "$type": "dimension",
+      "$value": "3px",
+      "$description": "Grosor del anillo de foco"
+    },
+    "focus-offset": {
+      "$type": "dimension",
+      "$value": "3px",
+      "$description": "Separación del anillo de foco"
+    },
     "space-1": {
       "$type": "dimension",
       "$value": "0.25rem",

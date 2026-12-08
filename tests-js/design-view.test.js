@@ -29,7 +29,7 @@ describe("design view", () => {
     for (const t of tokens.filter((x) => x.type === "color" && !x.light.startsWith("{"))) {
       expect(container.querySelector(`[data-token="${t.name}"]`)?.textContent, t.name).toContain(t.light);
     }
-    expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([es.designColors, es.designStyleTints, es.designSpacing, es.designRadii, es.designSteps, es.designUtilities, es.designShadows, es.designTypography]);
+    expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([es.designColors, es.designStyleTints, es.designSpacing, es.designRadii, es.designSteps, es.designUtilities, es.designShadows, es.designTypography, es.designBehaviour]);
   });
 
   it("has the texts in both languages", () => {

@@ -1,34 +1,45 @@
-# Plan BOLO-15: caché de borde versionada para /api/concerts
+# Plan BOLO-112: Cartel 7/7, accesibilidad, rendimiento y QA final
 
-**Objetivo:** que GET/HEAD `/api/concerts` use `caches.default` con clave versionada (datos, despliegue y día de Madrid) y un TTL que no pase de la medianoche de Madrid.
+**Objetivo:** cerrar el rediseño con foco visible coherente, avisos sin ruido, fuentes precargadas y documentación honesta de lo pendiente.
 
-**Ya hecho (BOLO-34), no rehacer:** `etagOf`, `matchesEtag`, 304 y HEAD. El resto de rutas conserva `CACHE_CONTROL`. Sin datos de internet.
+No hace falta investigador. Reglas: nada inline (CSP) y ningún literal nuevo de color o tamaño (usar tokens).
 
 ## Pasos
-1. `worker/cache-control.js`: `secondsToMadridMidnight(now)`. Con la fecha siguiente a `todayInMadrid(now)`, probar 00:00 UTC de esa fecha menos 2 h y, si en Madrid aún no es ese día, menos 1 h (el cambio de hora nunca cae a medianoche). Redondear arriba, mínimo 1.
-2. Mismo archivo: `n = min(86400, segundos)`; cliente `public, max-age=min(300,n), s-maxage=n, stale-while-revalidate=300`; copia guardada `public, s-maxage=n`.
-3. `worker/repository.js`: `dataVersion()`, SHA-256 de `JSON.stringify({bands: rawBands, styles, coords, festivals})`, perezoso y memorizado (una vez por repositorio; nada de crypto en ámbito global).
-4. `worker/index.js`: función de clave: `url.origin + /api/concerts` con `band, bandIds, style, city, from, to, festivals` en orden fijo. Solo si `q.has(name)`, con `q.get(name)` (primer valor, como el handler), vía `URLSearchParams`. Ausente y vacío quedan distintos; no reordenar `bandIds`; ignorar desconocidos. Añadir `v=dataVersion`, `d=hoy Madrid`, `c=versión del despliegue`.
-5. `wrangler.jsonc`: `"version_metadata": { "binding": "CF_VERSION_METADATA" }`; `c = env.CF_VERSION_METADATA?.id ?? ""`. Cubre despliegues solo de código sin infraestructura nueva.
-6. `index.js`: `route` acepta `cache = globalThis.caches?.default` (inyectable). Sin caché, se calcula como hoy pero con el nuevo Cache-Control.
-7. Flujo: `match(new Request(clave))` sin cabeceras del cliente. Hit válido (con `etag`): responder 200, 304 o HEAD con cabeceras reconstruidas (`JSON_HEADERS`, `etag`, Cache-Control calculado con `now`, no el de la copia).
-8. Miss (o copia sin `etag`): calcular; si es 200, hacer `put` de una copia GET con cuerpo completo (también si llegó por HEAD o con `If-None-Match`) y responder según método y etag. Los 400 y 405 no se guardan.
-9. `match`, lectura de la copia y `put` en `try/catch`: cualquier fallo responde igualmente. `await put` basta (no hace falta `ctx`). `If-None-Match` null ya lo tolera `matchesEtag`.
-10. Código y comentarios nuevos en inglés y ASCII; `index.js` no exporta constantes.
-11. `CLAUDE.md`: en la línea de caché de `/api/*`, añadir la excepción de `/api/concerts` (TTL hasta medianoche, SWR 300, Cache API y clave). `docs/openapi.yaml` no fija valores: no tocar.
+1. Foco (`tokens/*.tokens.json`, `web/src/styles.css` línea 49): `--focus-width` (3px) y `--focus-offset` (3px) como tokens;
+   `:focus-visible { outline: var(--focus-width) solid var(--red); outline-offset: var(--focus-offset) }`.
+2. En `styles.css`: borrar las reglas de foco repetidas (~162, 236, 326, 349); conservar las de offset negativo y `.highlight`.
+   `outline-color: var(--paper)` en descendientes de contenedores en tinta: `.build-info` (ya), `div.empty`, `.featured-date`.
+   Después `node scripts/update-tokens-baseline.mjs` (el baseline solo puede encoger).
+3. Movimiento (`styles.css`): `rotate` de `.stamp` y `.featured-stamp` dentro de `prefers-reduced-motion: no-preference`.
+   Comprobar que no queda `animation`/`transition` fuera de ese media (microinteracciones ya cubiertas).
+4. Encabezados: la estructura ya parece correcta (`index.html` h1; `render.js` h2 destacado y meses, h3 conciertos). Fijarla con test;
+   corregir solo si el test falla (revisar `h2.list-heading` y que la fila del destacado no salte niveles).
+5. Avisos: filtros y fechas ya pasan por `announceCount` (`render.js` 513, `filter-bar.js`). Quitar `aria-live` de `#listing`
+   (`web/index.html`; hoy relee la lista entera) y asegurar que carga, error y aviso de datos antiguos sigan anunciándose en un
+   `role="status"` que persista en el DOM (reutilizar `announcer()`); actualizar el comentario de `render.js` ~545.
+6. «Ver más»: no existe paginación ni ese botón en el front. No crearlo; dejarlo anotado en el ticket como no aplicable.
+7. Preload (`web/index.html`): tres `<link rel="preload" as="font" type="font/woff2" crossorigin>` para
+   `/fonts/anton-latin-400-normal.woff2`, `archivo-latin-400-normal.woff2` y `archivo-latin-800-normal.woff2`. Ni 500 ni 700.
+8. Grano: es solo `background-image` del `body` (no reserva caja, no mueve el diseño). Sin cambios; fijarlo con test.
+9. Mejoras progresivas: verificar la alternativa de `closedby` (clic en el fondo, `native-ui.js`), anchor, `animation-timeline` y
+   `base-select` (bajo `@supports`). `::scroll-button` no se implementa: queda el desplazamiento nativo (comprobar que los chips son alcanzables).
+10. Docs: `web/src/locales/{es,en}.json` (`a11yChecked*`, `a11yLimit*`, fecha en `accessibility-view.js` si está fija), sin afirmar
+    pruebas no hechas; `web/src/design-view.js` (+ locales): nota sobre foco, movimiento reducido y alternativas;
+    `docs/accesibilidad-revision-manual.md`: filas Safari/Firefox y «Pendiente manual»; `CLAUDE.md`: una línea.
 
-## Tests (`tests-js/worker-cache.test.js`)
-Caché falsa (Map por URL, guarda clones). Instantes fijos; **ningún bucle largo con Intl** (el intento anterior superó los 5 s en CI).
-- Actualizar el `it.each` de PATHS: `/api/concerts` ya no lleva `CACHE_CONTROL` (buscar con grep otros tests que lo asuman).
-- Segundos y cabecera: `2026-12-02T10:00Z` da 46800; `22:59Z` da 60 (max-age=60); 25 h (`2026-10-24T22:00Z`) da 86400; `2026-10-25T00:00Z` da 82800; 23 h (`2026-03-28T23:00Z`) da 82800.
-- Clave cambia con la fecha, el hash de datos y la versión de despliegue; `bandIds=` distinto de ausente; cada parámetro cuenta; orden y desconocidos no.
-- Hit (sin segundo `put`) con 200, 304 y HEAD; miss por HEAD guarda el cuerpo completo; copia con `public, s-maxage=n`.
-- `match` lanza, `put` lanza, copia sin `etag`: 200. 400 y 405: sin `put`.
-- Concierto de ayer: con la misma caché, sale a `22:59Z` y no a `23:00Z`.
-- `dataVersion` estable y distinta al cambiar bands, styles, coords o festivals.
+## Tests
+- Nuevo `tests-js/cartel-a11y.test.js`:
+  - CSS: regla global de foco con tokens, variante papel en los tres contenedores, `rotate` solo en `no-preference`, grano solo como fondo.
+  - `index.html`: exactamente esos 3 preload con `crossorigin`; un h1; `#listing` sin `aria-live`.
+  - DOM: destacado y meses h2, conciertos h3; cambiar filtro y rango de fechas escribe en `#filter-announcer`; carga y error se anuncian.
+- Ajustar los que dependan de lo cambiado (`render.test.js` ~395, `theme-contrast.test.js` si mira `--focus`).
+- `npm run check` y `python3 -m pytest -q`.
+- `npm run test:e2e` (axe, specs existentes) si hay navegadores; si no, anotarlo como no ejecutado.
+
+## Pendiente manual (no inventar resultados)
+Capturas, dispositivos reales, VoiceOver/NVDA, Safari/Firefox, contraste visual en oscuro, INP/CLS/LCP.
 
 ## Riesgos y dudas
-- En `*.workers.dev` (producción actual) la Cache API no guarda: hoy solo se notan las cabeceras; el caché real exige dominio propio y no se puede verificar.
-- `stale-while-revalidate=300` permite a cachés ajenas al Worker servir lo de ayer hasta 5 min tras medianoche (decisión del autor). El test de medianoche cubre el Worker, no esas cachés.
-- Si `version_metadata` no estuviera disponible, la clave no cambiaría en un despliegue solo de código hasta medianoche: documentarlo.
-- Un repositorio inyectado sin `dataVersion` debe saltarse la caché, no fallar.
+- El job `a11y` del CI bloquea `deploy` y hay specs «sin ejecutar»: intentar e2e en local; no añadir specs que no se hayan ejecutado.
+- Rojo como foco: comprobar contraste 3:1 sobre papel (claro y oscuro) y tintas de estilo; si falla, informar en vez de cambiar la paleta.
+- Quitar `aria-live` de `#listing` puede silenciar otras vistas que pintan ahí (favoritos, fichas): revisarlo; el foco al h1 ya cubre la navegación.
