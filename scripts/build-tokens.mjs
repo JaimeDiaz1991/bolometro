@@ -32,28 +32,34 @@ export function resolveValue(tokens, token, mode, seen = []) {
   return resolveValue(tokens, target, mode, chain);
 }
 
-/** Tokens -> texto CSS con `@layer tokens`. Solo el bloque oscuro lleva lo que cambia. */
+const OKLCH = /oklch\([^()]*\)/g;
+
+/** Valor CSS de un token: literal si no cambia; si no, `light-dark()` alrededor del único color que cambia. */
+function themedValue(tokens, token) {
+  const light = String(resolveValue(tokens, token, "light"));
+  const dark = String(resolveValue(tokens, token, "dark"));
+  if (light === dark) return light;
+  const [from, to] = [light, dark].map((v) => v.match(OKLCH) ?? []);
+  // light-dark() solo admite colores: el resto del valor (geometría) tiene que ser idéntico
+  if (from.length !== 1 || to.length !== 1 || light.replace(OKLCH, "?") !== dark.replace(OKLCH, "?")) {
+    throw new Error(`El modo oscuro de ${token.path} solo puede cambiar un color: ${light} / ${dark}`);
+  }
+  return light.replace(from[0], `light-dark(${from[0]}, ${to[0]})`);
+}
+
+/** Tokens -> texto CSS con `@layer tokens`; el tema lo resuelve `color-scheme` + `light-dark()`. */
 export function buildTokensCss(tokens) {
   const names = new Set();
   for (const t of tokens) {
     if (names.has(t.name)) throw new Error(`Nombre de variable duplicado: --${t.name}`);
     names.add(t.name);
   }
-  const light = tokens.map((t) => `  --${t.name}: ${resolveValue(tokens, t, "light")};`);
-  const dark = tokens
-    .filter((t) => resolveValue(tokens, t, "dark") !== resolveValue(tokens, t, "light"))
-    .map((t) => `    --${t.name}: ${resolveValue(tokens, t, "dark")};`);
   return [
     "/* GENERADO por scripts/build-tokens.mjs desde tokens/*.tokens.json. No editar a mano. */",
     "@layer tokens {",
     ":root {",
     "  color-scheme: light dark;",
-    ...light,
-    "}",
-    "@media (prefers-color-scheme: dark) {",
-    "  :root {",
-    ...dark,
-    "  }",
+    ...tokens.map((t) => `  --${t.name}: ${themedValue(tokens, t)};`),
     "}",
     "}",
     "",
