@@ -1,37 +1,40 @@
-# Plan BOLO-156: Entradas.com no debe marcarse como `broken`
+# Plan BOLO-91: arquitectura CSS moderna
 
-**Objetivo:** en `--online` no pedir las páginas de Entradas.com y tratarlas como no verificadas, para que el botón «Entradas» no se oculte por un timeout.
+**Objetivo:** ordenar el CSS en 6 capas y usar `light-dark()`, algo de nesting y `@scope`, sin cambiar el aspecto.
 
-No hace falta investigador ni red.
+Ya hecho (no rehacer): tokens oklch, fuentes, clamp, container queries, foco y tarjeta compacta.
 
 ## Pasos
-1. Tests primero (en `tests/`, p. ej. `test_ticketing_monitor_entradas.py`); deben fallar antes del cambio.
-2. `src/ticket_monitor.py`: constante propia, `NOT_FETCHED_PROVIDERS = ("entradas_com",)`. No reutilizar `MANUAL_PROVIDERS`
-   (incluye `hfmn_crew`, que sí se lee online) ni cambiarla.
-3. `run()`, rama online: si `detect_provider(url)` (URL ya desenvuelta) está en la constante, `url_ok, html = None, ""`
-   sin llamar a `fetcher`, sin pausa y sin activar `requests_done`. La rama `--offline` no se toca.
-4. `verify_concert()`: con `url_ok None`, el detalle de `unverified` depende del proveedor:
-   `manual provider, not fetched: <url>` para Entradas.com; `HTTP 403, not checked: <url>` para el resto. Ajustar su docstring.
-5. Documentación: docstring del módulo y `data/README.md` (líneas 119-127: `--online` no pide Entradas.com; lo marca `unverified`).
-6. `python3 -m pytest -q` en verde.
+1. `web/src/styles.css`, línea 1: `@layer reset, tokens, base, layout, components, utilities;` seguido del `@import` actual.
+2. Repartir SIN reordenar reglas y sin indentar (hay tests con `^selector {` y `\n:focus-visible {`). Hoy: `base` < sin capa. Hay que conservarlo:
+   - `reset`: `*{box-sizing}`, `html{text-size-adjust}`, `[hidden]{display:none !important}`.
+   - `base`: TODO el resto de los 3 bloques `@layer base` actuales, aunque sean componentes.
+   - `layout`: solo `main{container-type}` y `.concerts{container-type}` del bloque Cartel 1/7.
+   - `components`: TODO lo que hoy está sin capa (desde «Near me» hasta el final, salvo `/design` y Cartel 1/7, que siguen en `base`).
+   - `utilities`: solo `.visually-hidden`.
+   - Única excepción sin capa: `@font-face` y el bloque `@view-transition` del principio (comentarlo).
+   - Ningún rule de la antigua `base` puede subir a `components`. Los `!important` quedan como están.
+3. `scripts/build-tokens.mjs`: un solo `:root` con `color-scheme: light dark`, sin `@media`. Si claro == oscuro, valor literal; si es color, `light-dark(claro, oscuro)`; en sombras (`shadow-sm/md`, solo cambia el color) envolver solo el `oklch()`: `0 1px 3px light-dark(a, b)`. Cualquier otra diferencia (geometría, número de colores): lanzar error. Solo cambian en oscuro colores y esas dos sombras.
+4. Adaptar tests: `tests-js/helpers/token-colors.js` (obtener claro/oscuro con `resolveValue`, no partiendo el CSS) y `tokens-build.test.js` (sin `@media`, alias accent/link, test de token cambiado y regex de la primera línea).
+5. `@scope (.concert)`: solo `.row-no`, `.date-day`, `.date-month, .date-weekday` (grep antes en `web/src/*.js` de que no se usan fuera de `.concert`). Si se usan fuera, no moverlas. Nada que afecte a la maquetación.
+6. Nesting en la fila, solo donde ningún test lea el selector plano (grep en `tests-js/`): candidatos `.band` + `& a`, `.more-actions` + `&:hover, &[aria-expanded="true"]`. No tocar `.provenance a`, `.month-concerts`, `.actions-wrap`. Ojo: no juntar reglas de capas distintas ni cambiar especificidad.
+7. `npm run build` y revisar `dist/assets/*.css`: orden de capas intacto; qué hace Vite 8 (lightningcss) con `light-dark()`, nesting y `@scope`. Si transpila `light-dark()` a variables `--lightningcss-*`, es válido (da soporte antiguo): comprobar que `color-scheme` sigue en `:root` y anotarlo en la doc. No cambiar `cssTarget`.
+8. Nuevo `tests-js/css-architecture.test.js` (ver abajo).
+9. `docs/css-arquitectura.md` (corto: capas, qué va en cada una, por qué la antigua base se queda en `base`, `light-dark`, soporte) y una línea en `CLAUDE.md`.
 
-## Tests
-- Online con `write=True` y URL de entradas.com: `fetcher` no se llama, el concierto queda idéntico (`ticket_check`, `price`, `status`),
-  la única alerta es `unverified` y su detalle no contiene «403».
-- Lo mismo sin `ticket_check` previo: no se crea.
-- Enlace de afiliado (awin) que apunta a entradas.com: tampoco se pide.
-- `hfmn_crew` online: `fetcher` sí se llama.
-- Otro proveedor con timeout (`urlopen` lanza `TimeoutError`): sigue `broken` y `broken_link`.
-- Ya cubierto y debe seguir pasando: 403 y 404/410/500 (`test_ticketing_monitor_403.py`), `--offline` de Entradas.com
-  (`test_ticketing_monitor.py`).
+## Tests que lo demuestran
+- La primera línea declara las 6 capas en ese orden.
+- Quitando comentarios, todo bloque de primer nivel de `styles.css` es `@layer`, `@import`, `@font-face` o el media de view transitions.
+- `[hidden]` está en `reset`; el CSS generado está en `@layer tokens`, usa `light-dark(` y no tiene `prefers-color-scheme`.
+- gzip (`node:zlib`) de `styles.css` + tokens generados < 15 * 1024 bytes.
+- `npm run check` en verde; `npm run test:e2e` (axe color-contrast, claro y oscuro) si se puede ejecutar; si no, decirlo.
 
-## Datos
-Revisados `data/bands/*.json`: hay 5 conciertos con enlace de Entradas.com (celtas-cortos, jorge-pardo, raimundo-amador x2,
-the-next-movement) y ninguno tiene `ticket_check`. No hay marcas `broken` ni `mismatch` en los datos. No hay que corregir nada.
+Aceptación «tarjeta móvil -50 %»: ya cumplida por BOLO-67/108 (~462 -> ~197 px); solo citarlo.
+
+## Datos de internet
+No hacen falta.
 
 ## Riesgos y dudas
-- Una marca `broken` de Entradas.com que ya exista en otra rama o PR sin fusionar no se limpiaría con `--online`;
-  habría que quitarla en ese PR o revisarla con `--offline`.
-- Un enlace de Entradas.com realmente caído ya no se detecta en `--online`; solo revisándolo a mano.
-- `link_valid_pct` sigue contando los no verificados como no válidos (igual que con el 403). No se cambia.
-- Con `--write`, un enlace de afiliado se guarda desenvuelto aunque no se verifique (comportamiento actual, se mantiene).
+- Cambios de cascada invisibles para happy-dom y los tests de texto: revisar el diff línea a línea; falta verificación visual en navegador real (claro y oscuro).
+- `@scope` no se transpila: en navegadores antiguos (Firefox < 146) se perdería la tipografía de la fecha; degradación solo estética. Con empate de especificidad, la proximidad de scope gana al orden.
+- Si el gzip supera 15 KB, no minificar a mano: informar.

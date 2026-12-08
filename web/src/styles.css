@@ -1,4 +1,4 @@
-@layer tokens, base;
+@layer reset, tokens, base, layout, components, utilities;
 /* Design tokens (BOLO-92): generados desde tokens/*.tokens.json con `npm run build:tokens` */
 @import "./tokens.generated.css";
 /* Self-hosted fonts (BOLO-106): Anton (headlines, dates, numbers) and Archivo; OFL licenses in web/public/fonts/LICENSES */
@@ -7,15 +7,20 @@
 @font-face { font-family: "Archivo"; font-style: normal; font-weight: 500; font-display: swap; src: url("/fonts/archivo-latin-500-normal.woff2") format("woff2"); }
 @font-face { font-family: "Archivo"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/archivo-latin-700-normal.woff2") format("woff2"); }
 @font-face { font-family: "Archivo"; font-style: normal; font-weight: 800; font-display: swap; src: url("/fonts/archivo-latin-800-normal.woff2") format("woff2"); }
-/* Cross-document View Transitions (real navigations, e.g. first load or reload); no-op where unsupported.
+/* Deliberately unlayered (like the fonts): see docs/css-arquitectura.md.
+   Cross-document View Transitions (real navigations, e.g. first load or reload); no-op where unsupported.
    Clicks on links use the same-document API (view-transition.js, BOLO-90); the names are set by JS, never here. */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition { navigation: auto; }
   ::view-transition-group(concert-date), ::view-transition-group(concert-band) { animation-duration: 250ms; }
 }
-@layer base {
+@layer reset {
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Without this, display:flex on .concert overrides the hidden attribute */
+[hidden] { display: none !important; }
+}
+@layer base {
 a, button, select { touch-action: manipulation; }
 select { font-size: 1rem; }
 /* Skip link: off-screen until it receives keyboard focus */
@@ -26,8 +31,6 @@ select { font-size: 1rem; }
 }
 .skip-link:focus { top: max(0.5rem, env(safe-area-inset-top)); }
 main:focus { outline: none; }
-/* Without this, display:flex on .concert overrides the hidden attribute */
-[hidden] { display: none !important; }
 body {
   margin: 0 auto; max-width: var(--page-max); padding: var(--page-pad);
   padding-left: max(var(--page-gutter), var(--safe-left)); padding-right: max(var(--page-gutter), var(--safe-right));
@@ -327,6 +330,7 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 
 }
 
+@layer components {
 /* Near me and map view (BOLO-74) */
 .near-me, .view-option { min-height: 44px; cursor: pointer; }
 .near-status { margin: 0; color: var(--text-muted); }
@@ -460,6 +464,7 @@ div.empty:not([hidden]) { padding: var(--space-m); background: var(--ink); color
     @starting-style { .share-dialog[open]::backdrop { background-color: transparent; } }
   }
 }
+}
 
 /* /design page (BOLO-92): samples read the tokens through --swatch, set with style.setProperty (allowed by the CSP) */
 @layer base {
@@ -474,10 +479,12 @@ div.empty:not([hidden]) { padding: var(--space-m); background: var(--ink); color
 }
 
 /* Poster 1/7 (BOLO-106): responsive base and bottom sheet. Tokens only, no literals */
-@layer base {
+@layer layout {
 /* Containers: the container queries of the next tickets measure these elements */
 main { container-type: inline-size; }
 .concerts { container-type: inline-size; }
+}
+@layer base {
 /* Anton only has weight 400: no synthetic bold */
 h1, .date-day { font-synthesis-weight: none; }
 /* Height and safe-area utilities */
@@ -524,8 +531,12 @@ h1, .date-day { font-synthesis-weight: none; }
 .design-tint { display: block; padding: var(--space-2xs); background: var(--swatch); color: var(--ink-fixed); border: var(--line-thick) solid var(--ink-fixed); border-radius: var(--radius-pill); text-align: center; font-weight: 700; }
 }
 
-/* Cartel 2/7 (BOLO-107): tira superior, wordmark, sello y selector de idioma segmentado */
+@layer utilities {
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+}
+
+@layer components {
+/* Cartel 2/7 (BOLO-107): tira superior, wordmark, sello y selector de idioma segmentado */
 /* Above the wordmark: its line box overflows and would swallow clicks on the nav and ES | EN */
 .topstrip { position: relative; z-index: 1; }
 .topstrip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2xs); border-bottom: var(--line-thick) solid var(--ink); }
@@ -578,8 +589,9 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
 .date-day { font-size: var(--size-day); font-weight: 400; }
 .date-month, .date-weekday { font-size: var(--step--1); font-weight: 400; }
 .details { gap: var(--space-3xs); overflow-wrap: anywhere; }
-.band { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: var(--step-2); line-height: 1.05; text-transform: uppercase; }
-.band a { display: inline-block; min-height: var(--target); line-height: 1.2; color: inherit; text-decoration-thickness: var(--line-thin); }
+.band { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: var(--step-2); line-height: 1.05; text-transform: uppercase;
+  & a { display: inline-block; min-height: var(--target); line-height: 1.2; color: inherit; text-decoration-thickness: var(--line-thin); }
+}
 .place { font-size: var(--step-0); }
 .place strong { font-size: inherit; text-transform: uppercase; }
 .price-short { font-size: var(--step--1); font-weight: 700; }
@@ -593,8 +605,8 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
   display: inline-flex; align-items: center; justify-content: center; padding: 0 var(--space-xs);
   border: var(--line-thick) solid var(--ink); border-radius: var(--radius-sm); background: transparent; color: var(--ink);
   font: inherit; font-size: var(--step-1); font-weight: 700; line-height: 1; cursor: pointer;
+  &:hover, &[aria-expanded="true"] { background: var(--ink); color: var(--paper); }
 }
-.more-actions:hover, .more-actions[aria-expanded="true"] { background: var(--ink); color: var(--paper); }
 .actions-menu { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-xs); }
 .actions-menu li > a, .actions-menu li > button { min-height: var(--target); }
 /* Escritorio: popover anclado a su boton por CSS (sin style inline) */
@@ -726,4 +738,5 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
 @media (prefers-reduced-motion: no-preference) {
   .stamp { rotate: -4deg; }
   .featured-stamp { rotate: -3deg; }
+}
 }

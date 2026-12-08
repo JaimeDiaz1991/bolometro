@@ -8,10 +8,17 @@ const css = buildTokensCss(tokens);
 const STYLES = readFileSync("web/src/styles.css", "utf8");
 
 describe("buildTokensCss", () => {
-  it("wraps everything in @layer tokens with a dark block", () => {
+  it("wraps everything in @layer tokens with light-dark() and no media query", () => {
     expect(css).toContain("@layer tokens {");
-    expect(css).toContain("@media (prefers-color-scheme: dark)");
-    expect(css).toContain("--bg: oklch(");
+    expect(css).toContain("color-scheme: light dark;");
+    expect(css).toContain("--bg: light-dark(oklch(");
+    expect(css).not.toContain("@media");
+  });
+
+  it("wraps only the color of the shadows, and rejects other differences", () => {
+    expect(css).toMatch(/--shadow-sm: [^;(]*light-dark\(oklch\(/);
+    const bad = tokens.map((t) => (t.name === "shadow-sm" ? { ...t, dark: "0 9px 9px oklch(0 0 0)" } : t));
+    expect(() => buildTokensCss(bad)).toThrow(/shadow-sm|shadow\.sm/);
   });
 
   it("defines every variable that styles.css uses, with the same names as before", () => {
@@ -25,15 +32,14 @@ describe("buildTokensCss", () => {
   });
 
   it("resolves aliases in both modes (--link follows --accent)", () => {
-    const light = css.match(/--accent: ([^;]+);/)[1];
-    expect(css).toContain(`--link: ${light};`);
-    const dark = css.split("@media (prefers-color-scheme: dark)")[1];
-    expect(dark.match(/--accent: ([^;]+);/)[1]).toBe(dark.match(/--link: ([^;]+);/)[1]);
+    const accent = css.match(/--accent: ([^;]+);/)[1];
+    expect(accent).toContain("light-dark(");
+    expect(css).toContain(`--link: ${accent};`);
   });
 
   it("changing a token changes the output", () => {
     const changed = tokens.map((t) => (t.name === "bg" ? { ...t, light: "oklch(0.5 0.1 100)" } : t));
-    expect(buildTokensCss(changed)).toContain("--bg: oklch(0.5 0.1 100);");
+    expect(buildTokensCss(changed)).toContain("--bg: light-dark(oklch(0.5 0.1 100), ");
     expect(buildTokensCss(changed)).not.toBe(css);
   });
 
@@ -42,7 +48,7 @@ describe("buildTokensCss", () => {
   });
 
   it("styles.css imports the generated file and has no manual :root block", () => {
-    expect(STYLES).toMatch(/^@layer tokens, base;\s*(\/\*[\s\S]*?\*\/\s*)?@import "\.\/tokens\.generated\.css";/);
+    expect(STYLES).toMatch(/^@layer reset, tokens, base, layout, components, utilities;\s*(\/\*[\s\S]*?\*\/\s*)?@import "\.\/tokens\.generated\.css";/);
     expect(STYLES).not.toMatch(/(^|\n):root\s*\{/);
   });
 });
