@@ -8,6 +8,9 @@ export const STALE_AFTER_DAYS = 14;
 // Days after which a price's own `checked_on` is too old to show (mirror of PRICE_STALE_AFTER_DAYS in src/ticketing.py)
 export const PRICE_STALE_AFTER_DAYS = 14;
 
+// Days a «limited» availability stays valid (mirror of LIMITED_STALE_AFTER_DAYS in src/ticketing.py, BOLO-145)
+export { LIMITED_STALE_AFTER_DAYS } from "./shared/sale-state.ts";
+
 const WEEKS_FROM_DAYS = 14; // below this many days the age is shown in days
 const MONTHS_FROM_DAYS = 60; // from this many days on it is shown in months
 const DAYS_PER_WEEK = 7;
