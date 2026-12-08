@@ -32,11 +32,6 @@
         "door_min": null,
         "source": "https://www.laganzua.net/conciertos/celtas-cortos-barcelona-1018176",
         "checked_on": "2026-12-04"
-      },
-      "ticket_check": {
-        "state": "broken",
-        "checked_on": "2026-12-07",
-        "source": "https://www.entradas.com/event/celtas-cortos-empremtes-27-sala-razzmatazz-22371379/"
       }
     },
     {
@@ -59,11 +54,6 @@
         "door_min": null,
         "source": "https://www.laganzua.net/conciertos/celtas-cortos-tarragona-1016458",
         "checked_on": "2026-12-04"
-      },
-      "ticket_check": {
-        "state": "broken",
-        "checked_on": "2026-12-07",
-        "source": "https://www.elcorteingles.es/entradas/conciertos/entradas-rock-burg-17-abril-2027-tarragona-565505655032/"
       }
     }
   ]

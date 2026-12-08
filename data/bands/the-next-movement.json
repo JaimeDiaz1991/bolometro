@@ -30,11 +30,6 @@
         "door_min": null,
         "source": "https://www.laganzua.net/conciertos/the-next-movement-barcelona-1016865",
         "checked_on": "2026-12-04"
-      },
-      "ticket_check": {
-        "state": "broken",
-        "checked_on": "2026-12-07",
-        "source": "https://www.entradas.com/event/the-next-movement-jamboree-jazz-dance-club-21996633/"
       }
     }
   ]

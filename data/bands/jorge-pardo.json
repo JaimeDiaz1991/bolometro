@@ -32,11 +32,6 @@
         "door_min": null,
         "source": "https://www.laganzua.net/conciertos/jorge-pardo-madrid-1018077",
         "checked_on": "2026-12-04"
-      },
-      "ticket_check": {
-        "state": "broken",
-        "checked_on": "2026-12-07",
-        "source": "https://www.entradas.com/event/jorge-pardo-inverfest-madrid-2027-umusic-hotel-teatro-albeniz-22327551/"
       }
     }
   ]
