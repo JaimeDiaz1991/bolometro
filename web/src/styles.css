@@ -135,7 +135,7 @@ a { color: var(--link); }
 }
 .search-list[hidden] { display: none; }
 .search-list [role="option"] { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 0.75rem; cursor: pointer; overflow-wrap: anywhere; }
-.search-list [role="option"][aria-selected="true"] { background: var(--accent); color: var(--on-accent); outline: 3px solid var(--focus); outline-offset: -3px; }
+.search-list [role="option"][aria-selected="true"] { background: var(--accent); color: var(--on-accent); outline: var(--focus-width) solid var(--red); outline-offset: calc(-1 * var(--focus-offset)); }
 .search-type { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
 .search-list [role="option"]:not([aria-selected="true"]) .search-type { color: var(--text-muted); }
 /* Visually hidden, still announced */
@@ -376,7 +376,13 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 .filters .search-box { flex: 1 1 100%; }
 .filters .search-box input[type="search"] { width: 100%; min-height: var(--target); }
 .filters-toggle, .filters .view-toggle { flex: 1; margin: 0; }
-.filters .view-option { flex: 1; }
+.filters .view-option { flex: 1; white-space: nowrap; }
+/* Narrow screens: tighter padding, and "Any date" only breaks between words */
+@media (max-width: 30rem) {
+  .filters .filters-toggle { overflow-wrap: normal; word-break: normal; padding-inline: var(--space-3xs); }
+  .filters .view-toggle { gap: var(--space-3xs); }
+  .filters .view-option { padding-inline: var(--space-3xs); }
+}
 @container (min-width: 560px) {
   .filters .search-box { flex: 1 1 0; }
   .filters-toggle, .filters .view-toggle { flex: none; }
@@ -535,6 +541,10 @@ h1.wordmark-h1 { margin: 0; font-size: inherit; line-height: 1; }
 /* Ink backgrounds: the red ring does not stand out, use paper (the toast is inverted too) */
 .build-info :focus-visible, div.empty :focus-visible, .featured-date :focus-visible { outline-color: var(--paper); }
 .toast :focus-visible { outline-color: var(--bg); }
+/* Mobile: the stamp goes below the wordmark instead of covering its letters */
+@media (max-width: 30rem) {
+  .stamp { position: static; width: fit-content; max-width: 100%; margin: var(--space-xs) 0 var(--space-2xs) auto; }
+}
 h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
 
 /* Cartel 3/7 (BOLO-108): lista agrupada por mes, filas numeradas y precio en troquel */
@@ -700,7 +710,6 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
   html { overflow-x: clip; }
   .site-header { flex-direction: column; align-items: stretch; }
   .stamp { bottom: var(--space-xs); }
-  .filters .view-option { white-space: nowrap; }
   .topstrip, .build-info { position: relative; isolation: isolate; }
   .topstrip::after, .filters::before, .build-info::before {
     content: ""; position: absolute; left: calc(50% - 50vw); right: calc(50% - 50vw); pointer-events: none;

@@ -36,7 +36,6 @@
   "position: absolute; top: 100%; left: 0; right: 0; z-index: 20; margin: 0.25rem 0 0; padding: 0; list-style: none;",
   "background: var(--surface); color: var(--text); border: 2px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-md);",
   ".search-list [role=\"option\"] { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 0.75rem; cursor: pointer; overflow-wrap: anywhere; }",
-  ".search-list [role=\"option\"][aria-selected=\"true\"] { background: var(--accent); color: var(--on-accent); outline: 3px solid var(--focus); outline-offset: -3px; }",
   ".search-type { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }",
   "background: var(--surface); color: var(--text); border: 2px solid var(--accent); border-radius: var(--radius-sm);",
   "box-shadow: var(--shadow-md); padding: 0.25rem; min-width: anchor-size(width); max-height: 50vh;",

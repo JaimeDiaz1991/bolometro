@@ -39,6 +39,37 @@ test.describe("mobile poster", () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
+  test("at 320 px the stamp leaves the wordmark clear and List/Map do not wrap", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await expect(page.locator("#stamp")).toBeVisible();
+    const found = await page.evaluate(() => {
+      const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+      const lines = (node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+      };
+      return {
+        gap: rect("#stamp").top - rect(".wordmark").bottom,
+        lines: [...document.querySelectorAll(".filters .view-option")].map(lines),
+        // every word of the date button stays whole
+        brokenWords: [...document.querySelectorAll(".filters .dates-toggle *, .filters .dates-toggle")]
+          .flatMap((node) => [...node.childNodes].filter((child) => child.nodeType === 3))
+          .flatMap((text) => [...text.data.matchAll(/\S+/g)].map((word) => {
+            const range = document.createRange();
+            range.setStart(text, word.index);
+            range.setEnd(text, word.index + word[0].length);
+            return range.getClientRects().length > 1 ? word[0] : "";
+          })).filter(Boolean),
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    expect(found.gap).toBeGreaterThanOrEqual(0);
+    expect(found.lines).toEqual([1, 1]);
+    expect(found.brokenWords).toEqual([]);
+    expect(found.overflow).toBeLessThanOrEqual(0);
+  });
+
   test("screenshot at 375 px", async ({ page }) => {
     await page.screenshot({ path: "notas/capturas/bolo-108-375.png" });
   });
