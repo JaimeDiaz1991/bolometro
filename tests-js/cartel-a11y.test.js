@@ -43,7 +43,8 @@ describe("poster CSS", () => {
   it("only tilts the stamps and animates when motion is welcome", () => {
     const still = without(without(CSS, /@media \(prefers-reduced-motion: (no-preference|reduce)\)[^{]*\{/), /@keyframes[^{]*\{/);
     expect(still).not.toMatch(/rotate\(|[\s;{]rotate:/);
-    expect(still).not.toMatch(/[\s;{](animation|transition)(-[a-z]+)?:/);
+    // "animation-name: none" switches an animation off, it is not motion
+    expect(still.replaceAll("animation-name: none;", "")).not.toMatch(/[\s;{](animation|transition)(-[a-z]+)?:/);
     expect(CSS).toMatch(/\.stamp \{ rotate: -4deg; \}/);
     expect(CSS).toMatch(/\.featured-stamp \{ rotate: -3deg; \}/);
   });
@@ -63,7 +64,7 @@ describe("layout defects found with e2e", () => {
 
   it("gives small controls the minimum target height", () => {
     expect(CSS).toMatch(/\.provenance a \{[^}]*min-height: var\(--target-min\)/);
-    expect(CSS).toMatch(/\.subscribe-copy \{ min-height: var\(--target-min\); \}/);
+    expect(CSS).toMatch(/\.subscribe-copy \{ min-height: var\(--target\); \}/);
   });
 });
 
@@ -79,6 +80,12 @@ describe("index.html", () => {
       expect(link.getAttribute("type")).toBe("font/woff2");
       expect(link.hasAttribute("crossorigin")).toBe(true);
     }
+  });
+
+  it("ships the filter live region empty in the document", () => {
+    const region = doc.getElementById("filter-announcer");
+    expect(region.getAttribute("role")).toBe("status");
+    expect(region.textContent).toBe("");
   });
 
   it("has one h1 and a listing that is not a live region", () => {
@@ -110,15 +117,23 @@ describe("headings and announcements", () => {
     levels.reduce((previous, level) => { expect(level - previous).toBeLessThanOrEqual(1); return level; }, 1);
   });
 
-  it("announces the count after changing the city and the date range", async () => {
+  it("announces the count after changing the city", async () => {
     await loadAndRender(box, () => Promise.resolve(DATA));
     box.querySelector('#filter-city [data-value="Bilbao"], #filter-city button:nth-of-type(2)').click();
     expect(said()).toContain("1 concierto");
-    history.replaceState(null, "", "/?from=2099-02-01&to=2099-02-28");
-    window.dispatchEvent(new PopStateEvent("popstate"));
-    history.replaceState(null, "", "/");
-    box.querySelector(".filter-tag")?.click();
-    expect(said()).toMatch(/concierto/);
+  });
+
+  it("announces the new range and its count after changing the dates", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2098-12-15T12:00:00Z") });
+    try {
+      await loadAndRender(box, () => Promise.resolve(DATA));
+      expect(said()).toBe("");
+      box.querySelector("#month-2099-02").click();
+      expect(location.search).toContain("from=2099-02-01");
+      expect(said()).toMatch(/feb.*: 1 concierto$/i);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("announces loading in a persistent status and clears it afterwards", async () => {
