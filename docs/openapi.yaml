@@ -3,7 +3,7 @@ info:
   title: Bolómetro API
   version: "1"
   description: |
-    Concerts and bands. Read-only (GET/HEAD), except POST /api/events (anonymous favorites analytics). Every 200 carries a strong `ETag` and answers 304 to `If-None-Match`;
+    Concerts and bands. Read-only (GET/HEAD), except POST /api/events (anonymous favorites analytics) and POST /api/vitals (anonymous Core Web Vitals, BOLO-97). Every 200 carries a strong `ETag` and answers 304 to `If-None-Match`;
     `Cache-Control` uses `max-age`, `s-maxage` and `stale-while-revalidate`. Errors are never cached.
 servers:
   - url: https://bolometro.agentes-lab.workers.dev
@@ -246,6 +246,73 @@ paths:
         "403": { description: Cross-site request (Sec-Fetch-Site) }
         "405": { description: Only POST }
         "413": { description: Body over 8 KB }
+  /api/vitals:
+    post:
+      summary: Anonymous Core Web Vital (only sent by browsers with analytics consent, BOLO-97)
+      description: |
+        Body up to 512 B. Allowlist validation; unknown properties are rejected. No cookies, never cached.
+        `route` is normalized (no slugs, no language prefix) and `attr` only carries enumerations (no selectors or URLs).
+        Stored as daily histograms (Europe/Madrid day) per route x device x metric, kept 30 days; single values are not stored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, value, rating, route, device]
+              properties:
+                name: { type: string, enum: [LCP, INP, CLS] }
+                value: { type: number, minimum: 0, description: "ms (max 60000) for LCP/INP; unitless (max 10) for CLS" }
+                rating: { type: string, enum: [good, needs-improvement, poor] }
+                route: { type: string, enum: ["/", "/bands/:slug", "/styles/:slug", "/conciertos/:slug", "/favorites", "/metrics", "/accesibilidad", "/privacidad", other] }
+                device: { type: string, enum: [mobile, desktop] }
+                nav: { type: string, enum: [navigate, reload, back-forward, prerender] }
+                attr:
+                  type: object
+                  properties:
+                    phase: { type: string, enum: [ttfb, load-delay, load-time, render-delay, input-delay, processing, presentation-delay] }
+                    element: { type: string, enum: [img, text, other] }
+      responses:
+        "204": { description: Counted }
+        "400": { description: Invalid vital or broken JSON }
+        "403": { description: Cross-site request (Sec-Fetch-Site) }
+        "405": { description: Only GET, HEAD and POST }
+        "413": { description: Body over 512 B }
+        "415": { description: Content-Type is not application/json }
+        "429": { description: Daily cap per series reached }
+        "503": { description: Metrics store unavailable }
+    get:
+      summary: p75 of the Core Web Vitals per day, route and device
+      description: Short cache with ETag. `p75` is `null` when a point has fewer than 5 samples (estimated by interpolation in the histogram).
+      responses:
+        "200":
+          description: Series
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  days: { type: array, items: { type: string, format: date } }
+                  series:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        route: { type: string }
+                        device: { type: string, enum: [mobile, desktop] }
+                        metric: { type: string, enum: [LCP, INP, CLS] }
+                        points:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              date: { type: string, format: date }
+                              p75: { type: [number, "null"] }
+                              samples: { type: integer }
+                              good: { type: integer }
+                              ni: { type: integer }
+                              poor: { type: integer }
+        "304": { description: Not modified }
   /api/metrics:
     get:
       summary: Aggregated favorites metrics (computed over visits, not people)

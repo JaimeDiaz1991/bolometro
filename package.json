@@ -13,6 +13,7 @@
     "test": "vitest run",
     "prebuild": "npm run build:data && npm run build:tokens",
     "build": "vite build",
+    "size": "node scripts/bundle-size.mjs --max-js 78400 --max-css 15360",
     "dev": "npm run build && wrangler dev",
     "precheck:worker": "npm run build:data",
     "check:worker": "wrangler deploy --dry-run --outdir .wrangler/dry-run",
@@ -29,6 +30,7 @@
     "@axe-core/playwright": "4.14.1",
     "@fontsource/anton": "5.3.1",
     "@fontsource/archivo": "5.3.1",
+    "@lhci/cli": "0.16.1",
     "@playwright/test": "1.65.2",
     "axe-core": "4.14.1",
     "happy-dom": "21.0.4",
@@ -40,6 +42,7 @@
     "wrangler": "4.170.0"
   },
   "dependencies": {
-    "i18next": "27.2.10"
+    "i18next": "27.2.10",
+    "web-vitals": "5.2.0"
   }
 }

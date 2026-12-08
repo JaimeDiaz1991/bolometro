@@ -1,5 +1,6 @@
 import { daysBetween } from "../web/src/shared/dates.ts";
 import { isHttps, normalizePrice, normalizeTicketCheck } from "./concerts.js";
+import { applyVital, vitalLimitReached } from "./vitals.js";
 
 // Anonymous favorites metrics: validation of incoming events and pure aggregation into counters.
 // No visitor identifier exists: every ratio is computed over visits, not over people.
@@ -145,13 +146,26 @@ export function buildCoverage(concerts, today) {
   return { ...out, rates: { withTime: rate(out.withTime), withPrice: rate(out.withPrice), withTickets: rate(out.withTickets), complete: rate(out.complete) } };
 }
 
-/** Durable Object: one instance keeps all counters. Only counters are stored: no IP, no user agent, no timestamps. */
+/**
+ * Durable Object: one instance keeps all counters. Only counters are stored: no IP, no user agent, no per-event timestamps.
+ * Web Vitals (BOLO-97) go under the "vitals" key (route /vitals): histograms per day bucket, never single values.
+ */
 export class MetricsDO {
   constructor(state) {
     this.storage = state.storage;
   }
 
   async fetch(request) {
+    if (new URL(request.url).pathname === "/vitals") {
+      if (request.method === "POST") {
+        const { vital, day } = await request.json();
+        const store = (await this.storage.get("vitals")) ?? {};
+        if (vitalLimitReached(store, vital, day)) return new Response(null, { status: 429 });
+        await this.storage.put("vitals", applyVital(store, vital, day));
+        return new Response(null, { status: 204 });
+      }
+      return Response.json((await this.storage.get("vitals")) ?? {});
+    }
     const counters = (await this.storage.get("counters")) ?? emptyCounters();
     if (request.method === "POST") {
       await this.storage.put("counters", applyEvent(counters, await request.json()));
@@ -171,6 +185,13 @@ export function durableMetrics(env) {
     },
     async counters() {
       return (await stub().fetch("https://metrics/counters")).json();
+    },
+    async recordVital(vital, day) {
+      const res = await stub().fetch("https://metrics/vitals", { method: "POST", body: JSON.stringify({ vital, day }) });
+      return res.status !== 429; // false: daily cap reached
+    },
+    async vitals() {
+      return (await stub().fetch("https://metrics/vitals")).json();
     },
   };
 }
