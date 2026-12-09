@@ -1,5 +1,5 @@
 // schema.org JSON-LD MusicEvent (+ Offer) of an already sanitized concert (sanitizeConcert). Pure, nothing invented.
-import { daysBetween, madridOffsetString } from "../web/src/shared/dates.ts";
+import { daysBetween, madridOffsetString, madridToUtcMs } from "../web/src/shared/dates.ts";
 import { isHttps, normalizePrice } from "./concerts.js";
 
 const PRICE_STALE_AFTER_DAYS = 14; // same as web/src/staleness.js and src/ticketing.py
@@ -9,21 +9,44 @@ const isFresh = (checkedOn, today) => daysBetween(checkedOn, today) <= PRICE_STA
 
 const dateTime = (date, time) => (time ? `${date}T${time}:00${madridOffsetString(date, time)}` : date);
 
-function buildOffers(c, today) {
-  if (!isHttps(c.ticket_url) || c.status === "cancelled" || c.status === "postponed") return undefined;
+/** Madrid wall time of `onSaleAt` is still ahead (by day, or exact if `now` is given). */
+function saleIsFuture(onSaleAt, today, now) {
+  if (!onSaleAt) return false;
+  if (now) return madridToUtcMs(onSaleAt.slice(0, 10), onSaleAt.slice(11)) > now.getTime();
+  return onSaleAt.slice(0, 10) > today;
+}
+
+function buildOffers(c, today, now) {
+  if (c.status === "cancelled" || c.status === "postponed") return undefined;
+  // Official channels with a web page (BOLO-144); the ticket_url is one more unless it is already a channel
+  const channels = (c.sale?.channels ?? []).filter((ch) => isHttps(ch.url));
+  const targets = [
+    ...(isHttps(c.ticket_url) && !channels.some((ch) => ch.url === c.ticket_url) ? [{ url: c.ticket_url }] : []),
+    ...channels.map((ch) => ({ url: ch.url, name: ch.name })),
+  ];
+  if (targets.length === 0) return undefined;
   const price = normalizePrice(c.price);
   const verified = price && isFresh(price.checked_on, today) ? price : null;
-  const common = { url: c.ticket_url, availability: `${SCHEMA}${c.status === "sold_out" ? "SoldOut" : "InStock"}` };
-  if (c.status === "free") return { "@type": "Offer", ...common, price: 0, priceCurrency: "EUR" };
-  if (!verified) return { "@type": "Offer", ...common };
-  if (verified.max !== null && verified.max > verified.min) {
-    return { "@type": "AggregateOffer", ...common, lowPrice: verified.min, highPrice: verified.max, priceCurrency: verified.currency };
-  }
-  return { "@type": "Offer", ...common, price: verified.min, priceCurrency: verified.currency };
+  const future = saleIsFuture(c.sale?.onSaleAt, today, now);
+  const availability = c.status === "sold_out" ? "SoldOut" : future ? "PreOrder" : "InStock";
+  const make = ({ url, name }) => {
+    const common = {
+      ...(name && { name }), url, availability: `${SCHEMA}${availability}`,
+      ...(future && { validFrom: dateTime(c.sale.onSaleAt.slice(0, 10), c.sale.onSaleAt.slice(11)) }),
+    };
+    if (c.status === "free") return { "@type": "Offer", ...common, price: 0, priceCurrency: "EUR" };
+    if (!verified) return { "@type": "Offer", ...common };
+    if (verified.max !== null && verified.max > verified.min) {
+      return { "@type": "AggregateOffer", ...common, lowPrice: verified.min, highPrice: verified.max, priceCurrency: verified.currency };
+    }
+    return { "@type": "Offer", ...common, price: verified.min, priceCurrency: verified.currency };
+  };
+  const offers = targets.map(make);
+  return offers.length === 1 && !channels.length ? offers[0] : offers;
 }
 
 /** concert: sanitized + `slug` + `band:{slug,name}`. Returns the JSON-LD object. */
-export function buildMusicEvent(c, { origin, today }) {
+export function buildMusicEvent(c, { origin, today, now }) {
   const status = { cancelled: "EventCancelled", postponed: "EventPostponed" }[c.status] ?? "EventScheduled";
   const event = {
     "@context": "https://schema.org",
@@ -39,7 +62,7 @@ export function buildMusicEvent(c, { origin, today }) {
     location: { "@type": "Place", name: c.venue, address: { "@type": "PostalAddress", addressLocality: c.city, addressCountry: "ES" } },
     performer: { "@type": "MusicGroup", name: c.band.name, url: `${origin}/bands/${encodeURIComponent(c.band.slug)}` },
   };
-  const offers = buildOffers(c, today);
+  const offers = buildOffers(c, today, now);
   if (offers) event.offers = offers;
   return event;
 }

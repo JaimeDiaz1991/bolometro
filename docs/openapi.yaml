@@ -413,7 +413,7 @@ components:
             type: object
             properties:
               on: { type: string, format: date }
-              change: { type: string, enum: [status, date, venue, time, ticket_url] }
+              change: { type: string, enum: [status, date, venue, time, ticket_url, on_sale, presale, channel] }
               from: { type: [string, "null"], maxLength: 100 }
               to: { type: [string, "null"], maxLength: 100 }
         price:
@@ -433,6 +433,50 @@ components:
           type: [string, "null"]
           enum: [not_on_sale_yet, no_official_seller, free, door_only, null]
           description: Why the concert has no `ticket_url` (not on sale yet, no official seller, free entry, tickets only at the door). Always null when `ticket_url` is present.
+        announcedOn:
+          type: [string, "null"]
+          format: date
+          description: Day the concert was first seen announced (BOLO-144). Null if unknown.
+        sale:
+          type: [object, "null"]
+          description: How and when the tickets are sold (BOLO-144). Null if there is no data, or if the concert is cancelled or postponed. Times are Madrid wall time (YYYY-MM-DDTHH:MM).
+          properties:
+            onSaleAt: { type: [string, "null"] }
+            limitPerPerson: { type: [integer, "null"], minimum: 1, maximum: 20 }
+            priceMayVary: { type: [boolean, "null"] }
+            presales:
+              type: array
+              maxItems: 6
+              items:
+                type: object
+                properties:
+                  name: { type: string }
+                  kind: { type: string, enum: [artist, fan_club, promoter, venue, bank, ticketer, other] }
+                  registrationUrl: { type: [string, "null"], format: uri }
+                  registrationEndsAt: { type: [string, "null"] }
+                  startsAt: { type: string }
+                  endsAt: { type: [string, "null"] }
+                  codeRequired: { type: [boolean, "null"] }
+                  limitPerPerson: { type: [integer, "null"] }
+                  url: { type: string, format: uri }
+            channels:
+              type: array
+              maxItems: 6
+              items:
+                type: object
+                properties:
+                  kind: { type: string, enum: [ticketer, venue_web, box_office, promoter, other] }
+                  name: { type: string }
+                  url: { type: [string, "null"], format: uri }
+                  note: { type: [string, "null"], maxLength: 100 }
+            resale:
+              type: [object, "null"]
+              description: Official resale only.
+              properties:
+                name: { type: string }
+                url: { type: string, format: uri }
+            source: { type: string, format: uri }
+            checkedOn: { type: string, format: date }
         ticket_check:
           type: [object, "null"]
           description: Result of the automatic check of the tickets link; `ticket_url` is null when the state is broken or mismatch.

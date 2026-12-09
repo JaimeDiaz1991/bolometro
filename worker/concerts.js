@@ -21,7 +21,7 @@ export function aggregateMeta(bands) {
 export const STATUSES = ["confirmed", "sold_out", "cancelled", "postponed", "venue_changed", "free"];
 
 /** What a history entry can record (same as HISTORY_CHANGES in src/concerts.py). */
-export const HISTORY_CHANGES = ["status", "date", "venue", "time", "ticket_url"];
+export const HISTORY_CHANGES = ["status", "date", "venue", "time", "ticket_url", "on_sale", "presale", "channel"];
 export const HISTORY_MAX = 10;
 
 /** The status if it is one of STATUSES, otherwise null (no garbage is propagated). */
@@ -137,6 +137,84 @@ export function normalizeHistory(value) {
   return out;
 }
 
+// --- Sale data (BOLO-144). Same rules as _optional_sale in src/concerts.py ---
+
+export const PRESALE_KINDS = ["artist", "fan_club", "promoter", "venue", "bank", "ticketer", "other"];
+export const CHANNEL_KINDS = ["ticketer", "venue_web", "box_office", "promoter", "other"];
+const SALE_LIST_MAX = 6;
+
+const TRACKING_PARAM = /^(utm_.*|affid|aff_id|affiliate|affiliate_id|aff_sub|clickref|awc|irclickid|gclid|fbclid)$/i;
+const AFFILIATE_HOSTS = ["awin1.com", "evyy.net", "impact.com", "tradedoubler.com"];
+const DATETIME = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/;
+
+/** https URL without affiliate wrapper or tracking parameters. */
+function isCleanUrl(url) {
+  if (!isHttps(url)) return false;
+  const u = new URL(url);
+  const host = u.hostname.toLowerCase();
+  if (AFFILIATE_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) return false;
+  return [...u.searchParams.keys()].every((k) => !TRACKING_PARAM.test(k));
+}
+
+const isDateTime = (v) => typeof v === "string" && DATETIME.test(v) && isValidDate(v.slice(0, 10));
+const isLimit = (v) => v === null || (Number.isInteger(v) && v >= 1 && v <= 20);
+const isNullableBool = (v) => v === null || typeof v === "boolean";
+const orNull = (v) => (v === undefined ? null : v);
+
+function normalizePresale(p, concertStart) {
+  if (p === null || typeof p !== "object" || !PRESALE_KINDS.includes(p.kind)) return null;
+  const regUrl = orNull(p.registration_url);
+  const regEnds = orNull(p.registration_ends_at);
+  const endsAt = orNull(p.ends_at);
+  const codeRequired = orNull(p.code_required);
+  const limit = orNull(p.limit_per_person);
+  if (!isPlain(p.name, 100) || !isCleanUrl(p.url) || !isDateTime(p.starts_at) || p.starts_at >= concertStart) return null;
+  if (endsAt !== null && (!isDateTime(endsAt) || endsAt <= p.starts_at)) return null;
+  if ((regUrl === null) !== (regEnds === null)) return null;
+  if (regUrl !== null && (!isCleanUrl(regUrl) || !isDateTime(regEnds) || regEnds >= p.starts_at)) return null;
+  if (!isNullableBool(codeRequired) || !isLimit(limit)) return null;
+  return {
+    name: p.name.trim(), kind: p.kind, registrationUrl: regUrl, registrationEndsAt: regEnds,
+    startsAt: p.starts_at, endsAt, codeRequired, limitPerPerson: limit, url: p.url,
+  };
+}
+
+function normalizeChannel(ch) {
+  if (ch === null || typeof ch !== "object" || !CHANNEL_KINDS.includes(ch.kind) || !("url" in ch)) return null;
+  const note = orNull(ch.note);
+  if (!isPlain(ch.name, 100) || (ch.url !== null && !isCleanUrl(ch.url)) || (note !== null && !isPlain(note, 100))) return null;
+  return { kind: ch.kind, name: ch.name.trim(), url: ch.url, note: note === null ? null : note.trim() };
+}
+
+/**
+ * Clean camelCase copy of a concert's `sale`, or null if there is none, it is invalid or incoherent
+ * with the concert (dates), or the concert is cancelled/postponed (the sale is ignored then).
+ */
+export function normalizeSale(value, concert) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  if (concert.status === "cancelled" || concert.status === "postponed") return null;
+  const concertStart = `${concert.date}T${concert.time ?? "23:59"}`;
+  const onSaleAt = orNull(value.on_sale_at);
+  const limit = orNull(value.limit_per_person);
+  const mayVary = orNull(value.price_may_vary);
+  const rawPresales = orNull(value.presales) ?? [];
+  const rawChannels = orNull(value.channels) ?? [];
+  const rawResale = orNull(value.resale);
+  if (onSaleAt !== null && (!isDateTime(onSaleAt) || onSaleAt >= concertStart)) return null;
+  if (!isLimit(limit) || !isNullableBool(mayVary)) return null;
+  if (!isHttps(value.source) || !isIsoDate(value.checked_on)) return null;
+  if (!Array.isArray(rawPresales) || !Array.isArray(rawChannels) || rawPresales.length > SALE_LIST_MAX || rawChannels.length > SALE_LIST_MAX) return null;
+  const presales = rawPresales.map((p) => normalizePresale(p, concertStart));
+  const channels = rawChannels.map(normalizeChannel);
+  if (presales.includes(null) || channels.includes(null)) return null;
+  let resale = null;
+  if (rawResale !== null) {
+    if (typeof rawResale !== "object" || !isPlain(rawResale.name, 100) || !isCleanUrl(rawResale.url)) return null;
+    resale = { name: rawResale.name.trim(), url: rawResale.url };
+  }
+  return { onSaleAt, limitPerPerson: limit, priceMayVary: mayVary, presales, channels, resale, source: value.source, checkedOn: value.checked_on };
+}
+
 /** A concert as exposed by the API: non-https URLs and invalid status/price are nulled. */
 export function sanitizeConcert(c) {
   const ticketCheck = normalizeTicketCheck(c.ticket_check);
@@ -164,6 +242,8 @@ export function sanitizeConcert(c) {
     notes: normalizeNotes(c.notes),
     festival: typeof c.festival === "string" && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(c.festival) ? c.festival : null,
     ticket_note: isHttps(c.ticket_url) ? null : normalizeTicketNote(c.ticket_note),
+    sale: normalizeSale(c.sale, c),
+    announcedOn: isValidDate(c.announced_on) ? c.announced_on : null,
   };
   if (c.band) out.band = { slug: c.band.slug, name: c.band.name };
   return out;
