@@ -122,6 +122,7 @@ def test_apply_skips_added_removed_and_ambiguous():
     old = band(concert("2027-02-01", venue="A"), concert("2027-02-08", venue="B"), concert("2027-09-01", city="Cadiz"))
     new = band(concert("2027-03-01", venue="C"), concert("2027-10-01", city="Leon"))
     out = apply_changes(new, diff_band(old, new), TODAY)
+    assert out["concerts"][1].pop("announced_on") == "2026-12-04"  # only the added one gets announced_on
     assert out == new
 
 
@@ -185,3 +186,54 @@ def test_cli_base_as_git_ref(tmp_path):
 def test_cli_unknown_base_fails(workdir, capsys):
     with pytest.raises(SystemExit):
         changes.main(["--base", "no-existe-ref-xyz", "--data-dir", str(workdir / "current"), "--today", "2026-12-04"])
+
+
+# --- BOLO-144: venta (on_sale, presale, channel) y announced_on ---
+
+def _sale(**kw):
+    base = {"on_sale_at": "2026-12-12T10:00", "presales": [], "channels": [], "source": "https://x.example/v", "checked_on": "2026-12-01"}
+    base.update(kw)
+    return base
+
+
+def test_on_sale_change_detected():
+    result = diff_band(band(concert(sale=_sale())), band(concert(sale=_sale(on_sale_at="2026-12-14T10:00"))))
+    assert summary(result) == [("changed", "on_sale", "2026-12-12T10:00", "2026-12-14T10:00")]
+
+
+def test_on_sale_set_and_removed():
+    assert summary(diff_band(band(concert()), band(concert(sale=_sale())))) == [("changed", "on_sale", None, "2026-12-12T10:00")]
+    assert summary(diff_band(band(concert(sale=_sale())), band(concert()))) == [("changed", "on_sale", "2026-12-12T10:00", None)]
+
+
+def test_other_sale_fields_do_not_count():
+    assert diff_band(band(concert(sale=_sale())), band(concert(sale=_sale(checked_on="2026-12-09", limit_per_person=4)))) == []
+
+
+def test_presale_and_channel_added_and_removed():
+    pre = {"name": "Fan club", "kind": "fan_club", "starts_at": "2026-12-10T10:00", "url": "https://x.example/p"}
+    chan = {"kind": "ticketer", "name": "Ticketera", "url": None}
+    old = band(concert(sale=_sale(presales=[pre])))
+    new = band(concert(sale=_sale(channels=[chan])))
+    assert summary(diff_band(old, new)) == [("changed", "presale", "Fan club", None), ("changed", "channel", None, "Ticketera")]
+
+
+def test_apply_records_sale_changes_in_history():
+    old = band(concert())
+    new = band(concert(sale=_sale()))
+    found = diff_band(old, new)
+    out = apply_changes(new, found, TODAY)
+    assert out["concerts"][0]["history"] == [{"on": "2026-12-04", "change": "on_sale", "from": None, "to": "2026-12-12T10:00"}]
+    # valida contra el cargador (sale inclusive)
+    assert apply_changes(out, found, TODAY) == out
+
+
+def test_apply_sets_announced_on_for_added_concerts():
+    old = band(concert())
+    new = band(concert(), concert(date="2027-05-01", city="Bilbao"))
+    out = apply_changes(new, diff_band(old, new), TODAY)
+    assert out["concerts"][1]["announced_on"] == "2026-12-04"
+    assert "announced_on" not in out["concerts"][0]
+    # no pisa un valor existente
+    new["concerts"][1]["announced_on"] = "2026-11-01"
+    assert apply_changes(new, diff_band(old, new), TODAY)["concerts"][1]["announced_on"] == "2026-11-01"

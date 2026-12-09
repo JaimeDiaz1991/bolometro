@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # Fields compared between two versions of the same concert (they match HISTORY_CHANGES)
 FIELDS = ("status", "date", "venue", "time", "ticket_url")
+# Changes in `sale` (BOLO-144), computed apart in _diff_pair: on_sale_at, presales and channels by name
 TEXT_MAX = 100
 
 
@@ -33,7 +34,7 @@ class Change:
     city: str
     date: str  # date in the new version (old one for "removed"; first old date for "ambiguous")
     venue: str = ""
-    field: Optional[str] = None  # one of FIELDS, only for "changed"
+    field: Optional[str] = None  # one of FIELDS or on_sale/presale/channel, only for "changed"
     from_value: Optional[str] = None
     to: Optional[str] = None
     index: Optional[int] = None  # position of the concert in the new file ("changed" and "added")
@@ -74,12 +75,25 @@ def _pair_same_key(old, new, old_ids, new_ids):
     return pairs
 
 
+def _sale_names(concert, key):
+    """Names of the presales or channels of a concert (BOLO-144), in order and without repeats."""
+    items = (concert.get("sale") or {}).get(key) or []
+    return list(dict.fromkeys(i.get("name") for i in items if isinstance(i, dict) and i.get("name")))
+
+
 def _diff_pair(slug, old, new, index):
-    return [
-        Change(slug, "changed", new["city"], new["date"], new["venue"], field=f,
-               from_value=_value(old, f), to=_value(new, f), index=index)
-        for f in FIELDS if _value(old, f) != _value(new, f)
-    ]
+    make = lambda field, a, b: Change(slug, "changed", new["city"], new["date"], new["venue"], field=field,
+                                      from_value=a, to=b, index=index)
+    result = [make(f, _value(old, f), _value(new, f)) for f in FIELDS if _value(old, f) != _value(new, f)]
+    old_on, new_on = (old.get("sale") or {}).get("on_sale_at"), (new.get("sale") or {}).get("on_sale_at")
+    if old_on != new_on:
+        result.append(make("on_sale", old_on, new_on))
+    # presales and channels: one change per name added or removed
+    for field, key in (("presale", "presales"), ("channel", "channels")):
+        before, after = _sale_names(old, key), _sale_names(new, key)
+        result.extend(make(field, name, None) for name in before if name not in after)
+        result.extend(make(field, None, name) for name in after if name not in before)
+    return result
 
 
 def diff_band(old, new):
@@ -116,9 +130,12 @@ def apply_changes(new, found, today):
     """Copy of `new` with the "changed" items added to each concert's history (date = today).
 
     Idempotent: an entry with the same (change, from, to) is never added twice. Keeps the 10 most recent.
+    The "added" concerts get `announced_on` = today (without overwriting an existing one).
     """
     out = copy.deepcopy(new)
     for change in found:
+        if change.kind == "added" and change.index is not None:
+            out["concerts"][change.index].setdefault("announced_on", today.isoformat())
         if change.kind != "changed":
             continue
         entry = {"on": today.isoformat(), "change": change.field,
@@ -194,7 +211,7 @@ def main(argv=None):
     sys.stdout.write(render_text(found))
     if args.apply:
         for path in sorted(Path(args.data_dir).glob("*.json")):
-            mine = [c for c in found if c.slug == path.stem and c.kind == "changed"]
+            mine = [c for c in found if c.slug == path.stem and c.kind in ("changed", "added")]
             if not mine:
                 continue
             data = json.loads(path.read_text(encoding="utf-8"))

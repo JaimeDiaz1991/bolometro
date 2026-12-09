@@ -67,12 +67,26 @@ Las claves van en inglés (snake_case); `python3 -m pytest -q` rechaza cualquier
   distinta de `venue`. Solo es válida con `status: "venue_changed"`; con cualquier otro estado es un error. La web la muestra como «Antes: …».
   Ojo: cambiar `venue` cambia el slug y la URL de la ficha `/conciertos/<slug>`; no hay redirección (la URL antigua da 404).
 - `history` (opcional, BOLO-75): historial de cambios del concierto, de más reciente a más antiguo, máximo 10 entradas:
-  `{"on": "AAAA-MM-DD", "change": "status|date|venue|time|ticket_url", "from": texto|null, "to": texto|null}`.
+  `{"on": "AAAA-MM-DD", "change": "status|date|venue|time|ticket_url|on_sale|presale|channel", "from": texto|null, "to": texto|null}`.
   `from`/`to` son texto plano de hasta 100 caracteres sin `<` ni `>` (en `ticket_url` se guarda sin `https://` y recortado). La API lo expone
   siempre como lista (`[]` si no hay); la tarjeta muestra «Actualizado el …» (último cambio, o `checked_on`) y la ficha, la lista completa.
   Se rellena con `python3 -m src.changes` (abajo); no se edita a mano salvo para corregir.
 
-- `src.changes` (BOLO-75): compara la versión actual de `data/bands/` con una anterior y detecta cambios de estado, fecha, sala, hora y enlace
+- `sale` (opcional, BOLO-144): datos de venta. Objeto con `on_sale_at` (`AAAA-MM-DDTHH:MM`, hora de Madrid, o `null`; antes del concierto),
+  `limit_per_person` (entero 1-20 o `null`), `price_may_vary` (bool o `null`), `presales` (0-6), `channels` (0-6), `resale` (opcional, solo reventa oficial)
+  y `source` (https) y `checked_on` (fecha), ambos obligatorios si hay `sale`.
+  - Preventa: `name`, `kind` (`artist|fan_club|promoter|venue|bank|ticketer|other`), `starts_at` (antes del concierto), `ends_at` (opcional, posterior a `starts_at`),
+    `code_required` (bool o `null`), `limit_per_person`, `url`, y `registration_url` + `registration_ends_at` (van juntos o ninguno; la inscripción termina antes de `starts_at`).
+  - Canal: `kind` (`ticketer|venue_web|box_office|promoter|other`), `name`, `url` (https o `null`, obligatoria la clave) y `note` opcional (texto plano, máx. 100).
+  - Las URLs son https sin enlaces de afiliado ni `utm_*` (misma limpieza que `unwrap_affiliate`); los textos no llevan `<` ni `>`.
+  - Con `on_sale_at` futuro y sin `ticket_url`, `ticket_note` debe ser `not_on_sale_yet` (lo comprueba `check_ticket_notes`, depende del día).
+  - Con `status` `cancelled` o `postponed` la API ignora `sale` (`null`). La API lo expone en camelCase (`onSaleAt`, `presales[].startsAt`, `checkedOn`...), `null` si no hay.
+  - JSON-LD: una `Offer` por canal con `url`; si la venta es futura, `availability` PreOrder y `validFrom` con la zona de Madrid.
+  Ningún grupo lo rellena todavía.
+- `announced_on` (opcional, BOLO-144): `AAAA-MM-DD`, día en que se vio anunciado el concierto. `python3 -m src.changes --apply` lo rellena en los conciertos añadidos
+  (sin pisar uno existente). La API lo expone como `announcedOn` (`null` si no hay). Para el pasado no hay script: pendiente.
+
+- `src.changes` (BOLO-75): compara la versión actual de `data/bands/` con una anterior y detecta cambios de estado, fecha, sala, hora, enlace, `on_sale`, preventas y canales (por nombre)
   de entradas, y altas y bajas. `python3 -m src.changes --base <ref-git|directorio> [--today AAAA-MM-DD]` solo imprime el informe;
   con `--apply` añade las entradas a `history` (fecha = hoy, sin duplicar, máximo 10; es idempotente). Empareja por (ciudad, fecha) y,
   si cambia la fecha, por ciudad y sala; los casos dudosos salen como `[ambiguous, NOT applied]` y se resuelven a mano. No se ejecuta en CI.
