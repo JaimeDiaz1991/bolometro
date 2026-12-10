@@ -24,6 +24,8 @@ import { canShareNatively } from "./native-ui.js";
 import { bandFeedUrl } from "./shared/ical.js";
 import { renderSubscribe } from "./subscribe.js";
 import { pickFeatured, stampKind } from "./featured.js";
+import { canShowStrip } from "./ticket-strip.js";
+import { renderTicketStrip } from "./ticket-strip-view.js";
 import { shareConcert, shareUrl, uniqueAnchors } from "./share.js";
 
 function el(tag, attributes = {}, ...children) {
@@ -451,6 +453,7 @@ export function renderList(container, view, state = {}, opts = {}) {
   const cityNote = el("p", { class: "day-filter-note map-city-note" });
   const list = el("ul", { id: "concerts", class: "concerts", tabindex: "-1" });
   const featuredSlot = el("div", { class: "featured-slot" });
+  const stripSlot = el("div", { class: "strip-slot" });
   // Anchors are computed over all the concerts so they do not change with the filters
   const anchors = new Map(view.concerts.map((c, i) => [c, uniqueAnchors(view.concerts)[i]]));
   // Live region: it must exist before its text changes
@@ -464,6 +467,9 @@ export function renderList(container, view, state = {}, opts = {}) {
     const top = wantFeatured ? pickFeatured(listed, state) : null;
     const rest = top ? listed.filter((c) => c !== top) : listed;
     featuredSlot.replaceChildren(...(top ? [renderFeatured(top, anchors.get(top))] : []));
+    // BOLO-150: franja de venta (reloj real en el cliente, sin peticiones nuevas)
+    const strip = wantFeatured && canShowStrip(state) ? renderTicketStrip(listed, { now: new Date(), favorites: new Set(favorites.list()) }) : null;
+    stripSlot.replaceChildren(...(strip ? [strip] : []));
     list.replaceChildren(...groupByMonth(rest, (i, n) => concertItem(rest[i], anchors.get(rest[i]), shareStatus, linkBands, true, n)));
     cityNote.hidden = !state.mapCity;
     if (state.mapCity) {
@@ -515,7 +521,7 @@ export function renderList(container, view, state = {}, opts = {}) {
       } }));
   }
   paintList();
-  nodes.push(featuredSlot, cityNote, heading, list,
+  nodes.push(featuredSlot, stripSlot, cityNote, heading, list,
     shareStatus,
     empty,
     sourcesFooter(view));

@@ -757,3 +757,24 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
   .remind-note { font-size: var(--step--1); margin: 0; }
   .sale-prep ol { margin: var(--space-xs) 0 0; padding-left: var(--space-m); }
 }
+
+/* Franja de venta (BOLO-150): carrusel con snap en movil, rejilla en ancho. Solo tokens */
+@layer components {
+  .ticket-strip { container-type: inline-size; margin-block: var(--space-m); min-height: var(--strip-h); }
+  .strip-group { margin-block-end: var(--space-s); }
+  .strip-list { list-style: none; margin: 0; padding: 0 var(--space-xs); display: flex; gap: var(--space-xs); overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: thin; }
+  .strip-card { flex: 0 0 82%; scroll-snap-align: start; display: flex; flex-direction: column; gap: var(--space-3xs); padding: var(--space-s); border: 1px solid var(--ink); background: var(--paper); }
+  .strip-band { margin: 0; font-weight: 700; }
+  .strip-meta { margin: 0; font-size: var(--step--1); }
+  .strip-stamp { margin: 0; align-self: flex-start; padding: var(--space-3xs) var(--space-2xs); background: var(--red); color: var(--paper); font-size: var(--step--1); }
+  .strip-stamp-new { background: var(--ink); }
+  .strip-action, .strip-all { display: inline-flex; align-items: center; min-height: var(--target); }
+  .strip-action { align-self: flex-start; margin-block-start: auto; font-weight: 700; }
+  @container (min-width: 40rem) {
+    .strip-list { display: grid; grid-template-columns: repeat(2, 1fr); overflow: visible; scroll-snap-type: none; }
+    .strip-card { flex: none; }
+  }
+  @container (min-width: 64rem) {
+    .strip-list { grid-template-columns: repeat(3, 1fr); }
+  }
+}

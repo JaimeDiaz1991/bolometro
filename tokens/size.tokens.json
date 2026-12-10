@@ -240,6 +240,11 @@
       "$value": "0px",
       "$description": "Altura de la barra de busqueda pegajosa (top de la cabecera de mes)"
     },
+    "strip-h": {
+      "$type": "dimension",
+      "$value": "14rem",
+      "$description": "Altura reservada de la franja de venta (BOLO-150), evita CLS"
+    },
     "page-max": {
       "$type": "dimension",
       "$value": "90rem",

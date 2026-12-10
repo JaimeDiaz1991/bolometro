@@ -1,41 +1,65 @@
-# Plan BOLO-149: «Avísame» sin cuenta y «Prepárate para la venta»
+# Plan BOLO-150: franja «No te quedes sin entrada» en la portada
 
 ## Objetivo
-Permitir avisar de inscripción, preventa y venta general desde el calendario del usuario (.ics, Google, feeds iCal o seguir al grupo) sin cuenta ni almacenamiento, y mostrar una guía fija «Prepárate para la venta».
+Mostrar en la portada, tras «El próximo» y antes de la agenda, hasta 4 grupos de conciertos con acción de venta urgente o novedosa, calculados en el cliente con `saleState` y sin peticiones nuevas.
 
-## Estado del modelo (BOLO-144/145)
-- Existe `sale` (BOLO-144): `on_sale_at`, `limit_per_person`, `presales[]` (`starts_at`, `ends_at`, `registration_url`, `registration_ends_at`, `url`, `limit_per_person`, `name`), `channels[]`, `resale`; validado en `src/concerts.py` y `worker/concerts.js` (camelCase en el Worker: `onSaleAt`, `presales[].startsAt/registrationEndsAt/registrationUrl`, `limitPerPerson`).
-- `saleState(concert, now).nextSteps` (`web/src/shared/sale-state.ts`) ya da los hitos pendientes (`registration|presale|general_sale|concert`, `at` en hora de Madrid, `name`, `url`, `limitPerPerson`) y `primaryAction()` devuelve `remind`. El front aún NO lo usa: `render.js` no pinta nada de venta (BOLO-147 «sin uso visual»). Este ticket es el primer consumidor; se pinta solo la acción `remind` y el bloque de la ficha, sin rehacer el resto de textos de venta.
-- «Vuelven a salir entradas» (Venta 2) NO existe como campo. Solo hay `history` con `change:"status", from:"sold_out", to:"on_sale"|null` (ver `back_on_sale` en sale-state). Decisión: el feed genera ese evento SOLO si hay esa entrada de history (UID `{slug}-reabierta-{on}`, día `h.on`, todo el día, 30 días de vida); si no hay, no se emite. Se documenta en `data/README.md` y en el comentario del ticket.
+## Contexto verificado
+- `saleState(concert, now, siblings)` (`web/src/shared/sale-state.ts`) da `kind` (`registration_open`, `presale_open`, `on_sale_soon`, `limited`, `back_on_sale`, `on_sale`...), `registrationEndsAt`, `opensAt`, `closesAt`, `nextSteps[]`, `isNew`, `isExtraDate`; `primaryAction()` da `register|presale|buy|remind|none`; `ACTION_KEYS` da las claves de acción; `saleTexts()` da el texto del sello. Ya existen los textos `sale*` en los locales.
+- Helpers de fechas en `web/src/shared/dates.ts`: `madridToUtcMs`, `isPlainDate`, `isPlainTime`.
+- Portada: `renderList` (`web/src/render.js` ~l.423-526) pinta `featuredSlot` (usa `canFeature` de `web/src/featured.js`, solo si `opts.featured`, activado en `app.js:502`) y luego `cityNote, heading, list`. La franja entra como un segundo slot justo detrás de `featuredSlot`.
+- Favoritos: `favorites.list()` devuelve slugs; el concierto lleva `bandSlug` (como en `filters.js`).
+- Reglas de CSS: capa `components`, tokens, nada inline, container queries (patrón de BOLO-108/113).
 
-## Pasos
-1. `web/src/reminders.js` (puro, sin DOM): `reminderMilestones(concert, band, now)` filtra `nextSteps` a `registration|presale|general_sale` aún futuros y devuelve `{id, kind(registration|presale|on_sale), at, title, url, limit, alarms}`. Alarmas: inscripción `-P1D` y `-PT2H`; preventa/venta `-P1D` y `-PT15M`. Título «Inscripción preventa: {grupo} en {ciudad}» / «Salen las entradas: {grupo} en {ciudad}» (preventa con nombre: «Preventa {nombre}: …»), textos desde locales. Sin hitos => lista vacía.
-2. `web/src/ics.js`: añadir `buildReminderIcs(milestones, {artist, now, uidBase})` (evento de 15 min, `DTSTART;TZID=Europe/Madrid`, mismo VTIMEZONE, `fold`/`escapeText` ya existentes, un `VALARM` `ACTION:DISPLAY` + `TRIGGER:-P1D` por alarma, `DESCRIPTION` con enlace oficial y «Límite: N por persona», UID estable `{slug}-inscripcion-N@bolometro`, `{slug}-preventa-N`, `{slug}-venta`) y `googleReminderUrl(milestone)` (un enlace por hito, `ctz=Europe/Madrid`, 15 min). Reutilizar helpers internos; exportar `icsFilename` para recordatorios.
-3. `web/src/reminder-sheet.js`: `renderRemindButton` y `openReminderSheet(concert, band)` con un `dialog.sheet` por tarjeta/ficha (patrón del Compartir de BOLO-93; `initSheet/openSheet/closeSheet` de `native-ui.js`, que ya cierra con Esc y devuelve el foco). Contenido: casillas por hito marcadas por defecto, botón «Añadir al calendario» (Blob + `a[download]`, igual que el .ics actual), enlaces «Añadir a Google Calendar» por hito (solo los marcados), botón «Seguir a {grupo}» (`favorites.add`, explica que el feed de favoritos avisará, enlaza a `subscribe`), texto «Te avisa tu calendario. No guardamos nada.» y `<details>` «Prepárate para la venta». Todo por DOM API, sin innerHTML ni inline.
-4. `web/src/sale-prep.js`: `renderSalePrep(state, concert)` => `<details>` con 6 puntos fijos (crear cuenta, guardar método de pago, entrar 10-15 min antes, una sola pestaña sin recargar, cuántas entradas (máx. N si hay límite) y segunda zona, mirar web/taquilla de la sala). Si `sale.channels` conoce la ticketera, el nombre se interpola («en {ticketera}»). Sin trucos. Se usa dentro de la hoja y en la ficha (solo si hay hitos pendientes o venta próxima).
-5. Integración: `render.js` (`renderConcertCard`) y la ficha (`/conciertos/:slug`): si `primaryAction(saleState(c, new Date(), siblings))==="remind"` o hay hitos pendientes, botón «Avísame» (acción primaria `remind`; en la ficha además uno por cada paso del calendario de venta, `aria-label` con grupo, ciudad y fecha según la regla WCAG 2.5.3 de BOLO-96) y `actions-menu.js` no cambia salvo ocultar duplicados. Sin hitos pendientes no se pinta botón ni hoja. Se calcula en cliente con la hora real (la API se cachea hasta medianoche).
-6. Feeds (`worker/ical.js`): `buildFeed` añade por concierto futuro (`now` inyectado; es el «--today» de los tests) un VEVENT por hito futuro derivado de `saleState` normalizado (reutilizar `web/src/shared/sale-state.ts`, importable como ya se hace con `dates.ts`), mismos UID, alarmas y títulos (en ES; los feeds ya son bilingües solo en descripciones, usar «/ EN» corto), sin `URL` de ficha cambiada. Hitos pasados no se emiten. Evento «Vuelven a salir entradas» según el estado del modelo arriba. Ordenar de forma determinista (fecha, slug, UID) para no cambiar ETag sin cambios de datos. Cubre `/ical/bands/:slug.ics` y `/ical/favorites.ics` (ambos usan `buildFeed`, no tocar `worker/index.js`).
-7. Analítica opt-in: `worker/metrics.js` añade `reminder_add` a `EVENT_NAMES` y claves `channel` (`ics|google|follow`) y `milestone` (`registration|presale|on_sale`) a `KEYS`, validadas solo para ese evento (rechazar si faltan o sobran en otros), contador agregado `reminders: {ics, google, follow, registration, presale, on_sale}` en `emptyCounters`/`applyEvent` (sin slug; `band_id` rechazado para este evento). Espejo en `web/src/analytics.js` (`EVENTS`, `track("reminder_add", {channel, milestone})`), `docs/openapi.yaml` y `docs/analitica-favoritos.md`; panel `/metrics` opcional (una línea).
-8. Locales `es.json`/`en.json`: claves `remind*` (botón, título de hoja, casillas, títulos de evento, «Seguir a {{band}}», explicación del feed, `remindNote`) y `salePrep*` (6 puntos). Paridad de claves ya vigilada por tests.
-9. CSS en `web/src/styles.css` dentro de `@layer components`, solo tokens (baseline de `tokens-no-hardcode`), reutilizando `.sheet`. Nada inline (CSP, `no-unsafe-dom.test.js`).
-10. Docs: `data/README.md` (hitos, UID, alarmas, límite de «reabierta»), `docs/openapi.yaml` si cambia `/api/events`, nota en `CLAUDE.md` (BOLO-149) por el orquestador.
+## Pasos (cada uno verificable)
+1. **Puro** `web/src/ticket-strip.js` (sin DOM):
+   - `export const GROUP_LIMIT = 8`, `URGENT_HOURS = 72`, `SOON_DAYS = 14`.
+   - `deadlineMs(state)`: hora límite en ms (Madrid -> UTC con `madridToUtcMs`) de la acción relevante. Inscripción: `registrationEndsAt`. Preventa abierta: `closesAt` (`Infinity` si no hay). Apertura (`on_sale_soon`): `opensAt`.
+   - `classify(concert, now, siblings)` devuelve `{ concert, state, group, deadline }` o `null`. Un concierto cae en UN solo grupo, por prioridad `urgent` > `soon` > `last` > `new`:
+     - `urgent` («Ahora o nunca»): `registration_open` con cierre <= now+72 h exactas (`<=` 72*3600000 ms, y `> now`); `on_sale_soon` con apertura dentro de 72 h; cualquier `presale_open`.
+     - `soon` («Próximas ventas»): `on_sale_soon` con apertura > 72 h y <= 14 días (`14*24 h` exactas).
+     - `last` («Últimas entradas y vuelven a salir»): `kind` `limited` o `back_on_sale`.
+     - `new` («Recién anunciados»): `state.isNew`. Con `isExtraDate` lleva el sello «Nueva fecha».
+     - Se descartan `cancelled`, `postponed`, `sold_out`, pasados (`unknown`).
+   - `buildStrip(concerts, { now, favorites })` devuelve `[{ id, items }]` en el orden de los 4 grupos, solo con los no vacíos. Orden dentro de cada grupo: favoritos primero (`favorites` = Set de slugs, por `bandSlug`), luego `urgent` y `soon` por `deadline` ascendente, `last` y `new` por fecha del concierto; desempate estable por fecha y slug. Recorte a 8 por grupo después de ordenar. Devuelve `[]` si no hay ninguno.
+   - `canShowStrip(state)` reutiliza `canFeature` (sin filtros, búsqueda, día ni ciudad del mapa).
+   - `STRIP_HREF = "/"` con la constante `// TODO: /entradas cuando exista`.
+2. **Locales** `web/src/locales/{es,en}.json`: `stripTitle` («No te quedes sin entrada» / «Don't miss your tickets»), `stripUrgent`, `stripSoon`, `stripLast`, `stripNew`, `stripSeeAll`, `stripSeeAllFor` (con el nombre del grupo: «Ver todo: {{group}}»), `stripCardLabel`, `saleNewDate` si no existe (reutilizar `saleNew`/`saleExtraDate` si ya están). Los sellos y acciones reutilizan `saleTexts` y `ACTION_KEYS`. Test de paridad es/en ya existente.
+3. **Vista** `web/src/ticket-strip-view.js`, `renderTicketStrip(concerts, { now, favorites, siblings })`:
+   - `<section class="ticket-strip" aria-labelledby="strip-title">` con `h2#strip-title`. Por grupo: `<div class="strip-group">` con `h3` y `<ul class="strip-list">` de `li.strip-card` (lista normal, sin roles de carrusel). Enlace «Ver todo» por grupo (`a[data-link]` a `STRIP_HREF`).
+   - Tarjeta compacta: grupo (`.strip-band`), ciudad, fecha corta, sello `.strip-stamp` con el texto de `saleTexts()[0]` (incluye la hora límite), «Nueva fecha» si `isExtraDate`, y una acción principal según `primaryAction`: enlace `a.strip-action` (Inscribirme/Preventa/Entradas con `registrationUrl`/`presaleUrl`/`buyUrl`, `rel="noopener noreferrer"`) o, para `remind`, enlace a la ficha `/conciertos/:slug` (el menú «Avísame» llega con BOLO-149). Nombres accesibles con grupo, ciudad y fecha, empezando por el texto visible (WCAG 2.5.3). Sin imágenes externas ni avatar remoto.
+   - Devuelve `null` si `buildStrip` da `[]`.
+4. **Integración** en `render.js`: `const stripSlot = el("div", { class: "strip-slot" })`; en `paintList`, `stripSlot.replaceChildren(...(wantFeatured && canShowStrip(state) ? [renderTicketStrip(listed, ...)] : []))`. Se calcula sobre `listed` (ya sin filtros, por `canShowStrip`). El slot va en `nodes.push(featuredSlot, stripSlot, cityNote, ...)`. Sin `fetch` nuevo. Reloj en el cliente: `new Date()`.
+5. **CSS** al final de `web/src/styles.css`, capa `components`, solo con tokens (sin literales nuevos; revisar `tests-js/tokens-baseline.json`):
+   - `.ticket-strip`: contenedor con `container-type: inline-size`, `margin-block`, y `min-height` reservado por `--strip-h` (token nuevo en `tokens/`, `npm run build:tokens`) para evitar CLS.
+   - Móvil: `.strip-list { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap; padding-inline }`, `.strip-card { flex: 0 0 82%; scroll-snap-align: start }` para que la siguiente asome. `overscroll-behavior-x: contain` y `scrollbar-width: thin`.
+   - `@container (min-width: 40rem)`: `display: grid; grid-template-columns: repeat(2, 1fr)`; `@container (min-width: 64rem)`: 3 columnas, sin overflow.
+   - `.strip-action` y `.strip-all` con `min-height: var(--target)` (>= 44 px). Foco con el anillo único de BOLO-112. Colores del sello con tokens `--red`/`--ink`/`--paper`.
+6. **Docs**: línea «Franja de venta (BOLO-150)» en `CLAUDE.md` (Estructura) y nota en `docs/` si procede. Anotar que `STRIP_HREF` pasa a `/entradas` cuando exista.
 
 ## Tests
-- `tests-js/reminders.test.js`: hitos solo futuros (con `now` fijo), sin hitos => `[]`, orden, títulos, límites, preventa con nombre, inscripción sin `registration_url`.
-- `tests-js/ics-reminders.test.js`: `DTSTART;TZID=Europe/Madrid`, 15 min de duración, `VALARM` por tipo (inscripción P1D + PT2H; preventa/venta P1D + PT15M), UID estable entre dos generaciones, escapado de `, ; \ \n` en título y descripción, plegado a 75 octetos, enlace y «Límite» en descripción, enlace Google por hito.
-- `tests-js/reminder-sheet.test.js` (happy-dom + `popover-polyfill`/dialog): casillas marcadas por defecto, desmarcar quita hito del .ics, Esc cierra y devuelve el foco al botón, «Seguir» añade favorito, sin hitos no hay botón, `<details>` con 6 puntos y límite N, ticketera de `channels`.
-- `tests-js/ical.test.js` (ampliar): feeds de grupo y favoritos con hitos futuros y no pasados (cambiando `now`), UID `{slug}-inscripcion-N|preventa-N|venta`, determinismo (mismo texto => mismo ETag), «reabierta» solo con history.
-- `tests-js/metrics*.test.js`: `reminder_add` válido/ inválido (canal, hito, `band_id` extra, faltantes) y agregación.
-- `tests-js/no-unsafe-dom.test.js`, `css-architecture`, `tokens-no-hardcode`, paridad de locales: deben seguir verdes. `a11y` con axe sobre la hoja abierta (patrón de `favorites-a11y.test.js`).
-- Final: `python3 -m pytest -q` y `npm run check` en verde. e2e (`e2e/`) sin ejecutar: documentar «sin verificar en navegador real» (hoja, descarga .ics, calendarios reales).
+- `tests-js/ticket-strip.test.js` (vitest, fixtures sintéticas con `now` fijo y `sale` según BOLO-144):
+  - 72 h exactas: inscripción que cierra en `now+72h` entra en `urgent`; en `now+72h+1min` no entra; con `on_sale_soon` a 72 h exactas entra en `urgent`, y a 72 h + 1 min pasa a `soon`.
+  - 14 días exactos: dentro de `soon`; 14 d + 1 min fuera. Una preventa abierta sin fin entra en `urgent`.
+  - `limited` vigente y `back_on_sale` caen en `last`; `limited` caducado (más de 3 días) no.
+  - `isNew` en `new`; `isExtraDate` marca «Nueva fecha». Un concierto va a un solo grupo (prioridad).
+  - Favoritos primero dentro de cada grupo; orden por hora límite; recorte a 8 por grupo con 12 elementos.
+  - Grupos vacíos omitidos; todos vacíos = `[]`; cancelado/agotado/pasado excluidos.
+  - `canShowStrip` es falso con filtro, `q`, día o `mapCity`.
+- `tests-js/ticket-strip-view.test.js` (happy-dom): `section[aria-labelledby]` apunta a un `h2`; `ul`/`li`, sin `role="region"`/`carousel`/`aria-roledescription`; sin `<img>` ni `style=`; enlaces externos con `rel`; sin franja con filtros; reutiliza `no-unsafe-dom`. Textos en es y en en.
+- `tests-js/render` existente: la portada sin datos de venta no añade `.ticket-strip` (no hay cambios de layout).
+- `e2e/ticket-strip.spec.js` (Playwright, escribir, sin ejecutar; fixtures con `page.route('/api/concerts', ...)` y reloj fijado con `page.clock`):
+  - 375 px: `scroll-snap-type` contiene `x mandatory`; la 2.ª tarjeta asoma (`left < viewport width`); `scrollWidth` del documento `<=` `clientWidth` (sin scroll de página); acciones con alto >= 44 px.
+  - 1280 px: la lista es `display: grid` con 2-3 columnas; sin scroll horizontal; orden DOM = orden visual.
+  - La franja está entre `.featured` y `#concerts`; con `?q=` o `?city=` desaparece; el CLS del slot `<` 0.05 (mide con `PerformanceObserver`).
+- `npm run check` (lint+tipos+tests+build) y `python3 -m pytest -q`.
 
 ## Datos reales
-No hacen falta: sin investigador. Fixtures sintéticos en los tests. Ningún concierto de `data/` tiene `sale` con hitos aún, así que en producción el botón no aparecerá hasta que haya datos de venta.
+No hacen falta. No hay peticiones nuevas. Hasta que existan datos reales de venta (BOLO-144 ya valida el modelo, pero `data/` puede no tener `sale`), la franja no se pinta en producción.
 
 ## Riesgos y dudas
-- Venta 2 (reapertura) no está como campo: se usa `history`; si el día de detección no consta, no se emite.
-- `sale-state.ts` aún no tiene consumidores y puede esperar nombres distintos de BOLO-145 (camelCase del Worker vs snake_case de `src/`): `saleState` ya lee ambos; probar con datos normalizados por `worker/concerts.js`.
-- Avisos en el calendario del usuario: cambios posteriores de fecha de venta no se propagan a un .ics descargado (solo los feeds se actualizan); decirlo en el texto de la hoja.
-- `VALARM` en clientes: Google Calendar ignora alarmas importadas en algunos casos; sin verificar en clientes reales.
-- Tamaño de JS: la hoja y el generador deben cargarse con `import()` dinámico al pulsar «Avísame» para no subir el presupuesto de `lighthouserc.json`.
-- Analítica: `milestone` junto a `channel` no identifica a nadie, pero sin slug no se puede medir por grupo (intencionado).
+- Todos los conciertos reales pueden carecer de `sale`/`announced_on`: la franja sería invisible. Comprobar con `data/*.json`. Si solo hay `isNew`, saldría «Recién anunciados» (revisar que `announced_on` exista).
+- `/entradas` aún no existe: «Ver todo» va a `/` (la agenda sin filtros). Duda: ¿se prefiere ocultar «Ver todo» hasta entonces? El plan lo muestra enlazado a `/`.
+- La acción `remind` («Avísame») depende de BOLO-149: aquí enlaza a la ficha; confirmar contra su estado final.
+- La reserva de altura (`--strip-h`) es una estimación sin medición real: ajustar tras `npm run test:e2e`. Sin verificar en navegador real (scroll-snap, container queries).
+- `now` en el cliente puede diferir del servidor; `/api/concerts` se cachea hasta medianoche, así que la clasificación se hace siempre en el cliente.
+- El Worker/SEO no cambia: el `<noscript>` de la portada no incluye la franja.
