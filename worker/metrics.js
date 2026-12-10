@@ -6,19 +6,22 @@ import { applyVital, vitalLimitReached } from "./vitals.js";
 // No visitor identifier exists: every ratio is computed over visits, not over people.
 export const EVENT_NAMES = [
   "favorite_added", "favorite_removed", "favorite_undo", "favorites_filter_toggled",
-  "favorites_page_viewed", "ticket_click_from_favorites", "visit",
+  "favorites_page_viewed", "ticket_click_from_favorites", "visit", "reminder_add",
 ];
+export const REMINDER_CHANNELS = ["ics", "google", "follow"];
+export const REMINDER_MILESTONES = ["registration", "presale", "on_sale"];
 export const SOURCES = ["band", "concert", "directory", "favorites"];
 export const MAX_BODY = 1024;
 export const MAX_FAVORITES = 200;
 const BAND_EVENTS = ["favorite_added", "favorite_removed", "favorite_undo"];
-const KEYS = ["name", "source", "band_id", "favorites_count", "returning", "undo_of"];
+const KEYS = ["name", "source", "band_id", "favorites_count", "returning", "undo_of", "channel", "milestone"];
 
 export const emptyCounters = () => ({
   visits: 0, visitsWithFavorites: 0, sumFavorites: 0,
   returningWithFavorites: 0, returningWithoutFavorites: 0, visitsWithoutFavorites: 0,
   filterToggled: 0, ticketClicksFromFavorites: 0, favoritesPageViews: 0,
   added: 0, removed: 0, undo: 0,
+  reminders: { ics: 0, google: 0, follow: 0, registration: 0, presale: 0, on_sale: 0 }, // BOLO-149, no slug
   bands: {}, // slug -> { added, removed }
 });
 
@@ -30,6 +33,14 @@ export async function validateEvent(body, knownSlug) {
   if (!EVENT_NAMES.includes(name)) return { error: "Invalid name" };
   if (source !== undefined && !SOURCES.includes(source)) return { error: "Invalid source" };
   const event = { name };
+  const { channel, milestone } = body;
+  if (name === "reminder_add") {
+    if (!REMINDER_CHANNELS.includes(channel)) return { error: "Invalid channel" };
+    if (!REMINDER_MILESTONES.includes(milestone)) return { error: "Invalid milestone" };
+    if (bandId !== undefined || undoOf !== undefined || returning !== undefined) return { error: "Unexpected property" };
+    event.channel = channel;
+    event.milestone = milestone;
+  } else if (channel !== undefined || milestone !== undefined) return { error: "Unexpected property" };
   if (BAND_EVENTS.includes(name)) {
     if (typeof bandId !== "string" || !(await knownSlug(bandId))) return { error: "Invalid band_id" };
     event.band_id = bandId;
@@ -37,7 +48,7 @@ export async function validateEvent(body, knownSlug) {
       if (undoOf !== "add" && undoOf !== "remove") return { error: "Invalid undo_of" };
       event.undo_of = undoOf;
     }
-  } else if (bandId !== undefined || undoOf !== undefined) return { error: "Unexpected property" };
+  } else if (name !== "reminder_add" && (bandId !== undefined || undoOf !== undefined)) return { error: "Unexpected property" };
   // favorites_count is required on visit and optional (but validated) on every other event
   if (name === "visit" || count !== undefined) {
     if (!Number.isInteger(count) || count < 0 || count > MAX_FAVORITES) return { error: "Invalid favorites_count" };
@@ -52,7 +63,7 @@ export async function validateEvent(body, knownSlug) {
 
 /** Returns new counters with the event applied (input is not mutated). */
 export function applyEvent(counters, event) {
-  const c = { ...emptyCounters(), ...counters, bands: { ...counters?.bands } };
+  const c = { ...emptyCounters(), ...counters, bands: { ...counters?.bands }, reminders: { ...emptyCounters().reminders, ...counters?.reminders } };
   const band = (slug, key) => {
     c.bands[slug] = { added: 0, removed: 0, ...c.bands[slug] };
     c.bands[slug][key]++;
@@ -69,6 +80,7 @@ export function applyEvent(counters, event) {
     case "favorites_filter_toggled": c.filterToggled++; break;
     case "favorites_page_viewed": c.favoritesPageViews++; break;
     case "ticket_click_from_favorites": c.ticketClicksFromFavorites++; break;
+    case "reminder_add": c.reminders[event.channel]++; c.reminders[event.milestone]++; break;
     case "visit":
       c.visits++;
       c.sumFavorites += event.favorites_count;
@@ -113,6 +125,7 @@ export async function buildReport(counters, nameOf, limit = 10) {
       added: c.added, removed: c.removed, undo: c.undo, filterToggled: c.filterToggled,
       favoritesPageViews: c.favoritesPageViews, ticketClicksFromFavorites: c.ticketClicksFromFavorites,
     },
+    reminders: { ...emptyCounters().reminders, ...c.reminders },
     topBands,
   };
 }

@@ -119,6 +119,7 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       area: c.area ?? null,
       venue: c.venue,
       notes: c.notes ?? null,
+      sale: c.sale ?? null,
       festival: c.festival ?? null,
       ticketUrl: isHttps(c.ticket_url) && !isBadLink(c.ticket_check?.state) ? c.ticket_url : null,
       status,

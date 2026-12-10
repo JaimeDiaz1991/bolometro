@@ -5,7 +5,7 @@ import { favorites } from "./favorites.js";
 import { stripLangPrefix } from "./shared/paths.ts";
 
 export const EVENTS = [
-  "favorite_add", "favorite_remove", "favorite_undo", "favorites_view", "favorites_filter_toggle", "ticket_click_from_favorites",
+  "favorite_add", "favorite_remove", "favorite_undo", "favorites_view", "favorites_filter_toggle", "ticket_click_from_favorites", "reminder_add",
 ];
 export const SOURCES = ["band", "concert", "directory", "favorites"];
 export const EVENTS_URL = "/api/events";
@@ -19,6 +19,7 @@ const WIRE_NAMES = {
   favorites_view: "favorites_page_viewed",
   favorites_filter_toggle: "favorites_filter_toggled",
   ticket_click_from_favorites: "ticket_click_from_favorites",
+  reminder_add: "reminder_add",
 };
 const BAND_EVENTS = ["favorite_add", "favorite_remove", "favorite_undo"];
 const SLUG_PATTERN = /^[a-z0-9-]{1,100}$/;
@@ -48,6 +49,12 @@ export function track(name, props = {}) {
     if (!hasConsent()) return;
     const payload = { name: WIRE_NAMES[name], favorites_count: Math.min(favorites.list().length, 200) };
     if (detail.source) payload.source = detail.source;
+    if (name === "reminder_add") {
+      // Aggregate only: channel and milestone, never the band
+      if (!["ics", "google", "follow"].includes(props.channel) || !["registration", "presale", "on_sale"].includes(props.milestone)) return;
+      payload.channel = props.channel;
+      payload.milestone = props.milestone;
+    }
     if (BAND_EVENTS.includes(name)) {
       if (!SLUG_PATTERN.test(props.slug ?? "")) return;
       payload.band_id = props.slug;

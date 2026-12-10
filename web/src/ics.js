@@ -158,3 +158,67 @@ export function googleCalendarUrl(concert, { artist = "", doorsLabel = "", tbcLa
 export function icsFilename(concert, artist = "") {
   return `${[slug(artist), slug(concert.city), concert.date].filter(Boolean).join("-")}.ics`;
 }
+
+// --- Sale reminders (BOLO-149) ---
+const REMINDER_MINUTES = 15;
+
+/** Madrid wall time "YYYY-MM-DDTHH:MM" -> start and end stamps (15 min). */
+function reminderTiming(at) {
+  const [date, time] = at.split("T");
+  const start = parseStart({ date, time });
+  return { start: localStamp(start), end: localStamp(new Date(start.getTime() + REMINDER_MINUTES * 60_000)) };
+}
+
+function reminderDescription(m, limitText) {
+  const lines = [];
+  if (m.url) lines.push(m.url);
+  if (m.limit && limitText) lines.push(limitText(m.limit));
+  return lines.join("\n");
+}
+
+/** Unfolded lines of the VEVENT of a milestone (with its VALARMs). `uid` is stable: {slug}-{id}@bolometro. */
+export function reminderEventLines(m, { uid, stamp, limitText } = {}) {
+  const when = reminderTiming(m.at);
+  const lines = [
+    "BEGIN:VEVENT",
+    `UID:${uid}`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART;TZID=${TIMEZONE}:${when.start}`,
+    `DTEND;TZID=${TIMEZONE}:${when.end}`,
+    `SUMMARY:${escapeText(m.title)}`,
+  ];
+  const text = reminderDescription(m, limitText);
+  if (text) lines.push(`DESCRIPTION:${escapeText(text)}`);
+  if (m.url) lines.push(`URL:${m.url}`);
+  for (const trigger of m.alarms ?? []) {
+    lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escapeText(m.title)}`, `TRIGGER:${trigger}`, "END:VALARM");
+  }
+  lines.push("END:VEVENT");
+  return lines;
+}
+
+/** .ics with one event per milestone. `slug` makes the UIDs stable between downloads. */
+export function buildReminderIcs(milestones, { artist = "", slug: slugValue = "", now = new Date(), limitText } = {}) {
+  const base = slugValue || slug(artist) || "reminders";
+  const lines = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:${PRODID}`, "CALSCALE:GREGORIAN", ...VTIMEZONE,
+    ...milestones.flatMap((m) => reminderEventLines(m, { uid: `${base}-${m.id}@bolometro`, stamp: utcStamp(now), limitText })),
+    "END:VCALENDAR",
+  ];
+  return lines.map(fold).join("\r\n") + "\r\n";
+}
+
+/** Google "create event" link for a single milestone. */
+export function googleReminderUrl(m, { limitText } = {}) {
+  const when = reminderTiming(m.at);
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: m.title,
+    dates: `${when.start}/${when.end}`,
+    ctz: TIMEZONE,
+    details: reminderDescription(m, limitText),
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+export const reminderFilename = (artist = "") => `${[slug(artist), "tickets"].filter(Boolean).join("-")}.ics`;
