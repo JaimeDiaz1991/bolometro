@@ -51,12 +51,16 @@ export function normalizePrice(value) {
 /** Closed list of ticket link check states (same as TICKET_CHECK_STATES in src/concerts.py). */
 export const TICKET_CHECK_STATES = ["ok", "broken", "mismatch"];
 
+/** Closed list of availabilities the monitor persists (same as TICKET_CHECK_AVAILABILITIES in src/concerts.py). */
+export const TICKET_CHECK_AVAILABILITIES = ["on_sale", "limited", "not_on_sale_yet", "sold_out"];
+
 /** A clean copy of the ticket check, or null if it is missing or invalid. */
 export function normalizeTicketCheck(value) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
-  const { state, checked_on, source } = value;
+  const { state, checked_on, source, availability = null } = value;
   if (!TICKET_CHECK_STATES.includes(state) || !isIsoDate(checked_on) || !isHttps(source)) return null;
-  return { state, checked_on, source };
+  if (availability !== null && !TICKET_CHECK_AVAILABILITIES.includes(availability)) return null;
+  return { state, checked_on, source, availability };
 }
 
 /** Today's date (YYYY-MM-DD) in Europe/Madrid: the Worker runs in UTC and the concerts are in Spain. */

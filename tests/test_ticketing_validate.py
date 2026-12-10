@@ -58,3 +58,29 @@ def test_does_not_mutate_the_concert():
     before = copy.deepcopy(CONCERT)
     cross_check(CONCERT, info(date="2000-01-01"))
     assert CONCERT == before
+
+
+# BOLO-145: ticket_check.availability in the data model
+import pytest
+
+from src.concerts import _optional_ticket_check
+
+
+def _check(**extra):
+    return {"ticket_check": {"state": "ok", "checked_on": "2026-12-01", "source": "https://t.example/x", **extra}}
+
+
+@pytest.mark.parametrize("value", ["on_sale", "limited", "not_on_sale_yet", "sold_out"])
+def test_valid_availability(value):
+    assert _optional_ticket_check(_check(availability=value), 1).availability == value
+
+
+def test_missing_or_null_availability_is_none():
+    assert _optional_ticket_check(_check(), 1).availability is None
+    assert _optional_ticket_check(_check(availability=None), 1).availability is None
+
+
+@pytest.mark.parametrize("value", ["cancelled", "nope", 3, ""])
+def test_invalid_availability_is_rejected(value):
+    with pytest.raises(ValueError, match="availability"):
+        _optional_ticket_check(_check(availability=value), 1)

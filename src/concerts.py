@@ -28,6 +28,8 @@ CURRENCIES = ("EUR",)
 
 # Result of the automatic check of the tickets link (see src/ticketing.py)
 TICKET_CHECK_STATES = ("ok", "broken", "mismatch")
+# Availability read by the monitor (BOLO-145); cancelled/postponed go to `status`
+TICKET_CHECK_AVAILABILITIES = ("on_sale", "limited", "not_on_sale_yet", "sold_out")
 
 # Why a concert has no tickets link (BOLO-102): not on sale yet, no official seller, free entry, tickets only at the door
 TICKET_NOTES = ("not_on_sale_yet", "no_official_seller", "free", "door_only")
@@ -64,6 +66,7 @@ class TicketCheck:
     state: str  # one of TICKET_CHECK_STATES
     checked_on: dt.date
     source: str  # https URL that was checked
+    availability: Optional[str] = None  # one of TICKET_CHECK_AVAILABILITIES, None = unknown
 
 
 @dataclass(frozen=True)
@@ -497,8 +500,12 @@ def _optional_ticket_check(record, position):
             f"Concert {position}: 'ticket_check.state' must be one of {', '.join(TICKET_CHECK_STATES)}: {state!r}")
     if not is_https(value.get("source")):
         raise ValueError(f"Concert {position}: 'ticket_check.source' must be an https:// URL: {value.get('source')!r}")
+    availability = value.get("availability")
+    if availability is not None and availability not in TICKET_CHECK_AVAILABILITIES:
+        raise ValueError(
+            f"Concert {position}: 'ticket_check.availability' must be one of {', '.join(TICKET_CHECK_AVAILABILITIES)} or null: {availability!r}")
     return TicketCheck(
-        state=state, source=value["source"],
+        state=state, source=value["source"], availability=availability,
         checked_on=_iso_date(value.get("checked_on"), "ticket_check.checked_on", position),
     )
 

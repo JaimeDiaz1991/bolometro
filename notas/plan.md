@@ -1,50 +1,46 @@
-# Plan BOLO-97: presupuesto de rendimiento y medición con usuarios reales (LCP, INP, CLS)
+# Plan BOLO-145: Venta 2, el monitor lee la disponibilidad y la fecha de venta
 
 ## Objetivo
-Fijar una línea base de rendimiento, bloquear regresiones en cada PR con Lighthouse CI (presupuestos) y medir Core Web Vitals reales (RUM, anónimo y con consentimiento) con un panel de p75 por ruta y dispositivo, reutilizando el pipeline de BOLO-47.
+Que `ticket_monitor` persista la disponibilidad de entradas (`ticket_check.availability`), detecte «vuelven a salir», compruebe todos los canales y proponga `sale.on_sale_at`, con modo `--only-hot` y workflow diario.
 
-## Aviso previo (tamaños)
-- En este entorno no hay shell: no se pudo ejecutar `npm run build` y `dist/` no existe. NO se han medido los tamaños actuales ni se inventan cifras.
-- Estimación orientativa: `i18next` mínificado pesa unos ~13 KB gzip; con el resto de módulos de `web/src` (~40 archivos, `styles.css`) el JS probablemente ya ronda o supera 30 KB gzip. Presupuesto "JS < 30 KB" solo es viable si se mide en **transferencia (gzip/brotli)**, no en bytes crudos.
-- `web-vitals` v5 con build de atribución pesa ~2-3 KB gzip. Cabe en el presupuesto solo si hay margen; para no tocar el camino crítico se carga con `import()` dinámico (chunk aparte, solo con consentimiento y tras `load`/idle). Lighthouse mide los chunks cargados en la página, así que el chunk cuenta si se carga; decisión en el paso 1 según el margen real.
-- El paso 1 mide y fija los umbrales definitivos: si el JS actual excede 30 KB, el umbral inicial se pone en "actual + 5 %" (ratchet) y se documenta el objetivo de 30 KB como meta, avisando al orquestador. No se bajan umbrales sin medir.
+## Hallazgos
+- `web/src/shared/sale-state.ts` ya define `LIMITED_STALE_AFTER_DAYS = 3` y lee `ticket_check.availability`; `web/src/staleness.js` ya lo reexporta. Falta el lado Python, la validación y el Worker.
+- `normalizeTicketCheck` (`worker/concerts.js`) hoy descarta `availability`. `TicketCheck` (`src/concerts.py`) tampoco la tiene.
+- `fetch()` devuelve `url_ok=None` con 403: `verify_concert` ya deja el concierto intacto. Hay que conservarlo.
+- `PersistedStatuses`/`status` hoy no registran `history`; `HISTORY_CHANGES` ya admite `status`.
 
-## Pasos (cada uno verificable)
-1. **Línea base de tamaño.** Script `scripts/bundle-size.mjs` (puro, testeable): recorre `dist/assets`, calcula bytes brutos y gzip de JS y CSS y los imprime en JSON/tabla; falla con `--max-js` / `--max-css`. Script npm `size`. Ejecutar tras `npm run build` y anotar cifras reales en `docs/informe-rendimiento.md` (sección "Antes"). Verificación: `tests-js/bundle-size.test.js` con un `dist` falso temporal.
-2. **Lighthouse CI.** Añadir `@lhci/cli` (devDependency, versión fijada) y `lighthouserc.json`:
-   - `collect`: `startServerCommand: "npx wrangler dev --local --port 8787"`, `startServerReadyPattern: "Ready on"`, URLs `/`, `/bands/<slug real de data/>`, `/conciertos/<slug real>` (el Worker es necesario: el front pinta desde `/api`), `numberOfRuns: 3`, preset móvil por defecto (emulación Moto G, Slow 4G simulado: 1,6 Mbps / 150 ms RTT, CPU x4). Escritorio como segunda configuración informativa (sin bloqueo).
-   - `assert` (error): `largest-contentful-paint` `maxNumericValue` 2000, `cumulative-layout-shift` 0.05, `total-blocking-time` 150, `resource-summary:script:size` 30720 y `resource-summary:stylesheet:size` 15360 (los valores definitivos salen del paso 1; ver aviso). INP no tiene métrica de laboratorio: queda para RUM.
-   - `upload`: `temporary-public-storage` solo informativo o `filesystem` + artefacto (sin secretos).
-   Verificación: `npx lhci autorun` local (si el entorno lo permite) y test que parsea `lighthouserc.json` y comprueba que los umbrales del ticket están presentes.
-3. **Job de CI.** Nuevo job `lighthouse` en `.github/workflows/ci.yml` (mismo estilo: acciones fijadas por SHA, `persist-credentials: false`, `timeout-minutes: 15`): checkout, setup-node, `npm ci`, `npm run build`, `npx lhci autorun`; sube el informe como artefacto si falla. Añadirlo a `needs` de `deploy`. Usa Chrome de ubuntu-latest (sin `playwright install`). Verificación: test de JS que lee el YAML y exige el job y su paso `lhci autorun`; ejecución real en el PR.
-4. **Endpoint `POST /api/vitals` (Worker).** Mismo patrón que `postEvent` (405, 403 cross-site, 413 con `MAX_BODY`, 400, 204 con `no-store`, sin cookies). Nuevo `worker/vitals.js` (puro): `validateVital(body)` con lista blanca de claves:
-   - `name` en `LCP|INP|CLS` (FCP y TTFB opcionales, de bajo coste), `value` numérico finito y acotado (LCP/INP/FCP/TTFB 0..60000 ms, CLS 0..10), `rating` en `good|needs-improvement|poor`, `route` en lista fija de rutas normalizadas (`/`, `/bands/:slug`, `/styles/:slug`, `/conciertos/:slug`, `/favorites`, `/metrics`, `/accesibilidad`, `/privacidad`, `other`; el prefijo `/en` se elimina, nunca llega un slug), `device` en `mobile|desktop`, `nav` opcional (`navigate|reload|back-forward|prerender`), `attr` opcional con valores de enumeración (p. ej. LCP: fase dominante `ttfb|load-delay|load-time|render-delay` y tipo de elemento `img|text|other`; INP: tipo de evento y fase más larga `input-delay|processing|presentation-delay`; CLS: sin selector). Se descartan selectores/URLs/textos para no filtrar datos.
-   - Agregación: histogramas por `día(Europe/Madrid) x ruta x dispositivo x métrica` con cubos fijos (límites de Core Web Vitals "good"/"poor" + cubos intermedios), contador y suma; sin valores sueltos, sin IP, sin UA. `p75` se estima por interpolación en el histograma (`percentile(hist, 0.75)`). Retención: 30 días (poda al escribir).
-   - Almacén: nueva clase DO no (evita migración nueva); se reutiliza `MetricsDO` con la clave de storage `vitals` (misma instancia `global`, ruta interna `/vitals`), o `idFromName("vitals")` si se prefiere aislar. Analytics Engine se descarta: requiere binding nuevo y la consulta SQL necesita token de API en el cliente/Worker; el DO ya está en `wrangler.jsonc` y no cambia (sin migración). `applyEvent` y los contadores de favoritos no se tocan.
-   - `GET /api/vitals`: devuelve `{ days: [...], series: [{ route, device, metric, points: [{ date, p75, samples, good, ni, poor }] }] }` con `ETag` y `s-maxage` corto (como `/api/metrics`); mínimo de muestras por punto (p. ej. 5) para no exponer individuos, si no `p75: null`.
-   - Actualizar `docs/openapi.yaml`, el comentario de cabecera de `worker/index.js` y `CLAUDE.md` (sección Estructura).
-   Verificación: `tests-js/vitals.test.js` (validación: claves desconocidas, rangos, rutas con slug rechazadas/normalizadas, rating, `p75` en histograma conocido, poda a 30 días, mínimo de muestras) y tests de `handle` (405/403/413/400/204/GET con ETag/304) con un `metrics` simulado.
-5. **Cliente RUM.** Nuevo `web/src/vitals.js`: `import("web-vitals/attribution")` dinámico (dependencia `web-vitals` fijada), `onLCP/onINP/onCLS` (`reportAllChanges: false`, se envía una vez al ocultar la página), `navigator.sendBeacon` o `fetch` con `keepalive` y `credentials: "omit"` a `/api/vitals`. Solo si `hasConsent()` (consent.js); si el consentimiento se concede después, se activa en caliente desde el mismo punto que `trackVisit()` (`consent-banner.js` y `main.js` bajo `whenActivated`, así no se mide mientras `document.prerendering`). Funciones puras testeables: `normalizeRoute(pathname)`, `deviceClass()` (por `matchMedia("(max-width: 767px)")` / puntero, no por UA), `toPayload(metric)`, que reduce la atribución a enumeraciones. Sigue el emisor local `bolometro:analytics` solo para depuración (sin datos). En SPA, la ruta se toma al informar (hard navigation): limitación documentada (soft navigations no se miden). Verificación: `tests-js/vitals-client.test.js` (sin consentimiento no hay `fetch` ni import; con consentimiento el payload coincide con `validateVital`; ruta con slug se normaliza; fallos de red no rompen).
-6. **Panel de evolución p75.** Nueva sección en `/metrics` (`web/src/metrics-view.js`, función `vitalsSection`, texto solo con nodos de texto, sin `innerHTML`) alimentada por `GET /api/vitals`: tabla accesible por ruta x dispositivo con p75 actual de LCP/INP/CLS, color y texto (bueno/mejorable/malo, no solo color) y evolución diaria como lista/tabla y mini gráfico SVG con `role="img"` y descripción textual (sin librerías). Cargar en `app.js` junto a `/api/metrics` (falla en silencio si el endpoint no responde). Claves de texto en `web/src/locales/{es,en}.json`. Verificación: `tests-js/metrics-view-vitals.test.js` (happy-dom: sin datos, con datos, `p75: null`, idiomas) y el e2e/axe de `/metrics` existente debe seguir pasando.
-7. **Consentimiento y privacidad.** Actualizar `docs/analitica-favoritos.md` (nuevo tipo de dato: rendimiento anónimo, histogramas diarios, sin identificador) y el texto de `/privacidad` (`privacy-view.js` + locales) para que el consentimiento cubra "uso de favoritos y rendimiento". Pendiente de validación legal (como BOLO-40/47): señalarlo. Nota: el comentario "no timestamps" de `MetricsDO` deja de ser cierto para vitals (solo cubo diario); ajustarlo.
-8. **Informe.** Crear `docs/informe-rendimiento.md` con plantilla antes/después: contexto y fecha/commit/versión, tabla de tamaños (paso 1), tabla Lighthouse (mediana de 3 ejecuciones, móvil Slow 4G y escritorio) con "Antes (rellenar)" y "Después (rellenar)", RUM p75 por ruta/dispositivo (copiar de `/metrics`), y cómo obtener CrUX: PageSpeed Insights (`https://pagespeed.web.dev/` con la URL de producción), API CrUX (`chromeuxreport.googleapis.com/v1/records:queryRecord` con clave propia, nunca en el repo) o CrUX Vis; indicar que un `workers.dev` pequeño probablemente no tenga datos suficientes y entonces se anota "sin datos CrUX" sin inventar nada. Pasos para publicar en Confluence (copiar a una página del espacio, adjuntar los JSON de LHCI) marcados como acción manual: no se puede hacer en modo autónomo. Cifras reales: solo las que salgan de los pasos 1-2; el resto, `PENDIENTE`.
+## Pasos
+1. `src/ticketing.py`
+   - Añadir `limited` a `AVAILABILITIES`. `_availability`: `LimitedAvailability` -> `limited` (comprable); `PreOrder`/`PreSale` -> `not_on_sale_yet`. Prioridad: InStock/OnlineOnly/InStoreOnly -> `on_sale`, luego `limited`, luego `not_on_sale_yet`, luego `sold_out`.
+   - `TicketInfo` añade `valid_from: Optional[str]` (de `offers.validFrom` o `availabilityStarts`, normalizado a `YYYY-MM-DDTHH:MM` hora Madrid; si no se puede, `None`).
+   - `LIMITED_STALE_AFTER_DAYS = 3` (comentario «mismo valor que web/src/staleness.js»). Función `effective_availability(check, today)`: `limited` con `checked_on` > 3 días pasa a `on_sale`.
+   - `apply_verification` (solo con verdict `ok`): escribe `ticket_check.availability` (`on_sale|limited|not_on_sale_yet|sold_out|null`; `cancelled`/`postponed` van a `status` y en el check quedan `null`). `check()` con broken/mismatch no incluye availability. Con `on_sale`/`limited` y `status == sold_out`, quita `sold_out` y añade a `history` (máx. 10, más reciente primero) `{on, change: "status", from: "sold_out", to: "on_sale"}`. Solo cuenta si la URL es el canal oficial (`ticket_url` o canal de `sale.channels`).
+   - `on_sale_at`: si `info.valid_from` y no hay `sale.on_sale_at`, lo propone (requiere `sale` con `source`/`checked_on` ya existentes; si no hay `sale`, solo informa). Si hay y es distinto, no lo pisa.
+2. Varios canales (`src/ticket_monitor.py`): `verify_concert` y `run` comprueban además cada `sale.channels[].url` con `detect_provider` conocido (no repetidos, sin `NOT_FETCHED_PROVIDERS`). Agrega la disponibilidad: `sold_out` solo si todos los comprobados lo están; si alguno es `on_sale`/`limited`, gana el más comprable. Un 403 en un canal no cuenta como comprobado; si ninguno se comprobó, no se toca nada.
+3. Informe: `build_report` añade `back_on_sale` («Vuelven a salir», con banda, fecha y canal) y `on_sale_mismatch` (banda, fecha, `sale.on_sale_at` vs página). `render_text` los lista. Se conservan las claves actuales.
+4. `--only-hot` + `--today`: filtro en `run()` (`hot_concert(concert, today)`): `sale.on_sale_at`, `presales[].starts_at` o `registration_ends_at` dentro de 72 h; o `ticket_check.availability == limited`; o `status == sold_out` con fecha en los próximos 14 días. Los demás no se piden. El informe indica `only_hot`.
+5. `src/concerts.py`: `TICKET_CHECK_AVAILABILITIES = ("on_sale","limited","not_on_sale_yet","sold_out")`; `TicketCheck.availability: Optional[str] = None`; `_optional_ticket_check` lo valida (valor inválido -> `ValueError`, ausente/null -> `None`).
+6. `worker/concerts.js`: `TICKET_CHECK_AVAILABILITIES` idéntica, `normalizeTicketCheck` devuelve `availability` (`null` si falta; inválido -> `null` del check completo, como `state`). Revisar que `/api/concerts*` lo expone como `ticket_check.availability` (el front ya lo lee) y `docs/openapi.yaml` lo documenta. Revisar `worker/jsonld.js` por si debe usar `limited`.
+7. `.github/workflows/recomprobar-entradas.yml`: segundo `cron` diario (`0 5 * * 1-6`; el lunes sigue el semanal completo) que usa `--only-hot`; el paso del monitor elige el flag según `github.event.schedule`. Misma rama `bot/recomprobar-entradas` y mismo PR; el issue del informe sigue igual. Actualizar la cabecera del workflow.
+8. Documentar en `data/README.md` y en `CLAUDE.md` (línea de BOLO-85/147: `availability`, `limited`, caducidad de 3 días, `--only-hot`).
 
-## Tests que demuestran que funciona
-- Python: `python3 -m pytest -q` sin cambios (no se toca `src/`).
-- JS (`npm test`): `bundle-size.test.js`, `vitals.test.js` (Worker), `vitals-client.test.js`, `metrics-view-vitals.test.js`, test de `lighthouserc.json` y del job de CI.
-- `npm run lint`, `npm run typecheck`, `npm run build`, `npx wrangler deploy --dry-run` (job `tests`).
-- Job `lighthouse` en el PR: falla si JS > 30 KB, CSS > 15 KB, LCP > 2,0 s, CLS > 0,05 o TBT > 150 ms.
-- `npm run test:e2e` (a11y) para `/metrics` con la sección nueva.
+## Tests (sin red, fixtures sintéticos en `tests/fixtures/ticketing/`)
+- `tests/test_ticketing_extractors.py`: fixtures `LimitedAvailability` -> `limited`; `PreOrder` + `validFrom` -> `not_on_sale_yet` con `valid_from`; `InStock` -> `on_sale`; `SoldOut` -> `sold_out`.
+- `tests/test_ticketing_apply.py`: persiste `availability`; `cancelled` no se guarda como availability; broken/mismatch sin availability; vuelven a salir (quita `sold_out`, history con fecha, informe); `on_sale_at` propuesto, no pisado, `on_sale_mismatch`.
+- `tests/test_ticketing_channels.py` (nuevo): dos canales, agotado solo si todos lo están; un canal con 403 no cuenta.
+- `tests/test_ticketing_monitor_403.py`: añadir caso: un 403 deja intactos `availability` y `status`.
+- `tests/test_ticketing_validate.py`: valores válidos, inválidos y null de `availability`.
+- `tests/test_ticketing_hot.py` (nuevo): `--only-hot` con `--today` (72 h, limited, agotado a 14 días; fuera de ventana se omite).
+- `tests-js/ticket-rules.test.js`: `normalizeTicketCheck` con availability válida/inválida/ausente; test de paridad de listas Python/JS (leyendo `src/concerts.py`).
+- Paridad `LIMITED_STALE_AFTER_DAYS`: test que lee el valor en `src/ticketing.py` y lo compara con `web/src/staleness.js`; caso `limited` con 4 días tratado como `on_sale` en Python y en `sale-state` (ya existe base en `tests-js/sale-state.test.js`).
+- Comandos: `python3 -m pytest -q`, `npm test`, `npm run check`.
 
-## Datos de internet
-No hacen falta datos para `data/`; el `investigador` no interviene. Solo, opcionalmente en el paso 8, cifras CrUX/PSI de la URL de producción: formato JSON guardado en `docs/` o texto en el informe; en autónomo se documenta el procedimiento, no se rellenan.
+## Datos reales
+No hacen falta: sin investigador, solo fixtures sintéticos.
 
-## Riesgos y dudas abiertas
-- Presupuesto de JS 30 KB probablemente inviable de inicio con i18next + la app (ver aviso); decidir umbral de partida tras medir y plan de reducción (carga diferida de vistas poco usadas: calendario, mapa, metrics, privacidad, accesibilidad; no se aborda en este ticket salvo lo mínimo).
-- LCP lab con `wrangler dev --local` en runners CI es variable: 3 ejecuciones, mediana y margen; si hay ruido, usar `assertMatrix`/`aggregationMethod: "median"`.
-- `resource-summary` de Lighthouse usa tamaño de transferencia; con `wrangler dev` la compresión puede no aplicarse: verificar que mide gzip o servir `dist` con compresión (alternativa: `staticDistDir` para tamaños, y wrangler para el resto).
-- RUM solo con opt-in: la muestra será pequeña y sesgada hacia usuarios que aceptan; mínimo de muestras por punto en el panel.
-- SPA: INP y CLS se acumulan sobre soft navigations pero se atribuyen a la ruta inicial; documentar la limitación.
-- Prerender y bfcache (BOLO-90): `web-vitals` ya gestiona `prerender` y restauración bfcache; probar que no se mide en prerender.
-- Un solo DO `global` es un cuello de botella de escritura; con el tráfico actual es aceptable. Si crece, muestrear en cliente (p. ej. 50 %).
-- Publicación en Confluence y datos CrUX: acciones manuales fuera del modo autónomo.
+## Riesgos y dudas
+- `validFrom` suele venir con zona horaria: convertir a hora de Madrid y no inventar si no hay hora.
+- La regla «vuelven a salir» con un solo canal en `InStock` podría ser un falso positivo de la ticketera. Se exige canal oficial y el cambio solo va al PR del bot, que revisa una persona.
+- Un canal con 403 mezclado con otro agotado: se trata como no comprobado (nunca se marca agotado por omisión).
+- El workflow diario consume más peticiones: `--only-hot` las limita y mantiene la pausa de 2 s.
+- Los pushes con `GITHUB_TOKEN` no lanzan CI en el PR del bot (ya documentado en el workflow).

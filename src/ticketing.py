@@ -12,13 +12,19 @@ import unicodedata
 from dataclasses import dataclass, replace
 from html.parser import HTMLParser
 from typing import Optional
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from urllib.parse import parse_qs, unquote, urlparse, urlsplit, urlunsplit
 
 # Same value as PRICE_STALE_AFTER_DAYS in web/src/staleness.js
 PRICE_STALE_AFTER_DAYS = 14
 
 # Availability vocabulary of the extractor (not the same as the `status` of the data)
-AVAILABILITIES = ("on_sale", "sold_out", "cancelled", "postponed", "not_on_sale_yet")
+AVAILABILITIES = ("on_sale", "limited", "sold_out", "cancelled", "postponed", "not_on_sale_yet")
+# What ticket_check.availability can hold (cancelled/postponed go to `status` instead)
+CHECK_AVAILABILITIES = ("on_sale", "limited", "not_on_sale_yet", "sold_out")
+# Same value as LIMITED_STALE_AFTER_DAYS in web/src/staleness.js: after this many days "limited" is no longer trusted
+LIMITED_STALE_AFTER_DAYS = 3
+HISTORY_MAX = 10
 # Availabilities that are persisted as `status`
 PERSISTED_STATUSES = ("sold_out", "cancelled", "postponed")
 
@@ -106,6 +112,7 @@ class TicketInfo:
     fees: Optional[float] = None  # booking fees in EUR, when the page gives the amount
     currency: Optional[str] = None
     availability: Optional[str] = None  # one of AVAILABILITIES
+    valid_from: Optional[str] = None  # YYYY-MM-DDTHH:MM Madrid time: when the general sale opens (offers.validFrom)
     warnings: tuple = ()
 
 
@@ -214,13 +221,35 @@ def _availability(event, offers):
     if status.endswith("EventPostponed"):
         return "postponed"
     values = [str(o.get("availability") or "").rsplit("/", 1)[-1] for o in offers]
-    if any(v in ("InStock", "LimitedAvailability", "OnlineOnly", "InStoreOnly") for v in values):
+    if any(v in ("InStock", "OnlineOnly", "InStoreOnly") for v in values):
         return "on_sale"
+    if "LimitedAvailability" in values:
+        return "limited"
     if any(v in ("PreOrder", "PreSale") for v in values):
         return "not_on_sale_yet"
     if any(v in ("SoldOut", "OutOfStock", "Discontinued") for v in values):
         return "sold_out"
     return None
+
+
+def _madrid_datetime(value):
+    """'2027-01-10T08:00:00Z' -> '2027-01-10T09:00' (Madrid). None if it has no time or cannot be read."""
+    if not isinstance(value, str) or not re.match(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}", value):
+        return None
+    try:
+        moment = dt.datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        if moment.tzinfo is not None:
+            moment = moment.astimezone(ZoneInfo("Europe/Madrid"))
+    except (ValueError, ZoneInfoNotFoundError):
+        return None
+    return moment.strftime("%Y-%m-%dT%H:%M")
+
+
+def _valid_from(offers):
+    """Earliest sale start announced by the offers (validFrom or availabilityStarts), or None."""
+    found = [_madrid_datetime(o.get(key)) for o in offers for key in ("validFrom", "availabilityStarts")]
+    found = [f for f in found if f]
+    return min(found) if found else None
 
 
 def _text_value(node, key):
@@ -361,6 +390,7 @@ def _from_json_ld(reader):
         fees_included=_fees(" ".join(reader.text)),
         currency=currency,
         availability=_availability(event, offers),
+        valid_from=_valid_from(offers),
         warnings=tuple(warnings),
     )
 
@@ -415,6 +445,25 @@ def is_price_fresh(price, today):
     return checked is not None and (today - checked).days <= PRICE_STALE_AFTER_DAYS
 
 
+def effective_availability(check, today):
+    """Availability of a ticket_check as it should be read today: an old «limited» is treated as on_sale."""
+    availability = check.get("availability") if isinstance(check, dict) else None
+    if availability == "limited":
+        checked = _iso(check.get("checked_on"))
+        if checked is None or (today - checked).days > LIMITED_STALE_AFTER_DAYS:
+            return "on_sale"
+    return availability
+
+
+def _propose_on_sale_at(out, info):
+    """Fills sale.on_sale_at from the page only if the concert has `sale` without it and the value is valid."""
+    sale = out.get("sale")
+    if not isinstance(sale, dict) or sale.get("on_sale_at") or not info.valid_from:
+        return
+    if info.valid_from < f"{out['date']}T{out.get('time') or '23:59'}":
+        sale["on_sale_at"] = info.valid_from
+
+
 def apply_verification(concert, info, url_ok, today):
     """Returns a copy of the concert dict updated with the result of the verification (pure)."""
     out = copy.deepcopy(concert)
@@ -440,6 +489,9 @@ def apply_verification(concert, info, url_ok, today):
         return out
 
     check("ok")
+    if info.availability in CHECK_AVAILABILITIES:
+        out["ticket_check"]["availability"] = info.availability
+    _propose_on_sale_at(out, info)
     # Fill the start time only when missing: an existing one is never overwritten
     if info.time and not out.get("time"):
         out["time"] = info.time
@@ -456,6 +508,10 @@ def apply_verification(concert, info, url_ok, today):
         out.pop("price")
     if info.availability in PERSISTED_STATUSES:
         out["status"] = info.availability
-    elif info.availability == "on_sale" and out.get("status") in PERSISTED_STATUSES:
+    elif info.availability in ("on_sale", "limited") and out.get("status") in PERSISTED_STATUSES:
+        if out["status"] == "sold_out":
+            # «Vuelven a salir»: the official channel sells again
+            entry = {"on": today.isoformat(), "change": "status", "from": "sold_out", "to": "on_sale"}
+            out["history"] = ([entry] + list(out.get("history") or []))[:HISTORY_MAX]
         out.pop("status")
     return out

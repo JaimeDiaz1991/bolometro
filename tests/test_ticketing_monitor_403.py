@@ -45,3 +45,12 @@ def test_other_http_errors_are_still_broken(tmp_path, monkeypatch, code):
     concert, report = _run(tmp_path)
     assert concert["ticket_check"]["state"] == "broken"
     assert [a["kind"] for a in report["alerts"]] == ["broken_link"]
+
+
+def test_403_keeps_availability_and_status(tmp_path, monkeypatch):
+    _http_error(monkeypatch, 403)
+    sold = {**CONCERT, "status": "sold_out", "ticket_check": {**CONCERT["ticket_check"], "availability": "sold_out"}}
+    (tmp_path / "band.json").write_text(json.dumps({"slug": "band", "concerts": [sold]}), encoding="utf-8")
+    ticket_monitor.run(tmp_path, TODAY, write=True, pause=0)
+    saved = json.loads((tmp_path / "band.json").read_text(encoding="utf-8"))["concerts"][0]
+    assert saved == sold

@@ -484,6 +484,10 @@ components:
             state: { type: string, enum: [ok, broken, mismatch] }
             checked_on: { type: string, format: date }
             source: { type: string, format: uri }
+            availability:
+              type: [string, "null"]
+              enum: [on_sale, limited, not_on_sale_yet, sold_out, null]
+              description: Availability read by the monitor (BOLO-145). `limited` older than 3 days counts as `on_sale`.
         band:
           type: object
           properties:

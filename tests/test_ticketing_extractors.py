@@ -100,7 +100,7 @@ def test_detect_provider_unknown_host():
 
 
 def test_availability_vocabulary_is_closed():
-    assert set(AVAILABILITIES) == {"on_sale", "sold_out", "cancelled", "postponed", "not_on_sale_yet"}
+    assert set(AVAILABILITIES) == {"on_sale", "limited", "sold_out", "cancelled", "postponed", "not_on_sale_yet"}
 
 
 # --- hfmn_crew: price from the visible text (BOLO-82) ---
@@ -192,3 +192,23 @@ def test_late_night_start_keeps_evening_doors():
     html = load("universe_text_times").replace("Puertas 19:30", "Puertas 22:00").replace("Inicio 21:00", "Inicio 00:30")
     info = extract(html, URLS["universe"])
     assert (info.time, info.doors) == ("00:30", "22:00")
+
+
+# BOLO-145: limited availability and sale start
+def test_limited_availability_fixture():
+    assert extract(load("woutick_limited"), URLS["woutick"]).availability == "limited"
+
+
+def test_preorder_with_valid_from_is_not_on_sale_yet_and_reads_the_start():
+    info = extract(load("woutick_preorder"), URLS["woutick"])
+    assert (info.availability, info.valid_from) == ("not_on_sale_yet", "2027-01-10T09:00")
+
+
+def test_valid_from_in_utc_is_converted_to_madrid_time():
+    assert extract(load("woutick_preorder_utc"), URLS["woutick"]).valid_from == "2027-01-10T09:00"
+
+
+def test_in_stock_and_sold_out_fixtures_keep_working_without_valid_from():
+    assert extract(load("woutick"), URLS["woutick"]).availability == "on_sale"
+    assert extract(load("woutick_sold_out"), URLS["woutick"]).availability == "sold_out"
+    assert extract(load("woutick"), URLS["woutick"]).valid_from is None

@@ -1,4 +1,5 @@
-# Weekly recheck of tickets and data coverage (BOLO-62).
+# Weekly recheck of tickets and data coverage (BOLO-62), plus a daily --only-hot recheck Tue-Sat (BOLO-145).
+# Monday runs the full weekly check; the other days only recheck concerts with a sale moment near, limited tickets or sold out soon.
 # It rechecks the tickets online, applies the verified prices/times/availability (--write) and, if data/ changed,
 # opens or updates a PR from the fixed branch bot/recomprobar-entradas into main. It never pushes to main and
 # never merges: a human reviews the PR. It also publishes the report as an artifact and as an issue.
@@ -10,7 +11,8 @@ name: Recomprobar entradas
 
 on:
   schedule:
-    - cron: "0 6 * * 1" # Monday, 06:00 UTC
+    - cron: "0 6 * * 1" # Monday, 06:00 UTC: full check
+    - cron: "0 5 * * 2-6" # Tuesday to Saturday, 05:00 UTC: only hot concerts
   workflow_dispatch:
 
 permissions:
@@ -34,7 +36,16 @@ jobs:
         with:
           python-version: "3.12"
       - run: mkdir -p notas
-      - run: python3 -m src.ticket_monitor --online --write --report notas/monitor-entradas.md
+      # The daily schedule (not Monday's) checks only the hot concerts
+      - name: Monitor de entradas
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ "$SCHEDULE" = "0 5 * * 2-6" ]; then
+            python3 -m src.ticket_monitor --online --write --report notas/monitor-entradas.md --only-hot
+          else
+            python3 -m src.ticket_monitor --online --write --report notas/monitor-entradas.md
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: monitor-entradas

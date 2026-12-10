@@ -168,3 +168,69 @@ def test_never_overwrites_time_or_doors():
 def test_no_time_or_doors_when_not_verified(ok, extra):
     out = apply_verification(concert(), info(time="21:00", doors="19:30", **extra), ok, TODAY)
     assert "doors" not in out and "time" not in out
+
+
+# --- BOLO-145: availability, back on sale, on_sale_at ---
+SOLD_OUT_HISTORY = {"on": "2026-11-01", "change": "status", "from": None, "to": "sold_out"}
+
+
+@pytest.mark.parametrize("availability", ["on_sale", "limited", "not_on_sale_yet", "sold_out"])
+def test_availability_is_persisted_in_the_check(availability):
+    out = apply_verification(concert(), info(availability=availability), True, TODAY)
+    assert out["ticket_check"]["availability"] == availability
+
+
+@pytest.mark.parametrize("availability", ["cancelled", "postponed"])
+def test_cancelled_and_postponed_go_to_status_not_to_availability(availability):
+    out = apply_verification(concert(), info(availability=availability), True, TODAY)
+    assert out["status"] == availability and "availability" not in out["ticket_check"]
+
+
+def test_broken_and_mismatch_have_no_availability():
+    assert "availability" not in apply_verification(concert(), info(availability="on_sale"), False, TODAY)["ticket_check"]
+    out = apply_verification(concert(), info(date="2027-04-01", availability="on_sale"), True, TODAY)
+    assert out["ticket_check"]["state"] == "mismatch" and "availability" not in out["ticket_check"]
+
+
+def test_back_on_sale_removes_sold_out_and_records_history():
+    c = concert(status="sold_out", history=[SOLD_OUT_HISTORY])
+    out = apply_verification(c, info(availability="on_sale"), True, TODAY)
+    assert "status" not in out
+    assert out["history"][0] == {"on": "2026-12-04", "change": "status", "from": "sold_out", "to": "on_sale"}
+    assert out["history"][1] == SOLD_OUT_HISTORY
+
+
+def test_back_on_sale_with_limited_also_counts_and_history_is_capped():
+    c = concert(status="sold_out", history=[SOLD_OUT_HISTORY] * 10)
+    out = apply_verification(c, info(availability="limited"), True, TODAY)
+    assert "status" not in out and len(out["history"]) == 10 and out["history"][0]["to"] == "on_sale"
+
+
+def test_sold_out_stays_when_the_page_is_not_buyable():
+    out = apply_verification(concert(status="sold_out"), info(availability="sold_out"), True, TODAY)
+    assert out["status"] == "sold_out" and "history" not in out
+
+
+def test_on_sale_at_is_proposed_only_when_missing():
+    sale = {"source": "https://example.org/s", "checked_on": "2026-12-01"}
+    out = apply_verification(concert(sale=sale), info(valid_from="2027-01-10T09:00"), True, TODAY)
+    assert out["sale"]["on_sale_at"] == "2027-01-10T09:00"
+    kept = apply_verification(concert(sale={**sale, "on_sale_at": "2027-01-11T10:00"}), info(valid_from="2027-01-10T09:00"), True, TODAY)
+    assert kept["sale"]["on_sale_at"] == "2027-01-11T10:00"
+
+
+def test_on_sale_at_is_not_invented_without_sale_or_after_the_concert():
+    assert "sale" not in apply_verification(concert(), info(valid_from="2027-01-10T09:00"), True, TODAY)
+    sale = {"source": "https://example.org/s", "checked_on": "2026-12-01"}
+    out = apply_verification(concert(sale=sale), info(valid_from="2027-05-10T09:00"), True, TODAY)
+    assert "on_sale_at" not in out["sale"]
+
+
+def test_effective_availability_limited_expires_after_the_limit():
+    from src.ticketing import LIMITED_STALE_AFTER_DAYS, effective_availability
+    assert LIMITED_STALE_AFTER_DAYS == 3
+    check = lambda days: {"availability": "limited", "checked_on": (TODAY - dt.timedelta(days=days)).isoformat()}
+    assert effective_availability(check(3), TODAY) == "limited"
+    assert effective_availability(check(4), TODAY) == "on_sale"
+    assert effective_availability({"availability": "sold_out", "checked_on": "2020-01-01"}, TODAY) == "sold_out"
+    assert effective_availability(None, TODAY) is None

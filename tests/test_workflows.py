@@ -109,3 +109,8 @@ def test_pr_body_keeps_the_issue_title_in_quotes():
     import shlex
     line = next(l.strip() for l in code().splitlines() if l.strip().startswith("body="))
     assert '"Informe de entradas"' in shlex.split(line)[0]
+
+
+def test_daily_only_hot_schedule_exists_besides_the_weekly_one():
+    t = WORKFLOW.read_text(encoding="utf-8")
+    assert t.count("- cron:") == 2 and "--only-hot" in t and "github.event.schedule" in t
