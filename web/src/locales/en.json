@@ -455,5 +455,12 @@
   "salePrepHowManyLimit": "Decide how many tickets you need (maximum {{count}} per person) and have a second zone ready in case the first sells out.",
   "salePrepVenue": "Also check the venue's website or box office.",
   "salePrepAccountAt": "Create your account at {{seller}} before it starts.",
-  "remindTitleBackOnSale": "Tickets back on sale: {{artist}} in {{city}}"
+  "remindTitleBackOnSale": "Tickets back on sale: {{artist}} in {{city}}",
+  "stripTitle": "Don't miss your tickets",
+  "stripUrgent": "Now or never",
+  "stripSoon": "Sales coming up",
+  "stripLast": "Last tickets and back on sale",
+  "stripNew": "Just announced",
+  "stripSeeAll": "See all",
+  "stripCardLabel": "{{label}}: {{band}}, {{place}}, {{date}}"
 }

@@ -455,5 +455,12 @@
   "salePrepHowManyLimit": "Decide cuántas entradas necesitas (máximo {{count}} por persona) y ten una segunda zona por si la primera se agota.",
   "salePrepVenue": "Mira también la web o la taquilla de la sala.",
   "salePrepAccountAt": "Crea tu cuenta en {{seller}} antes de que empiece.",
-  "remindTitleBackOnSale": "Vuelven a salir entradas: {{artist}} en {{city}}"
+  "remindTitleBackOnSale": "Vuelven a salir entradas: {{artist}} en {{city}}",
+  "stripTitle": "No te quedes sin entrada",
+  "stripUrgent": "Ahora o nunca",
+  "stripSoon": "Próximas ventas",
+  "stripLast": "Últimas entradas y vuelven a salir",
+  "stripNew": "Recién anunciados",
+  "stripSeeAll": "Ver todo",
+  "stripCardLabel": "{{label}}: {{band}}, {{place}}, {{date}}"
 }
