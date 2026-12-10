@@ -226,3 +226,11 @@ Un concierto se enlaza con el campo opcional `festival` (slug); `check_festival_
 El `lineup` incluye todos los conciertos enlazados, tambien los pasados (intencionado: la ficha es historica). `/festivals/:slug` esta en el sitemap (`lastmod = checked_on`).
 `npm run build:data` falla si un concierto referencia un festival inexistente o fuera de rango, o si un festival no valida.
 API: `GET /api/festivals`, `GET /api/festivals/:slug` (con `lineup`) y `/api/concerts?festivals=include|exclude|only` (por defecto `include`).
+
+## Hitos de venta en calendarios (BOLO-149)
+
+- `/ical/bands/:slug.ics` y `/ical/favorites.ics` emiten un evento de 15 minutos por hito futuro de `sale`
+  (fin de inscripcion, inicio de preventa, venta general), con UID `{slug}-inscripcion-N`, `{slug}-preventa-N` y `{slug}-venta`
+  (`@bolometro`) y alarmas: inscripcion `-P1D` y `-PT2H`; preventa y venta `-P1D` y `-PT15M`. Los hitos pasados no se emiten.
+- «Vuelven a salir entradas» no es un campo: solo se emite `{slug}-reabierta-{dia}` si `history` tiene `status` de `sold_out` a `on_sale`/null (30 dias).
+- Un `.ics` descargado desde la hoja «Avisame» no se actualiza si cambia la fecha de venta; la suscripcion si. Sin verificar en clientes reales.

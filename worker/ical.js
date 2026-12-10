@@ -2,6 +2,9 @@
 // Local Europe/Madrid times with a fixed VTIMEZONE (EU rules); no time => all-day event.
 import { epochDay } from "../web/src/shared/dates.ts";
 import { SITE_ORIGIN } from "../web/src/site.js";
+import { reminderEventLines } from "../web/src/ics.js";
+import es from "../web/src/locales/es.json";
+import { reminderMilestones } from "../web/src/reminders.js";
 
 const TZ = "Europe/Madrid";
 const PRODID = "-//Bolometro//Feed//EN";
@@ -89,6 +92,29 @@ function vevent({ band, concert: c, slug }, origin) {
   return lines;
 }
 
+const stampOf = (c) => (/^\d{4}-\d{2}-\d{2}$/.test(c.checked_on ?? "") ? `${c.checked_on.replaceAll("-", "")}T000000Z` : "19700101T000000Z");
+const ES = es;
+const t = (key, params) => ES[key].replace(/\{\{(\w+)\}\}/g, (_, k) => params[k] ?? "");
+const limitText = (n) => t("remindLimit", { count: n });
+
+/** Sale milestones (registration, presale, general sale) still in the future, and "tickets back" if history says so. */
+function reminderEvents({ band, concert: c, slug }, now, origin) {
+  const city = c.city ?? "";
+  const lines = reminderMilestones(c, now, { artist: band.name, city, t }).flatMap((m) =>
+    reminderEventLines({ ...m, url: m.url ?? `${origin}/conciertos/${slug}` }, { uid: `${slug}-${m.id}@bolometro`, stamp: stampOf(c), limitText }));
+  // "Tickets back" has no field of its own: only the history entry sold_out -> on_sale (30 days)
+  for (const h of c.history ?? []) {
+    if (h.change !== "status" || h.from !== "sold_out" || (h.to !== "on_sale" && h.to !== null)) continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(h.on ?? "") || epochDay(h.on) < epochDay(now.toISOString().slice(0, 10)) - KEEP_PAST_DAYS) continue;
+    const day = parse(h.on);
+    lines.push(
+      "BEGIN:VEVENT", `UID:${slug}-reabierta-${h.on}@bolometro`, `DTSTAMP:${stampOf(c)}`,
+      `DTSTART;VALUE=DATE:${dayStamp(day)}`, `DTEND;VALUE=DATE:${dayStamp(new Date(day.getTime() + DAY))}`,
+      `SUMMARY:${escapeText(t("remindTitleBackOnSale", { artist: band.name, city }))}`, `URL:${origin}/conciertos/${slug}`, "END:VEVENT");
+  }
+  return lines;
+}
+
 /**
  * `concerts`: [{ band:{slug,name}, slug, concert }] (slug is the concert page slug, stable UID).
  * Includes future concerts and those of the last KEEP_PAST_DAYS days.
@@ -103,7 +129,7 @@ export function buildFeed({ name, concerts, now = new Date(), origin = SITE_ORIG
     `X-WR-CALNAME:${escapeText(name)}`, `X-WR-TIMEZONE:${TZ}`,
     "REFRESH-INTERVAL;VALUE=DURATION:PT12H", "X-PUBLISHED-TTL:PT12H",
     ...VTIMEZONE,
-    ...kept.flatMap((e) => vevent(e, origin)),
+    ...kept.flatMap((e) => [...vevent(e, origin), ...reminderEvents(e, now, origin)]),
     "END:VCALENDAR",
   ];
   return lines.map(fold).join("\r\n") + "\r\n";

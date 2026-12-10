@@ -748,3 +748,12 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
 @layer layout {
   #listing { min-height: var(--vh-small); }
 }
+
+/* Remind me (BOLO-149): sheet with sale milestones. Tokens only */
+@layer components {
+  .remind-sheet .sheet-body { display: flex; flex-direction: column; gap: var(--space-s); padding: var(--space-m); }
+  .remind-list { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-xs); }
+  .remind-google { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2xs); }
+  .remind-note { font-size: var(--step--1); margin: 0; }
+  .sale-prep ol { margin: var(--space-xs) 0 0; padding-left: var(--space-m); }
+}

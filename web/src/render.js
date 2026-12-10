@@ -17,6 +17,7 @@ import { mapsUrl } from "./map.js";
 import { priceShort, rowNumber, STATUS_KEYS, statusText, ticketAction } from "./view.js";
 import { formatDate } from "./format.ts";
 import { concertPath } from "./shared/paths.ts";
+import { reminderMilestones } from "./reminders.js";
 import { hideToast, showToast } from "./toast.js";
 import { avatarHue, initials } from "./band-avatar.js";
 import { canShareNatively } from "./native-ui.js";
@@ -105,6 +106,15 @@ function shareButton(c, anchor, status) {
     el("p", { id: `${dialogId}-titulo`, class: "share-dialog-title" }, t("shareDialogTitle", { artist: c.artist ?? "", city: c.city ?? "" })),
     input, dialogStatus, el("div", { class: "share-dialog-actions" }, copy, close));
   return { button, dialog };
+}
+
+// "Remind me" (BOLO-149): only if there are future sale milestones; the sheet loads on demand
+export function remindButton(c, anchor) {
+  const input = { date: c.date, date_end: c.dateEnd, time: c.time, status: c.status, history: c.history, ticket_url: c.ticketUrl, sale: c.sale };
+  if (!reminderMilestones(input, new Date()).length) return null;
+  const button = el("button", { type: "button", class: "remind", id: `${anchor}-avisame-btn`, "aria-label": t("remindButtonFor", { band: c.artist ?? "", city: c.city ?? "", date: c.fullDate ?? c.date }) }, t("remindButton"));
+  button.addEventListener("click", () => import("./reminder-sheet.js").then((m) => m.openReminderSheet(c)));
+  return button;
 }
 
 // "Add to calendar" button (.ics) + Google link; null if the concert date/time is not valid
@@ -241,13 +251,14 @@ function concertItem(c, anchor, status, linkBands, pageLink = true, rowNo = 0) {
     if (page) { primary.push(page); narrowCopy = narrowOf(page, "menu-page"); page = null; }
     else if (directions) { primary.push(directions); narrowCopy = narrowOf(directions, "menu-directions"); directions = null; }
   }
+  const remind = off ? null : remindButton(c, anchor);
   const calendar = off ? null : calendarActions(c); // an event that does not happen is not saved to the calendar
   const share = shareButton(c, anchor, status);
   const report = c.slug ? renderReportDialog({ id: `${anchor}-reportar`, slug: c.slug, buttonLabel: t("reportErrorFor", labelParams(c)) }) : null;
   // Mobile: "Tickets" moves into the menu (the class hides it on wide rows via container query)
   const ticketCopy = ticket ? externalLink(ticket.url, t(ticket.kind === "soldOut" ? "ticketsSoldOut" : "tickets"), "menu-tickets menu-only-narrow") : null;
   if (ticketCopy) ticketCopy.addEventListener("click", trackTicketClick);
-  menu.push(...[ticketCopy, narrowCopy, page, directions, calendar, share.button, report?.button].filter(Boolean));
+  menu.push(...[remind, ticketCopy, narrowCopy, page, directions, calendar, share.button, report?.button].filter(Boolean));
   const menuLabel = t("moreActionsFor", labelParams(c));
   const actions = el("div", { class: "row-actions concert-actions" }, ...(priceNode ? [priceNode] : []), ...primary);
   const fixed = el("div", { class: "row-fixed" }, ...(heart ? [heart] : []),

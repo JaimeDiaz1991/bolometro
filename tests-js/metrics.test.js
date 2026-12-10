@@ -220,3 +220,22 @@ describe("MetricsDO and config", () => {
     expect(await map.text()).not.toContain("/metrics");
   });
 });
+
+describe("reminder_add (BOLO-149)", () => {
+  const known = async () => true;
+  it("validates channel and milestone and rejects band_id and foreign keys", async () => {
+    const { validateEvent } = await import("../worker/metrics.js");
+    expect((await validateEvent({ name: "reminder_add", channel: "ics", milestone: "presale" }, known)).event).toEqual({ name: "reminder_add", channel: "ics", milestone: "presale" });
+    for (const bad of [
+      { name: "reminder_add", channel: "ics" },
+      { name: "reminder_add", channel: "sms", milestone: "presale" },
+      { name: "reminder_add", channel: "ics", milestone: "presale", band_id: "x" },
+      { name: "visit", favorites_count: 0, returning: false, channel: "ics" },
+    ]) expect((await validateEvent(bad, known)).error).toBeTruthy();
+  });
+  it("aggregates counters without slug", async () => {
+    const c = applyEvent(emptyCounters(), { name: "reminder_add", channel: "google", milestone: "on_sale" });
+    expect(c.reminders).toMatchObject({ google: 1, on_sale: 1, ics: 0 });
+    expect(c.bands).toEqual({});
+  });
+});
