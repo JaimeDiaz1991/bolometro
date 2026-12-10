@@ -1,10 +1,10 @@
-// BOLO-150: franja de venta. Sin ejecutar todavia (npm run test:e2e).
+// BOLO-150: franja de venta (npm run test:e2e). Los conciertos usan la forma de la API: band {name, slug}.
 import { expect, test } from "@playwright/test";
 
-const concert = (slug, sale) => ({
-  slug, bandSlug: slug, artist: `Grupo ${slug}`, city: "Madrid", venue: "Sala", date: "2027-06-01", sale,
+const concert = (slug, sale, day) => ({
+  slug, band: { name: `Grupo ${slug}`, slug }, city: "Madrid", venue: `Sala ${slug}`, date: `2027-06-0${day}`, sale,
 });
-const FIXTURE = ["a", "b", "c"].map((s, i) => concert(s, { on_sale_at: `2026-12-0${9 + i}T10:00` }));
+const FIXTURE = ["a", "b", "c"].map((s, i) => concert(s, { on_sale_at: `2026-12-${String(9 + i).padStart(2, "0")}T10:00` }, i + 1));
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-08T11:00:00Z") });
