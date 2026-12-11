@@ -77,11 +77,21 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           # No fromJSON() here: GitHub evaluates env even if the output is empty and the job breaks.
           SALIDA: ${{ steps.claude.outputs.structured_output }}
+          # Fallback (BOLO-171): the output can arrive empty; the execution file always has the result.
+          EJECUCION: ${{ steps.claude.outputs.execution_file }}
         shell: bash
         run: |
           set -euo pipefail
           VEREDICTO="$(jq -r '.veredicto // empty' <<<"${SALIDA:-}" 2>/dev/null || true)"
           RESUMEN="$(jq -r '.resumen // empty' <<<"${SALIDA:-}" 2>/dev/null || true)"
+          if [[ -z "$VEREDICTO" && -f "${EJECUCION:-}" ]]; then
+            SALIDA="$(jq -c '[.. | objects | select(.type? == "result") | .structured_output? | select(. != null)] | last // empty' "$EJECUCION" 2>/dev/null || true)"
+            if [[ -z "$SALIDA" || "$SALIDA" == "null" ]]; then
+              SALIDA="$(jq -c '[.. | objects | select(.name? == "StructuredOutput") | .input?] | last // empty' "$EJECUCION" 2>/dev/null || true)"
+            fi
+            VEREDICTO="$(jq -r '.veredicto // empty' <<<"${SALIDA:-}" 2>/dev/null || true)"
+            RESUMEN="$(jq -r '.resumen // empty' <<<"${SALIDA:-}" 2>/dev/null || true)"
+          fi
           if [[ -z "$VEREDICTO" ]]; then
             echo "::error::Claude no devolvió veredicto (revisa el paso «Revisión»)."
             exit 1
