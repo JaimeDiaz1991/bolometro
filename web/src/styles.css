@@ -791,3 +791,36 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
   span.tickets.sold-out { cursor: default; }
   .strip-action.remind { background: transparent; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--link); text-decoration: underline; cursor: pointer; }
 }
+
+/* Tickets block of the concert page (BOLO-148 B). Mobile first, tokens only, no inline style */
+@layer components {
+  .tickets-block { display: flex; flex-direction: column; gap: var(--space-s); margin-block: var(--space-m); padding: var(--space-m); border: var(--line-thick) solid var(--ink); background: var(--paper); color: var(--ink); }
+  .tickets-block h2, .tickets-block h3 { margin: 0; font-size: var(--step-1); }
+  .tickets-block h3 { font-size: var(--step-0); }
+  .tickets-block p, .tickets-block ul, .tickets-block ol { margin: 0; }
+  .tickets-block ul, .tickets-block ol { padding-inline-start: 0; list-style: none; }
+  .sale-state { font-weight: 700; }
+  .sale-main .sale-large { display: flex; align-items: center; justify-content: center; inline-size: 100%; min-block-size: var(--target); padding: var(--space-xs) var(--space-m); border: var(--line-thick) solid var(--red); border-radius: var(--radius-sm); background: var(--red); color: var(--paper); font: inherit; font-size: var(--step-1); font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+  .sale-main .sale-large.secondary { background: transparent; border-color: var(--ink); color: var(--ink); }
+  .sale-main span.sale-large { cursor: default; }
+  .sale-meta { display: flex; flex-direction: column; gap: var(--space-3xs); font-size: var(--step--1); }
+  .sale-timeline { display: flex; flex-direction: column; gap: var(--space-xs); border-inline-start: var(--line-thick) solid var(--gray); padding-inline-start: var(--space-s); }
+  .sale-step { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); min-block-size: var(--target); }
+  .sale-step.is-current { border-inline-start: var(--line-thick) solid var(--red); margin-inline-start: calc(-1 * var(--space-s) - var(--line-thick)); padding-inline-start: var(--space-s); font-weight: 700; }
+  .sale-step-when { font-size: var(--step--1); }
+  .sale-step-link, .sale-channel-link, .sale-resale { color: var(--link); text-decoration: underline; }
+  .sale-step-link, .sale-channel-link, .sale-resale, .sale-step-remind, .sale-follow { display: inline-flex; align-items: center; min-block-size: var(--target); }
+  .sale-step-remind, .sale-follow { padding: 0 var(--space-s); border: var(--line-thin) solid var(--ink); border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+  .sale-channels { display: flex; flex-direction: column; gap: var(--space-2xs); }
+  .sale-channel { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); }
+  .sale-icon { inline-size: 1.25em; block-size: 1.25em; flex: none; }
+  .sale-channel-kind { font-size: var(--step--1); font-weight: 700; text-transform: uppercase; }
+  .sale-channel-host, .sale-channel-note, .sale-official-only { font-size: var(--step--1); }
+  /* .tickets-block ul resets list-style and padding with more specificity: the tips need it too */
+  .tickets-block .sale-tips { display: flex; flex-direction: column; gap: var(--space-2xs); list-style: disc; padding-inline-start: var(--space-m); }
+  .sale-where, .sale-soldout { display: flex; flex-direction: column; gap: var(--space-xs); }
+  /* The container is `main` (container-type: inline-size), the ancestor of the block */
+  @container (min-width: 40rem) {
+    .sale-main .sale-large { inline-size: auto; align-self: flex-start; }
+  }
+}

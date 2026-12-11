@@ -44,7 +44,7 @@ function snapshot(c, siblings, now, probe) {
   const state = stateOf(c, now, siblings);
   const [main] = saleTexts(state, now, currentLanguage());
   const action = primaryAction(state);
-  const signature = JSON.stringify([state.kind, action, main?.key, main?.params, state.isNew, state.isExtraDate, state.buyUrl, state.resale?.url]);
+  const signature = JSON.stringify([state.kind, action, main?.key, main?.params, state.isNew, state.isExtraDate, state.buyUrl, state.resale?.url, state.nextSteps.map((x) => [x.type, x.at, x.name])]);
   return { signature, kind: state.kind, action, instants: keyInstants(state) };
 }
 
