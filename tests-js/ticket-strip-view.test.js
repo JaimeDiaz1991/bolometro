@@ -37,10 +37,12 @@ describe("renderTicketStrip", () => {
     expect(a.getAttribute("aria-label").startsWith(a.textContent)).toBe(true);
     expect(a.getAttribute("aria-label")).toContain("Grupo r");
   });
-  it("avisame enlaza a la ficha del concierto", () => {
-    const a = renderTicketStrip([soon], opts).querySelector("a.strip-action");
-    expect(a.getAttribute("href")).toBe("/conciertos/s");
-    expect(a.hasAttribute("data-link")).toBe(true);
+  it("avisame es un boton (BOLO-149) cuyo nombre accesible empieza por el texto visible", () => {
+    const button = renderTicketStrip([soon], opts).querySelector("button.strip-action.remind");
+    expect(button).not.toBeNull();
+    expect(button.textContent).toBe("Av\u00edsame");
+    expect(button.getAttribute("aria-label").startsWith("Av\u00edsame")).toBe(true);
+    expect(renderTicketStrip([soon], opts).querySelector("a.strip-action")).toBeNull();
   });
   it("lleva el sello con la hora limite", () => {
     expect(renderTicketStrip([reg], opts).querySelector(".strip-stamp").textContent).toContain("22:00");

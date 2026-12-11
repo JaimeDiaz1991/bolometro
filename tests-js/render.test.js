@@ -552,11 +552,14 @@ describe("concert states", () => {
     expect(li.querySelector("button.share")).not.toBeNull();
   });
 
-  it("sold_out: secondary link with sold-out text, still pointing to the url; no link without url", () => {
-    const a = one({ status: "sold_out" }).querySelector("a.tickets.secondary");
-    expect(a.textContent).toBe("Entradas agotadas");
-    expect(a.getAttribute("href")).toBe("https://entradas.example/x");
-    expect(one({ status: "sold_out", ticketUrl: null }).querySelector("a.tickets")).toBeNull();
+  it("sold_out without official resale: plain text (BOLO-148), no link to sellers; with resale: secondary link to it", () => {
+    const li = one({ status: "sold_out" });
+    expect(li.querySelector("a.tickets")).toBeNull();
+    expect(li.querySelector("a.menu-tickets")).toBeNull();
+    expect(li.querySelector("span.tickets.secondary.sold-out").textContent).toBe("Entradas agotadas");
+    const resale = one({ status: "sold_out", sale: { resale: { name: "Fan to fan", url: "https://reventa.example/x" } } }).querySelector("a.tickets.secondary");
+    expect(resale.textContent).toBe("Reventa oficial");
+    expect(resale.getAttribute("href")).toBe("https://reventa.example/x");
   });
 
   it("free keeps the tickets button and the calendar actions", () => {

@@ -11,13 +11,13 @@ import { datesText } from "./date-picker.js";
 import { renderFavoriteButton } from "./favorite-button.js";
 import { filterConcerts, filterOptions, hasFilters, NO_FILTERS, sanitizeFilters } from "./filters.js";
 import { buildIcs, googleCalendarUrl, icsFilename } from "./ics.js";
-import { trackTicketClick } from "./analytics.js";
 import { currentLanguage, localHref, t } from "./i18n.js";
 import { mapsUrl } from "./map.js";
-import { priceShort, rowNumber, STATUS_KEYS, statusText, ticketAction } from "./view.js";
+import { priceShort, rowNumber, saleInput, STATUS_KEYS, statusText } from "./view.js";
 import { formatDate } from "./format.ts";
 import { concertPath } from "./shared/paths.ts";
-import { reminderMilestones } from "./reminders.js";
+import { remindButton, renderSaleAction, renderSaleStamp, stateOf } from "./sale-view.js";
+import { register as registerSale, start as startSaleClock, unregisterAll as unregisterSaleRows } from "./sale-clock.js";
 import { hideToast, showToast } from "./toast.js";
 import { avatarHue, initials } from "./band-avatar.js";
 import { canShareNatively } from "./native-ui.js";
@@ -25,7 +25,7 @@ import { bandFeedUrl } from "./shared/ical.js";
 import { renderSubscribe } from "./subscribe.js";
 import { pickFeatured, stampKind } from "./featured.js";
 import { canShowStrip } from "./ticket-strip.js";
-import { renderTicketStrip } from "./ticket-strip-view.js";
+import { renderTicketStrip, stripProbe } from "./ticket-strip-view.js";
 import { shareConcert, shareUrl, uniqueAnchors } from "./share.js";
 
 function el(tag, attributes = {}, ...children) {
@@ -110,14 +110,8 @@ function shareButton(c, anchor, status) {
   return { button, dialog };
 }
 
-// "Remind me" (BOLO-149): only if there are future sale milestones; the sheet loads on demand
-export function remindButton(c, anchor) {
-  const input = { date: c.date, date_end: c.dateEnd, time: c.time, status: c.status, history: c.history, ticket_url: c.ticketUrl, sale: c.sale };
-  if (!reminderMilestones(input, new Date()).length) return null;
-  const button = el("button", { type: "button", class: "remind", id: `${anchor}-avisame-btn`, "aria-label": t("remindButtonFor", { band: c.artist ?? "", city: c.city ?? "", date: c.fullDate ?? c.date }) }, t("remindButton"));
-  button.addEventListener("click", () => import("./reminder-sheet.js").then((m) => m.openReminderSheet(c)));
-  return button;
-}
+// "Remind me" (BOLO-149) lives in sale-view.js (it is also the main action of a row)
+export { remindButton };
 
 // "Add to calendar" button (.ics) + Google link; null if the concert date/time is not valid
 function calendarActions(c) {
@@ -176,7 +170,10 @@ function provenanceLine(c) {
   return line;
 }
 
-function concertItem(c, anchor, status, linkBands, pageLink = true, rowNo = 0) {
+// `sale`: { now, siblings } for saleState (siblings in saleInput shape, computed once per list)
+function concertItem(c, anchor, status, linkBands, pageLink = true, rowNo = 0, sale = {}) {
+  const now = sale.now ?? new Date();
+  const saleSt = stateOf(c, now, sale.siblings ?? []);
   const parts = c.dateParts ?? { day: "", month: "", weekday: "" };
   // The visual block is split in three; aria-label gives screen readers the full date (role=group: aria-label is not allowed on a bare <time>)
   const dateBlock = el("time", { class: "date-block", datetime: c.date, role: "group", "aria-label": c.fullDate ?? c.date },
@@ -205,7 +202,8 @@ function concertItem(c, anchor, status, linkBands, pageLink = true, rowNo = 0) {
   // Last change of the history ("Updated on"); only when there is a history
   if (c.updatedOn && c.history?.length) details.append(el("span", { class: "updated-on" }, t("updatedOn", { date: c.updatedOnText ?? formatDate(c.updatedOn, currentLanguage()) })));
   const off = c.status === "cancelled" || c.status === "postponed";
-  if (c.isNext || Object.hasOwn(STATUS_KEYS, c.status)) {
+  const stamp = renderSaleStamp(saleSt, now, { statusShown: Object.hasOwn(STATUS_KEYS, c.status) });
+  if (c.isNext || Object.hasOwn(STATUS_KEYS, c.status) || stamp) {
     const labels = el("span", { class: "labels" });
     if (c.isNext) labels.append(el("span", { class: "badge" }, t("next")));
     if (Object.hasOwn(STATUS_KEYS, c.status)) {
@@ -215,6 +213,7 @@ function concertItem(c, anchor, status, linkBands, pageLink = true, rowNo = 0) {
       const text = c.daysLeft === 0 ? t("today") : t("daysLeft", { count: c.daysLeft });
       labels.append(el("span", { class: "countdown" }, text));
     }
+    if (stamp) labels.append(stamp);
     details.prepend(labels);
   }
   const li = el("li", { id: anchor, tabindex: "-1", class: `concert${c.isNext ? " next" : ""}${off ? " concert--off" : ""}`, "data-date": c.date }, dateBlock, details);
@@ -229,13 +228,9 @@ function concertItem(c, anchor, status, linkBands, pageLink = true, rowNo = 0) {
   // Visible primary action: tickets, else concert page, else directions. The rest goes in the "more actions" menu
   const primary = [];
   const menu = [];
-  const ticket = ticketAction(c);
-  if (ticket) {
-    const sold = ticket.kind === "soldOut";
-    const link = externalLink(ticket.url, t(sold ? "ticketsSoldOut" : "tickets"), sold ? "tickets secondary" : "tickets");
-    link.addEventListener("click", trackTicketClick);
-    primary.push(link);
-  }
+  // BOLO-148: the main action comes from saleState (tickets, register, presale, remind me, official resale, sold out)
+  const ticket = off ? null : renderSaleAction(c, saleSt, { anchor, now, pageLink: false });
+  if (ticket) primary.push(ticket);
   let page = null;
   if (pageLink && c.slug) {
     page = el("a", { href: localHref(concertPath(c.slug)), "data-link": "", class: "concert-link", "aria-label": t("concertPageFor", { city: c.city, date: c.fullDate ?? c.date }) }, t("concertPage"));
@@ -253,13 +248,13 @@ function concertItem(c, anchor, status, linkBands, pageLink = true, rowNo = 0) {
     if (page) { primary.push(page); narrowCopy = narrowOf(page, "menu-page"); page = null; }
     else if (directions) { primary.push(directions); narrowCopy = narrowOf(directions, "menu-directions"); directions = null; }
   }
-  const remind = off ? null : remindButton(c, anchor);
+  // When "Remind me" is already the main action, the menu copy only shows on narrow rows (the main one is hidden there)
+  const remind = off ? null : remindButton(c, anchor, { now, className: ticket?.tagName === "BUTTON" ? "remind menu-only-narrow" : "remind" });
   const calendar = off ? null : calendarActions(c); // an event that does not happen is not saved to the calendar
   const share = shareButton(c, anchor, status);
   const report = c.slug ? renderReportDialog({ id: `${anchor}-reportar`, slug: c.slug, buttonLabel: t("reportErrorFor", labelParams(c)) }) : null;
   // Mobile: "Tickets" moves into the menu (the class hides it on wide rows via container query)
-  const ticketCopy = ticket ? externalLink(ticket.url, t(ticket.kind === "soldOut" ? "ticketsSoldOut" : "tickets"), "menu-tickets menu-only-narrow") : null;
-  if (ticketCopy) ticketCopy.addEventListener("click", trackTicketClick);
+  const ticketCopy = ticket?.tagName === "A" ? renderSaleAction(c, saleSt, { anchor, now, pageLink: false, className: "menu-tickets menu-only-narrow" }) : null;
   menu.push(...[remind, ticketCopy, narrowCopy, page, directions, calendar, share.button, report?.button].filter(Boolean));
   const menuLabel = t("moreActionsFor", labelParams(c));
   const actions = el("div", { class: "row-actions concert-actions" }, ...(priceNode ? [priceNode] : []), ...primary);
@@ -271,7 +266,8 @@ function concertItem(c, anchor, status, linkBands, pageLink = true, rowNo = 0) {
 
 
 // BOLO-109: featured next-concert block in poster format (negative on the left, band and actions on the right)
-function renderFeatured(c, anchor) {
+function renderFeatured(c, anchor, sale = {}) {
+  const now = sale.now ?? new Date();
   const lang = currentLanguage();
   const label = labelParams(c);
   const [y, m, d] = c.date.split("-").map(Number);
@@ -289,16 +285,11 @@ function renderFeatured(c, anchor) {
   if (c.styleName) kicker.append(" ", el("span", { class: "featured-style" }, c.styleName));
   const off = c.status === "cancelled" || c.status === "postponed";
   const actions = el("div", { class: "featured-actions" });
-  const ticket = ticketAction(c);
   const named = (text) => t("featuredTicketsFor", { label: text, band: label.band, place: label.place, date: label.date });
+  // BOLO-148: same action as the rows (amount only when there is one, never a dangling separator)
+  const ticket = off ? null : renderSaleAction(c, stateOf(c, now, sale.siblings ?? []), { anchor, now, withPrice: true, labelKey: "featuredTicketsFor", pageLink: false });
   if (ticket) {
-    const sold = ticket.kind === "soldOut";
-    // Never a dangling separator with an empty price: the amount is only appended when there is one
-    const text = !sold && c.price?.text ? t("featuredTickets", { price: c.price.text }) : t(sold ? "ticketsSoldOut" : "tickets");
-    const link = externalLink(ticket.url, text, sold ? "tickets secondary" : "tickets");
-    link.setAttribute("aria-label", named(text));
-    link.addEventListener("click", trackTicketClick);
-    actions.append(link);
+    actions.append(ticket);
   } else if (c.slug) {
     const text = t("concertPage");
     const page = el("a", { href: localHref(concertPath(c.slug)), "data-link": "", class: "concert-link", "aria-label": named(text) }, text);
@@ -458,7 +449,9 @@ export function renderList(container, view, state = {}, opts = {}) {
   const anchors = new Map(view.concerts.map((c, i) => [c, uniqueAnchors(view.concerts)[i]]));
   // Live region: it must exist before its text changes
   const shareStatus = el("p", { class: "share-status", role: "status", "aria-live": "polite" });
+  const siblingInputs = view.concerts.map(saleInput); // for "new date" (computed once per list)
   const paintList = () => {
+    unregisterSaleRows(); // one clock for the page: forget the previous rows (and their timer) before repainting
     // A city chosen on the map filters the list (not in the URL)
     const listed = state.mapCity ? filtered.filter((c) => c.city === state.mapCity) : filtered;
     listedCount = listed.length;
@@ -466,11 +459,29 @@ export function renderList(container, view, state = {}, opts = {}) {
     // BOLO-109: without filters the first upcoming concert is featured and the list starts at the second
     const top = wantFeatured ? pickFeatured(listed, state) : null;
     const rest = top ? listed.filter((c) => c !== top) : listed;
-    featuredSlot.replaceChildren(...(top ? [renderFeatured(top, anchors.get(top))] : []));
+    if (top) {
+      // BOLO-148: the featured card is also on the clock (own build; the clock replaces it when its sale state changes)
+      const buildFeatured = (now) => renderFeatured(top, anchors.get(top), { siblings: siblingInputs, now });
+      const card = buildFeatured(new Date());
+      registerSale(card, { concert: top, siblings: siblingInputs, build: buildFeatured });
+      featuredSlot.replaceChildren(card);
+    } else featuredSlot.replaceChildren();
     // BOLO-150: franja de venta (reloj real en el cliente, sin peticiones nuevas)
-    const strip = wantFeatured && canShowStrip(state) ? renderTicketStrip(listed, { now: new Date(), favorites: new Set(favorites.list()) }) : null;
-    stripSlot.replaceChildren(...(strip ? [strip] : []));
-    list.replaceChildren(...groupByMonth(rest, (i, n) => concertItem(rest[i], anchors.get(rest[i]), shareStatus, linkBands, true, n)));
+    if (wantFeatured && canShowStrip(state)) {
+      // BOLO-148: the strip is on the clock too (a hidden placeholder keeps its place while it has no candidates)
+      const buildStripNode = (now) => renderTicketStrip(listed, { now, favorites: new Set(favorites.list()) }) ?? el("div", { class: "strip-empty", hidden: "" });
+      const strip = buildStripNode(new Date());
+      registerSale(strip, { build: buildStripNode, probe: (now) => stripProbe(listed, now, new Set(favorites.list())) });
+      stripSlot.replaceChildren(strip);
+    } else stripSlot.replaceChildren();
+    list.replaceChildren(...groupByMonth(rest, (i, n) => {
+      const c = rest[i];
+      const build = (now) => concertItem(c, anchors.get(c), shareStatus, linkBands, true, n, { now, siblings: siblingInputs });
+      const li = build(new Date());
+      registerSale(li, { concert: c, siblings: siblingInputs, build });
+      return li;
+    }));
+    startSaleClock();
     cityNote.hidden = !state.mapCity;
     if (state.mapCity) {
       const clearCity = el("button", { type: "button", class: "clear-day" }, t("mapClearCity"));
@@ -640,7 +651,12 @@ export function renderBandCard(band, styles) {
 /** Concert page: the same card as the listing, without the link to itself. `status` is the live region. */
 export function renderConcertCard(container, c) {
   const status = el("p", { class: "list-status", role: "status", "aria-live": "polite" });
-  const list = el("ul", { class: "concerts", id: "concerts" }, concertItem(c, "concert", status, false, false));
+  unregisterSaleRows();
+  const build = (now) => concertItem(c, "concert", status, false, false, 0, { now });
+  const row = build(new Date());
+  registerSale(row, { concert: c, build });
+  startSaleClock();
+  const list = el("ul", { class: "concerts", id: "concerts" }, row);
   container.replaceChildren(list, status);
   const history = historySection(c.history ?? []);
   if (history) container.append(history);
