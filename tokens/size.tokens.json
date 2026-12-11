@@ -232,7 +232,7 @@
     },
     "nav-h": {
       "$type": "dimension",
-      "$value": "3rem",
+      "$value": "4rem",
       "$description": "Altura de la barra de navegacion inferior (movil)"
     },
     "target": {

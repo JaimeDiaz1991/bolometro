@@ -62,12 +62,13 @@ test("cabecera y pie: marca, navegación y enlace de accesibilidad", async ({ pa
   await expect(page.locator("header")).toMatchAriaSnapshot(`
     - paragraph: /Agenda de conciertos.+/
     - navigation "Bolómetro":
-      - link "Conciertos":
+      - link "Agenda":
         - /url: /
-      - link "Mis favoritos":
+      - link "Entradas":
+        - /url: /entradas
+      - link "Favoritos":
         - /url: /favorites
-      - link "Sugerir un grupo":
-        - /url: /sugerir
+      - button "Buscar"
     - group "Idioma":
       - button "ES" [pressed]
       - button "EN (English)": EN
