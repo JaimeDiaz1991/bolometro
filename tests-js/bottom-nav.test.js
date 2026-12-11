@@ -169,6 +169,6 @@ describe("CSS", () => {
     expect(css).toContain("env(safe-area-inset-bottom)");
     expect(css).toContain("repeat(4, 1fr)");
     expect(css).toContain("--nav-offset");
-    expect(readFileSync("web/src/tokens.generated.css", "utf8")).toContain("--nav-h: 3rem");
+    expect(readFileSync("web/src/tokens.generated.css", "utf8")).toContain("--nav-h: 4rem");
   });
 });

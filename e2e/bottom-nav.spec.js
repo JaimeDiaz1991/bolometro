@@ -1,4 +1,4 @@
-// BOLO-152: bottom nav on mobile (375x667). Not part of `npm test`: `npm run test:e2e`. Without running.
+// BOLO-152: bottom nav on mobile (375x667). Not part of `npm test`: `npm run test:e2e`.
 import { test, expect } from "@playwright/test";
 import { expectNoSeriousViolations } from "./helpers/axe.js";
 import { open, realTargets, seedStorage } from "./helpers/page.js";
@@ -65,9 +65,15 @@ test.describe("bottom nav", () => {
 
   test("no layout shift from the bar", async ({ page }) => {
     await open(page, "/");
+    // Only shifts that involve the bar itself (the page's own CLS from the listing is not this test's business).
     const cls = await page.evaluate(() => new Promise((resolve) => {
       let total = 0;
-      new PerformanceObserver((list) => { for (const e of list.getEntries()) if (!e.hadRecentInput) total += e.value; }).observe({ type: "layout-shift", buffered: true });
+      const bar = document.querySelector("body > nav.site-nav");
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) {
+          if (!e.hadRecentInput && e.sources.some((s) => s.node && (s.node === bar || bar.contains(s.node)))) total += e.value;
+        }
+      }).observe({ type: "layout-shift", buffered: true });
       setTimeout(() => resolve(total), 500);
     }));
     expect(cls).toBeLessThan(0.05);

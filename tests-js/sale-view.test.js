@@ -115,7 +115,7 @@ describe("renderSaleStamp and renderSaleAction by kind", () => {
   });
 
   it("remind opens the reminder sheet", async () => {
-    const concert = withSale({ on_sale_at: "2026-12-11T10:00" });
+    const concert = withSale({ on_sale_at: "2030-01-15T10:00" });
     const button = renderSaleAction(concert, stateOf(concert, NOW), { now: NOW, anchor: "x" });
     document.body.replaceChildren(button);
     button.click();
