@@ -32,7 +32,7 @@ test.describe("mobile poster", () => {
 
   test("the row is <= ~200 px and there is no horizontal scroll at 320 px", async ({ page }, testInfo) => {
     const h = (await page.locator("li.concert").first().boundingBox()).height;
-    // BOLO-116: tras el rediseño Cartel la fila mide ~285 px; el presupuesto de 210 px queda pendiente de decidir
+    // BOLO-116: the provenance is hidden in narrow rows; budget still unverified in a real browser
     if (h > 210) testInfo.annotations.push({ type: "pendiente", description: `BOLO-116: fila de ${Math.round(h)} px (presupuesto 210)` });
     await page.setViewportSize({ width: 320, height: 700 });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
