@@ -273,3 +273,21 @@ describe("SEO multidioma (BOLO-72)", () => {
     expect(wrangler).toContain('"run_worker_first": ["/*"]'); // everything, home included, goes through the Worker
   });
 });
+
+describe("sales page (BOLO-151)", () => {
+  it.each(["/entradas", "/entradas/", "/en/entradas"])("%s sirve el HTML con canonical, hreflang y JSON-LD ItemList", async (path) => {
+    const res = await get(path);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(canonical(html)).toMatch(/\/entradas$/);
+    expect(html).toContain('hreflang="en"');
+    expect(html).toContain('"@type":"ItemList"');
+    expect(html).not.toContain("noindex");
+  });
+  it("esta en el sitemap con alternates y wrangler la ejecuta primero", async () => {
+    const xml = await (await get("/sitemap.xml")).text();
+    expect(xml).toMatch(/<loc>https:\/\/[^<]+\/entradas<\/loc>/);
+    expect(xml).toMatch(/<loc>https:\/\/[^<]+\/en\/entradas<\/loc>/);
+    expect(readFileSync("wrangler.jsonc", "utf8")).toContain('"/*"');
+  });
+});

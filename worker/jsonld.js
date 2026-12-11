@@ -71,3 +71,21 @@ export function buildMusicEvent(c, { origin, today, now }) {
 export function jsonLdScript(object) {
   return `<script type="application/ld+json">${JSON.stringify(object).replace(/</g, "\\u003c")}</script>`;
 }
+
+const ITEM_LIST_MAX = 20;
+
+/** BOLO-151: ItemList de la agenda de ventas. `items`: `{ concert, opensAt }` (hito en hora de Madrid). */
+export function buildItemList(items, { origin, today, now }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    itemListElement: items.slice(0, ITEM_LIST_MAX).map(({ concert, opensAt }, i) => {
+      const event = buildMusicEvent(concert, { origin, today, now });
+      if (opensAt && event.offers) {
+        const validFrom = dateTime(opensAt.slice(0, 10), opensAt.slice(11));
+        event.offers = [event.offers].flat().map((o) => ({ ...o, validFrom }));
+      }
+      return { "@type": "ListItem", position: i + 1, item: event };
+    }),
+  };
+}

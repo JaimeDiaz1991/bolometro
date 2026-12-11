@@ -462,5 +462,19 @@
   "stripLast": "Last tickets and back on sale",
   "stripNew": "Just announced",
   "stripSeeAll": "See all",
-  "stripCardLabel": "{{label}}: {{band}}, {{place}}, {{date}}"
+  "stripCardLabel": "{{label}}: {{band}}, {{place}}, {{date}}",
+  "salesTitle": "Bolómetro · Ticket sales calendar",
+  "salesDescription": "When registrations, presales and general sales open for metal and rock concerts, soonest first.",
+  "salesHeading": "Ticket sales calendar",
+  "salesIntro": "What opens, what closes and what is nearly gone, in order of urgency.",
+  "salesSectionRegistration": "Registration open",
+  "salesSectionPresale": "Presales open",
+  "salesSectionSoon": "Upcoming sales",
+  "salesSectionLimited": "Last tickets",
+  "salesSectionBack": "Tickets back on sale",
+  "salesSectionNew": "New concerts",
+  "salesEmpty": "No sales are announced right now: every concert on the agenda already has tickets on sale.",
+  "salesEmptyLink": "See the concert agenda",
+  "salesAddFavorites": "Add all sale dates of my favourites to my calendar",
+  "salesRowLabel": "{{label}}: {{band}}, {{place}}, {{date}}"
 }

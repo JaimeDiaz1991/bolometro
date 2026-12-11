@@ -41,7 +41,7 @@ const EN_KEYS = {
   home: ["pageTitle", "metaDescription"],
 };
 // Path (unprefixed) of each route without slug
-const FIXED_PATHS = { favorites: "/favorites", accessibility: "/accesibilidad", privacy: "/privacidad", metrics: "/metrics", suggest: "/sugerir", design: "/design", home: "/" };
+const FIXED_PATHS = { favorites: "/favorites", accessibility: "/accesibilidad", privacy: "/privacidad", metrics: "/metrics", suggest: "/sugerir", design: "/design", sales: "/entradas", home: "/" };
 const NOINDEX_ROUTES = ["favorites", "metrics", "suggest", "design"];
 
 /** hreflang alternates of an unprefixed path: es, en and x-default (the Spanish version). */
@@ -81,6 +81,7 @@ export function pageMeta({ route, name, slug = "", city = "", date = "", lang = 
     return { ...base, title: "Bol\u00f3metro \u00b7 Privacidad", description: "Qu\u00e9 datos guarda Bol\u00f3metro en tu navegador y qu\u00e9 mide la anal\u00edtica an\u00f3nima de favoritos, que solo se activa si la aceptas." };
   }
   if (route === "suggest") return { ...base, title: "Bol\u00f3metro \u00b7 Sugiere un grupo", description: "Sugiere un grupo que a\u00fan no est\u00e1 en Bol\u00f3metro." };
+  if (route === "sales") return { ...base, title: "Bol\u00f3metro \u00b7 Agenda de venta de entradas", description: "Cu\u00e1ndo abren inscripciones, preventas y venta general de los conciertos de metal y rock. Ordenado por el hito m\u00e1s cercano." };
   if (route === "design") return { ...base, title: "Bol\u00f3metro \u00b7 Design tokens", description: "P\u00e1gina interna con los design tokens de Bol\u00f3metro." };
   if (route === "metrics") return { ...base, title: "Bol\u00f3metro \u00b7 M\u00e9tricas de favoritos", description: "M\u00e9tricas agregadas y an\u00f3nimas de favoritos." };
   const tpl = TEMPLATES[route];
@@ -140,6 +141,7 @@ export function buildSitemap({ bands, styles, concerts = [], festivals = [] }) {
     ...entry("/", dates.at(-1)),
     ...entry("/accesibilidad"),
     ...entry("/privacidad"),
+    ...entry("/entradas"),
     ...bands.flatMap((b) => entry(`/bands/${encodeURIComponent(b.slug)}`, b.updated_on)),
     ...styles.flatMap((s) => entry(`/styles/${encodeURIComponent(s.slug)}`)),
     ...concerts.flatMap((c) => entry(`/conciertos/${encodeURIComponent(c.slug)}`, c.checked_on)),

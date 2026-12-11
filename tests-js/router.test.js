@@ -13,6 +13,9 @@ describe("parseRoute", () => {
     ["/conciertos/itaca-burgos-2027-02-05", { name: "concert", slug: "itaca-burgos-2027-02-05" }],
     ["/conciertos/x/", { name: "concert", slug: "x" }],
     ["/accesibilidad", { name: "accessibility" }],
+    ["/entradas", { name: "sales" }],
+    ["/en/entradas", { name: "sales" }],
+    ["/entradas/", { name: "sales" }],
     ["/accesibilidad/", { name: "accessibility" }],
   ])("%s", (path, expected) => expect(parseRoute(path)).toEqual(expected));
 

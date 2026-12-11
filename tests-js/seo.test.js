@@ -91,7 +91,7 @@ describe("buildSitemap", () => {
       expect(xml).toContain(`<loc>${SITE_ORIGIN}${p}</loc>`);
     }
     expect(xml).not.toContain("b&c");
-    expect(count(xml, "<url>")).toBe(16); // 8 pages x 2 languages
+    expect(count(xml, "<url>")).toBe(18); // 9 pages x 2 languages
   });
 
   it("uses updated_on as lastmod (home: the latest)", () => {

@@ -44,3 +44,4 @@ Nada de esta lista se ha ejecutado todavía.
 | Dispositivos reales | Áreas táctiles, safe-area, capturas | |
 | Tema oscuro | Contraste visual del cartel completo | |
 | Rendimiento | INP, CLS y LCP | |
+| /entradas | Encabezados h2/h3 por hito, botón de calendario de favoritos y vacío con enlace; lector de pantalla | |

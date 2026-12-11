@@ -121,3 +121,22 @@ describe("jsonLdScript", () => {
     expect(JSON.parse(body).location.name).toContain("</script>");
   });
 });
+
+// BOLO-151: ItemList de la agenda de ventas
+import { buildItemList } from "../worker/jsonld.js";
+describe("buildItemList", () => {
+  const ev = { ...base, status: "scheduled", ticket_url: "https://t.example/e", sale: { onSaleAt: "2026-12-10T10:00" } };
+  it("ItemList de MusicEvent con offers.validFrom del hito", () => {
+    const list = buildItemList([{ concert: ev, opensAt: "2026-12-10T10:00" }], { origin: ORIGIN, today: TODAY });
+    expect(list["@type"]).toBe("ItemList");
+    expect(list.itemListElement[0].position).toBe(1);
+    const item = list.itemListElement[0].item;
+    expect(item["@type"]).toBe("MusicEvent");
+    expect([item.offers].flat()[0].validFrom).toBe("2026-12-10T10:00:00+01:00");
+  });
+  it("vacio y limite de 20", () => {
+    expect(buildItemList([], { origin: ORIGIN, today: TODAY }).itemListElement).toEqual([]);
+    const many = Array.from({ length: 25 }, () => ({ concert: ev, opensAt: "2026-12-10T10:00" }));
+    expect(buildItemList(many, { origin: ORIGIN, today: TODAY }).itemListElement).toHaveLength(20);
+  });
+});

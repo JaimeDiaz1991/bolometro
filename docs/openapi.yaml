@@ -23,6 +23,7 @@ paths:
         - { name: city, in: query, schema: { type: string }, description: "Area (concert `area`, or its city when it has none), ignoring case and accents; if no concert has that area, exact municipality" }
         - { name: from, in: query, schema: { type: string, format: date } }
         - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: sale, in: query, schema: { type: string, enum: [registration, presale, soon, limited, back, new] }, description: "Agenda de ventas (BOLO-151): solo las fechas de esa seccion. El servidor clasifica con el dia de Madrid; el cliente reparte con su reloj. Otro valor: 400" }
       responses:
         "200":
           description: Concerts. Headers ETag and Cache-Control.

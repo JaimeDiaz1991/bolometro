@@ -2,7 +2,7 @@
 // No single value, IP, user agent or identifier is stored: only counters per day (Europe/Madrid) x route x device x metric.
 export const METRICS = ["LCP", "INP", "CLS"];
 export const RATINGS = ["good", "needs-improvement", "poor"];
-export const ROUTES = ["/", "/bands/:slug", "/styles/:slug", "/conciertos/:slug", "/favorites", "/metrics", "/accesibilidad", "/privacidad", "other"];
+export const ROUTES = ["/", "/bands/:slug", "/styles/:slug", "/conciertos/:slug", "/favorites", "/metrics", "/accesibilidad", "/privacidad", "/entradas", "other"];
 export const DEVICES = ["mobile", "desktop"];
 export const NAVS = ["navigate", "reload", "back-forward", "prerender"];
 export const PHASES = ["ttfb", "load-delay", "load-time", "render-delay", "input-delay", "processing", "presentation-delay"];

@@ -84,5 +84,5 @@ describe("canShowStrip", () => {
     expect(canShowStrip({ filters: { q: "x" } })).toBe(false);
     expect(canShowStrip({ filters: {}, mapCity: "Madrid" })).toBe(false);
   });
-  it("STRIP_HREF es la agenda", () => expect(STRIP_HREF).toBe("/"));
+  it("STRIP_HREF es la agenda de ventas", () => expect(STRIP_HREF).toBe("/entradas"));
 });

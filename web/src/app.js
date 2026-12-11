@@ -1,7 +1,7 @@
 // Page flow: "loading" -> API -> listing, or an error with retry.
 import * as defaultApi from "./api.js";
 import { fetchConcerts } from "./api.js";
-import { bandsWithConcerts, bandsWithStyle, hasFilters, NO_FILTERS, readFilters, writeFilters } from "./filters.js";
+import { bandsWithConcerts, filterConcerts, bandsWithStyle, hasFilters, NO_FILTERS, readFilters, writeFilters } from "./filters.js";
 import { overlaps } from "./date-range.js";
 import { track } from "./analytics.js";
 import { favorites } from "./favorites.js";
@@ -262,6 +262,7 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   if (route.name === "festival") return renderFestivalRoute();
   if (route.name === "accessibility") return renderAccessibilityRoute();
   if (route.name === "privacy") return renderPrivacyRoute();
+  if (route.name === "sales") return renderSalesRoute();
   if (route.name === "suggest") return renderSuggestRoute();
   if (route.name === "design") return renderDesignRoute();
 
@@ -304,6 +305,33 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
     } catch (error) {
       if (superseded()) return;
       if (error?.kind === "notfound") return showNotFound();
+      console.error(error);
+      headNames.set(listing, { route });
+      redraws.set(listing, () => renderError(listing, () => renderRoute({ listing, extras }, route, api, { focus: true }), error?.kind));
+    }
+    refresh(listing);
+    applyRouteHead(listing, route);
+    listing.setAttribute("aria-busy", "false");
+    finish();
+  }
+
+  // Agenda de ventas (BOLO-151): se clasifica en cliente con el reloj real
+  async function renderSalesRoute() {
+    listing.setAttribute("aria-busy", "true");
+    redraws.set(listing, () => renderLoading(listing));
+    refresh(listing);
+    try {
+      const filters = readFilters(location.search);
+      const data = await api.fetchConcerts({ style: filters.style || undefined });
+      const { paintSales } = await import("./sales-view.js"); // carga bajo demanda: la portada no paga este JS
+      if (superseded()) return;
+      const favs = favorites.list();
+      const concerts = toViewModel(data, currentLanguage()).concerts.map((vm, i) => ({ ...data.concerts[i], ...vm, bandSlug: data.concerts[i].band?.slug, artist: data.concerts[i].band?.name ?? vm.artist }));
+      const shown = filterConcerts(concerts, { city: filters.city, onlyFavorites: filters.onlyFavorites }, favs);
+      headNames.set(listing, { route });
+      redraws.set(listing, () => paintSales(listing, shown, { favorites: new Set(favs), favoriteSlugs: favs }));
+    } catch (error) {
+      if (superseded()) return;
       console.error(error);
       headNames.set(listing, { route });
       redraws.set(listing, () => renderError(listing, () => renderRoute({ listing, extras }, route, api, { focus: true }), error?.kind));

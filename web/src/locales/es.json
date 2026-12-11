@@ -462,5 +462,19 @@
   "stripLast": "Últimas entradas y vuelven a salir",
   "stripNew": "Recién anunciados",
   "stripSeeAll": "Ver todo",
-  "stripCardLabel": "{{label}}: {{band}}, {{place}}, {{date}}"
+  "stripCardLabel": "{{label}}: {{band}}, {{place}}, {{date}}",
+  "salesTitle": "Bolómetro · Agenda de venta de entradas",
+  "salesDescription": "Cuándo abren inscripciones, preventas y venta general de los conciertos de metal y rock. Ordenado por el hito más cercano.",
+  "salesHeading": "Agenda de venta de entradas",
+  "salesIntro": "Qué abre, qué cierra y qué queda poco, en orden de urgencia.",
+  "salesSectionRegistration": "Inscripciones abiertas",
+  "salesSectionPresale": "Preventas abiertas",
+  "salesSectionSoon": "Próximas ventas",
+  "salesSectionLimited": "Últimas entradas",
+  "salesSectionBack": "Entradas de nuevo a la venta",
+  "salesSectionNew": "Conciertos nuevos",
+  "salesEmpty": "Ahora mismo no hay ventas anunciadas: todos los conciertos de la agenda ya tienen entradas a la venta.",
+  "salesEmptyLink": "Ver la agenda de conciertos",
+  "salesAddFavorites": "Añadir todas las fechas de venta de mis favoritos a mi calendario",
+  "salesRowLabel": "{{label}}: {{band}}, {{place}}, {{date}}"
 }

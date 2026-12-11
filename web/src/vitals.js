@@ -2,7 +2,7 @@
 // The `web-vitals` library is loaded with a dynamic import() only with consent: it is not on the critical path.
 // Limitation: in a SPA everything is attributed to the route of the initial load; soft navigations are not measured separately.
 import { hasVitalsConsent } from "./consent.js";
-import { ACCESSIBILITY_PATH, CONCERT_SEGMENT, PRIVACY_PATH, stripLangPrefix } from "./shared/paths.ts";
+import { ACCESSIBILITY_PATH, CONCERT_SEGMENT, PRIVACY_PATH, SALES_PATH, stripLangPrefix } from "./shared/paths.ts";
 
 export const VITALS_URL = "/api/vitals";
 // Read when the module loads: consent (and the report) may arrive after navigating inside the app
@@ -20,7 +20,7 @@ export function normalizeRoute(pathname) {
   if (path === "/") return "/";
   const page = path.match(/^\/([^/]+)\/[^/]+$/);
   if (page && ["bands", "styles", CONCERT_SEGMENT].includes(page[1])) return `/${page[1]}/:slug`;
-  return ["/favorites", "/metrics", ACCESSIBILITY_PATH, PRIVACY_PATH].includes(path) ? path : "other";
+  return ["/favorites", "/metrics", ACCESSIBILITY_PATH, PRIVACY_PATH, SALES_PATH].includes(path) ? path : "other";
 }
 
 /** By screen width, not by user agent. */

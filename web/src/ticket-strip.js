@@ -7,8 +7,7 @@ export const GROUP_LIMIT = 8;
 export const URGENT_HOURS = 72;
 export const SOON_DAYS = 14;
 export const GROUP_IDS = ["urgent", "soon", "last", "new"];
-// TODO: /entradas cuando exista
-export const STRIP_HREF = "/";
+export const STRIP_HREF = "/entradas";
 
 const HOUR_MS = 3_600_000;
 

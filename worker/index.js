@@ -29,6 +29,8 @@
 // /api/concerts (BOLO-15) is also kept in the Cache API, keyed by filters, data hash, Madrid day and deployment;
 // its TTL never goes past Madrid midnight.
 import { sanitizeFestival } from "./festivals.js";
+import { buildSalesAgenda } from "../web/src/sales-agenda.js";
+import { filterBySale, SALE_VALUES } from "./sale-filter.js";
 import { sanitizeProfile } from "./band-profile.js";
 import { defaultRepository } from "./repository.js";
 import { buildCoverage, buildReport, emptyCounters, durableMetrics, MAX_BODY, validateEvent } from "./metrics.js";
@@ -39,7 +41,7 @@ import { stripLangPrefix } from "../web/src/shared/paths.ts";
 import { SPECULATION_RULES } from "./speculation-rules.js";
 import { CACHE_CONTROL, ICAL_CACHE_CONTROL, concertsCacheControl, storedCacheControl } from "./cache-control.js";
 import { buildFeed } from "./ical.js";
-import { buildMusicEvent, jsonLdScript } from "./jsonld.js";
+import { buildItemList, buildMusicEvent, jsonLdScript } from "./jsonld.js";
 import { deliverFeedback, validateFeedback, verifyTurnstile } from "./feedback.js";
 import { applySecurityHeaders } from "./security-headers.js";
 import { MAX_REPORT_BYTES, normalizeReport } from "./csp-report.js";
@@ -195,7 +197,7 @@ async function getVitals(request, metrics) {
 function concertsCacheKey(url, dataVersion, today, deployment) {
   const q = url.searchParams;
   const key = new URLSearchParams();
-  for (const name of ["band", "bandIds", "style", "city", "from", "to", "festivals"]) {
+  for (const name of ["band", "bandIds", "style", "city", "from", "to", "festivals", "sale"]) {
     if (q.has(name)) key.set(name, q.get(name));
   }
   key.set("v", dataVersion);
@@ -207,6 +209,13 @@ function concertsCacheKey(url, dataVersion, today, deployment) {
 // GET/HEAD /api/concerts through the edge cache; any cache failure falls back to computing the answer
 async function cachedConcerts(request, url, env, repository, now, cache) {
   const today = todayInMadrid(now);
+  // sale= depends on the hour (72 h / 14 day windows): no daily edge cache, short TTL
+  if (url.searchParams.has("sale")) {
+    const body = await concerts(url, repository, today, now);
+    if (body instanceof Response) return body;
+    const text = JSON.stringify(body);
+    return respond(request, text, await etagOf(text), "public, max-age=60, s-maxage=60");
+  }
   const cacheControl = concertsCacheControl(now);
   let key = null;
   if (cache && repository.dataVersion) {
@@ -221,7 +230,7 @@ async function cachedConcerts(request, url, env, repository, now, cache) {
     }
   }
 
-  const body = await concerts(url, repository, today);
+  const body = await concerts(url, repository, today, now);
   if (body instanceof Response) return body; // 400: not cached
   const text = JSON.stringify(body);
   const etag = await etagOf(text);
@@ -237,7 +246,7 @@ async function cachedConcerts(request, url, env, repository, now, cache) {
 }
 
 // Body of /api/concerts, or the 400 Response
-async function concerts(url, repository, today) {
+async function concerts(url, repository, today, now = new Date()) {
   const q = url.searchParams;
   const from = q.get("from");
   const to = q.get("to");
@@ -246,6 +255,8 @@ async function concerts(url, repository, today) {
   }
   const festivals = q.get("festivals") ?? "include";
   if (!["include", "exclude", "only"].includes(festivals)) return json({ error: "Invalid festivals" }, 400);
+  const sale = q.get("sale");
+  if (sale !== null && !SALE_VALUES.includes(sale)) return json({ error: "Invalid sale" }, 400);
   const band = q.get("band") || undefined;
   const { ids, error } = parseIds(q.get("bandIds"));
   if (error) return json({ error }, 400);
@@ -258,7 +269,9 @@ async function concerts(url, repository, today) {
     style: q.get("style") || undefined,
     festivals,
   });
-  const result = filterConcerts(list, { city: q.get("city"), to }).map(sanitizeConcert);
+  const filtered = filterConcerts(list, { city: q.get("city"), to }).map(sanitizeConcert);
+  // sale=: el servidor solo conoce el dia; el cliente reparte con su reloj
+  const result = sale ? filterBySale(filtered, sale, now) : filtered;
 
   // artist/sources only when the answer is about a single band (keeps the front working)
   const bands = await repository.listBands();
@@ -432,6 +445,15 @@ async function homePage(request, asset, repository, today, lang) {
   return withHtml(request, asset, meta);
 }
 
+// /entradas (BOLO-151): metas, ItemList JSON-LD con los hitos de venta mas cercanos y noscript vacio
+async function salesPage(request, asset, repository, today, lang, now) {
+  const meta = pageMeta({ route: "sales", lang });
+  const list = (await repository.listConcerts({ from: today })).map((c) => ({ ...sanitizeConcert(c), bandSlug: c.band?.slug }));
+  const items = buildSalesAgenda(list, { now }).flatMap((s) => s.items).map((i) => ({ concert: i.concert, opensAt: i.state.opensAt ?? i.state.closesAt }));
+  meta.jsonld = jsonLdScript(buildItemList(items, { origin: SITE_ORIGIN, today, now }));
+  return withHtml(request, asset, meta);
+}
+
 // /speculationrules.json (BOLO-90): prerender rules announced by the Speculation-Rules header of the HTML responses
 async function speculationRules(request) {
   const text = JSON.stringify(SPECULATION_RULES);
@@ -455,7 +477,7 @@ async function withHtml(request, asset, meta, status = 200) {
 }
 
 // Paths (unprefixed) the Worker serves as SPA; the rest under /en goes to the assets (404 page)
-const isFrontRoute = (path) => /^\/(bands|styles|conciertos|festivals)\/[^/.]+\/?$/.test(path) || /^\/(favorites|metrics|accesibilidad|privacidad|sugerir|design)\/?$/.test(path) || path === "/";
+const isFrontRoute = (path) => /^\/(bands|styles|conciertos|festivals)\/[^/.]+\/?$/.test(path) || /^\/(favorites|metrics|accesibilidad|privacidad|sugerir|design|entradas)\/?$/.test(path) || path === "/";
 
 /**
  * Handles a request. `options` lets tests inject the time and the repository.
@@ -486,13 +508,15 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
     const privacy = /^\/privacidad\/?$/.test(path);
     const suggest = /^\/sugerir\/?$/.test(path);
     const design = /^\/design\/?$/.test(path);
-    const spa = page || favorites || metricsPage || accessibility || privacy || suggest || design || path === "/";
+    const sales = /^\/entradas\/?$/.test(path);
+    const spa = sales || page || favorites || metricsPage || accessibility || privacy || suggest || design || path === "/";
     if (spa && (request.method === "GET" || request.method === "HEAD")) {
       const res = await env.ASSETS.fetch(new Request(new URL("/", url), request));
       if (res.status !== 200) return res;
       if (favorites) return withHtml(request, res, pageMeta({ route: "favorites", lang }));
       if (metricsPage) return withHtml(request, res, pageMeta({ route: "metrics", lang }));
       if (accessibility) return withHtml(request, res, pageMeta({ route: "accessibility", lang }));
+      if (sales) return salesPage(request, res, repository, todayInMadrid(now), lang, now);
       if (design) return withHtml(request, res, pageMeta({ route: "design", lang }));
       if (suggest) return withHtml(request, res, pageMeta({ route: "suggest", lang }));
       if (privacy) return withHtml(request, res, pageMeta({ route: "privacy", lang }));
