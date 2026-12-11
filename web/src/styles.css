@@ -836,7 +836,6 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
 
 @layer components {
 @media (pointer: coarse), (max-width: 35rem) {
-    /* Before bottom-nav.js moves it, the empty nav in the strip would add a gap and flip the masthead layout (CLS, BOLO-170) */
     .topstrip > .site-nav { display: none; }
     :root { --nav-offset: calc(var(--nav-h) + env(safe-area-inset-bottom)); }
     body { padding-bottom: var(--nav-offset); }
