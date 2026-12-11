@@ -495,5 +495,16 @@
   "saleFollowFor": "Follow {{band}}, {{city}}, {{date}}",
   "saleTipCard": "Always pay by card: it lets you claim if something goes wrong.",
   "saleTipStrangers": "Never buy from strangers or through private messages.",
-  "saleTipNominal": "If tickets are named, check that the name is yours or that it can be changed."
+  "saleTipNominal": "If tickets are named, check that the name is yours or that it can be changed.",
+  "navAriaLabel": "Bolómetro",
+  "navHome": "Agenda",
+  "navTickets": "Tickets",
+  "navFavorites": "Favorites",
+  "navSearch": "Search",
+  "navSalesWeek_one": "{{count}} sale this week",
+  "navSalesWeek_other": "{{count}} sales this week",
+  "ticketsTitle": "Bolómetro · Tickets: sales and presales",
+  "ticketsDescription": "Which tickets go on sale or are in presale this week, and which are running out.",
+  "ticketsHeading": "Tickets",
+  "ticketsEmpty": "No upcoming sales."
 }

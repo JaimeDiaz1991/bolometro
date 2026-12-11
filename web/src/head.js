@@ -13,7 +13,7 @@ export const pathOf = (route) =>
   route.name === "band" ? `/bands/${encodeURIComponent(route.slug)}` : route.name === "style" ? `/styles/${encodeURIComponent(route.slug)}`
     : route.name === "festival" ? `/festivals/${encodeURIComponent(route.slug)}`
     : route.name === "concert" ? concertPath(route.slug)
-    : route.name === "favorites" ? "/favorites" : route.name === "metrics" ? "/metrics" : route.name === "accessibility" ? ACCESSIBILITY_PATH : route.name === "privacy" ? PRIVACY_PATH : route.name === "suggest" ? SUGGEST_PATH : route.name === "design" ? DESIGN_PATH : "/";
+    : route.name === "favorites" ? "/favorites" : route.name === "tickets" ? "/entradas" : route.name === "metrics" ? "/metrics" : route.name === "accessibility" ? ACCESSIBILITY_PATH : route.name === "privacy" ? PRIVACY_PATH : route.name === "suggest" ? SUGGEST_PATH : route.name === "design" ? DESIGN_PATH : "/";
 
 /** hreflang of indexable pages: es, en and x-default (the Spanish version). Same order as the Worker. */
 export const alternatesOf = (route) => [
@@ -28,6 +28,7 @@ function texts({ route, name }) {
   if (route.name === "festival") return { title: t("festivalTitle", { festival: name }), heading: name, description: t("festivalDescription", { festival: name }) };
   if (route.name === "concert") return { title: t("concertTitle", { name }), heading: name, description: t("concertDescription", { name }) };
   if (route.name === "favorites") return { title: t("favoritesTitle"), heading: t("favoritesHeading"), description: t("favoritesDescription") };
+  if (route.name === "tickets") return { title: t("ticketsTitle"), heading: t("ticketsHeading"), description: t("ticketsDescription") };
   if (route.name === "metrics") return { title: t("metricsTitle"), heading: t("metricsHeading"), description: t("metricsDescription") };
   if (route.name === "accessibility") return { title: t("accessibilityTitle"), heading: t("accessibilityHeading"), description: t("accessibilityDescription") };
   if (route.name === "privacy") return { title: t("privacyTitle"), heading: t("privacyHeading"), description: t("privacyDescription") };

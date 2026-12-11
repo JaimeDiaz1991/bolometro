@@ -11,6 +11,7 @@ import { paintFestival } from "./festival-view.js";
 import { paintAccessibility } from "./accessibility-view.js";
 import { paintDesign } from "./design-view.js";
 import { paintPrivacy } from "./privacy-view.js";
+import { paintTickets } from "./tickets-view.js";
 import { paintSuggest } from "./feedback-form.js";
 import { paintMetrics } from "./metrics-view.js";
 import { applyHead, setHeadContext } from "./head.js";
@@ -263,6 +264,7 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   if (route.name === "accessibility") return renderAccessibilityRoute();
   if (route.name === "privacy") return renderPrivacyRoute();
   if (route.name === "suggest") return renderSuggestRoute();
+  if (route.name === "tickets") return renderTicketsRoute();
   if (route.name === "design") return renderDesignRoute();
 
   // Concert page: one concert by slug plus a link to its band
@@ -338,6 +340,27 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   function renderDesignRoute() {
     headNames.set(listing, { route });
     redraws.set(listing, () => paintDesign(listing));
+    refresh(listing);
+    applyRouteHead(listing, route);
+    listing.setAttribute("aria-busy", "false");
+    finish();
+  }
+
+  // /entradas (BOLO-152): the sale strip alone, with no filters
+  async function renderTicketsRoute() {
+    listing.setAttribute("aria-busy", "true");
+    redraws.set(listing, () => renderLoading(listing));
+    refresh(listing);
+    try {
+      const data = await api.fetchConcerts();
+      if (superseded()) return;
+      redraws.set(listing, () => paintTickets(listing, toViewModel(data, currentLanguage()).concerts));
+    } catch (error) {
+      if (superseded()) return;
+      console.error(error);
+      redraws.set(listing, () => renderError(listing, () => renderRoute({ listing, extras }, route, api, { focus: true }), error?.kind));
+    }
+    headNames.set(listing, { route });
     refresh(listing);
     applyRouteHead(listing, route);
     listing.setAttribute("aria-busy", "false");

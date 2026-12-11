@@ -7,8 +7,7 @@ export const GROUP_LIMIT = 8;
 export const URGENT_HOURS = 72;
 export const SOON_DAYS = 14;
 export const GROUP_IDS = ["urgent", "soon", "last", "new"];
-// TODO: /entradas cuando exista
-export const STRIP_HREF = "/";
+export const STRIP_HREF = "/entradas";
 
 const HOUR_MS = 3_600_000;
 
@@ -65,3 +64,19 @@ export function buildStrip(concerts, { now = new Date(), favorites = new Set() }
 
 /** Same rule as the featured block: no filters, search, day or map city. */
 export const canShowStrip = canFeature;
+
+const WEEK_MS = 7 * 24 * HOUR_MS;
+
+/** BOLO-152: how many sales matter this week: open presales/registrations plus sales opening in 7 days or less. */
+export function salesThisWeek(concerts, now = new Date()) {
+  let n = 0;
+  for (const c of concerts) {
+    const state = saleState(c, now, []);
+    if (state.kind === "presale_open" || state.kind === "registration_open") n++;
+    else if (state.kind === "on_sale_soon") {
+      const ahead = (instant(state.opensAt) ?? Infinity) - now.getTime();
+      if (ahead > 0 && ahead <= WEEK_MS) n++;
+    }
+  }
+  return n;
+}

@@ -2,12 +2,13 @@
 import { withTransition } from "./view-transition.js";
 import { ACCESSIBILITY_PATH, CONCERT_SEGMENT, DESIGN_PATH, PRIVACY_PATH, stripLangPrefix, SUGGEST_PATH } from "./shared/paths.ts";
 
-/** pathname -> { name: "home" | "favorites" | "metrics" | "accessibility" | "privacy" } | { name: "band"|"style"|"concert"|"festival", slug } | { name: "notfound" } */
+/** pathname -> { name: "home" | "tickets" | "favorites" | "metrics" | "accessibility" | "privacy" } | { name: "band"|"style"|"concert"|"festival", slug } | { name: "notfound" } */
 export function parseRoute(pathname) {
   // The /en prefix (English version) changes the language, not the route
   const path = stripLangPrefix(pathname).path.replace(/\/+$/, "");
   if (path === "") return { name: "home" };
   if (path === "/favorites") return { name: "favorites" };
+  if (path === "/entradas") return { name: "tickets" };
   if (path === "/metrics") return { name: "metrics" };
   if (path === ACCESSIBILITY_PATH) return { name: "accessibility" };
   if (path === DESIGN_PATH) return { name: "design" };

@@ -5,13 +5,15 @@ import { whenActivated } from "./prerender.js";
 import { refreshRoute, renderRoute } from "./app.js";
 import { applyStaticTranslations, initI18n, t } from "./i18n.js";
 import { mountLanguageSwitcher } from "./language-switcher.js";
-import { parseRoute, startRouter } from "./router.js";
+import { navigate, parseRoute, startRouter } from "./router.js";
 import { initConsent, refreshConsent } from "./consent-banner.js";
 import { trackVisit } from "./analytics.js";
 import { startVitals } from "./vitals.js";
 import { renderSiteFooter } from "./site-footer.js";
 import { mountToast } from "./toast.js";
-import { localizeLinks, markCurrentNav } from "./site-nav.js";
+import { focusSearch, localizeLinks, markCurrentNav, paintCount, refreshSiteNav, renderSiteNav } from "./site-nav.js";
+import { placeNav, watchKeyboard } from "./bottom-nav.js";
+import { salesThisWeek } from "./ticket-strip.js";
 import { updateFavoriteButtons } from "./favorite-button.js";
 import { fetchConcerts } from "./api.js";
 import { suggestLanguage } from "./language-suggestion.js";
@@ -25,12 +27,14 @@ applyStaticTranslations();
 mountToast();
 
 // Header nav: aria-current per route and a text counter (not only colour) for favorites
-const favCount = document.getElementById("fav-count");
 const siteNav = document.querySelector(".site-nav");
-const paintFavCount = () => {
-  const count = favorites.list().length;
-  if (favCount) favCount.textContent = count ? t("favoritesCount", { count }) : "";
-};
+renderSiteNav(siteNav);
+placeNav(siteNav);
+watchKeyboard();
+siteNav?.querySelector("#nav-search")?.addEventListener("click", () => focusSearch(navigate));
+const paintFavCount = () => paintCount(document.getElementById("fav-count"), favorites.list().length, "favoritesCount");
+// BOLO-152: sales of the week, computed with the real clock on every repaint (no second timer)
+const paintSalesCount = () => paintCount(document.getElementById("sales-count"), salesThisWeek(siteData?.concerts ?? []), "navSalesWeek");
 paintFavCount();
 favorites.subscribe(paintFavCount);
 let siteData = null; // agenda summary (count, sources, check date) for the stamp and the footer
@@ -43,7 +47,7 @@ const paintStamp = () => {
 };
 const paintFooter = () => renderSiteFooter(siteFooter, undefined, siteData);
 paintFooter();
-fetchConcerts().then((data) => { siteData = data; paintStamp(); paintFooter(); }).catch(() => {});
+fetchConcerts().then((data) => { siteData = data; paintStamp(); paintFooter(); paintSalesCount(); }).catch(() => {});
 const consentBox = document.getElementById("consent");
 whenActivated(() => { initConsent(consentBox); trackVisit(); startVitals(); });
 mountLanguageSwitcher(document.getElementById("lang-switch"), { onChange: () => {
@@ -51,7 +55,9 @@ mountLanguageSwitcher(document.getElementById("lang-switch"), { onChange: () => 
   paintStamp();
   paintFooter();
   refreshConsent();
+  refreshSiteNav(siteNav);
   paintFavCount();
+  paintSalesCount();
   updateFavoriteButtons();
 } });
 
@@ -62,6 +68,7 @@ const show = (route, focus) => {
   currentPath = location.pathname;
   localizeLinks(siteNav?.parentElement); // brand and nav in the URL language
   markCurrentNav(siteNav, route);
+  paintSalesCount();
   markCurrentNav(siteFooter, route);
   return renderRoute({ listing, extras }, route, undefined, { focus });
 };

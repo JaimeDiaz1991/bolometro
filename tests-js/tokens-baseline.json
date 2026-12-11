@@ -87,8 +87,6 @@
   ".filter-fav { min-height: 44px; }",
   "#extras p > a:only-child, #listing p > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }",
   ".favorites-note { font-size: 0.875rem; color: var(--text-muted); }",
-  ".site-nav { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }",
-  ".site-nav a { display: inline-flex; align-items: center; min-height: 44px; }",
   ".toast { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 10; max-width: min(32rem, calc(100vw - 2rem));",
   "display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; background: var(--text); color: var(--bg);",
   "border-radius: var(--radius-md); box-shadow: var(--shadow-md); padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }",
