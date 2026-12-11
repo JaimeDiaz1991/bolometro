@@ -33,8 +33,11 @@ function whenText(m) {
   return `${date} ${time}`;
 }
 
-/** Opens the sheet. `opener` gets the focus back on close (native-ui does it). */
-export function openReminderSheet(c, now = new Date()) {
+/**
+ * Opens the sheet. `opener` gets the focus back on close (native-ui does it).
+ * `milestoneId` (optional, e.g. "venta" or "preventa-1"): only that milestone starts checked; the rest stay listed, unchecked.
+ */
+export function openReminderSheet(c, now = new Date(), milestoneId = null) {
   const milestones = concertMilestones(c, now);
   if (!milestones.length) return null;
   const id = `${c.slug ?? c.date}-avisame`;
@@ -42,7 +45,8 @@ export function openReminderSheet(c, now = new Date()) {
   const title = el("h2", { id: `${id}-titulo`, class: "remind-title" }, t("remindTitle", { artist: c.artist ?? "", city: c.city ?? "" }));
   const boxes = milestones.map((m, i) => {
     const input = el("input", { type: "checkbox", id: `${id}-${i}`, checked: "" });
-    input.checked = true;
+    input.checked = milestoneId === null || !milestones.some((x) => x.id === milestoneId) || m.id === milestoneId;
+    if (!input.checked) input.removeAttribute("checked");
     return { m, input, label: el("label", { for: `${id}-${i}` }, `${kindLabel(m)}${m.name ? ` ${m.name}` : ""}: ${whenText(m)}`) };
   });
   const fieldset = el("fieldset", { class: "remind-list" }, el("legend", {}, t("remindWhat")),

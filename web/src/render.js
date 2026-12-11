@@ -17,6 +17,7 @@ import { priceShort, rowNumber, saleInput, STATUS_KEYS, statusText } from "./vie
 import { formatDate } from "./format.ts";
 import { concertPath } from "./shared/paths.ts";
 import { remindButton, renderSaleAction, renderSaleStamp, stateOf } from "./sale-view.js";
+import { isConcertPast, renderTicketsBlock } from "./ticket-block.js";
 import { register as registerSale, start as startSaleClock, unregisterAll as unregisterSaleRows } from "./sale-clock.js";
 import { hideToast, showToast } from "./toast.js";
 import { avatarHue, initials } from "./band-avatar.js";
@@ -202,12 +203,15 @@ function concertItem(c, anchor, status, linkBands, pageLink = true, rowNo = 0, s
   // Last change of the history ("Updated on"); only when there is a history
   if (c.updatedOn && c.history?.length) details.append(el("span", { class: "updated-on" }, t("updatedOn", { date: c.updatedOnText ?? formatDate(c.updatedOn, currentLanguage()) })));
   const off = c.status === "cancelled" || c.status === "postponed";
-  const stamp = renderSaleStamp(saleSt, now, { statusShown: Object.hasOwn(STATUS_KEYS, c.status) });
+  // Concert page (BOLO-148 B): the tickets block says state, action and price; the row does not repeat them
+  const stamp = sale.hideSale ? null : renderSaleStamp(saleSt, now, { statusShown: Object.hasOwn(STATUS_KEYS, c.status) });
   if (c.isNext || Object.hasOwn(STATUS_KEYS, c.status) || stamp) {
     const labels = el("span", { class: "labels" });
     if (c.isNext) labels.append(el("span", { class: "badge" }, t("next")));
     if (Object.hasOwn(STATUS_KEYS, c.status)) {
-      labels.append(el("span", { class: `status status-${c.status}` }, statusText(c)));
+      // Concert page: the tickets block already says it; the label stays for screen readers only
+      const dup = sale.hideSale && STATUS_IN_BLOCK.has(c.status) ? " visually-hidden" : "";
+      labels.append(el("span", { class: `status status-${c.status}${dup}` }, statusText(c)));
     }
     if (c.isNext && c.daysLeft !== null && c.daysLeft !== undefined) {
       const text = c.daysLeft === 0 ? t("today") : t("daysLeft", { count: c.daysLeft });
@@ -220,16 +224,16 @@ function concertItem(c, anchor, status, linkBands, pageLink = true, rowNo = 0, s
   if (c.festival) {
     details.append(el("p", { class: "festival-tag" }, el("a", { href: localHref(`/festivals/${encodeURIComponent(c.festival)}`), "data-link": "", "aria-label": t("festivalPageFor", { city: c.city, date: c.fullDate ?? c.date }) }, t("festivalPage"))));
   }
-  const priceNode = priceElement(c, off);
+  const priceNode = sale.hideSale ? null : priceElement(c, off);
   if (priceNode) priceNode.classList.add("price-die");
   // Mobile: short price in the metadata (the die-cut price shows on wide rows)
   const short = priceShort(c);
-  if (short && !off) details.append(el("span", { class: c.price ? "price-short" : "price-short price-pending" }, short));
+  if (short && !off && !sale.hideSale) details.append(el("span", { class: c.price ? "price-short" : "price-short price-pending" }, short));
   // Visible primary action: tickets, else concert page, else directions. The rest goes in the "more actions" menu
   const primary = [];
   const menu = [];
   // BOLO-148: the main action comes from saleState (tickets, register, presale, remind me, official resale, sold out)
-  const ticket = off ? null : renderSaleAction(c, saleSt, { anchor, now, pageLink: false });
+  const ticket = off || sale.hideSale ? null : renderSaleAction(c, saleSt, { anchor, now, pageLink: false });
   if (ticket) primary.push(ticket);
   let page = null;
   if (pageLink && c.slug) {
@@ -249,7 +253,7 @@ function concertItem(c, anchor, status, linkBands, pageLink = true, rowNo = 0, s
     else if (directions) { primary.push(directions); narrowCopy = narrowOf(directions, "menu-directions"); directions = null; }
   }
   // When "Remind me" is already the main action, the menu copy only shows on narrow rows (the main one is hidden there)
-  const remind = off ? null : remindButton(c, anchor, { now, className: ticket?.tagName === "BUTTON" ? "remind menu-only-narrow" : "remind" });
+  const remind = off || sale.hideSale ? null : remindButton(c, anchor, { now, className: ticket?.tagName === "BUTTON" ? "remind menu-only-narrow" : "remind" });
   const calendar = off ? null : calendarActions(c); // an event that does not happen is not saved to the calendar
   const share = shareButton(c, anchor, status);
   const report = c.slug ? renderReportDialog({ id: `${anchor}-reportar`, slug: c.slug, buttonLabel: t("reportErrorFor", labelParams(c)) }) : null;
@@ -648,16 +652,26 @@ export function renderBandCard(band, styles) {
   return card;
 }
 
+// Statuses the tickets block of the concert page repeats in its state line
+const STATUS_IN_BLOCK = new Set(["cancelled", "postponed", "sold_out", "free"]);
+
 /** Concert page: the same card as the listing, without the link to itself. `status` is the live region. */
 export function renderConcertCard(container, c) {
   const status = el("p", { class: "list-status", role: "status", "aria-live": "polite" });
   unregisterSaleRows();
-  const build = (now) => concertItem(c, "concert", status, false, false, 0, { now });
-  const row = build(new Date());
-  registerSale(row, { concert: c, build });
-  startSaleClock();
+  const now = new Date();
+  // A concert that already happened has no tickets block (it would say "unconfirmed" with no action): the card keeps its sale info
+  const showBlock = !isConcertPast(c, now);
+  const row = concertItem(c, "concert", status, false, false, 0, { now, hideSale: showBlock });
   const list = el("ul", { class: "concerts", id: "concerts" }, row);
-  container.replaceChildren(list, status);
+  // Tickets block right under the card (the concert page has no map): the clock rebuilds it when its state changes
+  const build = (now) => renderTicketsBlock(c, { now, priceNode: priceElement(c, c.status === "cancelled" || c.status === "postponed") });
+  if (showBlock) {
+    const block = build(now);
+    registerSale(block, { concert: c, build });
+    startSaleClock();
+    container.replaceChildren(list, block, status);
+  } else container.replaceChildren(list, status);
   const history = historySection(c.history ?? []);
   if (history) container.append(history);
 }
