@@ -855,3 +855,11 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
     :root[data-keyboard] body > .site-nav, html:has(dialog.sheet[open]) body > .site-nav { visibility: hidden; }
   }
 }
+
+@layer components {
+  /* BOLO-116: en la fila estrecha la procedencia ocupa una línea (la ficha la muestra completa) */
+  @container (max-width: 559px) {
+    li.concert .provenance:not(.stale) { display: none; }
+    li.concert .provenance.stale { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  }
+}
