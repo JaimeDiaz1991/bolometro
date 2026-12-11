@@ -506,5 +506,7 @@
   "ticketsTitle": "Bolómetro · Tickets: sales and presales",
   "ticketsDescription": "Which tickets go on sale or are in presale this week, and which are running out.",
   "ticketsHeading": "Tickets",
-  "ticketsEmpty": "No upcoming sales."
+  "ticketsEmpty": "No upcoming sales.",
+  "cancel": "Cancel",
+  "confirm": "Confirm"
 }
