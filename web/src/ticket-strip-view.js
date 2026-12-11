@@ -35,14 +35,14 @@ function card(item, now) {
 }
 
 /** Section with the sale buckets, or null if there are no candidates. */
-export function renderTicketStrip(concerts, { now = new Date(), favorites = new Set() } = {}) {
+export function renderTicketStrip(concerts, { now = new Date(), favorites = new Set(), seeAll = true } = {}) {
   const groups = buildStrip(concerts, { now, favorites });
   if (groups.length === 0) return null;
   const section = el("section", { class: "ticket-strip", "aria-labelledby": "strip-title" }, el("h2", { id: "strip-title" }, t("stripTitle")));
   for (const g of groups) {
     const box = el("div", { class: "strip-group" }, el("h3", {}, t(GROUP_KEYS[g.id])));
     box.append(el("ul", { class: "strip-list" }, ...g.items.map((i) => card(i, now))));
-    box.append(el("a", { class: "strip-all", href: localHref(STRIP_HREF), "data-link": "" }, t("stripSeeAll")));
+    if (seeAll) box.append(el("a", { class: "strip-all", href: localHref(STRIP_HREF), "data-link": "" }, t("stripSeeAll")));
     section.append(box);
   }
   return section;

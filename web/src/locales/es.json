@@ -495,5 +495,16 @@
   "saleFollowFor": "Seguir a {{band}}, {{city}}, {{date}}",
   "saleTipCard": "Paga siempre con tarjeta: te permite reclamar si algo falla.",
   "saleTipStrangers": "Nunca compres a desconocidos ni por mensajes privados.",
-  "saleTipNominal": "Si las entradas son nominativas, comprueba que el nombre sea el tuyo o puedas cambiarlo."
+  "saleTipNominal": "Si las entradas son nominativas, comprueba que el nombre sea el tuyo o puedas cambiarlo.",
+  "navAriaLabel": "Bolómetro",
+  "navHome": "Agenda",
+  "navTickets": "Entradas",
+  "navFavorites": "Favoritos",
+  "navSearch": "Buscar",
+  "navSalesWeek_one": "{{count}} venta esta semana",
+  "navSalesWeek_other": "{{count}} ventas esta semana",
+  "ticketsTitle": "Bolómetro · Entradas: ventas y preventas",
+  "ticketsDescription": "Qué entradas salen a la venta o están en preventa esta semana y cuáles se agotan.",
+  "ticketsHeading": "Entradas",
+  "ticketsEmpty": "Sin ventas próximas."
 }

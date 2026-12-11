@@ -84,5 +84,17 @@ describe("canShowStrip", () => {
     expect(canShowStrip({ filters: { q: "x" } })).toBe(false);
     expect(canShowStrip({ filters: {}, mapCity: "Madrid" })).toBe(false);
   });
-  it("STRIP_HREF es la agenda", () => expect(STRIP_HREF).toBe("/"));
+  it("STRIP_HREF es /entradas", () => expect(STRIP_HREF).toBe("/entradas"));
+});
+
+describe("salesThisWeek (BOLO-152)", () => {
+  it("0 sin ventas, cuenta aperturas a <=7 dias y preventas abiertas, no a 8 dias", async () => {
+    const { salesThisWeek } = await import("../web/src/ticket-strip.js");
+    expect(salesThisWeek([], NOW)).toBe(0);
+    expect(salesThisWeek([{ ...base }], NOW)).toBe(0);
+    expect(salesThisWeek([opens("2026-12-15T12:00"), opens("2026-12-10T10:00"), opens("2026-12-09T10:00")], NOW)).toBe(3);
+    expect(salesThisWeek([opens("2026-12-15T12:01")], NOW)).toBe(0); // 8 dias
+    const presale = { ...base, sale: { presales: [{ starts_at: "2026-12-08T10:00", url: "https://p.example/" }] } };
+    expect(salesThisWeek([presale], NOW)).toBe(1);
+  });
 });

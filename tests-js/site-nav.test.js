@@ -2,7 +2,7 @@
 // Header: brand linked to "/", main nav and aria-current per route (BOLO-66).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { markCurrentNav } from "../web/src/site-nav.js";
+import { markCurrentNav, renderSiteNav } from "../web/src/site-nav.js";
 
 const HTML = readFileSync("web/index.html", "utf8");
 const es = JSON.parse(readFileSync("web/src/locales/es.json", "utf8"));
@@ -10,7 +10,9 @@ const en = JSON.parse(readFileSync("web/src/locales/en.json", "utf8"));
 
 const mount = () => {
   document.body.innerHTML = HTML.slice(HTML.indexOf("<body>") + 6, HTML.indexOf("</body>"));
-  return document.querySelector(".site-nav");
+  const nav = document.querySelector(".site-nav");
+  renderSiteNav(nav);
+  return nav;
 };
 
 describe("static header", () => {
@@ -23,13 +25,14 @@ describe("static header", () => {
     expect(document.querySelector("a.brand")).toBeNull();
   });
 
-  it("the nav has Concerts, My favorites and Suggest a band", () => {
+  it("the nav has Agenda, Tickets, Favorites and a Search button (BOLO-152)", () => {
     const nav = mount();
     const links = [...nav.querySelectorAll("a")];
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/", "/favorites", "/sugerir"]);
-    expect(links.map((a) => a.dataset.i18n)).toEqual(["homeLink", "favoritesLink", "suggestNavLink"]);
-    expect(es.homeLink).toBe("Conciertos");
-    expect(en.homeLink).toBe("Concerts");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/", "/entradas", "/favorites"]);
+    expect([...nav.children].map((c) => c.dataset.nav)).toEqual(["home", "tickets", "favorites", "search"]);
+    expect(nav.querySelector("button#nav-search").type).toBe("button");
+    expect(nav.querySelector(".nav-label").textContent).toBe(es.navHome);
+    expect(en.navTickets).toBe("Tickets");
   });
 });
 
@@ -50,6 +53,7 @@ describe("markCurrentNav", () => {
   it.each([
     ["home", ["/"]],
     ["favorites", ["/favorites"]],
+    ["tickets", ["/entradas"]],
     ["band", []],
     ["style", []],
     ["notfound", []],

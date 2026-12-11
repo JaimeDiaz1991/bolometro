@@ -230,6 +230,11 @@
       "$value": "clamp(2.5rem, 9vw, 4rem)",
       "$description": "Dia de la fila del cartel"
     },
+    "nav-h": {
+      "$type": "dimension",
+      "$value": "3rem",
+      "$description": "Altura de la barra de navegacion inferior (movil)"
+    },
     "target": {
       "$type": "dimension",
       "$value": "3rem",

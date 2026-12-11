@@ -455,7 +455,7 @@ async function withHtml(request, asset, meta, status = 200) {
 }
 
 // Paths (unprefixed) the Worker serves as SPA; the rest under /en goes to the assets (404 page)
-const isFrontRoute = (path) => /^\/(bands|styles|conciertos|festivals)\/[^/.]+\/?$/.test(path) || /^\/(favorites|metrics|accesibilidad|privacidad|sugerir|design)\/?$/.test(path) || path === "/";
+const isFrontRoute = (path) => /^\/(bands|styles|conciertos|festivals)\/[^/.]+\/?$/.test(path) || /^\/(favorites|entradas|metrics|accesibilidad|privacidad|sugerir|design)\/?$/.test(path) || path === "/";
 
 /**
  * Handles a request. `options` lets tests inject the time and the repository.
@@ -481,16 +481,18 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
     // Front routes (/, /bands/x, /styles/x): the SPA's index.html (asked as "/": ASSETS redirects "/index.html" to "/" with a 307); the front paints 404s for unknown slugs
     const page = path.match(/^\/(bands|styles|conciertos|festivals)\/([^/.]+)\/?$/);
     const favorites = /^\/favorites\/?$/.test(path);
+    const tickets = /^\/entradas\/?$/.test(path);
     const metricsPage = /^\/metrics\/?$/.test(path);
     const accessibility = /^\/accesibilidad\/?$/.test(path);
     const privacy = /^\/privacidad\/?$/.test(path);
     const suggest = /^\/sugerir\/?$/.test(path);
     const design = /^\/design\/?$/.test(path);
-    const spa = page || favorites || metricsPage || accessibility || privacy || suggest || design || path === "/";
+    const spa = page || favorites || tickets || metricsPage || accessibility || privacy || suggest || design || path === "/";
     if (spa && (request.method === "GET" || request.method === "HEAD")) {
       const res = await env.ASSETS.fetch(new Request(new URL("/", url), request));
       if (res.status !== 200) return res;
       if (favorites) return withHtml(request, res, pageMeta({ route: "favorites", lang }));
+      if (tickets) return withHtml(request, res, pageMeta({ route: "tickets", lang }));
       if (metricsPage) return withHtml(request, res, pageMeta({ route: "metrics", lang }));
       if (accessibility) return withHtml(request, res, pageMeta({ route: "accessibility", lang }));
       if (design) return withHtml(request, res, pageMeta({ route: "design", lang }));

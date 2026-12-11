@@ -39,12 +39,8 @@
     <header class="site-header">
       <div class="topstrip">
         <p class="strip-tag" data-i18n="stripTag">Agenda de conciertos — Gira España 2026/27</p>
-        <nav class="site-nav" aria-label="Bolómetro">
-          <a href="/" data-link data-i18n="homeLink">Conciertos</a>
-          <a href="/favorites" data-link data-i18n="favoritesLink">Mis favoritos</a>
-          <a href="/sugerir" data-link data-i18n="suggestNavLink">Sugerir un grupo</a>
-          <span id="fav-count" aria-live="polite"></span>
-        </nav>
+        <!-- src/site-nav.js paints the 4 destinations; src/bottom-nav.js moves the nav to the bottom on mobile -->
+        <nav class="site-nav" aria-label="Bolómetro"></nav>
         <div class="lang-seg" id="lang-switch" role="group" aria-label="Idioma">
           <button type="button" data-lang="es" lang="es" aria-pressed="true">ES</button>
           <button type="button" data-lang="en" lang="en" aria-label="EN (English)" aria-pressed="false">EN</button>
