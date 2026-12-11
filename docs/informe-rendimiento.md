@@ -35,6 +35,20 @@ La migración de arquitectura citada en el ticket no tiene medida «antes» sobr
 
 Cómo repetirlo: `npm run build && npm run size && npx lhci autorun` (con Chrome instalado). Los informes quedan en `.lighthouseci/reports/` (ignorado por git).
 
+## Nuevo punto de partida (BOLO-170, v0.94.x)
+Hasta v0.94.0 el job `lighthouse` estaba en rojo y, además, `npm run size` fallaba antes de que `lhci` llegara a ejecutarse, así que las aserciones de Lighthouse no se evaluaban en CI. Remedido el 2026-12-11 con `npm run build && npm run size && npx lhci autorun`:
+
+| Estado | JS inicial (gzip, `npm run size`) | JS transferido (Lighthouse) | CLS móvil |
+|---|---|---|---|
+| `main` v0.94.0 | 88.129 B (todo en un chunk) | ~83,5 KB (estimado) | 0,057 a 0,068 |
+| Con BOLO-170 | 74.890 B | 76.119 B | por debajo de 0,05 |
+
+Qué se hizo, y por qué:
+- **JS:** las vistas secundarias (favoritos, festival, accesibilidad, privacidad, diseño, sugerir, métricas, entradas) se cargan con `import()` solo en su ruta. El JS de la portada baja un 9 %. `npm run size` ahora mide el JS inicial (lo que carga `index.html`) y muestra el total aparte: sumar los chunks diferidos penalizaba justo la técnica que reduce la carga inicial.
+- **CLS:** dos saltos de layout reales. (1) El `<nav>` vacío dentro de la tira superior sumaba un hueco de 8 px y, al sacarlo el JS, la portada cabía en la misma línea y subía 61 px: en móvil se oculta hasta que se reubica. (2) El sello `#stamp` aparecía al llegar los datos y empujaba el contenido 49 px: ahora reserva su caja (invisible) desde el HTML.
+- **TBT en CI (aviso, no error):** en el runner compartido de GitHub la portada da 650 a 710 ms de TBT (límite 150), pero en un Mac da 0 a 47 ms. Reproducido en local estrangulando la CPU 20x: `main` v0.94.0 da 704 a 821 ms y esta rama 707 a 923 ms, es decir, no es una regresión de BOLO-170 sino el efecto de simular x4 sobre una CPU ya lenta. Por eso `total-blocking-time` pasa a `warn` en `lighthouserc.json`; el TBT real se sigue vigilando con la medición de usuarios reales (INP en `/metrics`). LCP, CLS y los tamaños siguen como `error`.
+- **Presupuesto de Lighthouse:** 75.200 → 78.400 B. Es lo medido hoy (76.119 B) más un ~3 %, igual que el límite de `npm run size`. Subirlo es una decisión consciente: la medida de v0.87.0 (71.615 B) ya se había superado con las funciones de entradas, mapa y calendario. Diferir también el mapa y el ICS quitaría ~1,5 KB, pero rompería el comportamiento síncrono que cubren los tests de `nearby-ui`; queda como mejora posible.
+
 ## Coherencia de los presupuestos
 `resource-summary:script:size` de Lighthouse es tamaño transferido y el servidor local (`wrangler dev --local`) sí comprime (verificado: `Content-Encoding: gzip`), así que es comparable con `npm run size`, que mide gzip. El patrón `Ready on` de `startServerReadyPattern` se comprobó arrancando `wrangler dev --local --port 8787`. El job `lighthouse` solo corre en `pull_request` y no bloquea el despliegue (el ruido de laboratorio no debe impedir una release); la ficha de concierto medida es de 2027, lejana, y un test avisa si se acerca a caducar.
 

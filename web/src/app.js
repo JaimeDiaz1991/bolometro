@@ -5,15 +5,7 @@ import { bandsWithConcerts, bandsWithStyle, hasFilters, NO_FILTERS, readFilters,
 import { overlaps } from "./date-range.js";
 import { track } from "./analytics.js";
 import { favorites } from "./favorites.js";
-import { paintFavorites } from "./favorites-view.js";
 import { parseShareParam } from "./favorites-share.js";
-import { paintFestival } from "./festival-view.js";
-import { paintAccessibility } from "./accessibility-view.js";
-import { paintDesign } from "./design-view.js";
-import { paintPrivacy } from "./privacy-view.js";
-import { paintTickets } from "./tickets-view.js";
-import { paintSuggest } from "./feedback-form.js";
-import { paintMetrics } from "./metrics-view.js";
 import { applyHead, setHeadContext } from "./head.js";
 import { renderFavoriteButton } from "./favorite-button.js";
 import { currentLanguage, localHref, t } from "./i18n.js";
@@ -298,8 +290,11 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
     listing.setAttribute("aria-busy", "true");
     redraws.set(listing, () => renderLoading(listing));
     refresh(listing);
+    const view = import("./festival-view.js");
+    view.catch(() => {});
     try {
       const data = await api.fetchFestival(route.slug);
+      const { paintFestival } = await view;
       if (superseded()) return;
       headNames.set(listing, { route, es: data.name, en: data.name });
       redraws.set(listing, () => paintFestival(listing, data, currentLanguage()));
@@ -317,7 +312,9 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   }
 
   // Accessibility statement: static text, no API call
-  function renderAccessibilityRoute() {
+  async function renderAccessibilityRoute() {
+    const { paintAccessibility } = await import("./accessibility-view.js");
+    if (superseded()) return;
     headNames.set(listing, { route });
     redraws.set(listing, () => paintAccessibility(listing));
     refresh(listing);
@@ -327,7 +324,9 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   }
 
   // Privacy page: static text, no API call
-  function renderPrivacyRoute() {
+  async function renderPrivacyRoute() {
+    const { paintPrivacy } = await import("./privacy-view.js");
+    if (superseded()) return;
     headNames.set(listing, { route });
     redraws.set(listing, () => paintPrivacy(listing));
     refresh(listing);
@@ -337,7 +336,9 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   }
 
   // /design: internal page with the design tokens (BOLO-92)
-  function renderDesignRoute() {
+  async function renderDesignRoute() {
+    const { paintDesign } = await import("./design-view.js");
+    if (superseded()) return;
     headNames.set(listing, { route });
     redraws.set(listing, () => paintDesign(listing));
     refresh(listing);
@@ -351,8 +352,11 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
     listing.setAttribute("aria-busy", "true");
     redraws.set(listing, () => renderLoading(listing));
     refresh(listing);
+    const view = import("./tickets-view.js");
+    view.catch(() => {});
     try {
       const data = await api.fetchConcerts();
+      const { paintTickets } = await view;
       if (superseded()) return;
       redraws.set(listing, () => paintTickets(listing, toViewModel(data, currentLanguage()).concerts));
     } catch (error) {
@@ -367,7 +371,9 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
     finish();
   }
 
-  function renderSuggestRoute() {
+  async function renderSuggestRoute() {
+    const { paintSuggest } = await import("./feedback-form.js");
+    if (superseded()) return;
     headNames.set(listing, { route });
     redraws.set(listing, () => paintSuggest(listing));
     refresh(listing);
@@ -381,9 +387,12 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
     listing.setAttribute("aria-busy", "true");
     redraws.set(listing, () => renderLoading(listing));
     refresh(listing);
+    const view = import("./metrics-view.js");
+    view.catch(() => {});
     try {
       // Vitals are an extra: if the endpoint fails, the panel just lacks that section
       const [report, vitals] = await Promise.all([api.fetchMetrics(), Promise.resolve(api.fetchVitals?.()).catch(() => null)]);
+      const { paintMetrics } = await view;
       if (superseded()) return;
       redraws.set(listing, () => paintMetrics(listing, report, vitals ?? null));
     } catch (error) {
@@ -404,12 +413,14 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
     redraws.set(listing, () => renderLoading(listing));
     refresh(listing);
     const requested = favorites.list();
-    const [bandsResult, concertsResult] = await Promise.allSettled([api.fetchBands(), api.fetchConcerts({ bandIds: requested })]);
+    const [bandsResult, concertsResult, viewResult] = await Promise.allSettled([api.fetchBands(), api.fetchConcerts({ bandIds: requested }), import("./favorites-view.js")]);
     if (superseded()) return;
-    if (concertsResult.status === "rejected") {
-      console.error(concertsResult.reason);
-      redraws.set(listing, () => renderError(listing, () => renderRoute({ listing, extras }, route, api, { focus: true }), concertsResult.reason?.kind));
+    if (concertsResult.status === "rejected" || viewResult.status === "rejected") {
+      const failure = concertsResult.reason ?? viewResult.reason;
+      console.error(failure);
+      redraws.set(listing, () => renderError(listing, () => renderRoute({ listing, extras }, route, api, { focus: true }), failure?.kind));
     } else {
+      const { paintFavorites } = viewResult.value;
       const bands = bandsResult.status === "fulfilled" ? bandsResult.value.bands ?? [] : null;
       // Only drop orphans when the list of bands really loaded
       if (bands?.length) favorites.prune(bands.map((b) => b.slug));
