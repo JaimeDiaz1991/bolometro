@@ -857,7 +857,7 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
 }
 
 @layer components {
-  /* BOLO-116: en la fila estrecha la procedencia ocupa una línea (la ficha la muestra completa) */
+  /* BOLO-116: in a narrow row the provenance takes one line (the detail page shows it in full) */
   @container (max-width: 559px) {
     li.concert .provenance:not(.stale) { display: none; }
     li.concert .provenance.stale { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
