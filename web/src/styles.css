@@ -385,6 +385,7 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 /* Narrow screens: tighter padding, and "Any date" only breaks between words */
 @media (max-width: 30rem) {
   .filters .filters-toggle { overflow-wrap: normal; word-break: normal; padding-inline: var(--space-3xs); }
+  .filters { row-gap: var(--space-3xs); }
   .filters .view-toggle { gap: var(--space-3xs); }
   .filters .view-option { padding-inline: var(--space-3xs); }
 }
