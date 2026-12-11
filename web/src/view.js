@@ -53,7 +53,11 @@ export const STATUS_KEYS = {
 };
 const normalizeStatus = (value) => (Object.hasOwn(STATUS_KEYS, value) ? value : null);
 // A link that the automatic check found broken or pointing to another concert is never shown
-const isBadLink = (state) => state === "broken" || state === "mismatch";
+// (accepts the state as a string or the whole ticket_check object)
+const isBadLink = (check) => {
+  const state = check !== null && typeof check === "object" ? check.state : check;
+  return state === "broken" || state === "mismatch";
+};
 const isOff = (status) => status === "cancelled" || status === "postponed";
 
 /** Text of the status badge; venue_changed adds the previous venue as visible text (not only color). */
@@ -120,6 +124,11 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       venue: c.venue,
       notes: c.notes ?? null,
       sale: c.sale ?? null,
+      // BOLO-148: what saleState needs (new/extra date badges, availability checks, reason for no link)
+      band: c.band ? { name: c.band.name ?? null, slug: c.band.slug ?? null } : null,
+      announcedOn: c.announced_on ?? null,
+      ticketCheck: c.ticket_check && typeof c.ticket_check === "object" ? c.ticket_check : null,
+      ticketNote: c.ticket_note ?? null,
       festival: c.festival ?? null,
       ticketUrl: isHttps(c.ticket_url) && !isBadLink(c.ticket_check?.state) ? c.ticket_url : null,
       status,
@@ -138,6 +147,18 @@ export function toViewModel(data, locale, today = todayMadrid()) {
       staleness: staleness(c.checked_on, today),
       };
     }),
+  };
+}
+
+/**
+ * Concert of the view model in the shape saleState reads (BOLO-148). A link that the check found broken is never
+ * passed on: `ticketUrl` is already null in the view model and `ticket_check` also keeps it out of the channels.
+ */
+export function saleInput(c) {
+  return {
+    slug: c.slug, date: c.date, date_end: c.dateEnd, time: c.time, status: c.status, city: c.city, history: c.history,
+    ticket_url: c.ticketUrl, ticket_check: c.ticketCheck, ticket_note: c.ticketNote, announced_on: c.announcedOn,
+    band: c.band ?? (c.bandSlug ? { slug: c.bandSlug, name: c.artist } : null), sale: c.sale,
   };
 }
 

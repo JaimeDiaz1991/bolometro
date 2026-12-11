@@ -462,5 +462,8 @@
   "stripLast": "Last tickets and back on sale",
   "stripNew": "Just announced",
   "stripSeeAll": "See all",
-  "stripCardLabel": "{{label}}: {{band}}, {{place}}, {{date}}"
+  "stripCardLabel": "{{label}}: {{band}}, {{place}}, {{date}}",
+  "saleActionFor": "{{label}}: {{band}}, {{place}}, {{date}}",
+  "saleClockAnnounce_one": "{{count}} concert changes its sale status",
+  "saleClockAnnounce_other": "{{count}} concerts change their sale status"
 }

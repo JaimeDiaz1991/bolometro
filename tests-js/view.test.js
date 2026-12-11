@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import { setLanguage } from "../web/src/i18n.js";
-import { ticketAction, toViewModel } from "../web/src/view.js";
+import { saleInput, ticketAction, toViewModel } from "../web/src/view.js";
+import { stateOf } from "../web/src/sale-view.js";
 
 const DATA = {
   artist: "Itaca Band",
@@ -23,8 +24,8 @@ describe("toViewModel", () => {
 
   it("has the agreed keys", () => {
     expect(Object.keys(view).sort()).toEqual(["artist", "concerts", "sources", "updated"]);
-    expect(Object.keys(view.concerts[0]).sort()).toEqual(["area", "artist", "bandSlug", "checkedOn", "checkedOnText", "city", "date", "dateConfirmed", "dateEnd", "dateParts", "daysLeft", "daysTo", "doors", "festival", "fullDate", "history", "isNext", "lat", "lon", "notes", "previousVenue", "price",
-      "sale", "slug", "source", "sourceHost", "sourceKind", "staleness", "status", "statusLabel", "ticketUrl", "time", "timeInfo", "timePending", "updatedOn", "updatedOnText", "venue", "when"]);
+    expect(Object.keys(view.concerts[0]).sort()).toEqual(["announcedOn", "area", "artist", "band", "bandSlug", "checkedOn", "checkedOnText", "city", "date", "dateConfirmed", "dateEnd", "dateParts", "daysLeft", "daysTo", "doors", "festival", "fullDate", "history", "isNext", "lat", "lon", "notes", "previousVenue", "price",
+      "sale", "slug", "source", "sourceHost", "sourceKind", "staleness", "status", "statusLabel", "ticketCheck", "ticketNote", "ticketUrl", "time", "timeInfo", "timePending", "updatedOn", "updatedOnText", "venue", "when"]);
     expect(Object.keys(view.sources[0]).sort()).toEqual(["text", "url"]);
   });
 
@@ -282,5 +283,32 @@ describe("BOLO-75: new states and history in the view model", () => {
     expect(ok.checkedOnText).toBeTruthy();
     expect([bad.source, bad.sourceHost, bad.sourceKind]).toEqual([null, null, null]);
     expect([none.checkedOn, none.checkedOnText]).toEqual([null, null]);
+  });
+});
+
+describe("BOLO-148: fields for saleState", () => {
+  const raw = {
+    date: "2027-06-01", city: "Madrid", venue: "Sala", slug: "x", band: { name: "Grupo X", slug: "grupo-x" }, announced_on: "2026-12-05",
+    ticket_url: "https://t.example/x", ticket_check: { state: "ok", availability: "limited", checked_on: "2026-12-09" }, ticket_note: "free",
+  };
+  const [c] = toViewModel({ concerts: [raw] }).concerts;
+
+  it("the band, announcedOn, ticketCheck (object) and ticketNote reach the view", () => {
+    expect(c.band).toEqual({ name: "Grupo X", slug: "grupo-x" });
+    expect(c.announcedOn).toBe("2026-12-05");
+    expect(c.ticketCheck.availability).toBe("limited");
+    expect(c.ticketNote).toBe("free");
+    expect(toViewModel({ concerts: [{ date: "2027-06-01" }] }).concerts[0]).toMatchObject({ band: null, announcedOn: null, ticketCheck: null, ticketNote: null });
+  });
+  it("saleInput gives saleState what it reads", () => {
+    expect(saleInput(c)).toMatchObject({ slug: "x", ticket_url: "https://t.example/x", announced_on: "2026-12-05", band: { slug: "grupo-x" }, ticket_check: { state: "ok" } });
+  });
+  it("a link that the check found broken or mismatching is not offered", () => {
+    for (const state of ["broken", "mismatch"]) {
+      const [bad] = toViewModel({ concerts: [{ ...raw, ticket_check: { state } }] }).concerts;
+      expect(bad.ticketUrl).toBeNull();
+      expect(ticketAction(bad)).toBeNull();
+      expect(stateOf(bad, new Date("2026-12-10T10:00:00Z")).buyUrl).toBeNull();
+    }
   });
 });
