@@ -549,6 +549,7 @@ h1, .date-day { font-synthesis-weight: none; }
 h1.wordmark-h1 { margin: 0; font-size: inherit; line-height: 1; }
 .wordmark { display: block; font-family: var(--font-display); font-weight: 400; font-size: var(--wordmark); line-height: 0.82; text-transform: uppercase; letter-spacing: 0.01em; overflow-wrap: normal; color: var(--ink); }
 .wordmark em { font-style: normal; color: var(--red); }
+.stamp[data-pending] { visibility: hidden; }
 .stamp { position: absolute; right: 0; bottom: 0; margin: 0; padding: var(--space-1) var(--space-2); max-width: 60%; border: var(--line-thick) solid var(--red); color: var(--red); font-family: var(--font-display); text-transform: uppercase; font-size: var(--step--1); line-height: 1.1; text-align: center; background: var(--paper); }
 /* Ink backgrounds: the red ring does not stand out, use paper (the toast is inverted too) */
 .build-info :focus-visible, div.empty :focus-visible, .featured-date :focus-visible { outline-color: var(--paper); }
@@ -835,6 +836,8 @@ h1.wordmark-h1:focus:not(:focus-visible) { outline: none; }
 
 @layer components {
 @media (pointer: coarse), (max-width: 35rem) {
+    /* Before bottom-nav.js moves it, the empty nav in the strip would add a gap and flip the masthead layout (CLS, BOLO-170) */
+    .topstrip > .site-nav { display: none; }
     :root { --nav-offset: calc(var(--nav-h) + env(safe-area-inset-bottom)); }
     body { padding-bottom: var(--nav-offset); }
     html { scroll-padding-bottom: var(--nav-offset); }

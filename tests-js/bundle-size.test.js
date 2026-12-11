@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { checkBudget, measureAssets } from "../scripts/bundle-size.mjs";
+import { checkBudget, initialAssets, measureAssets } from "../scripts/bundle-size.mjs";
 
 const dirs = [];
 function fakeDist() {
@@ -30,6 +30,20 @@ describe("measureAssets", () => {
   it("without dist it returns zeros", () => {
     expect(measureAssets(join(tmpdir(), "no-existe-bolo97")).js).toEqual({ raw: 0, gzip: 0, files: 0 });
   });
+});
+
+describe("initial load (BOLO-170)", () => {
+  it("measures only what index.html loads up front, not the lazy chunks", () => {
+    const dir = fakeDist();
+    writeFileSync(join(dir, "index.html"), '<script type="module" src="/assets/a.js"></script><link rel="stylesheet" href="/assets/s.css">');
+    const initial = initialAssets(dir);
+    expect([...initial].sort()).toEqual(["a.js", "s.css"]);
+    const m = measureAssets(dir, { only: initial });
+    expect(m.js.raw).toBe(10000);
+    expect(m.js.files).toBe(1);
+    expect(m.css.files).toBe(1);
+  });
+  it("without index.html there is no initial set", () => expect(initialAssets(join(tmpdir(), "no-existe-bolo170"))).toBeNull());
 });
 
 describe("checkBudget", () => {

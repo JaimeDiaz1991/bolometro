@@ -42,8 +42,12 @@ const paintStamp = () => {
   const stamp = document.getElementById("stamp");
   if (!stamp) return;
   const n = siteData?.concerts?.length;
-  stamp.hidden = typeof n !== "number";
-  if (typeof n === "number") stamp.textContent = t("stampText", { n });
+  // BOLO-170: until the summary arrives the stamp keeps its box (invisible placeholder), so the masthead does not jump (CLS)
+  if (typeof n === "number") {
+    stamp.textContent = t("stampText", { n });
+    stamp.removeAttribute("data-pending");
+    stamp.hidden = false;
+  } else if (siteData) stamp.hidden = true;
 };
 const paintFooter = () => renderSiteFooter(siteFooter, undefined, siteData);
 paintFooter();
