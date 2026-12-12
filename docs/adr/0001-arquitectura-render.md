@@ -1,6 +1,7 @@
 # ADR 0001: Arquitectura de render (BOLO-87)
 
 - Estado: **Propuesto**. La recomendación es una **propuesta condicionada, candidata a validar con prototipos**; no es una decisión cerrada. Debe validarla una persona.
+- Sustituido en parte por el [ADR 0003](0003-ssr-worker-islas.md) (BOLO-172).
 - Fecha: 2026-12-04
 - Fuentes externas: `notas/investigacion-adr.md` (consultadas el 2026-12-04).
 
