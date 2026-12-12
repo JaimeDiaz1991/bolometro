@@ -47,6 +47,8 @@
   "searchNoResults": "No results.",
   "suggestBand": "Suggest a band",
   "noConcertsSearch": "No concerts for \"{{q}}\"",
+  "filterApply": "Filter",
+  "noConcertsFilters": "No concerts match these filters.",
   "clearFilters": "Clear filters",
   "noConcertsCity": "No concerts in {{city}}",
   "addToCalendar": "Add to calendar",

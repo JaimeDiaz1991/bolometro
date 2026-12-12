@@ -46,6 +46,8 @@ import { deliverFeedback, validateFeedback, verifyTurnstile } from "./feedback.j
 import { applySecurityHeaders } from "./security-headers.js";
 import { MAX_REPORT_BYTES, normalizeReport } from "./csp-report.js";
 import { SITE_ORIGIN } from "../web/src/site.js";
+import { OPEN_END } from "../web/src/date-range.js";
+import { filterConcerts as filterHome, filterOptions, hasFestivals, hasFilters, readFilters, sanitizeFilters, writeFilters } from "../web/src/filters.js";
 import { aggregateMeta, filterConcerts, isHttps, isValidDate, parseIds, sanitizeConcert, todayInMadrid } from "./concerts.js";
 
 // Every JSON response carries nosniff so the browser does not reinterpret the content
@@ -461,27 +463,41 @@ async function assetOr404(request, env, lang) {
 }
 
 // Home (/ and /en): metas of the language, hreflang and the upcoming concerts in the HTML (BOLO-173)
-async function homePage(request, asset, repository, today, lang) {
+// BOLO-175: the GET filters of the home, sanitized like in the SPA (fav, near and view need the browser)
+async function homeFilters(url, repository, today) {
+  const raw = readFilters(new URL(url).search);
+  const all = (await repository.listConcerts({ from: today })).map(sanitizeConcert);
+  const styles = await repository.listStyles();
+  const options = filterOptions(all);
+  const { city, style, from, to, q, hideFestivals } = sanitizeFilters(raw, { ...options, styles: styles.map((s) => s.slug), today });
+  return { filters: { city, style, from, to, q, hideFestivals }, all, styles, ...options };
+}
+
+async function homePage(request, asset, repository, today, lang, { filters, all, styles, cities, metro }) {
   const meta = pageMeta({ route: "home", lang });
-  const concerts = (await repository.listConcerts({ from: today })).map(sanitizeConcert);
+  const { style, ...rest } = filters;
+  const byStyle = style ? (await repository.listConcerts({ from: today, style })).map(sanitizeConcert) : all;
+  // filterConcerts expects the field names of the SPA view (web/src/view.js)
+  const concerts = filterHome(byStyle.map((c) => ({ ...c, artist: c.band?.name ?? "", bandSlug: c.band?.slug ?? null, dateEnd: c.date_end ?? null })), rest);
+  const form = { filters: { ...filters, to: filters.to === OPEN_END ? "" : filters.to }, cities, metro, styles, hasFestivals: hasFestivals(all) };
   meta.noscript = "";
   meta.ssr = {
     lang,
-    listing: homeListing({ concerts, lang, today }),
-    extras: homeExtras({ bands: await repository.listBands(), styles: await repository.listStyles(), lang }),
+    listing: homeListing({ concerts, lang, today, form }),
+    extras: homeExtras({ bands: await repository.listBands(), styles, lang }),
   };
   return withHtml(request, asset, meta);
 }
 
-// Home, band and style pages through the edge cache (BOLO-173/174). The query is not part of the key: the HTML ignores it.
+// Home, band and style pages through the edge cache (BOLO-173/174). Only `vary` (the sanitized home filters) is part of the key.
 // Without a deployment id nothing is cached: stale HTML would point to assets that no longer exist.
-async function cachedPage(request, { env, repository, now, cache }, path, build) {
+async function cachedPage(request, { env, repository, now, cache }, path, build, vary = "") {
   const browser = "public, max-age=0, must-revalidate";
   const deployment = env?.CF_VERSION_METADATA?.id;
   let key = null;
   if (cache && deployment && repository.dataVersion) {
     try {
-      const q = new URLSearchParams({ v: await repository.dataVersion(), d: todayInMadrid(now), c: deployment });
+      const q = new URLSearchParams({ v: await repository.dataVersion(), d: todayInMadrid(now), c: deployment, ...(vary && { f: vary }) });
       key = `${new URL(request.url).origin}${path}?${q}`;
       const hit = await cache.match(new Request(key));
       if (hit) {
@@ -587,7 +603,12 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
         // res.clone(): the asset body may be read twice (non-200 answers)
         return cachedPage(request, pages, localizePath(`/${page[1]}/${page[2]}`, lang), (req) => withMeta(req, res.clone(), page[1], page[2], repository, today, lang));
       }
-      return cachedPage(request, pages, localizePath("/", lang), (req) => homePage(req, res.clone(), repository, today, lang));
+      // Without filter params the data is not needed to look up the cache
+      const load = () => homeFilters(request.url, repository, today);
+      const home = hasFilters(readFilters(url.search)) ? await load() : null;
+      // Free text would create unbounded cache keys: a search is never cached
+      return cachedPage(request, home?.filters.q ? { ...pages, cache: null } : pages, localizePath("/", lang),
+        async (req) => homePage(req, res.clone(), repository, today, lang, home ?? await load()), home ? writeFilters(home.filters) : "");
     }
     return assetOr404(request, env, lang);
   }

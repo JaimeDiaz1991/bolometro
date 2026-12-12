@@ -2,6 +2,9 @@
 // A month is { year, month } with month 1-12.
 import { addDays, daysInMonth, formatPlainDate, isPlainDate, toIso, weekdayMonday0 } from "./shared/dates.ts";
 
+/** End of a range with only a `from` (the no-JS form, BOLO-175). */
+export const OPEN_END = "9999-12-31";
+
 export const PRESETS = ["any", "today", "weekend", "7d", "30d", "3m"];
 
 export const monthOf = (iso) => ({ year: Number(iso.slice(0, 4)), month: Number(iso.slice(5, 7)) });
@@ -75,6 +78,7 @@ const shortDay = (iso, locale) => formatPlainDate(iso, locale, { day: "numeric",
 
 export function rangeLabel(from, to, locale = "es", anyText = "") {
   if (!from) return anyText;
+  if (to === OPEN_END) return `${shortDay(from, locale)} \u2013 \u2026`;
   return from === to ? shortDay(from, locale) : `${shortDay(from, locale)} \u2013 ${shortDay(to, locale)}`;
 }
 

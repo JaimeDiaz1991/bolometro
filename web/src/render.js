@@ -392,8 +392,8 @@ function cleanInvalidParams(filters, onFilters, { checkStyle, checkRest }) {
     .map(([, , key]) => key);
   // Dates do not depend on the data (BOLO-111). The old ?mes= / ?month= and a clipped start are rewritten silently
   const old = params.has("mes") || params.has("month");
-  if ((old || params.has("from") || params.has("to")) && !filters.from) invalid.push("datesTitle");
-  const rewrite = old || (params.has("from") && params.get("from") !== filters.from);
+  if ((old || params.get("from") || params.get("to")) && !filters.from) invalid.push("datesTitle");
+  const rewrite = old || (params.get("from") && params.get("from") !== filters.from);
   if (!invalid.length && !rewrite) return;
   onFilters(filters); // the caller rewrites the URL (replaceState) without the invalid values
   if (invalid.length) showToast({ message: t("invalidFilters", { filters: invalid.map((key) => t(key)).join(", ") }) });
