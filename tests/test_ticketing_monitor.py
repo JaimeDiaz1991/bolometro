@@ -354,3 +354,139 @@ def test_report_lists_doors_only_concerts():
         {"date": "2027-03-15"}]}]
     report = build_report([result()], bands, dt.date(2026, 12, 4))
     assert report["doors_only"] == [{"band": "a", "date": "2027-03-13", "doors": "19:30"}]
+
+
+# --- BOLO-145: channels, back on sale, only-hot ---
+
+from src.ticket_monitor import is_hot, run  # noqa: E402
+
+WOUTICK = "https://woutick.com/es/entradas/banda-sintetica-uno"
+OTHER = "https://www.ticketvip.es/entradas/banda-sintetica-uno"
+D = dt.date(2026, 12, 4)
+
+
+def page(name):
+    return (FIXTURES / f"{name}.html").read_text(encoding="utf-8")
+
+
+def online_data(tmp_path, **extra):
+    bands = tmp_path / "bands"
+    bands.mkdir(parents=True)
+    concert = {"date": "2027-03-13", "time": "21:00", "city": "Zaragoza", "venue": "Sala Ejemplo", "ticket_url": WOUTICK,
+               "source": "https://example.org/a", "checked_on": "2026-12-01", **extra}
+    (bands / "s.json").write_text(json.dumps({"slug": "s", "concerts": [concert]}), encoding="utf-8")
+    return bands
+
+
+def channel_sale(*urls):
+    return {"source": "https://example.org/s", "checked_on": "2026-12-01",
+            "channels": [{"kind": "online", "name": "Canal", "url": u, "note": None} for u in urls]}
+
+
+class Fetcher:
+    def __init__(self, pages):
+        self.pages, self.calls = pages, []
+
+    def __call__(self, url):
+        self.calls.append(url)
+        value = self.pages[url]
+        return value if isinstance(value, tuple) else (True, page(value))
+
+
+def written(bands):
+    return json.loads((bands / "s.json").read_text(encoding="utf-8"))["concerts"][0]
+
+
+def test_sold_out_needs_every_channel_sold_out():
+    bands_pages = {WOUTICK: "woutick_sold_out", OTHER: "woutick_instock"}
+    from src.ticket_monitor import combine_availability
+    from src.ticketing import extract
+    main = extract(page("woutick_sold_out"), WOUTICK)
+    assert combine_availability(main, [extract(page("woutick_sold_out"), OTHER)]).availability == "sold_out"
+    assert combine_availability(main, [extract(page("woutick_instock"), OTHER)]).availability == "on_sale"
+    assert combine_availability(main, [extract(page("woutick_limited"), OTHER)]).availability == "limited"
+    assert combine_availability(main, [extract("", OTHER)]).availability is None
+    assert bands_pages
+
+
+def test_run_one_channel_available_keeps_it_not_sold_out(tmp_path):
+    bands = online_data(tmp_path, status="sold_out", sale=channel_sale(OTHER))
+    fetcher = Fetcher({WOUTICK: "woutick_sold_out", OTHER: "woutick_instock"})
+    results = run(bands, D, write=True, fetcher=fetcher, pause=0)
+    assert "status" not in written(bands) and results[0]["back_on_sale"] is True
+    assert report_lists(results, "back_on_sale") == [{"band": "s", "date": "2027-03-13"}]
+    assert "Vuelven a salir" in render_text(build_report(results))
+
+
+def report_lists(results, key):
+    return build_report(results)[key]
+
+
+def test_run_all_channels_sold_out_persists_sold_out(tmp_path):
+    bands = online_data(tmp_path, sale=channel_sale(OTHER))
+    run(bands, D, write=True, fetcher=Fetcher({WOUTICK: "woutick_sold_out", OTHER: "woutick_sold_out"}), pause=0)
+    assert written(bands)["status"] == "sold_out"
+
+
+def test_run_403_in_a_channel_does_not_count_as_sold_out_nor_available(tmp_path):
+    bands = online_data(tmp_path, sale=channel_sale(OTHER))
+    run(bands, D, write=True, fetcher=Fetcher({WOUTICK: "woutick_sold_out", OTHER: (None, "")}), pause=0)
+    assert written(bands)["status"] == "sold_out"
+
+
+def test_run_one_request_per_url(tmp_path):
+    bands = online_data(tmp_path, sale=channel_sale(WOUTICK, OTHER, OTHER, "http://insecure.example/x"))
+    fetcher = Fetcher({WOUTICK: "woutick", OTHER: "woutick"})
+    run(bands, D, fetcher=fetcher, pause=0)
+    assert sorted(fetcher.calls) == sorted([WOUTICK, OTHER])
+
+
+def test_run_skips_a_url_already_checked_today(tmp_path):
+    check = {"state": "ok", "availability": "on_sale", "checked_on": D.isoformat(), "source": WOUTICK}
+    bands = online_data(tmp_path, ticket_check=check)
+    fetcher = Fetcher({WOUTICK: "woutick"})
+    assert run(bands, D, fetcher=fetcher, pause=0) == [] and fetcher.calls == []
+
+
+def test_run_reports_on_sale_mismatch_and_proposes_new(tmp_path):
+    sale = {"source": "https://example.org/s", "checked_on": "2026-12-01", "on_sale_at": "2027-01-11T10:00"}
+    bands = online_data(tmp_path, sale=sale)
+    results = run(bands, D, write=True, fetcher=Fetcher({WOUTICK: "woutick_preorder_validfrom"}), pause=0)
+    report = build_report(results)
+    assert report["on_sale_mismatch"] == [{"band": "s", "date": "2027-03-13", "found": "2027-01-10T10:00", "existing": "2027-01-11T10:00"}]
+    assert "on_sale_mismatch" in render_text(report)
+    assert written(bands)["sale"] == sale
+    bands2 = online_data(tmp_path / "b")
+    run(bands2, D, write=True, fetcher=Fetcher({WOUTICK: "woutick_preorder_validfrom"}), pause=0)
+    assert written(bands2)["sale"]["on_sale_at"] == "2027-01-10T10:00"
+
+
+def hot(**kw):
+    return {"date": "2027-03-13", **kw}
+
+
+def test_is_hot_cases():
+    sale = lambda **k: {"sale": {"source": "https://x.example", "checked_on": "2026-12-01", **k}}
+    assert is_hot(hot(**sale(on_sale_at="2026-12-07T10:00")), D)
+    assert not is_hot(hot(**sale(on_sale_at="2026-12-08T10:00")), D)
+    assert is_hot(hot(**sale(presales=[{"starts_at": "2026-12-06T10:00"}])), D)
+    assert is_hot(hot(**sale(presales=[{"starts_at": "2027-02-06T10:00", "registration_ends_at": "2026-12-05T10:00"}])), D)
+    assert is_hot(hot(ticket_check={"state": "ok", "availability": "limited"}), D)
+    assert not is_hot(hot(ticket_check={"state": "ok", "availability": "on_sale"}), D)
+    assert is_hot({"date": "2026-12-18", "status": "sold_out"}, D)
+    assert not is_hot({"date": "2026-12-19", "status": "sold_out"}, D)
+    assert not is_hot(hot(), D)
+
+
+def test_only_hot_filters_before_requesting(tmp_path):
+    bands = online_data(tmp_path)
+    fetcher = Fetcher({WOUTICK: "woutick"})
+    assert run(bands, D, fetcher=fetcher, pause=0, only_hot=True) == [] and fetcher.calls == []
+    bands2 = online_data(tmp_path / "b", ticket_check={"state": "ok", "availability": "limited", "checked_on": "2026-12-03", "source": WOUTICK})
+    assert len(run(bands2, D, fetcher=fetcher, pause=0, only_hot=True)) == 1
+
+
+def test_cli_accepts_only_hot(tmp_path, capsys):
+    bands, pages = make_data(tmp_path)
+    assert run_cli(tmp_path, "--only-hot", bands=bands, pages=pages) == 0
+    assert "Concerts checked: 0" in capsys.readouterr().out

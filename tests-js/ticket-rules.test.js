@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // BOLO-85: price freshness and ticket_check rules (worker + front).
 import { describe, expect, it } from "vitest";
-import { concertsResponse, normalizeTicketCheck, TICKET_CHECK_STATES } from "../worker/concerts.js";
+import { concertsResponse, normalizeTicketCheck, TICKET_CHECK_AVAILABILITIES, TICKET_CHECK_STATES } from "../worker/concerts.js";
 import { PRICE_STALE_AFTER_DAYS, isPriceFresh } from "../web/src/staleness.js";
 import { setLanguage } from "../web/src/i18n.js";
 import { ticketAction, toViewModel } from "../web/src/view.js";
@@ -25,8 +25,13 @@ describe("normalizeTicketCheck", () => {
   const OK = { state: "ok", checked_on: "2027-03-01", source: "https://tickets.example/x" };
   it("keeps a valid value with only the known keys", () => {
     expect(TICKET_CHECK_STATES).toEqual(["ok", "broken", "mismatch"]);
-    expect(normalizeTicketCheck({ ...OK, extra: 1 })).toEqual(OK);
+    expect(normalizeTicketCheck({ ...OK, extra: 1 })).toEqual({ ...OK, availability: null });
     expect(normalizeTicketCheck({ ...OK, state: "broken" }).state).toBe("broken");
+  });
+  it("exposes ticket_check.availability (BOLO-145); an invalid one becomes null without dropping the check", () => {
+    expect(TICKET_CHECK_AVAILABILITIES).toEqual(["on_sale", "limited", "not_on_sale_yet", "sold_out"]);
+    for (const a of TICKET_CHECK_AVAILABILITIES) expect(normalizeTicketCheck({ ...OK, availability: a }).availability).toBe(a);
+    expect(normalizeTicketCheck({ ...OK, availability: "soon" })).toEqual({ ...OK, availability: null });
   });
   it("returns null for anything invalid or missing", () => {
     for (const bad of [undefined, null, "ok", [], { ...OK, state: "unknown" }, { ...OK, checked_on: "2027-13-40" },
@@ -44,8 +49,12 @@ describe("ticket_check in the API", () => {
   it("is always present: null when missing", () => expect(body({ ticket_url: "https://t.example/x" }).ticket_check).toBeNull());
   it("is exposed when valid and the link is kept for ok", () => {
     const c = body({ ticket_url: "https://t.example/x", ticket_check: check("ok") });
-    expect(c.ticket_check).toEqual(check("ok"));
+    expect(c.ticket_check).toEqual({ ...check("ok"), availability: null });
     expect(c.ticket_url).toBe("https://t.example/x");
+  });
+  it("exposes ticket_check.availability in the API (BOLO-145)", () => {
+    const c = body({ ticket_url: "https://t.example/x", ticket_check: { ...check("ok"), availability: "limited" } });
+    expect(c.ticket_check.availability).toBe("limited");
   });
   it("hides ticket_url when the link is broken or does not match", () => {
     for (const state of ["broken", "mismatch"]) {

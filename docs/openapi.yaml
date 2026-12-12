@@ -482,6 +482,10 @@ components:
           description: Result of the automatic check of the tickets link; `ticket_url` is null when the state is broken or mismatch.
           properties:
             state: { type: string, enum: [ok, broken, mismatch] }
+            availability:
+              type: [string, "null"]
+              enum: [on_sale, limited, not_on_sale_yet, sold_out, null]
+              description: Availability read from the ticket page; `limited` counts as on_sale after 3 days.
             checked_on: { type: string, format: date }
             source: { type: string, format: uri }
         band:

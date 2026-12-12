@@ -100,7 +100,7 @@ def test_detect_provider_unknown_host():
 
 
 def test_availability_vocabulary_is_closed():
-    assert set(AVAILABILITIES) == {"on_sale", "sold_out", "cancelled", "postponed", "not_on_sale_yet"}
+    assert set(AVAILABILITIES) == {"on_sale", "limited", "sold_out", "cancelled", "postponed", "not_on_sale_yet"}
 
 
 # --- hfmn_crew: price from the visible text (BOLO-82) ---
@@ -192,3 +192,38 @@ def test_late_night_start_keeps_evening_doors():
     html = load("universe_text_times").replace("Puertas 19:30", "Puertas 22:00").replace("Inicio 21:00", "Inicio 00:30")
     info = extract(html, URLS["universe"])
     assert (info.time, info.doors) == ("00:30", "22:00")
+
+
+# --- BOLO-145: limited and sale start ---
+
+@pytest.mark.parametrize("name,availability", [("woutick_limited", "limited"), ("woutick_instock", "on_sale"),
+                                               ("woutick_sold_out", "sold_out"), ("woutick_preorder_validfrom", "not_on_sale_yet")])
+def test_availability_from_offers(name, availability):
+    assert extract(load(name), URLS["woutick"]).availability == availability
+
+
+def test_valid_from_is_converted_to_madrid_time():
+    # 09:00 UTC in January = 10:00 in Madrid
+    assert extract(load("woutick_preorder_validfrom"), URLS["woutick"]).on_sale_at == "2027-01-10T10:00"
+
+
+def test_no_valid_from_means_no_on_sale_at():
+    assert extract(load("woutick"), URLS["woutick"]).on_sale_at is None
+
+
+def test_valid_from_without_time_is_not_proposed():
+    html = load("woutick_preorder_validfrom").replace("2027-01-10T09:00:00Z", "2027-01-10")
+    assert extract(html, URLS["woutick"]).on_sale_at is None
+
+
+def test_limited_expires_after_three_days():
+    from src.ticketing import LIMITED_STALE_AFTER_DAYS, effective_availability
+    import datetime as dt
+    check = {"availability": "limited", "checked_on": "2026-12-04"}
+    assert effective_availability(check, dt.date(2026, 12, 7)) == "limited"
+    assert effective_availability(check, dt.date(2026, 12, 8)) == "on_sale"
+    assert effective_availability({"availability": "sold_out", "checked_on": "2020-01-01"}, dt.date(2026, 12, 8)) == "sold_out"
+    assert effective_availability(None, dt.date(2026, 12, 8)) is None
+    ts = (Path(__file__).resolve().parent.parent / "web/src/shared/sale-state.ts").read_text(encoding="utf-8")
+    import re
+    assert int(re.search(r"LIMITED_STALE_AFTER_DAYS = (\d+)", ts).group(1)) == LIMITED_STALE_AFTER_DAYS

@@ -109,3 +109,13 @@ def test_pr_body_keeps_the_issue_title_in_quotes():
     import shlex
     line = next(l.strip() for l in code().splitlines() if l.strip().startswith("body="))
     assert '"Informe de entradas"' in shlex.split(line)[0]
+
+
+def test_daily_hot_run_has_its_own_cron_and_the_weekly_one_stays_full():
+    c = code()
+    crons = re.findall(r'cron: "([^"]+)"', c)
+    assert len(crons) == 2 and len(set(crons)) == 2
+    assert crons[0].endswith("* * 1")  # Monday, full
+    assert "--online --only-hot --write --report" in c
+    assert "python3 -m src.ticket_monitor --online --write --report" in c
+    assert f"github.event.schedule == '{crons[1]}'" in c
