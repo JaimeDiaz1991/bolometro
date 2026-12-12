@@ -930,3 +930,17 @@ def test_band_bio_invalid(tmp_path, bio):
 
 def test_band_bio_exactly_200_is_valid(tmp_path):
     load_band(band_file(tmp_path, bio={"es": "x" * 200}), CATALOG)
+
+
+@pytest.mark.parametrize("value", ["on_sale", "limited", "not_on_sale_yet", "sold_out", None])
+def test_ticket_check_availability_valid(tmp_path, value):
+    assert load_ticket_check(tmp_path, {**TICKET_CHECK, "availability": value}).availability == value
+
+
+def test_ticket_check_availability_missing_is_none(tmp_path):
+    assert load_ticket_check(tmp_path, TICKET_CHECK).availability is None
+
+
+def test_ticket_check_availability_invalid(tmp_path):
+    with pytest.raises(ValueError, match="availability"):
+        load_ticket_check(tmp_path, {**TICKET_CHECK, "availability": "soon"})

@@ -1,42 +1,47 @@
-# BOLO-152 Venta 9: barra inferior móvil con «Entradas»
+# Plan BOLO-145: el monitor lee la fecha de venta, las «pocas entradas» y las que vuelven a salir
 
-Objetivo: barra fija inferior en móvil (y los mismos 4 destinos en la cabecera en escritorio) con Agenda, Entradas, Favoritos y Buscar, accesible, sin CLS y sin tapar contenido.
+Objetivo: que `src/ticket_monitor.py` extraiga y persista la disponibilidad real (incluido `limited`), proponga `sale.on_sale_at`, detecte «vuelven a salir», compruebe todos los canales y corra a diario en modo `--only-hot`.
 
-## Hallazgos
-- `/entradas` NO existe: ni en `web/src/router.js`, ni en `worker/index.js` (`isFrontRoute`, regex de `spa`), ni en `worker/seo.js` (`FIXED_PATHS`), ni en `head.js`. `STRIP_HREF = "/"` en `web/src/ticket-strip.js` (TODO).
-- Nav actual: `nav.site-nav` en `web/index.html` dentro de `.topstrip` (Conciertos, Mis favoritos, Sugerir, `#fav-count`). `markCurrentNav` y `CURRENT_HREF` en `web/src/site-nav.js`. Contador de favoritos en `main.js` (`paintFavCount`).
-- `--consent-h` lo fija `consent-banner.js`; `styles.css` ~l.308-311 (`body.consent-open`, `.toast`).
+Estado previo: `web/src/shared/sale-state.ts` ya define `LIMITED_STALE_AFTER_DAYS = 3` y lee `check.availability`; `web/src/staleness.js` lo reexporta. `history` ya admite `change: "status"` (`from`/`to` texto 1-100). No hacen falta datos reales: todo con fixtures.
 
 ## Pasos
-1. Ruta mínima `/entradas`: router (`name: "tickets"`), `head.js` (título/descr/canonical), `worker/index.js` (añadir a `isFrontRoute`, regex `spa` y `run_worker_first` en `wrangler.jsonc` si hace falta), `worker/seo.js` (`FIXED_PATHS`, metas; indexable, sitemap con hreflang). Test: `tests-js` del worker (sirve index.html con metas) y router.
-2. Vista `web/src/tickets-view.js` simple: reutiliza `buildStrip`/`ticket-strip-view.js` (grupos urgent/soon/last/new, sin filtros) con h2 y vacío «Sin ventas próximas». Cambiar `STRIP_HREF` a `/entradas` (actualizar test existente de la franja).
-3. Contador: función pura `salesThisWeek(concerts, now)` en `ticket-strip.js` o `shared/sale-state.ts` = preventas/inscripciones abiertas + aperturas en <=7 días, vía `saleState`. Test unitario con casos 0, 3, preventa abierta, apertura a 8 días.
-4. Nav: reescribir `web/src/site-nav.js` para construir/actualizar UNA `nav.site-nav` (aria-label «Bolómetro») con 4 destinos `a[data-link]` icono SVG + texto: Agenda `/`, Entradas `/entradas` (`#sales-count`, texto visible con número y `visually-hidden` «3 ventas esta semana»; oculto con `hidden` si 0), Favoritos `/favorites` (mover `#fav-count`; mantener id), Buscar (botón/enlace a `/` que enfoca el buscador sticky, `#search-input` o el id real de `search-box.js`; si ya está en la agenda, solo foco + scrollIntoView). `CURRENT_HREF` añade `tickets: "/entradas"`. Buscar no lleva `aria-current`. Un solo nav en el DOM, reubicado por CSS (cabecera en escritorio, fijo abajo en móvil) para no duplicar landmarks.
-5. `web/index.html`: sustituir el nav de `.topstrip` (quitar «Sugerir» de la franja) y mover «Sugerir un grupo» al pie (`#site-footer`, ver dónde lo pinta `main.js`; `/sugerir` ya enlazada desde buscador y pie, comprobar duplicado). `.topstrip` en móvil: solo marca (`.strip-tag`/wordmark) e idioma.
-6. Iconos SVG propios en `web/public/icons/nav-{agenda,tickets,favorites,search}.svg` (o inline-free con `mask-image` en CSS; sin `style` inline ni SVG inline con atributos prohibidos por la CSP). Si se usan como `<img alt="">`, `aria-hidden`. Si se usan con `mask`, `currentColor`.
-7. CSS en `web/src/styles.css`, capa `components`, solo tokens (añadir `--nav-h` = `target` 48px, mínimo 44) en `tokens/*.tokens.json` y `npm run build:tokens`; baseline `tokens-baseline.json` no debe crecer.
-   - Móvil: `@media (pointer: coarse), (max-width: 35rem)` (el repo usa container queries a 560px; el nav está fuera de `main`, usar media query y comentar el porqué). `position: fixed; inset: auto 0 0; padding-bottom: env(safe-area-inset-bottom); z-index` por encima del contenido y por debajo de dialog/popover/sheet; grid 4 columnas, min-height 44px; foco con anillo único.
-   - Reserva: `body { padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)) }` en móvil; `--consent-h`/toast/aviso analítica suman `--nav-h` (ajustar `consent-banner.js` línea 29 o el CSS para `bottom: calc(var(--nav-h) + ...)`), `scroll-padding-bottom` igual; `.toast` y `body.consent-open`.
-   - Ocultar con teclado: nuevo `web/src/bottom-nav.js` con `visualViewport` (resize: si `innerHeight - vv.height > 150` pone `data-keyboard` en `documentElement`; CSS `[data-keyboard] .site-nav {display:none}` sin cambiar el padding del cuerpo para evitar CLS). Ocultar dentro de `dialog.sheet` abierto: `html:has(dialog.sheet[open]) .site-nav {visibility: hidden}` (el top layer ya lo tapa; asegurar con CSS). Nunca se oculta al scroll.
-   - Escritorio: nav en la cabecera (en `.topstrip` o bajo la marca, ya dentro del layout de BOLO-113), con texto, sin iconos o con ellos pequeños; Buscar enfoca igual.
-8. Locales `web/src/locales/{es,en}.json`: `navAgenda`, `navTickets`, `navFavorites`, `navSearch`, `navSalesWeek` (plural, «{{count}} ventas esta semana»), `navAriaLabel`; actualizar `homeLink`/`favoritesLink` si se reutilizan; `ticketsTitle`/`ticketsDescription`/`ticketsHeading`/`ticketsEmpty`. Paridad es/en (hay test de claves).
-9. `main.js`: pintar `#sales-count` al cargar conciertos y en `sale-clock` (reutilizar el reloj existente, sin segundo temporizador); `markCurrentNav(nav, route)` con nueva ruta.
 
-## Tests
-- `tests-js/bottom-nav.test.js` (happy-dom): 4 destinos, orden, `aria-current` por ruta (home, tickets, favorites, ficha = ninguno), contador oculto con 0 y texto accesible con N, `#fav-count` se mantiene, Buscar enfoca el buscador, `data-keyboard` con visualViewport simulado, sin `style` inline (`no-unsafe-dom` pasa), localización `/en`.
-- `tests-js/` router y worker para `/entradas` (200, noindex no, canonical, hreflang, sitemap); test de la vista de Entradas; ajustar test de `STRIP_HREF`.
-- `tests-js/` axe (patrón `favorites-a11y.test.js`) con la nav en home, entradas y favoritos.
-- Tests de tokens/CSS: `css-architecture`, `tokens-no-hardcode`; i18n parity.
-- `e2e/bottom-nav.spec.js` (375x667, patrón de `mobile-poster.spec.js`; no corre en `npm test`): portada, `/entradas`, `/favorites`, ficha; último concierto/pie no tapado al hacer scroll al final (boundingBox del último elemento por encima del nav); con toast y aviso de analítica visibles no se solapan; con teclado (foco en el buscador, `visualViewport` reducido) nav no visible; CLS ~0; axe sin fallos.
-- `npm run check` (lint, tipos, tests, build).
+1. `src/ticketing.py` extractor
+   - `AVAILABILITIES` añade `"limited"`. `_availability`: `LimitedAvailability` -> `limited` (comprable); `InStock/OnlineOnly/InStoreOnly` -> `on_sale`; `PreOrder/PreSale` -> `not_on_sale_yet`. Orden: si hay `limited` y `on_sale` en distintas ofertas gana `on_sale`.
+   - `TicketInfo.on_sale_at: Optional[str]` (`YYYY-MM-DDTHH:MM`, hora local de Madrid, como `sale.on_sale_at`): de `offers.validFrom` o `availabilityStarts`; solo con fecha valida; se descarta si ya paso o si cae despues del concierto (nada inventado).
+   - `LIMITED_STALE_AFTER_DAYS = 3` (comentario «mismo valor que web/src/staleness.js») y `effective_availability(check, today)`: `limited` con `checked_on` > 3 dias -> `on_sale`.
+   - `PERSISTED_STATUSES` no cambia (`limited`/`on_sale` no son `status`).
+2. `apply_verification` (`src/ticketing.py`)
+   - `ticket_check` pasa a `{state, availability, checked_on, source}` con `availability` = `info.availability` solo si es on_sale|limited|not_on_sale_yet|sold_out; si no, `None`. `broken`/`mismatch`: `availability: None`. Caso `unverifiable` y `url_ok None` (403): no se toca nada (ni availability).
+   - «Vuelven a salir»: si `status == sold_out` y `info.availability in (on_sale, limited)` (en canal oficial) se quita `status` y se antepone a `history` `{on: today, change: "status", from: "sold_out", to: "on_sale"}` (max 10, mas reciente primero, sin duplicar el mismo dia). Devuelve el hecho para el informe (campo auxiliar, p. ej. funcion `back_on_sale(before, after)`).
+   - `on_sale_at`: si `info.on_sale_at` y no hay `sale.on_sale_at` -> crea/rellena `sale` minimo (respetando validaciones de `src/concerts.py`: `source`/`checked_on` del `sale`); si hay uno distinto no se pisa (el informe lo da como `on_sale_mismatch`); si es igual, nada.
+3. `src/ticket_monitor.py`
+   - Canales: ademas de `ticket_url`, por cada `sale.channels[].url` https con `detect_provider` conocido se hace `fetcher` + `extract`. `sold_out` se persiste/considera solo si **todos** los comprobados dan `sold_out`; si alguno da `on_sale/limited` se usa ese. 403/None en un canal no cuenta como agotado. Cache `{url: (url_ok, html)}` por ejecucion: una peticion por URL y dia (misma URL en `ticket_url` y canal = una sola).
+   - `verify_concert` devuelve en el resultado `availability`, `on_sale_at_found`, `on_sale_mismatch` (`{band,date,found,existing}`), `back_on_sale` (bool). `build_report` anade `back_on_sale` y `on_sale_mismatch`; `render_text` los lista («Vuelven a salir», «on_sale_mismatch»).
+   - `--only-hot` + `--today`: `is_hot(concert, today)`: inscripcion/preventa/`on_sale_at` en las proximas 72 h (usa `sale.presales[]` y `sale.on_sale_at`), `ticket_check.availability == limited`, o `status == sold_out` con fecha en <=14 dias. Filtra en `run` antes de pedir nada. Un 403 no toca availability (ya cubierto, anadir test).
+   - Idempotencia diaria: si `ticket_check.checked_on == today` y `source` coincide, no se vuelve a pedir esa URL (una peticion por URL y dia).
+4. `src/concerts.py`: `TICKET_CHECK_AVAILABILITIES = ("on_sale","limited","not_on_sale_yet","sold_out")`; `TicketCheck.availability: Optional[str]` validado (null/ausente = None; valor invalido -> ValueError). Paridad en `worker/concerts.js`: `TICKET_CHECK_AVAILABILITIES` y `normalizeTicketCheck` devuelve `availability` (valor invalido -> `null`, no descarta el check). La API ya expone `ticket_check`; confirmar en `worker/concerts.js` que sale como `ticket_check.availability` (y `ticketCheck.availability` donde el front lo lea: `web/src/view.js`, revisar nombre) y actualizar `docs/openapi.yaml` (~l. 480: propiedad `availability` enum + null) y el test de paridad con openapi si existe.
+5. `web/src/staleness.js` / `sale-state.ts`: comprobar que `limited` con >3 dias se trata como `on_sale` (ya hay `within(checkedOn, today, LIMITED_STALE_AFTER_DAYS)`); solo corregir si falla la paridad.
+6. Workflow `.github/workflows/recomprobar-entradas.yml`: segundo `schedule` diario (`0 6 * * 2-7`... o `0 6 * * *` con el semanal ya incluido) y paso que ejecuta `--only-hot` cuando `github.event.schedule` es el diario (el lunes completo `--online --write`); mismo grupo de `concurrency`, mismo PR `bot/recomprobar-entradas`. Comentarios de cabecera actualizados.
+7. `data/README.md`: documentar `ticket_check.availability`, caducidad de `limited`, `--only-hot`, «Vuelven a salir», `on_sale_mismatch`. CLAUDE.md (entrada BOLO-85/145) una linea.
 
-## Datos
-No hacen falta datos reales ni investigador.
+## Tests (sin red, fixtures nuevos en `tests/fixtures/ticketing/`)
 
-## Riesgos y dudas
-- `/entradas` es un alcance nuevo: mínimo = vista con la franja reutilizada; ticket aparte para el listado completo. Confirmar que no choca con BOLO-150/151.
-- Un solo nav reubicado por CSS frente a dos navs: el plan elige uno solo (evita landmarks duplicados y fallos de axe).
-- `visualViewport` y safe-area no se pueden verificar en happy-dom: e2e Playwright sin ejecutar y sin verificar en dispositivo real (documentar en CLAUDE.md).
-- Orden z-index frente a popover/toast/`dialog.sheet` y anclaje del menú ⋯ cerca del borde inferior (hoja inferior móvil ya existe; revisar que no la tape la nav).
-- Altura de la nav debe estar reservada desde el primer pintado (CLS); el contador no cambia el ancho (columnas fijas).
-- Actualizar CLAUDE.md (entrada «Venta 9») al terminar.
+- Fixtures: `woutick_limited.html` (LimitedAvailability), `woutick_preorder_validfrom.html` (PreOrder + `validFrom` futuro), `woutick_instock.html`, reutilizar `*_sold_out.html`.
+- `tests/test_ticketing_extractors.py`: limited, PreOrder+validFrom -> `not_on_sale_yet` + `on_sale_at`, InStock, SoldOut; validFrom pasado/posterior al concierto se ignora.
+- `tests/test_ticketing_apply.py`: `ticket_check.availability` persistido; broken/mismatch -> None; `sold_out` -> `on_sale` quita status y anade history; `on_sale_at` propuesto, no pisa uno distinto, igual no cambia.
+- `tests/test_ticketing_monitor.py`: informe «Vuelven a salir» y `on_sale_mismatch`; varios canales (agotado solo si todos; uno disponible -> no agotado; 403 en un canal no cuenta; una peticion por URL con fetcher falso que cuenta llamadas); `--only-hot` con `--today` (caso preventa en 72 h, limited, agotado a 14 dias entran; resto no).
+- `tests/test_ticketing_monitor_403.py`: 403 no cambia `availability`.
+- `tests/test_concerts.py` + `tests-js/concerts.test.js` + `tests-js/worker.test.js`: validacion/paridad de `availability`; API expone `ticket_check.availability`.
+- Paridad: test Python que lee `web/src/shared/sale-state.ts` (regex de `LIMITED_STALE_AFTER_DAYS = N`) y lo compara con `ticketing.LIMITED_STALE_AFTER_DAYS`; caso `limited` de 4 dias = `on_sale` en Python (`effective_availability`) y en `tests-js/sale-state.test.js` / `staleness`.
+- Verificacion final: `python3 -m pytest -q` y `npm test` (+ `npm run check`).
+
+## Riesgos / dudas
+
+- Formato de `validFrom`: viene con zona (UTC o +01:00); hay que convertir a hora de Madrid, no cortar el texto. Si no hay hora, no se propone (el campo exige `T HH:MM`).
+- Ticketeras que pintan el estado por cliente: `limited` no se detectara; es degradacion aceptable (no se inventa).
+- Varios canales aumentan peticiones: pausa existente de 2 s y cache por URL; el modo diario solo pide conciertos «hot».
+- `history.change` solo admite texto 1-100: usar `"status"` con `from: "sold_out"`, `to: "on_sale"`; confirmar que la ficha lo pinta bien (`web/src` historial).
+- El nombre exacto del campo que lee BOLO-144 (`sale`) ya esta en `sale-state.ts`; revisar si `ticketCheck` camelCase se usa en la API o solo `ticket_check` (el ticket dice `ticketCheck.availability`).
+- Cron diario vs. semanal solapados el lunes: la concurrencia serializa; el lunes el diario se omite (`if` por `github.event.schedule`).
+- Un PR del bot con CI que no se dispara con GITHUB_TOKEN (nota ya existente).

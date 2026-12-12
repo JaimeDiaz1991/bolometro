@@ -32,7 +32,7 @@ def price(checked_on="2026-12-01", **kw):
 def test_broken_link_marks_broken_and_keeps_price_and_status():
     c = concert(price=price(), status="sold_out")
     out = apply_verification(c, info(), False, TODAY)
-    assert out["ticket_check"] == {"state": "broken", "checked_on": "2026-12-04", "source": URL}
+    assert out["ticket_check"] == {"state": "broken", "availability": None, "checked_on": "2026-12-04", "source": URL}
     assert out["price"] == c["price"] and out["status"] == "sold_out"
 
 
@@ -45,7 +45,7 @@ def test_mismatch_marks_mismatch_and_keeps_price():
 
 def test_ok_with_price_sets_source_and_checked_on():
     out = apply_verification(concert(), info(price_min=12.0, price_max=15.0, fees_included=False), True, TODAY)
-    assert out["ticket_check"] == {"state": "ok", "checked_on": "2026-12-04", "source": URL}
+    assert out["ticket_check"] == {"state": "ok", "availability": None, "checked_on": "2026-12-04", "source": URL}
     assert out["price"] == {"min": 12.0, "max": 15.0, "currency": "EUR", "fees_included": False,
                             "door_min": None, "fees": None, "source": URL, "checked_on": "2026-12-04"}
 
@@ -168,3 +168,61 @@ def test_never_overwrites_time_or_doors():
 def test_no_time_or_doors_when_not_verified(ok, extra):
     out = apply_verification(concert(), info(time="21:00", doors="19:30", **extra), ok, TODAY)
     assert "doors" not in out and "time" not in out
+
+
+# --- BOLO-145 ---
+
+@pytest.mark.parametrize("availability", ["on_sale", "limited", "not_on_sale_yet", "sold_out"])
+def test_availability_is_persisted(availability):
+    out = apply_verification(concert(), info(availability=availability), True, TODAY)
+    assert out["ticket_check"]["availability"] == availability
+
+
+def test_cancelled_is_not_persisted_as_availability():
+    out = apply_verification(concert(), info(availability="cancelled"), True, TODAY)
+    assert out["ticket_check"]["availability"] is None and out["status"] == "cancelled"
+
+
+def test_mismatch_has_no_availability():
+    out = apply_verification(concert(), info(city="Madrid", availability="on_sale"), True, TODAY)
+    assert out["ticket_check"]["availability"] is None
+
+
+@pytest.mark.parametrize("availability", ["on_sale", "limited"])
+def test_back_on_sale_removes_status_and_records_history(availability):
+    old = {"on": "2026-11-01", "change": "date", "from": "a", "to": "b"}
+    c = concert(status="sold_out", history=[old])
+    out = apply_verification(c, info(availability=availability), True, TODAY)
+    assert "status" not in out
+    assert out["history"] == [{"on": "2026-12-04", "change": "status", "from": "sold_out", "to": "on_sale"}, old]
+    again = apply_verification({**out, "status": "sold_out"}, info(availability=availability), True, TODAY)
+    assert len(again["history"]) == 2  # same day: not duplicated
+
+
+def test_history_is_capped_at_ten():
+    c = concert(status="sold_out", history=[{"on": "2026-11-01", "change": "date", "from": str(i), "to": "x"} for i in range(10)])
+    out = apply_verification(c, info(availability="on_sale"), True, TODAY)
+    assert len(out["history"]) == 10 and out["history"][0]["change"] == "status"
+
+
+def test_on_sale_at_is_proposed_in_a_minimal_sale():
+    out = apply_verification(concert(), info(on_sale_at="2027-01-10T10:00"), True, TODAY)
+    assert out["sale"] == {"source": URL, "checked_on": "2026-12-04", "on_sale_at": "2027-01-10T10:00"}
+
+
+def test_on_sale_at_fills_an_existing_sale_without_a_date():
+    sale = {"source": "https://x.example/s", "checked_on": "2026-12-01", "limit_per_person": 4}
+    out = apply_verification(concert(sale=sale), info(on_sale_at="2027-01-10T10:00"), True, TODAY)
+    assert out["sale"] == {**sale, "on_sale_at": "2027-01-10T10:00"}
+
+
+def test_on_sale_at_does_not_overwrite_a_different_one():
+    sale = {"source": "https://x.example/s", "checked_on": "2026-12-01", "on_sale_at": "2027-01-11T10:00"}
+    out = apply_verification(concert(sale=sale), info(on_sale_at="2027-01-10T10:00"), True, TODAY)
+    assert out["sale"] == sale
+
+
+@pytest.mark.parametrize("found", ["2026-12-01T10:00", "2027-03-13T23:59", "2027-04-01T10:00"])
+def test_unusable_on_sale_at_is_ignored(found):
+    out = apply_verification(concert(), info(on_sale_at=found), True, TODAY)
+    assert "sale" not in out

@@ -9,6 +9,7 @@ import datetime as dt
 import json
 import re
 import unicodedata
+from zoneinfo import ZoneInfo
 from dataclasses import dataclass, replace
 from html.parser import HTMLParser
 from typing import Optional
@@ -16,9 +17,15 @@ from urllib.parse import parse_qs, unquote, urlparse, urlsplit, urlunsplit
 
 # Same value as PRICE_STALE_AFTER_DAYS in web/src/staleness.js
 PRICE_STALE_AFTER_DAYS = 14
+HISTORY_MAX = 10  # same as src/concerts.py
 
 # Availability vocabulary of the extractor (not the same as the `status` of the data)
-AVAILABILITIES = ("on_sale", "sold_out", "cancelled", "postponed", "not_on_sale_yet")
+AVAILABILITIES = ("on_sale", "limited", "sold_out", "cancelled", "postponed", "not_on_sale_yet")
+# Availabilities persisted in ticket_check.availability (BOLO-145)
+CHECK_AVAILABILITIES = ("on_sale", "limited", "not_on_sale_yet", "sold_out")
+# Days «limited» stays valid; same value as LIMITED_STALE_AFTER_DAYS in web/src/shared/sale-state.ts (web/src/staleness.js)
+LIMITED_STALE_AFTER_DAYS = 3
+MADRID = ZoneInfo("Europe/Madrid")
 # Availabilities that are persisted as `status`
 PERSISTED_STATUSES = ("sold_out", "cancelled", "postponed")
 
@@ -106,6 +113,7 @@ class TicketInfo:
     fees: Optional[float] = None  # booking fees in EUR, when the page gives the amount
     currency: Optional[str] = None
     availability: Optional[str] = None  # one of AVAILABILITIES
+    on_sale_at: Optional[str] = None  # YYYY-MM-DDTHH:MM Madrid time, from offers.validFrom / availabilityStarts
     warnings: tuple = ()
 
 
@@ -214,13 +222,43 @@ def _availability(event, offers):
     if status.endswith("EventPostponed"):
         return "postponed"
     values = [str(o.get("availability") or "").rsplit("/", 1)[-1] for o in offers]
-    if any(v in ("InStock", "LimitedAvailability", "OnlineOnly", "InStoreOnly") for v in values):
+    if any(v in ("InStock", "OnlineOnly", "InStoreOnly") for v in values):
         return "on_sale"
+    if "LimitedAvailability" in values:
+        return "limited"
     if any(v in ("PreOrder", "PreSale") for v in values):
         return "not_on_sale_yet"
     if any(v in ("SoldOut", "OutOfStock", "Discontinued") for v in values):
         return "sold_out"
     return None
+
+
+def _madrid_datetime(value):
+    """'2027-01-10T09:00:00Z' -> '2027-01-10T10:00' (Madrid). No time or no valid date: None. Without zone it is already local."""
+    if not isinstance(value, str) or not re.match(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}", value):
+        return None
+    try:
+        moment = dt.datetime.fromisoformat(re.sub(r"Z$", "+00:00", value.strip()))
+    except ValueError:
+        return None
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(MADRID)
+    return moment.strftime("%Y-%m-%dT%H:%M")
+
+
+def _on_sale_at(offers):
+    found = sorted(filter(None, (_madrid_datetime(o.get(k)) for o in offers for k in ("validFrom", "availabilityStarts"))))
+    return found[0] if found else None
+
+
+def effective_availability(check, today):
+    """Availability of a ticket_check dict as the front reads it: «limited» older than 3 days is on_sale."""
+    availability = (check or {}).get("availability")
+    if availability == "limited":
+        checked = _iso((check or {}).get("checked_on"))
+        if checked is None or (today - checked).days > LIMITED_STALE_AFTER_DAYS:
+            return "on_sale"
+    return availability
 
 
 def _text_value(node, key):
@@ -361,6 +399,7 @@ def _from_json_ld(reader):
         fees_included=_fees(" ".join(reader.text)),
         currency=currency,
         availability=_availability(event, offers),
+        on_sale_at=_on_sale_at(offers),
         warnings=tuple(warnings),
     )
 
@@ -426,8 +465,9 @@ def apply_verification(concert, info, url_ok, today):
     if not url:
         return out
 
-    def check(state):
-        out["ticket_check"] = {"state": state, "checked_on": today.isoformat(), "source": url}
+    def check(state, availability=None):
+        out["ticket_check"] = {"state": state, "availability": availability if availability in CHECK_AVAILABILITIES else None,
+                               "checked_on": today.isoformat(), "source": url}
 
     if not url_ok:
         check("broken")
@@ -439,7 +479,7 @@ def apply_verification(concert, info, url_ok, today):
     if verdict.state == "unverifiable":
         return out
 
-    check("ok")
+    check("ok", info.availability)
     # Fill the start time only when missing: an existing one is never overwritten
     if info.time and not out.get("time"):
         out["time"] = info.time
@@ -456,6 +496,34 @@ def apply_verification(concert, info, url_ok, today):
         out.pop("price")
     if info.availability in PERSISTED_STATUSES:
         out["status"] = info.availability
+    elif info.availability in ("on_sale", "limited") and out.get("status") == "sold_out":
+        # Back on sale: the status goes away and the change is recorded (most recent first, max 10)
+        out.pop("status")
+        entry = {"on": today.isoformat(), "change": "status", "from": "sold_out", "to": "on_sale"}
+        history = [h for h in out.get("history") or [] if h != entry]
+        out["history"] = ([entry] + history)[:HISTORY_MAX]
     elif info.availability == "on_sale" and out.get("status") in PERSISTED_STATUSES:
         out.pop("status")
+    proposed = proposed_on_sale_at(out, info, today)
+    if proposed:
+        sale = out.get("sale")
+        if sale is None:
+            out["sale"] = {"source": url, "checked_on": today.isoformat(), "on_sale_at": proposed}
+        elif not sale.get("on_sale_at"):
+            out["sale"] = {**sale, "on_sale_at": proposed}
     return out
+
+
+def proposed_on_sale_at(concert, info, today):
+    """The sale start found in the page if it is usable: future (by date) and before the concert; else None."""
+    found = info.on_sale_at
+    if not found or found[:10] < today.isoformat():
+        return None
+    if found >= f"{concert.get('date')}T{concert.get('time') or '23:59'}":
+        return None
+    return found
+
+
+def back_on_sale(before, after):
+    """True if the concert was sold out and the verification took the status away."""
+    return before.get("status") == "sold_out" and after.get("status") != "sold_out"
