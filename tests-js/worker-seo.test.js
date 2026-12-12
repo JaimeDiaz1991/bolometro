@@ -176,16 +176,16 @@ describe("SEO multidioma (BOLO-72)", () => {
   });
   const getWith = (path, repo, init = {}) => handle(new Request(BASE + path, init), { ASSETS: { fetch: assetFetch } }, { now: NOW, repository: repo });
 
-  it.each([["/", "es", "/"], ["/en", "en", "/en"], ["/en/", "en", "/en"]])("home %s: html lang, canonical, 3 hreflang and noscript with concerts", async (path, l, canon) => {
+  it.each([["/", "es", "/"], ["/en", "en", "/en"], ["/en/", "en", "/en"]])("home %s: html lang, canonical, 3 hreflang and server-rendered concerts", async (path, l, canon) => {
     const h = await (await getWith(path, repoWithConcerts)).text();
     expect(lang(h)).toBe(l);
     expect(canonical(h)).toBe(SITE_ORIGIN + canon);
     expect(hreflangs(h).map(([k]) => k)).toEqual(["es", "en", "x-default"]);
     expect(hreflangs(h)[1][1]).toBe(`${SITE_ORIGIN}/en`);
-    const noscript = h.match(/<noscript>([\s\S]*?)<\/noscript>/)[1];
-    expect(noscript).toContain("Alfa");
-    expect(noscript).toContain("Sala &lt;X&gt;");
-    expect(noscript).toContain(l === "en" ? 'href="/en/bands/a"' : 'href="/bands/a"');
+    const body = h.slice(h.indexOf('id="listing"'));
+    expect(body).toContain("Alfa");
+    expect(body).toContain("Sala &lt;X&gt;");
+    expect(body).toContain(l === "en" ? 'href="/en/bands/a"' : 'href="/bands/a"');
   });
 
   it("home /en has English metas", async () => {
@@ -202,13 +202,13 @@ describe("SEO multidioma (BOLO-72)", () => {
     expect(title(h)).toBe("Bol\u00f3metro \u00b7 Upcoming Alfa concerts");
     expect(canonical(h)).toBe(`${SITE_ORIGIN}/en/bands/a`);
     expect(hreflangs(h)).toEqual([["es", `${SITE_ORIGIN}/bands/a`], ["en", `${SITE_ORIGIN}/en/bands/a`], ["x-default", `${SITE_ORIGIN}/bands/a`]]);
-    expect(h).toContain("No upcoming concerts.");
+    expect(h).toContain("This band has no upcoming concerts.");
   });
 
-  it("the Spanish band page keeps its Spanish noscript and lang", async () => {
+  it("the Spanish band page keeps its Spanish listing and lang", async () => {
     const h = await (await get("/bands/a")).text();
     expect(lang(h)).toBe("es");
-    expect(h).toContain("No hay conciertos pr\u00f3ximos.");
+    expect(h).toContain("Este grupo no tiene conciertos pr\u00f3ximos.");
     expect(canonical(h)).toBe(`${SITE_ORIGIN}/bands/a`);
   });
 

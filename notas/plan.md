@@ -1,44 +1,56 @@
-# Plan BOLO-172: SSR 1, decisión de arquitectura con medición (parte de BOLO-88)
+# Plan BOLO-173: SSR 2, portada y ficha de grupo
 
 ## Objetivo
-Decidir por escrito cómo pinta HTML el Worker, cómo se cachea y cómo se hidratan las islas, con JS inicial y TTFB medidos en una portada de prueba, sin tocar lo desplegado.
+Que `/`, `/en`, `/bands/:slug` y `/en/bands/:slug` lleven los conciertos en el HTML del Worker, con caché en el edge, visibles sin JS y con el cliente actual encima.
 
-## Hipótesis a validar (no dar por decidida antes de medir)
-- HTML: plantillas de cadenas en el Worker con un helper `html` que escapa por defecto, sin dependencias nuevas.
-- Caché: `caches.default` con clave idioma + `repository.dataVersion` + día de Madrid + id del despliegue (patrón de `cachedConcerts` en `worker/index.js`); `ETag` hacia el navegador.
-- Islas: ES modules propios que mejoran el DOM ya pintado (sin repintar), cargados con `import()` solo si existe `[data-island]`; CSP sin nada inline.
+## Decisiones (solución mínima)
+- El cliente NO cambia de render: el Worker pinta una versión reducida en `#listing` y la SPA la sustituye entera al llegar los datos. Sin islas, sin CSS nuevo, sin i18next ni `view.js` en el Worker (idioma global mutable).
+- Es una desviación temporal del ADR 0003 ("la plantilla es el único render"), impuesta por el ticket. Un test de paridad vigila los dos caminos.
+- Fila: fecha, grupo (enlace a la ficha), sala, ciudad, hora o puertas, estado (cancelado, aplazado, agotado) y enlace de entradas. Sin precio, sello de venta, filtros ni favoritos (llegan con el JS).
+- `/styles`, fichas de concierto y `/entradas` no se tocan.
 
 ## Pasos
-1. `spikes/ssr/{worker.js,templates.js,wrangler.jsonc}`: Worker aparte (nombre `bolometro-ssr-spike`) que pinta `/` en SSR con `worker/repository.js`, con todos los próximos conciertos agrupados por mes. Verificable: `curl` muestra conciertos sin JS. Sin `innerHTML` en cliente.
-2. Plantillas: escape de texto y atributos, y solo URLs https. Verificable con test.
-3. Caché en el spike: MISS/HIT visible en una cabecera (`x-ssr-cache`), 304 con `If-None-Match`. No cachear errores.
-4. Tres islas en `spikes/ssr/islands/`, reutilizando lógica pura existente:
-   - favoritos (`web/src/favorites-store.js`, botón `aria-pressed`, persiste al recargar);
-   - filtros (ciudad/estilo/q con `web/src/filters.js`; ocultan filas y actualizan la URL);
-   - calendario (`web/src/date-range.js`, carga al abrirlo).
-   No importar `i18n.js`/i18next: los textos llegan en el HTML (`data-*`). Si un módulo arrastra dependencias, anotarlo.
-5. `spikes/ssr/vite.config.js` (Vite ya instalado) compila las islas a `spikes/ssr/dist/`, ignorado por git. No escribir en `dist/`.
-6. `scripts/measure-ssr.mjs`, reproducible:
-   - JS: gzip nivel 9 (reutilizar `measureAssets`/`initialAssets` de `scripts/bundle-size.mjs` o su criterio). Inicial = entrada + imports estáticos; perezosos aparte; portada actual = `npm run build`.
-   - TTFB: `wrangler dev --local` para la portada actual y el spike (dos puertos), mismos datos y `Accept-Encoding`; descartar calentamiento, N >= 50, mediana y p95; spike en MISS (query o cabecera que salte la caché) y en HIT.
-   - HTML: bytes gzip y número de conciertos presentes sin JS.
-   - Salida: tabla Markdown por stdout; cierra los procesos al acabar.
-7. `docs/adr/0003-ssr-worker-islas.md`: contexto, opción elegida, descartadas, tabla de cifras (fecha, comando, Node, máquina), etiquetas medido/observado/estimado, límites, plan de migración por rutas para los siguientes tickets de BOLO-88 (reversible con `run_worker_first`) y criterio de salida.
-   - Descartadas a tratar: SPA actual; Astro; Hono JSX; reutilizar `render.js` con un DOM en el Worker; SSG/prerender en build. Lo no prototipado se declara «no medido».
-8. `docs/adr/0001-arquitectura-render.md`: solo una línea «sustituido en parte por ADR 0003». Su baseline de 36 kB está obsoleto (hoy unos 70 kB): no copiarlo, volver a medir. Añadir en `CLAUDE.md` una línea que apunte al ADR 0003 y al spike.
+1. `npm ci && npm run build && npm run size`: anotar el JS inicial. El margen es de unos 100 B gzip (75083 medidos en el ADR, umbral 75200).
+2. `worker/html.js`: copiar `html` y `httpsUrl` de `spikes/ssr/templates.js`. Test de escape.
+3. `worker/ssr.js` (puro), textos desde `es.json`/`en.json`, fechas con `Intl` y `timeZone: "UTC"`:
+   - `homeListing({concerts, lang, today})` y `homeExtras({bands, styles, lang})` (enlaces a grupos y estilos).
+   - `bandListing({band, styles, concerts, lang, today})`: cabecera con nombre, estilos, bio y enlaces saneados (`sanitizeProfile`), y la lista o "sin conciertos".
+   - Marcado con las clases actuales: `li.month-group > h2.month-heading + ul > li.concert > .date-block + .details`. Un festival en curso va en el mes actual.
+   - El enlace de entradas va DENTRO de `.details`: `.row-actions` se oculta en móvil.
+   - Entradas solo si es https, no está cancelado, aplazado ni agotado (también `ticket_check.availability`) y `ticket_check` no es `broken`/`mismatch`. Revisar `view.js` para aplicar la misma regla.
+   - Sin `style=`, scripts ni `on*` (CSP). Se pintan todos los conciertos (sin el tope de 50).
+4. Inyección en `index.html` (en `worker/ssr.js`):
+   - `#listing`: contenido, `data-ssr` y `aria-busy="false"`. `#extras`: enlaces, solo en la portada.
+   - Vaciar el `<noscript>` "necesita JavaScript" solo en estas rutas.
+   - En EN, traducir en servidor los textos `data-i18n` visibles (`skipToContent`, `stripTag`, `heading`).
+   - Usar reemplazos con función (no cadena, por los `$` en los datos). Probar contra el `web/index.html` real.
+5. `worker/index.js`: `homePage` y la rama `bands` de `withMeta` usan lo anterior. Slug desconocido: igual que hoy (404 + noindex). Borrar `homeNoscript` y `bandNoscript` de `seo.js` y adaptar sus tests.
+6. Caché (patrón de `cachedConcerts`): solo GET/HEAD con 200.
+   - Clave: origen + ruta canónica (idioma y slug) + `dataVersion` + día de Madrid + `CF_VERSION_METADATA.id`. La query no entra (el HTML no depende de ella).
+   - Sin id de despliegue no se cachea: un HTML viejo apuntaría a assets con hash que ya no existen.
+   - Copia en el edge con `storedCacheControl(now)`. Al navegador se mantiene `public, max-age=0, must-revalidate` + ETag/304 (no usar el `max-age=300` de la API, por el mismo motivo).
+   - Se conserva `speculation-rules`; las cabeceras de seguridad ya se aplican en `handle`. Un fallo de la caché cuenta como MISS. No guardar 404 ni errores.
+7. `web/src/app.js` (`loadAndRender`), cambio mínimo:
+   - Leer y borrar `container.dataset.ssr` al entrar (se consume una vez, para que no afecte a otra ruta).
+   - Con SSR, no pintar el esqueleto.
+   - Si la primera carga falla, conservar el HTML y añadir solo `renderStaleNotice` con reintento.
+   - `aria-busy="true"` ya se pone de forma síncrona, así que `open()` de e2e no necesita cambios.
+8. `npm run check`, `npm run size` (dentro de 75200 B de JS y 15360 B de CSS, sin subir umbrales), `npm run test:e2e`.
+9. Actualizar `CLAUDE.md` (dos líneas) y la nota de migración en el ADR 0003.
 
 ## Tests que lo demuestran
-- `tests-js/ssr-spike.test.js`: HTML con conciertos sin JS; datos con `<script>` y comillas salen escapados; MISS y luego HIT (caché inyectada); 304; las islas en happy-dom marcan favorito, filtran y cargan el calendario.
-- `node scripts/measure-ssr.mjs` termina con 0 y sus cifras coinciden con las del ADR (TTFB con margen).
-- En verde sin cambiar presupuestos: `npm run check`, `npm run size`, `python3 -m pytest -q`, `npm run test:e2e` (decir si no se pudo ejecutar).
-- `git diff main` sin cambios en `worker/`, `web/`, `wrangler.jsonc` ni `vite.config.js`.
+- `tests-js/ssr.test.js`: escape de datos hostiles, regla de entradas (matriz de estados), ES/EN, sin conciertos, festival en curso.
+- Paridad: para los mismos datos, grupo, fecha, sala, ciudad y URL de entradas del SSR coinciden con `renderList` (happy-dom).
+- Worker: las 4 rutas traen las filas; 404 de slug desconocido; HIT de caché; clave distinta por idioma, día y despliegue; sin id no se cachea; 304; HEAD.
+- Cliente: con `data-ssr` no hay esqueleto; si falla el fetch, el contenido sigue.
+- `e2e/ssr-no-js.spec.js` con `javaScriptEnabled: false`, en escritorio y móvil: conciertos y enlaces visibles en las 4 rutas (slug sacado de `/api/concerts`; axe no corre sin JS).
 
 ## Datos de internet
-Ninguno. No se necesita `investigador`.
+No hacen falta.
 
 ## Riesgos y dudas
-- TTFB local no es TTFB en el edge (sin red ni arranque en frío real); la Cache API no guarda en `*.workers.dev` (según CLAUDE.md, sin verificar en real). El ADR debe decir que en el sitio actual el HIT puede no existir hasta tener dominio propio, o usar otra caché.
-- El spike no tiene paridad: su JS es un suelo. El ADR debe listar lo que falta (i18n, hoja de filtros, venta/reloj, consentimiento, analítica) y estimar el JS con paridad por separado, sin mezclarlo con lo medido.
-- Plantillas en servidor y `render.js` en cliente serían dos caminos de render durante la migración: decidir en el ADR cómo se evita que diverjan.
-- «Hoy» y los estados de venta dependen del reloj: la caché caduca a medianoche y el cliente sigue ajustando las horas clave.
-- Sin dependencias nuevas, Astro y Hono quedan comparados sin medida; si se exige medirlos, lo aprueba una persona.
+- Presupuesto JS: si el paso 7 no cabe, recortar bytes en el mismo archivo, no subir el umbral.
+- Salto visual al sustituir el HTML por la vista completa (barra, destacado, franja), y también con filtros en la URL (se ve todo un instante). Revisar CLS y LCP en el job `lighthouse` del PR.
+- Sin JS siguen visibles el selector de idioma y el sello invisible de cabecera, sin función; `?city=` y similares no filtran.
+- La Cache API no guarda en `*.workers.dev` (sin verificar): puede no haber HIT en producción.
+- Sale sin preview: la reversión es revertir el PR. El ADR proponía una variable en `wrangler.jsonc`; se omite por tamaño (decisión del orquestador si la quiere).

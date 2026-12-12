@@ -162,39 +162,8 @@ export function dateText(c, lang = "es") {
   return `${c.date} / ${c.date_end}${c.date_confirmed === false ? ` (${unconfirmed})` : ""}`;
 }
 
-const NO_CONCERTS = { es: "No hay conciertos pr\u00f3ximos.", en: "No upcoming concerts." };
-
-/** Static HTML (shown only without JS) for a band page: name and upcoming concerts. Every value is escaped. */
-export function bandNoscript({ name, concerts, lang = "es" }) {
-  const items = concerts
-    .map((c) => `<li><time datetime="${escapeHtml(c.date)}">${escapeHtml(dateText(c, lang))}</time> \u00b7 ${escapeHtml(c.city ?? "")} \u00b7 ${escapeHtml(c.venue ?? "")}</li>`)
-    .join("");
-  const list = concerts.length ? `<ul>${items}</ul>` : `<p>${NO_CONCERTS[lang] ?? NO_CONCERTS.es}</p>`;
-  return `<h2>${escapeHtml(name)}</h2>${list}`;
-}
-
 /** Plain text (shown only without JS) of a concert page. Everything escaped. */
 export function concertNoscript({ band, date, date_end, date_confirmed, time, city, venue }, lang = "es") {
   const when = [dateText({ date, date_end, date_confirmed }, lang), time].filter(Boolean).join(" ");
   return `<h2>${escapeHtml(band.name)}</h2><p>${escapeHtml(when)} \u00b7 ${escapeHtml(city ?? "")} \u00b7 ${escapeHtml(venue ?? "")}</p>`;
-}
-
-export const HOME_NOSCRIPT_LIMIT = 50;
-const HOME_TEXTS = {
-  es: { heading: "Pr\u00f3ximos conciertos", bands: "Grupos", styles: "Estilos", empty: NO_CONCERTS.es },
-  en: { heading: "Upcoming concerts", bands: "Bands", styles: "Styles", empty: NO_CONCERTS.en },
-};
-
-/** Static HTML (only without JS) for the home: upcoming concerts (max 50, band linked) and links to bands and styles. Everything escaped. */
-export function homeNoscript({ concerts, bands = [], styles = [], lang = "es" }) {
-  const tx = HOME_TEXTS[lang] ?? HOME_TEXTS.es;
-  const link = (path, text) => `<a href="${escapeHtml(localizePath(path, lang))}">${escapeHtml(text)}</a>`;
-  const items = concerts.slice(0, HOME_NOSCRIPT_LIMIT).map((c) => {
-    const band = c.band?.slug ? link(`/bands/${encodeURIComponent(c.band.slug)}`, c.band.name) : escapeHtml(c.band?.name ?? "");
-    return `<li><time datetime="${escapeHtml(c.date)}">${escapeHtml(dateText(c, lang))}</time> \u00b7 ${band} \u00b7 ${escapeHtml(c.city ?? "")} \u00b7 ${escapeHtml(c.venue ?? "")}</li>`;
-  }).join("");
-  const list = concerts.length ? `<ul>${items}</ul>` : `<p>${tx.empty}</p>`;
-  const bandLinks = bands.map((b) => `<li>${link(`/bands/${encodeURIComponent(b.slug)}`, b.name)}</li>`).join("");
-  const styleLinks = styles.map((s) => `<li>${link(`/styles/${encodeURIComponent(s.slug)}`, s.name?.[lang] ?? s.name?.es ?? s.slug)}</li>`).join("");
-  return `<h2>${tx.heading}</h2>${list}${bandLinks ? `<h2>${tx.bands}</h2><ul>${bandLinks}</ul>` : ""}${styleLinks ? `<h2>${tx.styles}</h2><ul>${styleLinks}</ul>` : ""}`;
 }

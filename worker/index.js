@@ -35,11 +35,12 @@ import { defaultRepository } from "./repository.js";
 import { buildCoverage, buildReport, emptyCounters, durableMetrics, MAX_BODY, validateEvent } from "./metrics.js";
 export { MetricsDO } from "./metrics.js";
 import { buildVitalsReport, MAX_VITALS_BODY, validateVital } from "./vitals.js";
-import { bandNoscript, dateText, buildRobots, buildSitemap, concertNoscript, homeNoscript, pageMeta, renderHead } from "./seo.js";
-import { stripLangPrefix } from "../web/src/shared/paths.ts";
+import { dateText, buildRobots, buildSitemap, concertNoscript, pageMeta, renderHead } from "./seo.js";
+import { localizePath, stripLangPrefix } from "../web/src/shared/paths.ts";
 import { SPECULATION_RULES } from "./speculation-rules.js";
 import { CACHE_CONTROL, ICAL_CACHE_CONTROL, concertsCacheControl, storedCacheControl } from "./cache-control.js";
 import { buildFeed } from "./ical.js";
+import { bandListing, homeExtras, homeListing, injectSsr } from "./ssr.js";
 import { buildMusicEvent, jsonLdScript } from "./jsonld.js";
 import { deliverFeedback, validateFeedback, verifyTurnstile } from "./feedback.js";
 import { applySecurityHeaders } from "./security-headers.js";
@@ -400,8 +401,9 @@ async function withMeta(request, asset, kind, rawSlug, repository, today, lang =
     const band = await repository.getBand(slug);
     if (band) {
       meta = pageMeta({ route: "band", name: band.name, slug, lang });
-      const list = await repository.listConcerts({ from: today, band: slug });
-      meta.noscript = bandNoscript({ name: band.name, concerts: list, lang });
+      const list = (await repository.listConcerts({ from: today, band: slug })).map(sanitizeConcert);
+      meta.noscript = "";
+      meta.ssr = { lang, listing: bandListing({ band, styles: await repository.listStyles(), concerts: list, lang, today }) };
       status = 200;
     }
   } else if (slug !== null && kind === "festivals") {
@@ -420,17 +422,56 @@ async function withMeta(request, asset, kind, rawSlug, repository, today, lang =
   return withHtml(request, asset, meta, status);
 }
 
-// Home (/ and /en): metas of the language, hreflang and a <noscript> with the upcoming concerts
+// Home (/ and /en): metas of the language, hreflang and the upcoming concerts in the HTML (BOLO-173)
 async function homePage(request, asset, repository, today, lang) {
   const meta = pageMeta({ route: "home", lang });
-  const bandList = await repository.listBands();
-  meta.noscript = homeNoscript({
-    concerts: await repository.listConcerts({ from: today }),
-    bands: bandList,
-    styles: await repository.listStyles(),
+  const concerts = (await repository.listConcerts({ from: today })).map(sanitizeConcert);
+  meta.noscript = "";
+  meta.ssr = {
     lang,
-  });
+    listing: homeListing({ concerts, lang, today }),
+    extras: homeExtras({ bands: await repository.listBands(), styles: await repository.listStyles(), lang }),
+  };
   return withHtml(request, asset, meta);
+}
+
+// Home and band page through the edge cache (BOLO-173). The query is not part of the key: the HTML ignores it.
+// Without a deployment id nothing is cached: stale HTML would point to assets that no longer exist.
+async function cachedPage(request, { env, repository, now, cache }, path, build) {
+  const browser = "public, max-age=0, must-revalidate";
+  const deployment = env?.CF_VERSION_METADATA?.id;
+  let key = null;
+  if (cache && deployment && repository.dataVersion) {
+    try {
+      const q = new URLSearchParams({ v: await repository.dataVersion(), d: todayInMadrid(now), c: deployment });
+      key = `${new URL(request.url).origin}${path}?${q}`;
+      const hit = await cache.match(new Request(key));
+      if (hit) {
+        const headers = new Headers(hit.headers);
+        headers.set("cache-control", browser);
+        if (matchesEtag(request.headers.get("if-none-match"), headers.get("etag"))) return new Response(null, { status: 304, headers });
+        return new Response(request.method === "HEAD" ? null : await hit.text(), { status: 200, headers });
+      }
+    } catch {
+      // treated as a miss
+    }
+  }
+  // Built as an unconditional GET so the body can be stored
+  const full = await build(new Request(request.url));
+  if (full.status !== 200) return build(request);
+  const body = await full.text();
+  const headers = new Headers(full.headers);
+  if (key) {
+    try {
+      const stored = new Headers(headers);
+      stored.set("cache-control", storedCacheControl(now));
+      await cache.put(new Request(key), new Response(body, { status: 200, headers: stored }));
+    } catch {
+      // not stored; the answer is still valid
+    }
+  }
+  if (matchesEtag(request.headers.get("if-none-match"), headers.get("etag"))) return new Response(null, { status: 304, headers });
+  return new Response(request.method === "HEAD" ? null : body, { status: 200, headers });
 }
 
 // /speculationrules.json (BOLO-90): prerender rules announced by the Speculation-Rules header of the HTML responses
@@ -444,7 +485,8 @@ async function speculationRules(request) {
 
 // index.html with the given metas, ETag and revalidation headers
 async function withHtml(request, asset, meta, status = 200) {
-  const html = renderHead(await asset.text(), meta);
+  let html = renderHead(await asset.text(), meta);
+  if (meta.ssr) html = injectSsr(html, meta.ssr);
   const etag = await etagOf(html);
   const headers = new Headers(asset.headers);
   headers.delete("content-length");
@@ -490,7 +532,8 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
     const design = /^\/design\/?$/.test(path);
     const spa = page || favorites || tickets || metricsPage || accessibility || privacy || suggest || design || path === "/";
     if (spa && (request.method === "GET" || request.method === "HEAD")) {
-      const res = await env.ASSETS.fetch(new Request(new URL("/", url), request));
+      // Always as GET: a HEAD asset has no body and would be cached as a blank page (withHtml drops the body for HEAD)
+      const res = await env.ASSETS.fetch(new Request(new URL("/", url), { method: "GET", headers: request.headers }));
       if (res.status !== 200) return res;
       if (favorites) return withHtml(request, res, pageMeta({ route: "favorites", lang }));
       if (tickets) return withHtml(request, res, pageMeta({ route: "tickets", lang }));
@@ -499,8 +542,14 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
       if (design) return withHtml(request, res, pageMeta({ route: "design", lang }));
       if (suggest) return withHtml(request, res, pageMeta({ route: "suggest", lang }));
       if (privacy) return withHtml(request, res, pageMeta({ route: "privacy", lang }));
-      if (page) return withMeta(request, res, page[1], page[2], repository, todayInMadrid(now), lang);
-      return homePage(request, res, repository, todayInMadrid(now), lang);
+      const today = todayInMadrid(now);
+      const pages = { env, repository, now, cache };
+      if (page) {
+        if (page[1] !== "bands") return withMeta(request, res, page[1], page[2], repository, today, lang);
+        // res.clone(): the asset body may be read twice (non-200 answers)
+        return cachedPage(request, pages, localizePath(`/bands/${page[2]}`, lang), (req) => withMeta(req, res.clone(), page[1], page[2], repository, today, lang));
+      }
+      return cachedPage(request, pages, localizePath("/", lang), (req) => homePage(req, res.clone(), repository, today, lang));
     }
     return env.ASSETS.fetch(request);
   }

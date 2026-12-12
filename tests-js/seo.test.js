@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SITE_ORIGIN } from "../web/src/site.js";
-import { bandNoscript as _bn, buildRobots, buildSitemap, escapeHtml, homeNoscript, pageMeta, renderHead } from "../worker/seo.js";
+import { buildRobots, buildSitemap, escapeHtml, pageMeta, renderHead } from "../worker/seo.js";
 
 const html = readFileSync("web/index.html", "utf8");
 const es = JSON.parse(readFileSync("web/src/locales/es.json", "utf8"));
@@ -124,17 +124,6 @@ describe("shared origin", () => {
   });
 });
 
-describe("noscript de grupo (BOLO-86)", () => {
-  it("escapa y sustituye el noscript", () => {
-    const html = renderHead("<noscript>x</noscript>", { noscript: _bn({ name: "A<b>", concerts: [{ date: "2027-01-01", city: "Madrid", venue: "Sala & Co" }] }) });
-    expect(html).toContain("A&lt;b&gt;");
-    expect(html).toContain("Sala &amp; Co");
-    expect(html).not.toContain("<b>");
-  });
-  it("sin conciertos muestra aviso", () => {
-    expect(_bn({ name: "A", concerts: [] })).toContain("No hay conciertos");
-  });
-});
 
 describe("SEO multidioma (BOLO-72)", () => {
   const en = JSON.parse(readFileSync("web/src/locales/en.json", "utf8"));
@@ -204,22 +193,5 @@ describe("SEO multidioma (BOLO-72)", () => {
     expect(xml).not.toMatch(/favorites|metrics/);
   });
 
-  it("homeNoscript escapes, links the band with the language prefix and limits to 50", () => {
-    const concerts = Array.from({ length: 60 }, (_, i) => ({ date: "2027-01-01", city: "C<i>", venue: "V&", band: { slug: `b${i}`, name: `B"${i}` } }));
-    const out = homeNoscript({ concerts, lang: "en" });
-    expect(count(out, "<li>")).toBe(50);
-    expect(out).toContain('<a href="/en/bands/b0">B&quot;0</a>');
-    expect(out).toContain("C&lt;i&gt;");
-    expect(out).not.toContain("<i>");
-    expect(homeNoscript({ concerts: [], lang: "es" })).toContain("No hay conciertos pr\u00f3ximos.");
-    expect(homeNoscript({ concerts: [], lang: "en" })).toContain("No upcoming concerts.");
-    expect(homeNoscript({ concerts: [{ date: "2027-01-01", band: { slug: "a", name: "A" } }], lang: "es" })).toContain('<a href="/bands/a">A</a>');
-  });
 
-  it("homeNoscript lists bands and styles in the language of the page", () => {
-    const out = homeNoscript({ concerts: [], bands: [{ slug: "a", name: "Alfa" }], styles: [{ slug: "rock", name: { es: "Roca", en: "Rock" } }, { slug: "x", name: { es: "Equis" } }], lang: "en" });
-    expect(out).toContain('<a href="/en/styles/rock">Rock</a>');
-    expect(out).toContain('<a href="/en/styles/x">Equis</a>');
-    expect(out).toContain('<a href="/en/bands/a">Alfa</a>');
-  });
 });
