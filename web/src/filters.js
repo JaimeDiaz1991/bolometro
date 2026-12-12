@@ -1,4 +1,4 @@
-import { monthRange, overlaps, validRange } from "./date-range.js";
+import { monthRange, OPEN_END, overlaps, validRange } from "./date-range.js";
 import { todayInMadrid } from "./shared/dates.ts";
 import { getUserPosition, originCities, originOf, readNear, withinRadius, writeNear } from "./nearby.js";
 import { matchesQuery, readQuery } from "./search.js";
@@ -15,7 +15,9 @@ export function readFilters(search) {
   const from = params.get("from");
   const to = params.get("to");
   const month = monthRange(params.get("mes") ?? params.get("month"), todayInMadrid());
-  if (from || to) Object.assign(filters, { from: from ?? "", to: to ?? "" });
+  // The no-JS form (BOLO-175) sends both fields: an empty one next to a filled one leaves that end open
+  const fromForm = from !== null && to !== null;
+  if (from || to) Object.assign(filters, { from: from || (fromForm ? todayInMadrid() : ""), to: to || (fromForm ? OPEN_END : "") });
   else if (month) Object.assign(filters, month);
   // Only present when active, so the shape without favorites stays the same
   if (params.get("fav") === "1") filters.onlyFavorites = true;

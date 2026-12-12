@@ -5,7 +5,8 @@ import en from "../web/src/locales/en.json";
 import { localizePath } from "../web/src/shared/paths.ts";
 import { html, httpsUrl } from "./html.js";
 import { sanitizeProfile } from "./band-profile.js";
-import { bandsWithStyle } from "../web/src/filters.js";
+import { bandsWithStyle, hasFilters } from "../web/src/filters.js";
+import { MAX_QUERY } from "../web/src/search.js";
 
 const LOCALES = { es, en };
 const text = (lang, key, values = {}) => (LOCALES[lang] ?? es)[key].replace(/\{\{(\w+)\}\}/g, (_, k) => values[k]);
@@ -53,8 +54,18 @@ function list(concerts, lang, today, linkBands) {
   })}</ul>`;
 }
 
-export function homeListing({ concerts, lang, today }) {
-  return String(concerts.length ? list(concerts, lang, today, true) : html`<p class="empty">${text(lang, "noConcerts")}</p>`);
+// BOLO-175: server side filtering without JS. Inside <noscript>, so the SPA users never see it (no CLS, no clash)
+function filterForm({ filters, cities, metro, styles, hasFestivals, lang }) {
+  const action = localizePath("/", lang);
+  const select = (name, label, all, current, options) => html`<p><label>${text(lang, label)} <select name="${name}"><option value="">${text(lang, all)}</option>${options.map(([value, name]) => html`<option value="${value}"${value === current && html` selected`}>${name}</option>`)}</select></label></p>`;
+  const input = (type, name, label, value) => html`<p><label>${text(lang, label)} <input type="${type}" name="${name}" value="${value ?? ""}"${name === "q" && html` maxlength="${MAX_QUERY}"`}></label></p>`;
+  const cityName = (city) => (metro.includes(city) ? text(lang, "metroArea", { area: city }) : city);
+  return html`<noscript><form method="get" action="${action}" aria-label="${text(lang, "filtersLabel")}">${select("estilo", "filterStyle", "allStyles", filters.style, styles.map((s) => [s.slug, styleName(styles, s.slug, lang)]))}${select("ciudad", "filterCity", "allCities", filters.city, cities.map((c) => [c, cityName(c)]))}${input("date", "from", "dateFrom", filters.from)}${input("date", "to", "dateTo", filters.to)}${input("search", "q", "searchLabel", filters.q)}${(hasFestivals || filters.hideFestivals) && html`<p><label><input type="checkbox" name="festivals" value="0"${filters.hideFestivals && html` checked`}> ${text(lang, "filterNoFestivals")}</label></p>`}<p><button type="submit">${text(lang, "filterApply")}</button> <a href="${action}">${text(lang, "clearFilters")}</a></p></form></noscript>`;
+}
+
+export function homeListing({ concerts, lang, today, form }) {
+  const empty = form && hasFilters(form.filters) ? "noConcertsFilters" : "noConcerts";
+  return String(html`${form && filterForm({ ...form, lang })}${concerts.length ? list(concerts, lang, today, true) : html`<p class="empty">${text(lang, empty)}</p>`}`);
 }
 
 const section = (heading, links) => links.length > 0 && html`<section class="directory"><h2>${heading}</h2><ul>${links.map(([href, label]) => html`<li><a href="${href}">${label}</a></li>`)}</ul></section>`;

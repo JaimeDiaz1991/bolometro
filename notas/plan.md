@@ -1,54 +1,43 @@
-# Plan BOLO-174: SSR 3 (/styles/:slug, /favorites, 404) con lang y hreflang
+# Plan BOLO-175: SSR 4, filtros como formulario GET sin JS
 
 ## Objetivo
-Que `/styles/:slug`, `/favorites` y la 404 (ES y `/en`) salgan del Worker con HTML completo en su idioma, sin romper la SPA.
+Con JavaScript desactivado, filtrar los conciertos de `/` y `/en` con un formulario GET que filtra el Worker, sin cambiar el comportamiento con JS.
 
 ## Alcance
-- Dentro: esas tres rutas. `/favorites` es solo un armazón (título y texto), sin datos de usuario y noindex.
-- Fuera: `/entradas`, `/conciertos`, festivales y estáticas; islas; nuevas cadenas, CSS o JS de cliente.
-- Hreflang: es/en/x-default solo en `/styles/:slug` conocido; ninguno en favoritos ni 404 (noindex). Ya lo hace `renderHead`.
+- Dentro: `estilo`, `ciudad`, `from`, `to`, `q`, `festivals=0` (los nombres de URL que ya usa la SPA).
+- Fuera: `fav` y `near` (dependen del navegador), `view=map`, formulario en `/styles` y `/bands`, filtrar el directorio de grupos y estilos de `#extras`.
 
 ## Pasos
-1. `worker/ssr.js`, `injectSsr`: acepta `heading` (sustituye el texto de `data-i18n="heading"`, después de la
-   traducción EN, escapado con `html`) y `marker: false` (no pone `data-ssr`). Sin marker en favoritos ni 404:
-   esas vistas no pasan por `loadAndRender`, el atributo quedaría y la carga siguiente no pintaría esqueleto.
-2. `worker/ssr.js`: `styleListing` = `list(..., linkBands=true)` o `noConcertsStyleOnly`; `styleExtras` =
-   estilo padre, subestilos, grupos del estilo (`bandsWithStyle` de `web/src/filters.js`, comprobar que se puede
-   importar en el Worker) y enlace `backHome`, con `localizePath`. Mismo orden que `paintExtras` de `app.js`.
-3. `worker/index.js`, `withMeta` (estilo conocido): `repository.listConcerts({ style, from: today })` + `sanitizeConcert`,
-   `meta.ssr` con marker, heading = nombre del estilo por idioma (igual que `head.js`), `meta.noscript = ""`.
-4. `worker/index.js`: pasar `styles` por `cachedPage` (hoy solo `bands` y portada).
-5. `/favorites`: `meta.ssr` sin marker: heading `favoritesHeading`, listing `<p class="empty">` con
-   `favoritesDescription` y enlace a la agenda. Conservar el `<noscript>` bilingüe (dice que hace falta JS).
-6. 404: función `notFoundMeta(lang)` (title `notFoundTitle`, noindex, sin alternates, url/canonical = portada del
-   idioma como hace `head.js`; ssr sin marker: heading `notFoundHeading`, `notFoundText` + `backHome`; noscript "").
-   Usarla en `withMeta` para slug desconocido o mal formado (también bandas, conciertos, festivales).
-7. Rutas desconocidas: envolver las dos salidas a `env.ASSETS.fetch(request)` (rama `/en` no SPA y la no-SPA).
-   Solo si GET/HEAD, `res.status === 404` y `content-type` text/html: `withHtml(..., notFoundMeta(lang), 404)`.
-   Todo lo demás (assets, 200, 304, redirecciones) pasa intacto. HEAD: pedir el asset con GET para tener cuerpo.
-8. Actualizar comentario de cabecera de `worker/index.js`, línea de CLAUDE.md y nota en ADR 0003.
+1. `worker/ssr.js`: `filterForm({ filters, cities, metro, styles, hasFestivals, lang })` con `html``.
+   - `<noscript><form method="get" action="/ o /en">`. Dentro de `<noscript>`, los usuarios con JS no lo ven: sin CLS, sin choque con la SPA y sin CSS nuevo.
+   - No usar la clase `.filters` (activa la barra sticky y `:root:has(form.filters)`). Sin `style` ni nada inline.
+   - Cada control con `<label>`: select `estilo`, select `ciudad`, `type="date"` `from` y `to`, `type="search"` `q` (maxlength como en `search.js`), checkbox `festivals` con `value="0"` y texto `filterNoFestivals` (solo si `hasFestivals`), botón enviar y enlace "Quitar filtros". Valores actuales preseleccionados.
+   - Reutilizar claves de `es.json`/`en.json`; añadir solo las que falten (p. ej. "Filtrar").
+   - `homeListing` recibe el formulario delante de la lista. Con 0 resultados y filtros, texto de vacío por filtros y el formulario sigue visible.
+   - Verificar: test en `tests-js/ssr.test.js` (escape, valores preseleccionados, ES/EN).
+2. `worker/index.js`, `homePage` y la ruta `/`: leer con `readFilters`, sanear con `filterOptions` + `sanitizeFilters` y filtrar con `repository.listConcerts({ from: today, style })` + `filterConcerts`.
+   - Pasar a `filterConcerts` solo `city`, `from`, `to`, `q`, `hideFestivals`.
+   - La API da `c.band = {slug, name}` y `date_end`; `filterConcerts` espera `artist`, `bandSlug` y `dateEnd`. Mapear antes de filtrar (mirar `web/src/view.js`), o `q` y los festivales de varios días fallan.
+   - Ciudades y estilos de los selects salen de la lista sin filtrar.
+   - GET envía campos vacíos (`?estilo=&ciudad=`): deben equivaler a sin filtro. Si llega solo `from` o solo `to`, completar el otro (`9999-12-31` / hoy); un rango inválido se ignora.
+   - Verificar: tests en el fichero de tests del SSR del Worker, uno por filtro y combinado.
+3. Caché (`cachedPage`): añadir a la clave `writeFilters` de los filtros ya saneados (`q` incluida solo como motivo para no cachear).
+   - Con `q`, no usar la caché (texto libre, claves sin límite).
+   - El HTML debe depender solo de los filtros saneados (parámetros desconocidos no cambian nada). El ETag sigue saliendo del cuerpo.
+   - Verificar: dos ciudades dan HTML distinto, `?utm=x` comparte clave con `/`, `?q=` no hace `put`.
+4. `e2e/ssr-no-js.spec.js`: test nuevo (abajo).
+5. Comprobar la SPA con las URL que genera el formulario (campos vacíos): sin aviso de "filtros no válidos". `cleanInvalidParams` en `render.js` parece tolerarlo.
+6. `npm run check`, `npm run test:e2e` y una línea en `CLAUDE.md`.
 
 ## Tests que lo demuestran
-- `tests-js/ssr.test.js` o `worker-seo.test.js`, cada caso en ES y EN:
-  - estilo: 200, `<html lang>`, 3 hreflang, canonical, h1, filas (incluye subestilos), extras, datos hostiles escapados;
-  - favoritos: 200, lang, noindex, sin hreflang, h1 y texto, sin `data-ssr` ni filas;
-  - 404 (slug desconocido y ruta inventada, `/en/otra`): status 404, lang, noindex, sin hreflang, texto traducido,
-    HEAD sin cuerpo; un asset 404 no HTML y un 200 pasan sin cambios;
-  - caché de estilos: hit, clave por ruta/día/despliegue; un 404 no se guarda.
-- Cliente: cargar el HTML SSR de estilo, `loadAndRender` lo sustituye; un fallo lo conserva con un solo aviso.
-- Revisar tests que asumen lo anterior: `worker-seo.test.js` ("404 with home metas") y `worker-security.test.js`
-  (el 404 HTML ahora se reescribe: cambia cache-control, se mantiene status 404).
-- `e2e/ssr-no-js.spec.js`: añadir estilo, `/favorites`, ruta inventada y sus `/en`.
-- `npm run check`, `python3 -m pytest -q`, `npm run test:e2e` (axe: un solo h1, sin ids duplicados).
+- e2e sin JS, ES y EN: ir a `/`, elegir ciudad en el select, enviar; la URL lleva `?ciudad=` y todas las filas son de esa ciudad. Repetir con estilo y con `q` sin resultados (texto vacío y formulario presente).
+- Vitest: filtros en servidor, escape de `?q="><script>`, clave de caché.
+- Siguen en verde `ssr-no-js`, `security`, `a11y`, `filter-bar` y `npm run size` (sin subir umbrales).
 
 ## Datos de internet
 No hacen falta.
 
 ## Riesgos y dudas
-- CSP: nada inline; usar solo la plantilla `html`. `dist/404.html` debe conservar `#listing` y `#extras` vacíos.
-- La SPA hace `extras.replaceChildren()` al empezar la ruta: en estilo los extras SSR desaparecen hasta cargar, y si
-  falla la API no vuelven (igual que en la portada desde BOLO-173). No se corrige aquí.
-- El SSR de estilo ignora la query (`?city=`...): parpadeo hasta que la SPA filtra, como en la portada.
-- El meta noindex del servidor sigue tras navegar en cliente desde favoritos/404: comportamiento ya existente.
-- Sin JS la nav y el selector de idioma siguen sin funcionar (fuera de alcance).
-- Caché de estilos en el edge y TTFB: sin verificar en producción.
+- `index.html` tiene un `<noscript>` "Esta página necesita JavaScript": confirmar que la portada ya lo quita (`meta.noscript = ""` en `homePage`).
+- El formulario nativo sin estilos propios se verá sencillo. Si hace falta CSS, mínimo y dentro del presupuesto.
+- Sin JS, `/bands` y `/styles` siguen sin formulario. Si el ticket los exige, sería una ampliación con el mismo helper.

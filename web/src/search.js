@@ -1,5 +1,5 @@
 // Search over bands, venues and cities (pure, no DOM). URL: ?q=text
-const MAX_QUERY = 80;
+export const MAX_QUERY = 80;
 const MIN_QUERY = 2;
 const TYPE_ORDER = ["band", "venue", "city"];
 

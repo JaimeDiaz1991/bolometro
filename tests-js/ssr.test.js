@@ -1,3 +1,4 @@
+import { readFilters, sanitizeFilters } from "../web/src/filters.js";
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -229,5 +230,90 @@ describe("client", () => {
     await new Promise((r) => setTimeout(r));
     expect(box.querySelector("#ssr")).not.toBeNull();
     expect(box.querySelectorAll(".stale")).toHaveLength(1);
+  });
+});
+
+describe("no-JS filter form (BOLO-175)", () => {
+  const shows = [
+    concert(),
+    concert({ slug: "a-2", date: "2027-05-01", city: "Getafe", area: "Bilbao", venue: "Sala Y" }),
+    concert({ slug: "b-1", date: "2027-05-28", date_end: "2027-06-03", city: "Burgos", venue: "Campa", festival: "fest", band: { slug: "beta", name: "Beta" } }),
+  ];
+  const repo = {
+    ...repository,
+    listConcerts: async ({ style } = {}) => (style ? shows.filter((c) => c.band.slug === "alfa") : shows),
+  };
+  const ask = async (path, { cache } = {}) => {
+    const res = await handle(new Request(`https://x.test${path}`), {
+      ASSETS: { fetch: async () => new Response(PAGE, { headers: { "content-type": "text/html" } }) },
+      CF_VERSION_METADATA: { id: "d1" },
+    }, { repository: repo, cache, now: new Date("2027-03-10T12:00:00Z") });
+    const body = await res.text();
+    return { res, body, d: dom(body) };
+  };
+  // The form lives inside <noscript>: parse its markup apart
+  const form = (body) => dom(/<div id="listing"[^>]*><noscript>([\s\S]*?)<\/noscript>/.exec(body)[1]);
+  const venues = (d) => [...d.querySelectorAll("#listing li.concert .place")].map((p) => p.textContent.split(" · ")[1]);
+
+  it.each(["/", "/en"])("%s has a labelled GET form", async (path) => {
+    const f = form((await ask(path)).body);
+    expect(f.querySelector("form").getAttribute("method")).toBe("get");
+    expect(f.querySelector("form").getAttribute("action")).toBe(path);
+    expect(f.querySelector("form").classList.contains("filters")).toBe(false);
+    for (const name of ["estilo", "ciudad", "from", "to", "q", "festivals"]) expect(f.querySelector(`label [name="${name}"]`)).not.toBeNull();
+    expect(f.querySelector('[name="q"]').getAttribute("maxlength")).toBe("80");
+    expect(f.querySelector('button[type="submit"]').textContent).toBe(path === "/" ? "Filtrar" : "Filter");
+    expect(f.querySelector("[style], script")).toBeNull();
+  });
+
+  it.each([
+    ["estilo=rock", ["Sala X", "Sala Y"]],
+    ["ciudad=bilbao", ["Sala Y"]],
+    ["from=2027-05-30&to=2027-06-10", ["Campa"]],
+    ["from=2027-05-01&to=", ["Sala Y", "Campa"]],
+    ["from=&to=2027-04-30", ["Sala X"]],
+    ["q=beta", ["Campa"]],
+    ["festivals=0", ["Sala X", "Sala Y"]],
+    ["ciudad=Madrid&estilo=rock&q=sala", ["Sala X"]],
+    ["estilo=&ciudad=&from=&to=&q=", ["Sala X", "Sala Y", "Campa"]],
+    ["from=2027-06-01&to=2027-04-01&ciudad=Nada&fav=1", ["Sala X", "Sala Y", "Campa"]],
+  ])("?%s filters on the server", async (query, expected) => {
+    expect(venues((await ask(`/?${query}`)).d)).toEqual(expected);
+  });
+
+  it("preselects the current values, keeps every option and escapes q", async () => {
+    const f = form((await ask("/?ciudad=madrid&estilo=rock&from=2027-04-01&to=&festivals=0")).body);
+    expect(f.querySelector('[name="ciudad"] option[selected]').getAttribute("value")).toBe("Madrid");
+    expect(f.querySelectorAll('[name="ciudad"] option')).toHaveLength(4);
+    expect(f.querySelector('[name="estilo"] option[selected]').getAttribute("value")).toBe("rock");
+    expect(f.querySelector('[name="from"]').getAttribute("value")).toBe("2027-04-01");
+    expect(f.querySelector('[name="to"]').getAttribute("value")).toBe("");
+    expect(f.querySelector('[name="festivals"]').hasAttribute("checked")).toBe(true);
+
+    const { body, d } = await ask(`/?q=${encodeURIComponent('"><script>x</script>')}`);
+    expect(body).not.toContain("<script>x");
+    expect(form(body).querySelector('[name="q"]').getAttribute("value")).toBe('"><script>x</script>');
+    expect(d.querySelector("#listing p.empty").textContent).toContain("filtros");
+  });
+
+  it("caches by the sanitized filters and never stores a text search", async () => {
+    const cache = memory();
+    const home = (await ask("/", { cache })).body;
+    expect((await ask("/?utm=x&ciudad=&fav=1", { cache })).body).toBe(home);
+    expect(cache.map.size).toBe(1);
+    expect((await ask("/?ciudad=Madrid", { cache })).body).not.toBe((await ask("/?ciudad=Bilbao", { cache })).body);
+    expect(cache.map.size).toBe(3);
+    await ask("/?q=alfa", { cache });
+    expect(cache.map.size).toBe(3);
+  });
+});
+
+describe("lone date (BOLO-175): same range in the SPA and the Worker", () => {
+  const options = { cities: [], styles: [], places: [], today: "2027-01-10" };
+  it("completes a lone from or to", () => {
+    expect(sanitizeFilters(readFilters("?from=2027-05-01&to="), options)).toMatchObject({ from: "2027-05-01", to: "9999-12-31" });
+    expect(sanitizeFilters(readFilters("?from=&to=2099-05-01"), { ...options, today: "2099-01-10" })).toMatchObject({ from: "2099-01-10", to: "2099-05-01" });
+    expect(sanitizeFilters(readFilters("?from=&to="), options).from).toBeUndefined();
+    expect(sanitizeFilters(readFilters("?from=2027-05-01"), options).from).toBeUndefined();
   });
 });

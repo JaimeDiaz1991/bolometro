@@ -47,6 +47,8 @@
   "searchNoResults": "Sin resultados.",
   "suggestBand": "Sugiere un grupo",
   "noConcertsSearch": "Ningún concierto para «{{q}}»",
+  "filterApply": "Filtrar",
+  "noConcertsFilters": "Ningún concierto con estos filtros.",
   "clearFilters": "Quitar filtros",
   "noConcertsCity": "Ningún concierto en {{city}}",
   "addToCalendar": "Añadir al calendario",

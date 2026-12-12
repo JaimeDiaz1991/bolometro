@@ -27,3 +27,36 @@ test("style, favorites and 404, ES and EN, have content without JS", async ({ pa
     await expect(page.locator("#listing p.empty")).toBeVisible();
   }
 });
+
+// BOLO-175: GET filter form
+test("home filters work without JS, ES and EN", async ({ page, request }) => {
+  const { concerts } = await (await request.get("/api/concerts")).json();
+  const city = concerts[0].area ?? concerts[0].city;
+  const { styles } = await (await request.get("/api/styles")).json();
+  const style = styles.find((s) => s.concerts > 0).slug;
+  for (const [path, apply] of [["/", "Filtrar"], ["/en", "Filter"]]) {
+    const send = () => page.getByRole("button", { name: apply, exact: true }).click();
+    const rows = page.locator("#listing li.concert");
+    await page.goto(path);
+    const total = await rows.count();
+    await page.locator('select[name="ciudad"]').selectOption(city);
+    await send();
+    await expect(page).toHaveURL(new RegExp(`[?&]ciudad=`));
+    await expect(rows.first()).toBeVisible();
+    const expected = await (await request.get(`/api/concerts?city=${encodeURIComponent(city)}`)).json();
+    await expect(rows).toHaveCount(expected.concerts.length);
+    expect(expected.concerts.length).toBeLessThanOrEqual(total);
+
+    await page.goto(path);
+    await page.locator('select[name="estilo"]').selectOption(style);
+    await send();
+    await expect(page.locator('select[name="estilo"]')).toHaveValue(style);
+    await expect(rows.first()).toBeVisible();
+
+    await page.locator('input[name="q"]').fill("zzzz-nada");
+    await send();
+    await expect(rows).toHaveCount(0);
+    await expect(page.locator("#listing p.empty")).toBeVisible();
+    await expect(page.locator("#listing form")).toBeVisible();
+  }
+});
