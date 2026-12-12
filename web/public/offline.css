@@ -1,0 +1,4 @@
+/* Offline page (BOLO-179): system colors, no dependency on the bundle */
+:root { color-scheme: light dark; }
+body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 34em; margin-inline: auto; padding-inline: 1em; }
+a { display: inline-block; min-height: 3em; }

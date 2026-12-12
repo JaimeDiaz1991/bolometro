@@ -15,7 +15,7 @@ function walk(dir) {
   });
 }
 
-const files = ["src", "worker", "web/src", "tests", "tests-js", "scripts", ".github", "vite.config.js",
+const files = ["src", "worker", "web/src", "web/sw", "tests", "tests-js", "scripts", ".github", "vite.config.js",
   "vitest.config.js", "wrangler.jsonc"]
   .flatMap((entry) => {
     const path = join(ROOT, entry);

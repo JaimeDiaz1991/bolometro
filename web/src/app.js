@@ -85,7 +85,11 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
     }
     // The filters live in the URL (replaceState: the history is not filled with every change)
     const onFilters = (filters) => history.replaceState(null, "", `${location.pathname}${writeFilters(filters)}${location.hash}`);
-    const paint = () => renderList(container, withOptions(), state, { onFilters, styles, linkBands, onStyleChange, header, emptyKey, onVisible, featured });
+    const paint = () => {
+      renderList(container, withOptions(), state, { onFilters, styles, linkBands, onStyleChange, header, emptyKey, onVisible, featured });
+      // BOLO-179: saved copy (no network): say so
+      if (data.offline) renderStaleNotice(container, () => loadAndRender(container, fetcher, { focus: true, styles, linkBands, onStyleChange, onNotFound, header, emptyKey, onVisible, featured }), "offlineCopy");
+    };
     lastGood.set(container, paint);
     redraws.set(container, paint);
     // Back/forward or an edited URL: read the filters again
@@ -376,7 +380,11 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
       const data = await api.fetchConcerts();
       const { paintTickets } = await view;
       if (superseded()) return;
-      redraws.set(listing, () => paintTickets(listing, toViewModel(data, currentLanguage()).concerts));
+      redraws.set(listing, () => {
+        paintTickets(listing, toViewModel(data, currentLanguage()).concerts);
+        // BOLO-179: saved copy (no network): say so
+        if (data.offline) renderStaleNotice(listing, () => renderRoute({ listing, extras }, route, api, { focus: true }), "offlineCopy");
+      });
     } catch (error) {
       if (superseded()) return;
       console.error(error);
@@ -519,7 +527,12 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
       const wanted = readFilters(location.search).style;
       const style = extrasData.styles.some((s) => s.slug === wanted) ? wanted : "";
       if (!style) return await api.fetchConcerts();
-      const [data, all] = await Promise.all([api.fetchConcerts({ style }), api.fetchConcerts()]);
+      const [data, all] = await Promise.all([api.fetchConcerts({ style }).catch((error) => error), api.fetchConcerts()]);
+      if (data instanceof Error) {
+        // BOLO-179: no network, only the full agenda is saved: show it, ignoring the style
+        if (!all.offline) throw data;
+        return all;
+      }
       return { ...data, allConcerts: all.concerts };
     } catch (error) {
       if (error?.kind === "notfound") missing = true;
