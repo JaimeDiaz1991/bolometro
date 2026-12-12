@@ -1,10 +1,11 @@
-// BOLO-173: reduced home and band page that work without JS. The client replaces it entirely.
+// BOLO-173/174: reduced home, band and style pages (plus favorites and 404 shells) that work without JS. The client replaces it entirely.
 // Temporary deviation from ADR 0003: it reuses the classes of web/src/render.js (parity checked by tests-js/ssr.test.js).
 import es from "../web/src/locales/es.json";
 import en from "../web/src/locales/en.json";
 import { localizePath } from "../web/src/shared/paths.ts";
 import { html, httpsUrl } from "./html.js";
 import { sanitizeProfile } from "./band-profile.js";
+import { bandsWithStyle } from "../web/src/filters.js";
 
 const LOCALES = { es, en };
 const text = (lang, key, values = {}) => (LOCALES[lang] ?? es)[key].replace(/\{\{(\w+)\}\}/g, (_, k) => values[k]);
@@ -56,10 +57,31 @@ export function homeListing({ concerts, lang, today }) {
   return String(concerts.length ? list(concerts, lang, today, true) : html`<p class="empty">${text(lang, "noConcerts")}</p>`);
 }
 
+const section = (heading, links) => links.length > 0 && html`<section class="directory"><h2>${heading}</h2><ul>${links.map(([href, label]) => html`<li><a href="${href}">${label}</a></li>`)}</ul></section>`;
+const stylePath = (slug, lang) => localizePath(`/styles/${encodeURIComponent(slug)}`, lang);
+const homeLink = (lang) => html`<p><a href="${localizePath("/", lang)}">${text(lang, "backHome")}</a></p>`;
+
 export function homeExtras({ bands, styles, lang }) {
-  const section = (heading, links) => links.length > 0 && html`<section class="directory"><h2>${heading}</h2><ul>${links.map(([href, label]) => html`<li><a href="${href}">${label}</a></li>`)}</ul></section>`;
-  return String(html`${section(text(lang, "bandsHeading"), bands.map((b) => [bandPath(b.slug, lang), b.name]))}${section(lang === "en" ? "Styles" : "Estilos", styles.map((s) => [localizePath(`/styles/${encodeURIComponent(s.slug)}`, lang), styleName(styles, s.slug, lang)]))}`);
+  return String(html`${section(text(lang, "bandsHeading"), bands.map((b) => [bandPath(b.slug, lang), b.name]))}${section(lang === "en" ? "Styles" : "Estilos", styles.map((s) => [stylePath(s.slug, lang), styleName(styles, s.slug, lang)]))}`);
 }
+
+export function styleListing({ concerts, lang, today }) {
+  return String(concerts.length ? list(concerts, lang, today, true) : html`<p class="empty">${text(lang, "noConcertsStyleOnly")}</p>`);
+}
+
+// Same order as paintExtras in web/src/app.js: parent, sub-styles, bands (with descendants) and back home
+export function styleExtras({ slug, bands, styles, lang }) {
+  const parent = styles.find((s) => s.slug === styles.find((c) => c.slug === slug)?.parent);
+  const link = (s) => [stylePath(s.slug, lang), styleName(styles, s.slug, lang)];
+  return String(html`${section(text(lang, "parentStyle"), parent ? [link(parent)] : [])}${section(text(lang, "subStyles"), styles.filter((s) => s.parent === slug).map(link))}${section(text(lang, "bandsOfStyle"), bandsWithStyle(bands, styles, slug).map((b) => [bandPath(b.slug, lang), b.name]))}${homeLink(lang)}`);
+}
+
+// Shells without data (favorites, 404): the message and a link to the agenda
+export function messageListing({ key, lang }) {
+  return String(html`<p class="empty">${text(lang, key)}</p>${homeLink(lang)}`);
+}
+
+export const uiText = (lang, key) => text(lang, key);
 
 export function bandListing({ band, styles, concerts, lang, today }) {
   const { website, social, bio } = sanitizeProfile(band);
@@ -68,13 +90,17 @@ export function bandListing({ band, styles, concerts, lang, today }) {
   return String(html`<section class="band-card"><div class="band-card-head"><h2>${band.name}</h2></div>${bio?.[lang] && html`<p class="band-bio">${bio[lang]}</p>`}${slugs.length > 0 && html`<p class="band-card-label">${text(lang, "bandCardStyles")}</p><ul class="band-card-styles">${slugs.map((s) => html`<li><a href="${localizePath(`/styles/${encodeURIComponent(s)}`, lang)}">${styleName(styles, s, lang)}</a></li>`)}</ul>`}${links.length > 0 && html`<ul class="band-links">${links.map((url) => html`<li><a href="${url}" rel="noopener noreferrer">${new URL(url).hostname}</a></li>`)}</ul>`}</section>${concerts.length ? list(concerts, lang, today, false) : html`<p class="empty">${text(lang, "noConcertsBand")}</p>`}`);
 }
 
-// Puts the content into index.html. Function replacements: the data may contain "$"
-export function injectSsr(page, { listing, extras = "", lang }) {
+// Puts the content into index.html. Function replacements: the data may contain "$".
+// `heading` replaces the h1 text; `marker: false` omits data-ssr (views the client paints without loadAndRender).
+export function injectSsr(page, { listing, extras = "", lang, heading, marker = true }) {
   let out = page
-    .replace(/<div id="listing"[^>]*><\/div>/, () => `<div id="listing" data-ssr aria-busy="false" tabindex="-1">${listing}</div>`)
+    .replace(/<div id="listing"[^>]*><\/div>/, () => `<div id="listing"${marker ? " data-ssr" : ""} aria-busy="false" tabindex="-1">${listing}</div>`)
     .replace('<nav id="extras"></nav>', () => `<nav id="extras">${extras}</nav>`);
   if (lang === "en") {
     out = out.replace(/(<[^>]*\sdata-i18n="(skipToContent|stripTag|heading)"[^>]*>)[^<]*/g, (_, tag, key) => tag + html`${text(lang, key)}`);
+  }
+  if (heading !== undefined) {
+    out = out.replace(/(<[^>]*\sdata-i18n="heading"[^>]*>)[^<]*/, (_, tag) => tag + html`${heading}`);
   }
   return out;
 }

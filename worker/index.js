@@ -16,12 +16,12 @@
 //   /api/styles         list of styles
 //   /ical/bands/:slug.ics and /ical/favorites.ics?g=a,b: iCalendar feeds (BOLO-77), text/calendar, ETag/304, not indexed.
 // Pages: /bands/:slug and /styles/:slug come with their own title/description/canonical/og:* injected into index.html
-//        (unknown slug: 404 + noindex, the front paints the page; unknown routes: dist/404.html with 404, BOLO-56); /sitemap.xml and /robots.txt are generated here.
+//        (unknown slug or route: 404 + noindex with the text of the URL's language, BOLO-56/174); /sitemap.xml and /robots.txt are generated here.
 //        POST /api/events (anonymous favorites events, 204/400/413) and GET /api/metrics (aggregated counters); /metrics is the panel page (noindex).
 //        POST /api/vitals (anonymous Core Web Vitals, 204/400/403/413/415/429/503) and GET /api/vitals (p75 per day x route x device, BOLO-97).
 //        /conciertos/:slug: concert page with title/canonical/og:* and JSON-LD MusicEvent (unknown: 404 + noindex); future ones go in the sitemap (lastmod = checked_on).
 //        /en and /en/...: English version of every front route (own canonical, hreflang es/en/x-default, metas in English, BOLO-72); / and /en carry a <noscript> with the upcoming concerts. No redirects by Accept-Language.
-//        /favorites: the same index.html with its own title and noindex (the list lives in the browser); not in the sitemap.
+//        /favorites: the same index.html with its own title, noindex and a shell without user data (the list lives in the browser); not in the sitemap.
 // Every response (assets, 304, errors) goes through applySecurityHeaders: CSP (report-only unless env.CSP_MODE = "enforce") and
 //        security headers (worker/security-headers.js, BOLO-98). POST /api/csp-report receives the violation reports (204/400/403/405/413).
 // Every 200 carries a strong ETag (SHA-256 of the body) and answers 304 to If-None-Match;
@@ -40,7 +40,7 @@ import { localizePath, stripLangPrefix } from "../web/src/shared/paths.ts";
 import { SPECULATION_RULES } from "./speculation-rules.js";
 import { CACHE_CONTROL, ICAL_CACHE_CONTROL, concertsCacheControl, storedCacheControl } from "./cache-control.js";
 import { buildFeed } from "./ical.js";
-import { bandListing, homeExtras, homeListing, injectSsr } from "./ssr.js";
+import { bandListing, homeExtras, homeListing, injectSsr, messageListing, styleExtras, styleListing, uiText } from "./ssr.js";
 import { buildMusicEvent, jsonLdScript } from "./jsonld.js";
 import { deliverFeedback, validateFeedback, verifyTurnstile } from "./feedback.js";
 import { applySecurityHeaders } from "./security-headers.js";
@@ -387,7 +387,7 @@ async function withMeta(request, asset, kind, rawSlug, repository, today, lang =
   } catch {
     // malformed: treated as unknown
   }
-  let meta = { noindex: true, lang };
+  let meta = notFoundMeta(lang);
   let status = 404; // unknown/malformed slug: real 404 (no soft 404); the front paints the page
   if (slug !== null && kind === "conciertos") {
     const c = await repository.getConcert(slug);
@@ -415,11 +415,49 @@ async function withMeta(request, asset, kind, rawSlug, repository, today, lang =
   } else if (slug !== null) {
     const style = (await repository.listStyles()).find((s) => s.slug === slug);
     if (style) {
-      meta = pageMeta({ route: "style", name: style.name?.[lang] ?? style.name?.es ?? style.slug, slug, lang });
+      const name = style.name?.[lang] ?? style.name?.es ?? style.slug;
+      meta = pageMeta({ route: "style", name, slug, lang });
+      const concerts = (await repository.listConcerts({ style: slug, from: today })).map(sanitizeConcert);
+      meta.noscript = "";
+      meta.ssr = {
+        lang,
+        heading: name,
+        listing: styleListing({ concerts, lang, today }),
+        extras: styleExtras({ slug, bands: await repository.listBands(), styles: await repository.listStyles(), lang }),
+      };
       status = 200;
     }
   }
   return withHtml(request, asset, meta, status);
+}
+
+// Unknown slugs and routes (BOLO-174): noindex, canonical of the language's home (as web/src/head.js) and the 404 text
+function notFoundMeta(lang) {
+  return {
+    lang,
+    noindex: true,
+    alternates: [],
+    title: uiText(lang, "notFoundTitle"),
+    description: uiText(lang, "metaDescription"),
+    url: SITE_ORIGIN + localizePath("/", lang),
+    noscript: "",
+    ssr: { lang, marker: false, heading: uiText(lang, "notFoundHeading"), listing: messageListing({ key: "notFoundText", lang }) },
+  };
+}
+
+// /favorites (BOLO-174): only a shell, the list lives in the browser. The bilingual <noscript> stays.
+function favoritesMeta(lang) {
+  const ssr = { lang, marker: false, heading: uiText(lang, "favoritesHeading"), listing: messageListing({ key: "favoritesDescription", lang }) };
+  return { ...pageMeta({ route: "favorites", lang }), ssr };
+}
+
+// Anything else comes from the assets; their HTML 404 page gets the language and text of the URL
+async function assetOr404(request, env, lang) {
+  if (request.method !== "GET" && request.method !== "HEAD") return env.ASSETS.fetch(request);
+  // HEAD: asked as GET to have a body to rewrite (withHtml drops it)
+  const res = await env.ASSETS.fetch(request.method === "HEAD" ? new Request(request, { method: "GET" }) : request);
+  if (res.status === 404 && res.headers.get("content-type")?.startsWith("text/html")) return withHtml(request, res, notFoundMeta(lang), 404);
+  return request.method === "HEAD" ? new Response(null, res) : res;
 }
 
 // Home (/ and /en): metas of the language, hreflang and the upcoming concerts in the HTML (BOLO-173)
@@ -435,7 +473,7 @@ async function homePage(request, asset, repository, today, lang) {
   return withHtml(request, asset, meta);
 }
 
-// Home and band page through the edge cache (BOLO-173). The query is not part of the key: the HTML ignores it.
+// Home, band and style pages through the edge cache (BOLO-173/174). The query is not part of the key: the HTML ignores it.
 // Without a deployment id nothing is cached: stale HTML would point to assets that no longer exist.
 async function cachedPage(request, { env, repository, now, cache }, path, build) {
   const browser = "public, max-age=0, must-revalidate";
@@ -518,7 +556,7 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
 
   // /en and /en/...: English version of the front routes. The API, sitemap and robots have no prefix: /en/api/* is not an API.
   const { lang, path } = stripLangPrefix(pathname);
-  if (lang === "en" && !isFrontRoute(path)) return env.ASSETS.fetch(request);
+  if (lang === "en" && !isFrontRoute(path)) return assetOr404(request, env, lang);
 
   if (!pathname.startsWith("/api/")) {
     // Front routes (/, /bands/x, /styles/x): the SPA's index.html (asked as "/": ASSETS redirects "/index.html" to "/" with a 307); the front paints 404s for unknown slugs
@@ -535,7 +573,7 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
       // Always as GET: a HEAD asset has no body and would be cached as a blank page (withHtml drops the body for HEAD)
       const res = await env.ASSETS.fetch(new Request(new URL("/", url), { method: "GET", headers: request.headers }));
       if (res.status !== 200) return res;
-      if (favorites) return withHtml(request, res, pageMeta({ route: "favorites", lang }));
+      if (favorites) return withHtml(request, res, favoritesMeta(lang));
       if (tickets) return withHtml(request, res, pageMeta({ route: "tickets", lang }));
       if (metricsPage) return withHtml(request, res, pageMeta({ route: "metrics", lang }));
       if (accessibility) return withHtml(request, res, pageMeta({ route: "accessibility", lang }));
@@ -545,13 +583,13 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
       const today = todayInMadrid(now);
       const pages = { env, repository, now, cache };
       if (page) {
-        if (page[1] !== "bands") return withMeta(request, res, page[1], page[2], repository, today, lang);
+        if (page[1] !== "bands" && page[1] !== "styles") return withMeta(request, res, page[1], page[2], repository, today, lang);
         // res.clone(): the asset body may be read twice (non-200 answers)
-        return cachedPage(request, pages, localizePath(`/bands/${page[2]}`, lang), (req) => withMeta(req, res.clone(), page[1], page[2], repository, today, lang));
+        return cachedPage(request, pages, localizePath(`/${page[1]}/${page[2]}`, lang), (req) => withMeta(req, res.clone(), page[1], page[2], repository, today, lang));
       }
       return cachedPage(request, pages, localizePath("/", lang), (req) => homePage(req, res.clone(), repository, today, lang));
     }
-    return env.ASSETS.fetch(request);
+    return assetOr404(request, env, lang);
   }
 
   if (pathname === "/api/feedback") return postFeedback(request, env, fetchFn);

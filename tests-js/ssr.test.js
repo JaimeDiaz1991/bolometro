@@ -115,6 +115,92 @@ describe("Worker", () => {
   });
 });
 
+describe("style, favorites and 404 (BOLO-174)", () => {
+  const styles = [
+    { slug: "rock", name: { es: "Rock", en: "Rock" } },
+    { slug: "metal", parent: "rock", name: { es: "Metal pesado", en: "Heavy metal" } },
+    { slug: "doom", parent: "metal", name: { es: "Doom", en: "Doom" } },
+  ];
+  const beta = { slug: "beta", name: `<img src=x onerror=1>`, styles: { primary: "doom", secondary: [] } };
+  const repo = { ...repository, listStyles: async () => styles, listBands: async () => [band, beta] };
+  const ask = (path, { cache, asset, ...init } = {}) =>
+    handle(new Request(`https://x.test${path}`, init), {
+      ASSETS: { fetch: asset ?? (async (r) => (new URL(r.url).pathname === "/" ? new Response(PAGE, { headers: { "content-type": "text/html" } }) : new Response(r.method === "HEAD" ? null : PAGE, { status: 404, headers: { "content-type": "text/html; charset=utf-8" } }))) },
+      CF_VERSION_METADATA: { id: "d1" },
+    }, { repository: repo, cache, now: new Date("2027-03-10T12:00:00Z") });
+  const hreflangs = (d) => [...d.querySelectorAll('link[rel="alternate"][hreflang]')].map((l) => l.getAttribute("hreflang"));
+  const h1 = (d) => d.querySelector('[data-i18n="heading"]').textContent;
+
+  it.each([["", "es", "Metal pesado", "Estilo padre"], ["/en", "en", "Heavy metal", "Parent style"]])("style page %s", async (prefix, lang, name, parent) => {
+    const spy = vi.spyOn(repo, "listConcerts");
+    const res = await ask(`${prefix}/styles/metal`);
+    const d = dom(await res.text());
+    expect(res.status).toBe(200);
+    expect(spy).toHaveBeenCalledWith({ style: "metal", from: today });
+    spy.mockRestore();
+    expect(d.documentElement.getAttribute("lang")).toBe(lang);
+    expect(hreflangs(d)).toEqual(["es", "en", "x-default"]);
+    expect(d.querySelector('link[rel="canonical"]').getAttribute("href")).toContain(`${prefix}/styles/metal`);
+    expect(h1(d)).toBe(name);
+    expect(d.querySelector("#listing").hasAttribute("data-ssr")).toBe(true);
+    expect(d.querySelectorAll("#listing li.concert h3.band a")).toHaveLength(2);
+    expect(d.querySelector("#extras h2").textContent).toBe(parent);
+    expect([...d.querySelectorAll("#extras a")].map((a) => a.getAttribute("href"))).toEqual(
+      ["/styles/rock", "/styles/doom", "/bands/beta", prefix || "/"].map((h, i) => (i < 3 ? prefix + h : h)));
+    expect(d.querySelector("img, [onerror]")).toBeNull();
+    expect(d.querySelector("noscript").textContent).toBe("");
+  });
+
+  it("style without concerts, cached by path; unknown style not cached", async () => {
+    const cache = memory();
+    const spy = vi.spyOn(repo, "listConcerts").mockResolvedValue([]);
+    expect(await (await ask("/styles/rock", { cache })).text()).toContain("Este estilo no tiene conciertos pr\u00f3ximos.");
+    await ask("/styles/rock", { cache });
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect((await ask("/styles/nope", { cache })).status).toBe(404);
+    expect(cache.map.size).toBe(1);
+    spy.mockRestore();
+  });
+
+  it.each([["/favorites", "es", "Mis favoritos", "/"], ["/en/favorites", "en", "My favorites", "/en"]])("%s is a shell without user data", async (path, lang, heading, home) => {
+    const res = await ask(path);
+    const d = dom(await res.text());
+    expect(res.status).toBe(200);
+    expect(d.documentElement.getAttribute("lang")).toBe(lang);
+    expect(d.querySelector('meta[name="robots"]').getAttribute("content")).toBe("noindex");
+    expect(hreflangs(d)).toEqual([]);
+    expect(h1(d)).toBe(heading);
+    expect(d.querySelector("#listing p.empty").textContent).not.toBe("");
+    expect(d.querySelector("#listing a").getAttribute("href")).toBe(home);
+    expect(d.querySelector("#listing").hasAttribute("data-ssr")).toBe(false);
+    expect(d.querySelector("#listing li")).toBeNull();
+    expect(d.querySelector("noscript").textContent).not.toBe("");
+  });
+
+  it.each(["/styles/nope", "/bands/nope", "/inventada", "/en/styles/nope", "/en/otra", "/en/bands/%E0%A4%A"])("404 %s", async (path) => {
+    const en = path.startsWith("/en");
+    const res = await ask(path);
+    const d = dom(await res.text());
+    expect(res.status).toBe(404);
+    expect(d.documentElement.getAttribute("lang")).toBe(en ? "en" : "es");
+    expect(d.querySelector('meta[name="robots"]').getAttribute("content")).toBe("noindex");
+    expect(hreflangs(d)).toEqual([]);
+    expect(h1(d)).toBe(en ? "Page not found" : "P\u00e1gina no encontrada");
+    expect(d.querySelector("#listing a").getAttribute("href")).toBe(en ? "/en" : "/");
+    expect(d.querySelector("#listing").hasAttribute("data-ssr")).toBe(false);
+    const head = await ask(path, { method: "HEAD" });
+    expect(head.status).toBe(404);
+    expect(await head.text()).toBe("");
+  });
+
+  it("non-HTML 404s and other asset answers pass through", async () => {
+    for (const [status, type] of [[404, "text/plain"], [200, "text/html"]]) {
+      const res = await ask("/x.png", { asset: async () => new Response("raw", { status, headers: { "content-type": type } }) });
+      expect([res.status, await res.text()]).toEqual([status, "raw"]);
+    }
+  });
+});
+
 describe("client", () => {
   let box;
   beforeEach(() => {
