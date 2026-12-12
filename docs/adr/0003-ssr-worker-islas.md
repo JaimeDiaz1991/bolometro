@@ -58,6 +58,8 @@ Si se quiere medir Astro o Hono, una persona debe aprobar la dependencia.
 - La caché caduca a medianoche de Madrid; las horas clave de venta las sigue ajustando el cliente.
 
 ## Plan de migración (siguientes tickets de BOLO-88)
+
+Nota (BOLO-173): portada y ficha de grupo ya salen del Worker (`worker/ssr.js`), pero en versión reducida que la SPA sustituye. Es una desviación temporal de "la plantilla es el único render" (vigilada por un test de paridad) y no se ha añadido la variable de reversión: se revierte el PR.
 1. Base: llevar `html` y la caché a `worker/`, con las cabeceras de `security-headers.js` y los textos de `en.json`; el build genera las islas y sus nombres con hash.
 2. `/conciertos/:slug` (una sola entidad, sin filtros).
 3. `/bands/:slug` y `/styles/:slug`.

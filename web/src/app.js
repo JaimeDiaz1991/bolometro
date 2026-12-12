@@ -49,12 +49,15 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
   loadIds.set(container, id);
   const superseded = () => loadIds.get(container) !== id;
   container.setAttribute("aria-busy", "true");
+  // BOLO-173: HTML rendered by the Worker; consumed once
+  const ssr = container.dataset.ssr;
+  delete container.dataset.ssr;
   if (!hashListeners.has(container)) {
     hashListeners.add(container);
     window.addEventListener("hashchange", () => highlightFromHash(container));
   }
   // With previous data we keep the listing (only aria-busy); without it, a skeleton
-  if (!lastGood.has(container)) {
+  if (!lastGood.has(container) && ssr == null) {
     redraws.set(container, () => renderLoading(container));
     refresh(container);
   }
@@ -100,8 +103,11 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
       return;
     }
     console.error(error);
-    const retry = () => loadAndRender(container, fetcher, { focus: true, styles, linkBands, onStyleChange, onNotFound, header, emptyKey, onVisible, featured });
-    const previous = lastGood.get(container);
+    const retry = () => {
+      if (ssr != null) container.dataset.ssr = ssr;
+      loadAndRender(container, fetcher, { focus: true, styles, linkBands, onStyleChange, onNotFound, header, emptyKey, onVisible, featured });
+    };
+    const previous = lastGood.get(container) ?? (ssr != null && (() => container.querySelector(".stale")?.remove()));
     redraws.set(container, previous
       ? () => { previous(); renderStaleNotice(container, retry); }
       : () => renderError(container, retry, error.kind));
