@@ -44,6 +44,29 @@ describe("static assets", () => {
     }
   });
 
+  it("manifest has an id and a shortcut to favorites", () => {
+    expect(manifest.id).toBe("/");
+    const fav = manifest.shortcuts.find((s) => s.url === "/favorites");
+    expect(fav.name).toBe("Mis favoritos");
+    for (const i of fav.icons) expect(pngSize(join(PUBLIC, i.src))).toEqual(i.sizes.split("x").map(Number));
+  });
+
+  it("manifest screenshots cover both form factors with real sizes", () => {
+    for (const factor of ["narrow", "wide"]) {
+      const shots = manifest.screenshots.filter((s) => s.form_factor === factor);
+      expect(shots.length, factor).toBeGreaterThan(0);
+      // Chrome requires one aspect ratio per form factor, and at most 2.3:1.
+      expect(new Set(shots.map((s) => s.sizes)).size, factor).toBe(1);
+      for (const s of shots) {
+        const [w, h] = pngSize(join(PUBLIC, s.src));
+        expect(`${w}x${h}`, s.src).toBe(s.sizes);
+        expect(Math.min(w, h)).toBeGreaterThanOrEqual(320);
+        expect(Math.max(w, h)).toBeLessThanOrEqual(Math.min(3840, 2.3 * Math.min(w, h)));
+        expect(s.label).toBeTruthy();
+      }
+    }
+  });
+
   it("PNG icons have the right size", () => {
     expect(pngSize(join(PUBLIC, "og-image.png"))).toEqual([1200, 630]);
     expect(pngSize(join(PUBLIC, "apple-touch-icon.png"))).toEqual([180, 180]);
