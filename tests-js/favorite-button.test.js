@@ -39,7 +39,7 @@ describe("favorite button", () => {
     expect(b.getAttribute("aria-pressed")).toBe("true");
     expect(b.getAttribute("aria-label")).toBe(es.favoriteRemove.replace("{{name}}", "Los Uno"));
     expect(b.textContent).not.toBe(off);
-    expect(document.getElementById("toast").textContent).toContain(es.favoritesStorageNote);
+    expect(document.getElementById("toast").textContent).toContain(es.favoritesFirstNotice);
     b.click();
     expect(b.getAttribute("aria-pressed")).toBe("false");
   });
@@ -167,5 +167,13 @@ describe("favorite button analytics payloads", () => {
     expect(bodies[1]).toEqual({ name: "favorite_removed", source: "band", band_id: "los-uno", favorites_count: 0 });
     expect(bodies[2]).toEqual({ name: "favorite_undo", source: "band", band_id: "los-uno", undo_of: "remove", favorites_count: 1 });
     vi.unstubAllGlobals();
+  });
+});
+
+describe("first-time notice (BOLO-46)", () => {
+  it("is shown once and remembered in localStorage", async () => {
+    const { takeFirstNotice, NOTICE_KEY } = await import("../web/src/favorite-button.js");
+    expect(localStorage.getItem(NOTICE_KEY)).toBe("1");
+    expect(takeFirstNotice()).toBe(false);
   });
 });
