@@ -588,9 +588,9 @@ export function renderError(container, onRetry, kind) {
 }
 
 /** Notice placed before the previous listing when a reload fails. No role="alert": it is not urgent. */
-export function renderStaleNotice(container, onRetry) {
-  container.prepend(el("div", { class: "stale" }, el("p", { class: "status error" }, t("errorStale")), retryButton(onRetry)));
-  announceLoad(t("errorStale"));
+export function renderStaleNotice(container, onRetry, key = "errorStale") {
+  container.prepend(el("div", { class: "stale" }, el("p", { class: "status error" }, t(key)), retryButton(onRetry)));
+  announceLoad(t(key));
 }
 
 /** Directory of bands: a list of links with their styles as text. */

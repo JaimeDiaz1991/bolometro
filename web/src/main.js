@@ -18,6 +18,7 @@ import { updateFavoriteButtons } from "./favorite-button.js";
 import { hydrateIslands } from "./islands.js";
 import { fetchConcerts } from "./api.js";
 import { suggestLanguage } from "./language-suggestion.js";
+import { registerServiceWorker } from "./sw-register.js";
 
 const listing = document.getElementById("listing");
 const extras = document.getElementById("extras");
@@ -81,3 +82,4 @@ startRouter((route) => show(route, true));
 hydrateIslands(listing); // BOLO-176: hearts on the server HTML, before (or without) the data
 show(parseRoute(location.pathname), false);
 whenActivated(suggestLanguage);
+registerServiceWorker();

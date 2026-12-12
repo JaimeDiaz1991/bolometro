@@ -1,4 +1,6 @@
 // Client for the Worker API.
+import { todayInMadrid } from "./shared/dates.ts";
+
 export const API_URL = "/api/concerts";
 
 /** API failure. kind: "offline" (no network) or "server" (bad answer); status when there was a response. */
@@ -32,6 +34,11 @@ async function getJson(url, fetchFn, valid, what) {
   }
   if (!valid(data)) {
     throw new FetchError(`API response has no ${what}`, "server", res.status);
+  }
+  // BOLO-179: saved copy served by the service worker; past shows (real Madrid date) are not offered as upcoming
+  if (res.headers?.get("x-bolo-offline")) {
+    data.offline = true;
+    if (data.concerts) data.concerts = data.concerts.filter((c) => c.date >= todayInMadrid());
   }
   return data;
 }

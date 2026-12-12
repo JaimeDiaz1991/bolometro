@@ -21,7 +21,7 @@ Probar en local con enforce: `npx wrangler dev --var CSP_MODE:enforce`.
 
 ## Política
 
-`default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp`
+`default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp`
 
 - Sin `'unsafe-inline'` ni nonces: el front no tiene `<script>` ni `<style>` inline, ni `style=`, ni `on*=` (regla del proyecto, vigilada por `tests-js/no-unsafe-dom.test.js`).
 - Estilos dinámicos por CSSOM (`style.setProperty`, `viewTransitionName`...): permitidos por CSP, no necesitan `unsafe-inline`.

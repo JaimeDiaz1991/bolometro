@@ -29,6 +29,9 @@ describe("applySecurityHeaders", () => {
     expect(h.get("content-security-policy-report-only")).toContain("script-src 'self'");
     expect(h.get("content-security-policy")).toBeNull();
   });
+  it("allows only our own service worker", () => {
+    expect(applySecurityHeaders(new Response("x"), {}).headers.get("content-security-policy-report-only")).toContain("worker-src 'self'");
+  });
   it("enforce uses the normal header", () => {
     const h = applySecurityHeaders(new Response("x"), { CSP_MODE: "enforce" }).headers;
     expect(h.get("content-security-policy")).toContain("script-src 'self'");

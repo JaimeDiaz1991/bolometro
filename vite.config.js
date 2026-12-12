@@ -1,5 +1,6 @@
 // Front build: web/ -> dist/ (served by the Worker as assets).
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -36,8 +37,34 @@ export function notFoundPage() {
   };
 }
 
+/** Fills the placeholders of web/sw/sw.js. */
+export function buildServiceWorker(source, version, precache) {
+  return source.replace("__SW_VERSION__", version).replace('["__SW_PRECACHE__"]', JSON.stringify(precache));
+}
+
+/** Emits dist/sw.js: precache list and a version that changes with the SW, the assets or the offline files (BOLO-179). */
+export function serviceWorkerPlugin() {
+  return {
+    name: "bolometro-service-worker",
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      const source = readFileSync("web/sw/sw.js", "utf-8");
+      // Public files: their names do not carry a hash, so their content goes into the version
+      const list = (dir, ext) => readdirSync(`web/public/${dir}`).filter((f) => f.endsWith(ext)).sort().map((f) => `${dir}/${f}`);
+      const files = ["offline.html", "offline.css", "grain.svg", ...list("fonts", ".woff2"), ...list("icons", ".svg")];
+      const assets = Object.keys(bundle).filter((f) => /^assets\/.*\.(js|css)$/.test(f)).sort();
+      // "/offline": the assets redirect .html and a redirected response cannot answer a navigation
+      const precache = [...assets, ...files].map((f) => `/${f.replace(/\.html$/, "")}`);
+      const hash = createHash("sha256").update(source).update(precache.join("\n"));
+      for (const f of files) hash.update(readFileSync(`web/public/${f}`));
+      const version = hash.digest("hex").slice(0, 12);
+      this.emitFile({ type: "asset", fileName: "sw.js", source: buildServiceWorker(source, version, precache) });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [notFoundPage()],
+  plugins: [notFoundPage(), serviceWorkerPlugin()],
   root: "web",
   define: buildDefines(),
   build: {
