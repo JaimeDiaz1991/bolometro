@@ -7,7 +7,21 @@ import { showError, showToast } from "./toast.js";
 
 // Different glyph per state, so the state is not conveyed by colour alone
 const GLYPH = { on: "♥", off: "♡" };
-let noteShown = false;
+export const NOTICE_KEY = "bolometro.favorites-notice.v1";
+let noteShownInMemory = false;
+
+/** True the first time only; remembered in localStorage (in memory if it is unavailable). */
+export function takeFirstNotice() {
+  if (noteShownInMemory) return false;
+  noteShownInMemory = true;
+  try {
+    if (globalThis.localStorage.getItem(NOTICE_KEY)) return false;
+    globalThis.localStorage.setItem(NOTICE_KEY, "1");
+  } catch {
+    // no storage: the favorite itself will fail too and show its own notice
+  }
+  return true;
+}
 const errorTimers = new WeakMap();
 
 function paint(button) {
@@ -48,10 +62,7 @@ function onClick(button, source) {
   if (added) document.dispatchEvent(new CustomEvent(FAVORITE_ADDED_EVENT));
   track(added ? "favorite_add" : "favorite_remove", { source, slug });
   let message = t(added ? "favoriteAdded" : "favoriteRemoved", { name });
-  if (added && !noteShown) {
-    noteShown = true;
-    message += ` ${t("favoritesStorageNote")}`;
-  }
+  if (added && takeFirstNotice()) message += ` ${t("favoritesFirstNotice")}`;
   showToast({
     message,
     actionLabel: t("undo"),

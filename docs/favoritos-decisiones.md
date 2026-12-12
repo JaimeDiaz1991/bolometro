@@ -92,3 +92,9 @@ Diseño visual: `docs/favoritos-diseno.md`.
 - Migración: `{ "v": 1, "slugs": [...] }` pasa a v2 al leer (orden conservado) y se reescribe. `addedAt` de los migrados es la fecha de migración (no hay dato real).
 - Datos corruptos o de versión desconocida: lista vacía, sin excepción.
 - `status()` es `"error"` si `localStorage` no está disponible o `setItem` falla; los datos siguen en memoria durante la sesión.
+
+## 11. Aviso de almacenamiento y navegadores que purgan (BOLO-46)
+- Primer favorito: toast «Guardado en este dispositivo. Si borras los datos del navegador, se perderán.» una sola vez (clave `bolometro.favorites-notice.v1`; sin localStorage solo una vez por carga).
+- Si no se puede guardar (cuota, almacenamiento bloqueado): aviso `favoritesSaveError`; los favoritos duran solo hasta recargar la página. En modo privado moderno el guardado suele funcionar y no es detectable.
+- Safari (ITP) puede borrar el almacenamiento tras ~7 días sin visitas; otros navegadores lo purgan con poco espacio o al limpiar datos. Documentado desde documentación pública de WebKit/MDN, sin probar en navegadores reales. `/privacidad` lo menciona (`privacyLocal3`).
+- Pendiente: validación legal (BOLO-40); el alta por enlace o importación no lanza este aviso.
