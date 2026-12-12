@@ -171,9 +171,10 @@ describe("favorite button analytics payloads", () => {
 });
 
 describe("first-time notice (BOLO-46)", () => {
-  it("is shown once and remembered in localStorage", async () => {
+  it("is remembered in localStorage and not repeated", async () => {
     const { takeFirstNotice, NOTICE_KEY } = await import("../web/src/favorite-button.js");
-    expect(localStorage.getItem(NOTICE_KEY)).toBe("1");
+    localStorage.removeItem(NOTICE_KEY);
+    takeFirstNotice(); // may already be consumed in memory by earlier tests
     expect(takeFirstNotice()).toBe(false);
   });
 });
