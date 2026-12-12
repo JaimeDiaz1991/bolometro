@@ -9,6 +9,7 @@ import { parseShareParam } from "./favorites-share.js";
 import { applyHead, setHeadContext } from "./head.js";
 import { renderFavoriteButton } from "./favorite-button.js";
 import { currentLanguage, localHref, t } from "./i18n.js";
+import { navigate, originOf } from "./router.js";
 import { clearLoadAnnouncement, renderBandCard, renderConcertCard, renderDirectory, renderError, renderList, renderLoading, renderStaleNotice } from "./render.js";
 import { highlightFromHash, uniqueAnchors } from "./share.js";
 import { toViewModel } from "./view.js";
@@ -78,7 +79,7 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
       history.replaceState(null, "", `${location.pathname}${location.hash}`);
     }
     // The filters live in the URL (replaceState: the history is not filled with every change)
-    const onFilters = (filters) => history.replaceState(null, "", `${location.pathname}${writeFilters(filters)}${location.hash}`);
+    const onFilters = (filters) => history.replaceState(history.state, "", `${location.pathname}${writeFilters(filters)}${location.hash}`);
     const paint = () => renderList(container, withOptions(), state, { onFilters, styles, linkBands, onStyleChange, header, emptyKey, onVisible, featured });
     lastGood.set(container, paint);
     redraws.set(container, paint);
@@ -144,6 +145,19 @@ const section = (title, links) => {
   if (!links.length) return null;
   return el("section", {}, el("h2", { textContent: title }), el("ul", {}, ...links.map((a) => el("li", {}, a))));
 };
+
+// BOLO-153: "back to the agenda" with the filters it came from; with history it goes back (keeps scroll and focus)
+function backLink() {
+  const cameFrom = typeof history.state?.origin === "string";
+  const a = el("a", { href: cameFrom ? originOf(history.state) : localHref("/"), className: "back-link", textContent: t("backToTheList") });
+  a.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (cameFrom) history.back();
+    else navigate("/").catch(() => {});
+  });
+  return a;
+}
 
 const styleName = (style, lang) => style.name?.[lang] ?? style.name?.es ?? style.slug;
 
@@ -269,7 +283,10 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
       if (superseded()) return;
       const label = (lng) => t("concertName", { lng, band: data.band.name, city: data.city, date: data.date });
       headNames.set(listing, { route, es: label("es"), en: label("en") });
-      redraws.set(listing, () => renderConcertCard(listing, toViewModel({ concerts: [data] }, currentLanguage()).concerts[0]));
+      redraws.set(listing, () => {
+        renderConcertCard(listing, toViewModel({ concerts: [data] }, currentLanguage()).concerts[0]);
+        listing.prepend(backLink());
+      });
       extrasRedraws.set(extras, () => extras.replaceChildren(el("p", {}, link(`/bands/${encodeURIComponent(data.band.slug)}`, t("concertBandLink", { band: data.band.name })))));
       extrasRedraws.get(extras)();
     } catch (error) {

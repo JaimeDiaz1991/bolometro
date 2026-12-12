@@ -2,8 +2,22 @@ import { monthRange, overlaps, validRange } from "./date-range.js";
 import { todayInMadrid } from "./shared/dates.ts";
 import { getUserPosition, originCities, originOf, readNear, withinRadius, writeNear } from "./nearby.js";
 import { matchesQuery, readQuery } from "./search.js";
+import { saleState } from "./shared/sale-state.ts";
+import { saleInput } from "./view.js";
 // Concert filters by city and date range (pure, no DOM). URL: ?ciudad=Burgos&from=2027-03-01&to=2027-03-31
 const STYLE_PATTERN = /^[a-z0-9-]+$/;
+// BOLO-153: quick sale filter, a single value (the three chips exclude each other)
+export const VENTA_VALUES = ["on_sale", "soon", "limited"];
+const VENTA_KINDS = {
+  on_sale: ["on_sale", "back_on_sale", "presale_open", "registration_open", "limited"],
+  soon: ["on_sale_soon"],
+  limited: ["limited"],
+};
+
+/** True if the concert matches the `venta` filter; the sale logic is always saleState. */
+export function matchesVenta(concert, venta, now = new Date()) {
+  return !venta || VENTA_KINDS[venta]?.includes(saleState(saleInput(concert), now).kind) === true;
+}
 
 export const NO_FILTERS = Object.freeze({ city: "", style: "" });
 
@@ -25,11 +39,12 @@ export function readFilters(search) {
   if (near) filters.near = near;
   if (params.get("view") === "map") filters.view = "map";
   if (params.get("festivals") === "0") filters.hideFestivals = true; // BOLO-80
+  if (VENTA_VALUES.includes(params.get("venta"))) filters.venta = params.get("venta");
   return filters;
 }
 
 /** Filters -> query string ("" if there are no filters). */
-export function writeFilters({ city, from, to, style, onlyFavorites, q, near, view, hideFestivals }) {
+export function writeFilters({ city, from, to, style, onlyFavorites, q, near, view, hideFestivals, venta }) {
   const params = new URLSearchParams();
   if (onlyFavorites) params.set("fav", "1");
   if (style) params.set("estilo", style);
@@ -42,13 +57,14 @@ export function writeFilters({ city, from, to, style, onlyFavorites, q, near, vi
   writeNear(params, near);
   if (view === "map") params.set("view", "map");
   if (hideFestivals) params.set("festivals", "0");
+  if (VENTA_VALUES.includes(venta)) params.set("venta", venta);
   const text = params.toString();
   return text ? `?${text}` : "";
 }
 
 // The map view is not a filter
-export function hasFilters({ city, from, style, onlyFavorites, q, near, hideFestivals }) {
-  return Boolean(city || from || style || onlyFavorites || q || near || hideFestivals);
+export function hasFilters({ city, from, style, onlyFavorites, q, near, hideFestivals, venta }) {
+  return Boolean(city || from || style || onlyFavorites || q || near || hideFestivals || venta);
 }
 
 /** Filter area of a concert: its `area` or, without one, its city. */
@@ -58,12 +74,12 @@ export const areaOf = (c) => c.area ?? c.city;
 /** True if some concert belongs to a festival (the "include festivals" checkbox is only shown then). */
 export const hasFestivals = (concerts) => concerts.some((c) => c.festival);
 
-export function filterConcerts(concerts, { city, from, to, onlyFavorites, q, near, hideFestivals }, favorites = []) {
+export function filterConcerts(concerts, { city, from, to, onlyFavorites, q, near, hideFestivals, venta }, favorites = [], now = new Date()) {
   const favSet = new Set(favorites);
   // "Near" (BOLO-74): the radius is measured from the chosen city or from the in-memory position
   const base = near ? withinRadius(concerts, originOf(near, concerts), near.radius) : concerts;
   return base.filter((c) => !(hideFestivals && c.festival)).filter((c) => (!city || areaOf(c) === city) && (!from || overlaps(c, from, to))
-    && (!onlyFavorites || favSet.has(c.bandSlug)) && matchesQuery(c, q));
+    && (!onlyFavorites || favSet.has(c.bandSlug)) && matchesQuery(c, q) && matchesVenta(c, venta, now));
 }
 
 /**
@@ -78,7 +94,7 @@ export function filterOptions(concerts) {
 }
 
 /** Drops values that do not exist in the data; cities match ignoring case (hand-written links). */
-export function sanitizeFilters({ city, from, to, style, onlyFavorites, q, near, view, hideFestivals }, { cities, styles, places, today = todayInMadrid() }) {
+export function sanitizeFilters({ city, from, to, style, onlyFavorites, q, near, view, hideFestivals, venta }, { cities, styles, places, today = todayInMadrid() }) {
   const found = cities.find((c) => c.toLowerCase() === (city ?? "").toLowerCase());
   const result = { city: found ?? "",
     // Without a styles list (band page) the style does not apply
@@ -88,6 +104,7 @@ export function sanitizeFilters({ city, from, to, style, onlyFavorites, q, near,
   if (q) result.q = q;
   if (view === "map") result.view = "map";
   if (hideFestivals) result.hideFestivals = true;
+  if (VENTA_VALUES.includes(venta)) result.venta = venta;
   // `near` by geolocation only makes sense while the position is in memory; a city must have coordinates
   const place = near?.city && (places ?? []).find((p) => p.toLowerCase() === near.city.toLowerCase());
   if (near?.geo ? getUserPosition() : place) result.near = near.geo ? near : { city: place, radius: near.radius };

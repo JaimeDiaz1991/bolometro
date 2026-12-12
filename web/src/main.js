@@ -67,15 +67,22 @@ mountLanguageSwitcher(document.getElementById("lang-switch"), { onChange: () => 
 
 // Same pathname (hash or filter changes, popstate on an anchor): nothing to reload
 let currentPath = null;
-const show = (route, focus) => {
+const show = (route, focus, restore = null) => {
   if (location.pathname === currentPath) return undefined;
   currentPath = location.pathname;
   localizeLinks(siteNav?.parentElement); // brand and nav in the URL language
   markCurrentNav(siteNav, route);
   paintSalesCount();
   markCurrentNav(siteFooter, route);
-  return renderRoute({ listing, extras }, route, undefined, { focus });
+  const done = renderRoute({ listing, extras }, route, undefined, { focus: focus && !restore });
+  return restore ? done.then(() => restorePlace(restore)) : done;
 };
-startRouter((route) => show(route, true));
+// BOLO-153: back to the agenda: scroll to where it was and focus the row, without moving the page again
+function restorePlace({ scrollY, focusId }) {
+  window.scrollTo(0, scrollY);
+  const row = focusId ? document.getElementById(focusId) : null;
+  (row?.querySelector("a.concert-link") ?? row)?.focus({ preventScroll: true });
+}
+startRouter((route, { restore } = {}) => show(route, true, restore));
 show(parseRoute(location.pathname), false);
 whenActivated(suggestLanguage);

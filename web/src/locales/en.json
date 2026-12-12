@@ -508,5 +508,15 @@
   "ticketsTitle": "Bolómetro · Tickets: sales and presales",
   "ticketsDescription": "Which tickets go on sale or are in presale this week, and which are running out.",
   "ticketsHeading": "Tickets",
-  "ticketsEmpty": "No upcoming sales."
+  "ticketsEmpty": "No upcoming sales.",
+  "chipWeekend": "This weekend",
+  "chipOnSale": "On sale",
+  "chipSoon": "On sale soon",
+  "chipLimited": "Last tickets",
+  "chipFavorites": "My favorites",
+  "quickFiltersLabel": "Quick filters",
+  "widenDates": "Widen to all dates",
+  "emptyCulprits": "Removing one of these filters shows concerts: {{filters}}",
+  "emptySoonSales": "Going on sale soon",
+  "backToTheList": "← Back to the agenda"
 }

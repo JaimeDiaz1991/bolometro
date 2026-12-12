@@ -6,7 +6,7 @@ import { renderConcertMap } from "./concert-map.js";
 import { favorites } from "./favorites.js";
 import { originOf } from "./nearby.js";
 import { suggestBandLink } from "./search-box.js";
-import { announceCount, announcer, changeLabel, renderFilterBar, renderFilterTags, renderStyleChips, restorePanel, viewToggle } from "./filter-bar.js";
+import { activeTags, announceCount, announcer, changeLabel, renderFilterBar, renderFilterTags, renderStyleChips, restorePanel, viewToggle } from "./filter-bar.js";
 import { datesText } from "./date-picker.js";
 import { renderFavoriteButton } from "./favorite-button.js";
 import { filterConcerts, filterOptions, hasFilters, NO_FILTERS, sanitizeFilters } from "./filters.js";
@@ -27,6 +27,8 @@ import { renderSubscribe } from "./subscribe.js";
 import { pickFeatured, stampKind } from "./featured.js";
 import { canShowStrip } from "./ticket-strip.js";
 import { renderTicketStrip, stripProbe } from "./ticket-strip-view.js";
+import { renderQuickChips } from "./quick-chips.js";
+import { culprits, nearestSales, removeFilter } from "./empty-state.js";
 import { shareConcert, shareUrl, uniqueAnchors } from "./share.js";
 
 function el(tag, attributes = {}, ...children) {
@@ -358,6 +360,35 @@ function groupByMonth(concerts, build) {
 
 const pinFor = (container, city) => [...container.querySelectorAll(".map-pin")].find((p) => p.getAttribute("data-city") === city);
 
+// BOLO-153: what to remove (one button per active filter, culprits named), widen dates and what goes on sale soon
+function emptyHelp(concerts, filters, styleName, options, update) {
+  const now = new Date();
+  const tags = activeTags(filters, styleName, options).filter(([key]) => key !== "view");
+  const blocking = new Set(culprits(concerts, filters, favorites.list(), now));
+  const nodes = [];
+  const names = tags.filter(([key]) => blocking.has(key)).map(([, label]) => label);
+  if (names.length) nodes.push(el("p", { class: "empty-culprits" }, t("emptyCulprits", { filters: names.join(", ") })));
+  const items = tags.map(([key, label]) => {
+    const b = el("button", { type: "button", class: "empty-tag", "data-remove": key, "aria-label": t("removeFilter", { filter: label }) }, `${label} ✕`);
+    b.addEventListener("click", () => update(removeFilter(filters, key), "filters-toggle"));
+    return el("li", {}, b);
+  });
+  if (filters.from) {
+    const widen = el("button", { type: "button", class: "empty-tag empty-widen" }, t("widenDates"));
+    widen.addEventListener("click", () => update(removeFilter(filters, "dates"), "filters-toggle"));
+    items.push(el("li", {}, widen));
+  }
+  if (items.length) nodes.push(el("ul", { class: "empty-filters" }, ...items));
+  const soon = nearestSales(concerts, now, 3);
+  if (soon.length) {
+    const when = new Intl.DateTimeFormat(currentLanguage(), { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Madrid" });
+    nodes.push(el("h3", { class: "empty-soon-title" }, t("emptySoonSales")),
+      el("ul", { class: "empty-filters empty-soon" }, ...soon.map(({ concert, at }) => el("li", {},
+        el("a", { href: localHref(concertPath(concert.slug)), "data-link": "", class: "concert-link" }, `${concert.artist} · ${concert.city} · ${when.format(at)}`)))));
+  }
+  return nodes;
+}
+
 function emptyText(filters, styleLabel, emptyKey = "noConcerts") {
   if (filters.near && !filters.q && !filters.onlyFavorites) {
     return t("noConcertsNear", { km: filters.near.radius, place: filters.near.geo ? t("nearGeo") : filters.near.city });
@@ -435,7 +466,8 @@ export function renderList(container, view, state = {}, opts = {}) {
   if (filtering) {
     const clearAll = el("button", { type: "button", class: "empty-clear" }, t("clearFilters"));
     clearAll.addEventListener("click", () => update({ ...NO_FILTERS }, "filters-toggle"));
-    empty.append(el("h2", { class: "empty-title" }, t("emptyTitle")), el("p", {}, emptyDetail), clearAll);
+    empty.append(el("h2", { class: "empty-title" }, t("emptyTitle")), el("p", {}, emptyDetail),
+      ...emptyHelp(view.concerts, state.filters, styleName, options, (f, focus) => update(f, focus)), clearAll);
   } else empty.append(emptyDetail);
   if (state.filters.q && !state.filters.onlyFavorites) empty.append(" ", suggestBandLink(state.filters.q));
   empty.hidden = hasConcerts;
@@ -519,6 +551,7 @@ export function renderList(container, view, state = {}, opts = {}) {
   const withViewToggle = Boolean(options.places?.length && linkBands);
   if (styles || optionSource.length >= 2) {
     nodes.push(renderFilterBar({ options, filters: state.filters, update, withFavorites, concerts: optionSource, listed: view.concerts, state, total: filtered.length, withViewToggle }));
+    if (withFavorites) nodes.push(renderQuickChips({ filters: state.filters, concerts: view.concerts, update }));
   } else if (withViewToggle) nodes.push(viewToggle(state.filters, update));
   if (styles) nodes.push(renderStyleChips({ styles, styleName, filters: state.filters, update }));
   const checked = el("span", { class: "checked-on" }, view.updated ? `· ${t("filtersCheckedOn", { date: formatDate(view.updated, lang) })}` : "");

@@ -1,47 +1,79 @@
-# Plan BOLO-145: el monitor lee la fecha de venta, las «pocas entradas» y las que vuelven a salir
+# Plan BOLO-153: Venta 10, volver sin perder el sitio, chips rápidos y vacíos útiles
 
-Objetivo: que `src/ticket_monitor.py` extraiga y persista la disponibilidad real (incluido `limited`), proponga `sale.on_sale_at`, detecte «vuelven a salir», compruebe todos los canales y corra a diario en modo `--only-hot`.
+Objetivo: al volver de una ficha la agenda recupera filtros, scroll y foco; chips rápidos de filtro bajo el buscador; y los vacíos explican qué filtros los causan y cómo quitarlos.
 
-Estado previo: `web/src/shared/sale-state.ts` ya define `LIMITED_STALE_AFTER_DAYS = 3` y lee `check.availability`; `web/src/staleness.js` lo reexporta. `history` ya admite `change: "status"` (`from`/`to` texto 1-100). No hacen falta datos reales: todo con fixtures.
+Sin datos reales: no hace falta `investigador`. Solo front (sin cambios en Worker ni en API).
 
-## Pasos
+## Paso 0. Arreglar `tests-js/sale-view.test.js` si falla en main
+1. Ejecutar `npx vitest run tests-js/sale-view.test.js` antes de tocar nada. El fixture usa fechas fijas (`2026-12-10/11`, `NOW` en la línea 9) frente al reloj real (hoy 2026-12-12).
+2. Si falla: `vi.useFakeTimers(); vi.setSystemTime(NOW)` en `beforeEach` y `vi.useRealTimers()` en `afterEach`. Mirar que `sale-clock` (setTimeout) siga funcionando con `vi.advanceTimersByTime`.
+3. Aplicar el mismo patrón en los tests nuevos que dependan de «hoy» o de `saleState`.
 
-1. `src/ticketing.py` extractor
-   - `AVAILABILITIES` añade `"limited"`. `_availability`: `LimitedAvailability` -> `limited` (comprable); `InStock/OnlineOnly/InStoreOnly` -> `on_sale`; `PreOrder/PreSale` -> `not_on_sale_yet`. Orden: si hay `limited` y `on_sale` en distintas ofertas gana `on_sale`.
-   - `TicketInfo.on_sale_at: Optional[str]` (`YYYY-MM-DDTHH:MM`, hora local de Madrid, como `sale.on_sale_at`): de `offers.validFrom` o `availabilityStarts`; solo con fecha valida; se descarta si ya paso o si cae despues del concierto (nada inventado).
-   - `LIMITED_STALE_AFTER_DAYS = 3` (comentario «mismo valor que web/src/staleness.js») y `effective_availability(check, today)`: `limited` con `checked_on` > 3 dias -> `on_sale`.
-   - `PERSISTED_STATUSES` no cambia (`limited`/`on_sale` no son `status`).
-2. `apply_verification` (`src/ticketing.py`)
-   - `ticket_check` pasa a `{state, availability, checked_on, source}` con `availability` = `info.availability` solo si es on_sale|limited|not_on_sale_yet|sold_out; si no, `None`. `broken`/`mismatch`: `availability: None`. Caso `unverifiable` y `url_ok None` (403): no se toca nada (ni availability).
-   - «Vuelven a salir»: si `status == sold_out` y `info.availability in (on_sale, limited)` (en canal oficial) se quita `status` y se antepone a `history` `{on: today, change: "status", from: "sold_out", to: "on_sale"}` (max 10, mas reciente primero, sin duplicar el mismo dia). Devuelve el hecho para el informe (campo auxiliar, p. ej. funcion `back_on_sale(before, after)`).
-   - `on_sale_at`: si `info.on_sale_at` y no hay `sale.on_sale_at` -> crea/rellena `sale` minimo (respetando validaciones de `src/concerts.py`: `source`/`checked_on` del `sale`); si hay uno distinto no se pisa (el informe lo da como `on_sale_mismatch`); si es igual, nada.
-3. `src/ticket_monitor.py`
-   - Canales: ademas de `ticket_url`, por cada `sale.channels[].url` https con `detect_provider` conocido se hace `fetcher` + `extract`. `sold_out` se persiste/considera solo si **todos** los comprobados dan `sold_out`; si alguno da `on_sale/limited` se usa ese. 403/None en un canal no cuenta como agotado. Cache `{url: (url_ok, html)}` por ejecucion: una peticion por URL y dia (misma URL en `ticket_url` y canal = una sola).
-   - `verify_concert` devuelve en el resultado `availability`, `on_sale_at_found`, `on_sale_mismatch` (`{band,date,found,existing}`), `back_on_sale` (bool). `build_report` anade `back_on_sale` y `on_sale_mismatch`; `render_text` los lista («Vuelven a salir», «on_sale_mismatch»).
-   - `--only-hot` + `--today`: `is_hot(concert, today)`: inscripcion/preventa/`on_sale_at` en las proximas 72 h (usa `sale.presales[]` y `sale.on_sale_at`), `ticket_check.availability == limited`, o `status == sold_out` con fecha en <=14 dias. Filtra en `run` antes de pedir nada. Un 403 no toca availability (ya cubierto, anadir test).
-   - Idempotencia diaria: si `ticket_check.checked_on == today` y `source` coincide, no se vuelve a pedir esa URL (una peticion por URL y dia).
-4. `src/concerts.py`: `TICKET_CHECK_AVAILABILITIES = ("on_sale","limited","not_on_sale_yet","sold_out")`; `TicketCheck.availability: Optional[str]` validado (null/ausente = None; valor invalido -> ValueError). Paridad en `worker/concerts.js`: `TICKET_CHECK_AVAILABILITIES` y `normalizeTicketCheck` devuelve `availability` (valor invalido -> `null`, no descarta el check). La API ya expone `ticket_check`; confirmar en `worker/concerts.js` que sale como `ticket_check.availability` (y `ticketCheck.availability` donde el front lo lea: `web/src/view.js`, revisar nombre) y actualizar `docs/openapi.yaml` (~l. 480: propiedad `availability` enum + null) y el test de paridad con openapi si existe.
-5. `web/src/staleness.js` / `sale-state.ts`: comprobar que `limited` con >3 dias se trata como `on_sale` (ya hay `within(checkedOn, today, LIMITED_STALE_AFTER_DAYS)`); solo corregir si falla la paridad.
-6. Workflow `.github/workflows/recomprobar-entradas.yml`: segundo `schedule` diario (`0 6 * * 2-7`... o `0 6 * * *` con el semanal ya incluido) y paso que ejecuta `--only-hot` cuando `github.event.schedule` es el diario (el lunes completo `--online --write`); mismo grupo de `concurrency`, mismo PR `bot/recomprobar-entradas`. Comentarios de cabecera actualizados.
-7. `data/README.md`: documentar `ticket_check.availability`, caducidad de `limited`, `--only-hot`, «Vuelven a salir», `on_sale_mismatch`. CLAUDE.md (entrada BOLO-85/145) una linea.
+## Paso 1. Volver sin perder el sitio
+Archivos: `web/src/router.js`, `web/src/app.js`, `web/src/render.js` (`concertItem`, `.concert-link`), `web/src/view.js`/ficha, locales `es.json`/`en.json`, `web/src/styles.css`.
+1. `router.js`:
+   - `history.scrollRestoration = "manual"` en `startRouter` (restaurar al parar).
+   - `saveScroll()`: `history.replaceState({ ...history.state, scrollY, focusId, origin: pathname+search }, "")`. Se llama en el click de `a[data-link]` antes de `navigate` y en `pagehide`/`visibilitychange`. `focusId` es el id/ancla de la fila (`anchors.get(c)`).
+   - `navigate(path, { from })` guarda `{ origin: location.pathname + location.search }` en el `state` de la nueva entrada (`pushState({ origin }, "", path)`). Hoy pasa `null`.
+   - `onPop`: pasa `history.state` al listener, `onRoute(route, { restore: history.state })`.
+   - Exportar helpers puros `originOf(state)` (solo acepta rutas internas que empiecen por `/` y no por `//`; si no, `/`) y `restoreFrom(state)` -> `{ scrollY, focusId } | null`.
+2. `app.js`: tras pintar la agenda en una navegación con `restore`, esperar al render de datos y hacer `window.scrollTo(0, scrollY)`, luego `container.querySelector('a.concert-link[href$=...]' o #anchor)?.focus({ preventScroll: true })`. Si la fila ya no existe, solo scroll. Los filtros ya viven en la URL, no hay que guardarlos aparte. Sin `restore` (clic nuevo): `scrollTo(0,0)` como hoy.
+3. Ficha (`/conciertos/:slug`): enlace `a.back-link` «← Volver a la agenda» (`backToAgenda` en es/en) arriba, con `data-link` y `href = originOf(history.state)`. Entrada directa => `/`. Al ir con `data-link` y `navigate`, el resultado sería un push; mejor `click` -> `history.back()` si `state.origin` coincide con la entrada anterior, si no `navigate(origin)`. Más simple y verificable: siempre `navigate(origin, { restore })` usando la posición guardada en `state` (`originScroll`). Decisión: usar `history.back()` cuando hay `state.origin` (conserva scroll y foco por popstate) y `navigate("/")` si no.
+4. Foco: restaurar con `preventScroll: true`; no cambiar el anillo de foco existente.
+5. CSS: `.back-link` en `@layer components`, reutilizar clases/tokens de enlaces; 44 px con `pointer: coarse`. Reservar el presupuesto CSS (ver riesgos).
 
-## Tests (sin red, fixtures nuevos en `tests/fixtures/ticketing/`)
+Tests (`tests-js/back-nav.test.js`, vitest + happy-dom):
+- `navigate` guarda `origin` en `history.state`; `originOf` rechaza `//evil.com`, `javascript:` y valores no string.
+- `startRouter` pone `scrollRestoration="manual"`; el click en una fila guarda `scrollY` y `focusId` con `replaceState`.
+- `restoreFrom` devuelve `null` sin estado; al hacer popstate con estado se llama a `scrollTo` y se enfoca la fila sin scroll (`focus` con `{preventScroll:true}`).
+- La ficha pinta `.back-link` con el `href` de los filtros de origen y `/` en entrada directa.
 
-- Fixtures: `woutick_limited.html` (LimitedAvailability), `woutick_preorder_validfrom.html` (PreOrder + `validFrom` futuro), `woutick_instock.html`, reutilizar `*_sold_out.html`.
-- `tests/test_ticketing_extractors.py`: limited, PreOrder+validFrom -> `not_on_sale_yet` + `on_sale_at`, InStock, SoldOut; validFrom pasado/posterior al concierto se ignora.
-- `tests/test_ticketing_apply.py`: `ticket_check.availability` persistido; broken/mismatch -> None; `sold_out` -> `on_sale` quita status y anade history; `on_sale_at` propuesto, no pisa uno distinto, igual no cambia.
-- `tests/test_ticketing_monitor.py`: informe «Vuelven a salir» y `on_sale_mismatch`; varios canales (agotado solo si todos; uno disponible -> no agotado; 403 en un canal no cuenta; una peticion por URL con fetcher falso que cuenta llamadas); `--only-hot` con `--today` (caso preventa en 72 h, limited, agotado a 14 dias entran; resto no).
-- `tests/test_ticketing_monitor_403.py`: 403 no cambia `availability`.
-- `tests/test_concerts.py` + `tests-js/concerts.test.js` + `tests-js/worker.test.js`: validacion/paridad de `availability`; API expone `ticket_check.availability`.
-- Paridad: test Python que lee `web/src/shared/sale-state.ts` (regex de `LIMITED_STALE_AFTER_DAYS = N`) y lo compara con `ticketing.LIMITED_STALE_AFTER_DAYS`; caso `limited` de 4 dias = `on_sale` en Python (`effective_availability`) y en `tests-js/sale-state.test.js` / `staleness`.
-- Verificacion final: `python3 -m pytest -q` y `npm test` (+ `npm run check`).
+e2e `e2e/back-nav.spec.js` (escrito, sin ejecutar): filtrar, hacer scroll, abrir ficha, «Volver a la agenda» y atrás del navegador; comprobar que la URL, `scrollY` (tolerancia pocos px) y `document.activeElement` coinciden.
 
-## Riesgos / dudas
+## Paso 2. Chips rápidos
+Archivos: `web/src/filters.js`, nuevo `web/src/quick-chips.js` (puro + render), `web/src/filter-bar.js`, `web/src/render.js`, `web/src/shared/sale-state.ts` (solo lectura/uso), locales, `styles.css`.
+1. `filters.js`: nuevo filtro opcional `venta` (`on_sale|soon|limited`) en `readFilters`, `writeFilters`, `hasFilters`, `sanitizeFilters` (valores desconocidos se limpian) y `filterConcerts(…, { venta }, favorites, now)`. La lógica de venta usa `saleState(saleInput(c), now)` (de `sale-state.ts`), nunca duplicada. Mapeo: `on_sale` = estados de entradas/preventa/inscripción abierta; `soon` = «a la venta pronto» (próxima fecha de venta/preventa); `limited` = «últimas entradas» (`ticket_check.availability === "limited"`). Comprobar los nombres exactos de los estados en `sale-state.ts` al implementar.
+2. `quick-chips.js` (puro): `CHIPS = [weekend, on_sale, soon, limited, favorites]`; `weekendRange(today)` (viernes a domingo en Europe/Madrid vía `shared/dates.ts`; si hoy es sáb/dom, hoy-domingo); `chipToFilters(id, filters, ctx)` y `filtersToChips(filters, ctx)` (traducción chip <-> URL: `weekend` activo si `from/to` coinciden con el rango; `venta=...`; `fav=1`); `chipCounts(concerts, filters, ctx)` = recuento que daría el chip aplicado sobre los demás filtros activos (sin él).
+   - Combinables entre sí: «Este finde» + «A la venta» + «Mis favoritos». Los tres chips de venta (`venta`) son un solo parámetro, así que son excluyentes entre sí (pulsar otro sustituye; decirlo en el plan de tests y en `aria`).
+3. `filter-bar.js`: `renderQuickChips({ filters, concerts, update, now })` debajo del buscador pegajoso, `ul/div` con `role="group"` y `aria-label` «Filtros rápidos»; botones `aria-pressed`. Chip con recuento 0 y no activo: `disabled` mostrando «(0)». Chip activo nunca deshabilitado (para poder quitarlo). Cada chip muestra el recuento.
+4. Contador «Filtros (N)»: sumar los chips activos sin duplicar si el mismo filtro ya cuenta (`from/to`, `fav`, `venta`). Revisar cómo calcula N hoy y centralizar en una función `activeFilterCount(filters)` testeada.
+5. Anuncio: usar `#filter-announcer` existente (`changeLabel`/`announceCount`), sin región nueva.
+6. CSS (en `components`, pocas reglas): una sola línea `display:flex; overflow-x:auto; scroll-snap-type:x proximity; scrollbar-width:none`; chips con `scroll-snap-align:start`, `min-height: var(--target)` bajo `pointer: coarse`; colores y espaciados con tokens existentes, sin literales (`tokens-no-hardcode`). Altura de la barra: comprobar `--search-bar-h` (e2e BOLO-158: barra de filtros móvil <= 170 px) y actualizarlo si crece.
+7. Locales: `chipWeekend`, `chipOnSale`, `chipSoon`, `chipLimited`, `chipFavorites`, `quickFiltersLabel` en es y en.
+8. Documentar `?venta=` en `CLAUDE.md` (estructura) y, si aplica, `docs/openapi.yaml` no cambia (es solo front).
 
-- Formato de `validFrom`: viene con zona (UTC o +01:00); hay que convertir a hora de Madrid, no cortar el texto. Si no hay hora, no se propone (el campo exige `T HH:MM`).
-- Ticketeras que pintan el estado por cliente: `limited` no se detectara; es degradacion aceptable (no se inventa).
-- Varios canales aumentan peticiones: pausa existente de 2 s y cache por URL; el modo diario solo pide conciertos «hot».
-- `history.change` solo admite texto 1-100: usar `"status"` con `from: "sold_out"`, `to: "on_sale"`; confirmar que la ficha lo pinta bien (`web/src` historial).
-- El nombre exacto del campo que lee BOLO-144 (`sale`) ya esta en `sale-state.ts`; revisar si `ticketCheck` camelCase se usa en la API o solo `ticket_check` (el ticket dice `ticketCheck.availability`).
-- Cron diario vs. semanal solapados el lunes: la concurrencia serializa; el lunes el diario se omite (`if` por `github.event.schedule`).
-- Un PR del bot con CI que no se dispara con GITHUB_TOKEN (nota ya existente).
+Tests (`tests-js/quick-chips.test.js`, fake timers fijos):
+- `weekendRange` para lunes, viernes, sábado y domingo (y cambio de mes).
+- Traducción chip <-> URL: `chipToFilters`/`filtersToChips` ida y vuelta, `writeFilters`/`readFilters` con `venta`, valor inválido se descarta.
+- Recuentos con un fixture pequeño (cada estado de venta); chip a 0 `disabled` con `(0)`; chip activo con 0 no `disabled`.
+- Combinación (`weekend` + `fav`) y exclusión de los chips de venta entre sí.
+- `activeFilterCount` incluye los chips.
+- `aria-pressed` correcto; pulsar llama a `update` con los filtros esperados.
+
+## Paso 3. Vacíos útiles
+Archivos: `web/src/render.js` (`emptyText`, bloque `empty`), nuevo `web/src/empty-state.js` (puro: `activeFiltersList`, `removeFilter`, `culprits`, `nearestSales`), locales, `styles.css`.
+1. `activeFiltersList(filters, ctx)` -> `[{ key, label }]` (ciudad, estilo, fechas, búsqueda, favoritos, cerca, venta, sin festivales) con el mismo etiquetado que `renderFilterTags`; `removeFilter(filters, key)` devuelve filtros sin esa clave.
+2. «Qué filtros lo causan»: `culprits(concerts, filters)` marca cada filtro cuya retirada individual produce > 0 resultados (los demás se muestran igual como activos). Texto: «Ningún concierto con: Madrid, Metal, 12–14 dic» y resalta los culpables.
+3. Bajo `.empty-title`: lista `ul.empty-filters` con un botón `Quitar "X"` por filtro activo (`type=button`, nombre accesible completo, devuelve foco a `#filters-toggle` o al siguiente botón). Se mantiene «Quitar todos» (`clearFilters`).
+4. Si hay `from`: botón «Ampliar a todas las fechas» (quita `from/to`). Solo si hay `from`.
+5. Si hay ventas próximas (de `view.concerts` completos, sin filtros, `saleState` de cada uno, `now` real): sección «Salen a la venta pronto» con los 3 más cercanos en el tiempo (`nearestSales(concerts, now, 3)`), cada uno con enlace a su ficha y fecha/hora de venta formateada con `format.js`. Sin ventas -> no pinta la sección.
+6. Mantener el `<p>` de `emptyText` y la sugerencia de grupo en búsquedas. No usar `aria-live` (el anuncio ya pasa por `#filter-announcer`).
+7. Locales: `removeFilter` (`Quitar «{{label}}»`; usar comillas del locale), `widenDates`, `emptyCulprits`, `emptySoonSales` en es/en.
+
+Tests (`tests-js/empty-state.test.js`):
+- Con 0 resultados cada botón «Quitar» llama a `update` con los filtros sin esa clave y el resto intacto (ciudad, estilo, fechas, q, fav, venta, near, festivales).
+- «Ampliar a todas las fechas» solo con `from` y quita `from/to`.
+- `culprits` marca solo los filtros que desbloquean resultados.
+- `nearestSales`: máximo 3, orden por cercanía, ignora pasados y sin venta; con fake timers.
+- Con resultados no aparece el bloque; los vacíos de grupo/estilo/favoritos conservan su texto.
+
+## Verificación final
+`npm run check` (lint + tipos + tests + build) y `npm run size` (CSS gzip <= 15360 B; JS <= 75200 B). `python3 -m pytest -q` no cambia. e2e `e2e/back-nav.spec.js` solo escrito.
+
+## Riesgos y dudas
+- Presupuesto CSS gzip casi agotado (~15,2 de 15,36 KB): reglas mínimas y reutilizar clases; si no cabe, sacar algo equivalente de `styles.css` en vez de subir el umbral de `lighthouserc.json`.
+- Restaurar scroll con carga asíncrona: hay que esperar al listado pintado (la altura reservada `--vh-small` ayuda); la View Transition de tarjeta -> ficha no debe pelear con el scroll en popstate (sin `from`, camino normal).
+- «Volver» con `history.back()` si la entrada anterior no es la agenda (p. ej. ficha -> ficha por relacionados): se valida con `origin`; si no coincide, `navigate(origin)`.
+- Semántica de «Salen pronto» vs. «A la venta» depende de los estados de `sale-state.ts`/BOLO-144-145; confirmar nombres al implementar. «Este finde» con zona Europe/Madrid.
+- Chips de venta excluyentes entre sí por usar un único `?venta=`; si el ticket los quiere combinables, habría que aceptar `venta=a,b` (decisión del orquestador).
+- Foco y scroll sin verificar en navegador real (e2e sin ejecutar).

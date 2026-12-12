@@ -9,6 +9,7 @@ import { track } from "./analytics.js";
 import { currentLanguage, t } from "./i18n.js";
 import { initSheet, openSheet, closeSheet } from "./native-ui.js";
 import { styleTint } from "./style-tint.js";
+import { activeFilterCount, ventaLabel } from "./quick-chips.js";
 
 function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -202,10 +203,8 @@ function wirePanel(name, toggle, dialog, state) {
   });
 }
 
-const activeInPanel = (f) => [f.city, f.near, f.onlyFavorites, f.hideFestivals].filter(Boolean).length;
-
 function filtersPanel({ options, filters, update, withFavorites, concerts, state, total }) {
-  const n = activeInPanel(filters);
+  const n = activeFilterCount(filters);
   const toggle = button({ id: "filters-toggle", class: "filters-toggle", "aria-expanded": "false", "aria-controls": "filters-panel" },
     n ? `${t("filtersButton")} (${n})` : t("filtersButton"));
   const clear = button({ class: "clear-filters" }, t("clearFilters"), () => update({ ...NO_FILTERS }, "city:"));
@@ -260,13 +259,13 @@ export function renderStyleChips({ styles, styleName, filters, update }) {
 }
 
 // Active filters as [label, filters without it]
-function activeTags(filters, styleName, options) {
+export function activeTags(filters, styleName, options) {
   const without = (key, empty) => {
     const next = { ...filters, [key]: empty };
     if (empty === undefined) delete next[key];
     return next;
   };
-  const { style, city, from, q, near, onlyFavorites, hideFestivals } = filters;
+  const { style, city, from, q, near, onlyFavorites, hideFestivals, venta } = filters;
   return [
     style && ["style", styleName(style), without("style", "")],
     city && ["city", cityLabel(options, city), without("city", "")],
@@ -275,6 +274,7 @@ function activeTags(filters, styleName, options) {
     near && ["near", `${near.geo ? t("nearGeo") : near.city} · ${kilometers(near.radius)}`, without("near")],
     onlyFavorites && ["onlyFavorites", t("onlyFavorites"), without("onlyFavorites")],
     hideFestivals && ["hideFestivals", t("filterNoFestivals"), without("hideFestivals")],
+    venta && ["venta", ventaLabel(venta), without("venta")],
   ].filter(Boolean);
 }
 

@@ -27,6 +27,25 @@ export function parseRoute(pathname) {
 
 let listener = null;
 
+/** Origin of a concert page (agenda with its filters): only internal paths, otherwise "/". */
+export function originOf(state) {
+  const origin = state?.origin;
+  return typeof origin === "string" && origin.startsWith("/") && !origin.startsWith("//") && !origin.includes("\\") ? origin : "/";
+}
+
+/** { scrollY, focusId } saved in a history entry, or null. */
+export function restoreFrom(state) {
+  if (!state || typeof state.scrollY !== "number" || !Number.isFinite(state.scrollY)) return null;
+  return { scrollY: state.scrollY, focusId: typeof state.focusId === "string" ? state.focusId : null };
+}
+
+/** Saves scroll (and the focused row, if any) in the current entry so that "back" finds the place again. */
+export function saveScroll(focusId) {
+  const state = { ...history.state, scrollY: window.scrollY };
+  if (focusId) state.focusId = focusId;
+  history.replaceState(state, "");
+}
+
 // Runs update right away (synchronous listener, as before) and always returns a promise
 function syncUpdate(update) {
   try { return Promise.resolve(update()); } catch (e) { return Promise.reject(e); }
@@ -34,7 +53,8 @@ function syncUpdate(update) {
 
 /** Goes to `path` (pushState) and notifies the listener. */
 export function navigate(path, { from = null } = {}) {
-  history.pushState(null, "", path);
+  const origin = location.pathname + location.search; // where we come from: the concert page links back to it
+  history.pushState({ origin }, "", path);
   const update = () => listener?.(parseRoute(location.pathname));
   // Same-document transition only for card clicks (`from`); language change, toast and popstate go without it
   return from ? withTransition(update, { from }) : syncUpdate(update);
@@ -50,12 +70,25 @@ export function startRouter(onRoute) {
     const url = new URL(link.href, location.href);
     if (url.origin !== location.origin) return;
     event.preventDefault();
+    saveScroll(link.closest("li.concert, section.featured")?.id);
     navigate(url.pathname + url.search + url.hash, { from: link }).catch(() => {}); // no unhandledrejection
   };
-  const onPop = () => onRoute(parseRoute(location.pathname));
+  const onPop = () => {
+    const restore = restoreFrom(history.state);
+    if (restore) onRoute(parseRoute(location.pathname), { restore });
+    else onRoute(parseRoute(location.pathname));
+  };
+  const onHide = () => { if (document.visibilityState !== "visible") saveScroll(); };
+  const previousRestoration = history.scrollRestoration;
+  history.scrollRestoration = "manual"; // we restore it ourselves once the list is painted
   document.addEventListener("click", onClick);
   window.addEventListener("popstate", onPop);
+  window.addEventListener("pagehide", onHide);
+  document.addEventListener("visibilitychange", onHide);
   return () => {
+    history.scrollRestoration = previousRestoration;
+    window.removeEventListener("pagehide", onHide);
+    document.removeEventListener("visibilitychange", onHide);
     document.removeEventListener("click", onClick);
     window.removeEventListener("popstate", onPop);
     if (listener === onRoute) listener = null;

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // BOLO-148: the stamp and the main action of a row, one case per kind of saleState (es and en)
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import "./helpers/popover-polyfill.js";
 import { initI18n, setLanguage } from "../web/src/i18n.js";
 import { renderSaleAction, renderSaleStamp, stateOf } from "../web/src/sale-view.js";
@@ -36,7 +36,10 @@ const CASES = [
 beforeAll(async () => {
   await initI18n("es");
 });
+afterEach(() => vi.useRealTimers());
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] }); // fixed "today": the fixture does not depend on the real clock
+  vi.setSystemTime(NOW);
   await setLanguage("es", { storage: null });
 });
 
