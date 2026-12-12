@@ -1,0 +1,21 @@
+{"rumors": [
+  {"id": "ejemplo-gira-oficial", "kind": "tour", "band": "grupo-ejemplo",
+   "title": {"es": "Posible gira de despedida", "en": "Possible farewell tour"},
+   "summary": {"es": "El grupo deja una fecha en su web que apunta a una gira.", "en": "The band leaves a date on its site hinting at a tour."},
+   "reliability": "official_hint", "status": "rumor",
+   "sources": [{"url": "https://grupo.example/gira", "outlet": "Web del grupo", "published_on": "2026-12-01"}],
+   "first_seen": "2026-12-01", "checked_on": "2026-12-05", "cities": ["Madrid"]},
+  {"id": "ejemplo-album-medios", "kind": "album", "band": "grupo-ejemplo",
+   "title": {"es": "Nuevo disco en primavera", "en": "New album in spring"},
+   "summary": {"es": "Dos medios coinciden en un disco para primavera.", "en": "Two outlets agree on a spring album."},
+   "reliability": "media", "status": "rumor",
+   "sources": [{"url": "https://medio-a.example/noticia", "outlet": "Medio A", "published_on": "2026-11-20"},
+               {"url": "https://medio-b.example/noticia", "outlet": "Medio B", "published_on": "2026-11-22"}],
+   "first_seen": "2026-11-20", "checked_on": "2026-12-05", "expires_on": "2027-02-01"},
+  {"id": "ejemplo-concierto-confirmado", "kind": "concert", "band": "grupo-ejemplo",
+   "title": {"es": "Concierto en Bilbao", "en": "Bilbao concert"},
+   "summary": {"es": "Un foro habla de una fecha en Bilbao; luego se confirmo.", "en": "A forum mentions a Bilbao date; later confirmed."},
+   "reliability": "rumor", "status": "confirmed", "confirmed_concert": "grupo-ejemplo-bilbao-2027-03-01",
+   "sources": [{"url": "https://foro.example/hilo", "outlet": "Foro", "published_on": "2026-10-01"}],
+   "first_seen": "2026-10-01", "checked_on": "2026-12-05"}
+]}
