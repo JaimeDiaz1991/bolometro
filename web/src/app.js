@@ -44,6 +44,9 @@ const popstateStates = new WeakMap();
 // Counter of loads per container: only the last launched one may paint
 const loadIds = new WeakMap();
 
+const heartKey = (button) =>
+  `${button.dataset.slug} ${button.closest("li.concert")?.querySelector("time.date-block")?.getAttribute("datetime") ?? ""}`;
+
 export async function loadAndRender(container, fetcher = fetchConcerts, { focus = false, onNotFound, styles, linkBands, onStyleChange, header, emptyKey, onVisible, featured } = {}) {
   const id = (loadIds.get(container) ?? 0) + 1;
   loadIds.set(container, id);
@@ -115,8 +118,17 @@ export async function loadAndRender(container, fetcher = fetchConcerts, { focus 
     // A superseded load leaves everything to the newer one
     // oxlint-disable-next-line no-unsafe-finally -- intentional: the newer load owns the container
     if (superseded()) return;
+    // BOLO-176: a focused heart of the server HTML keeps the focus after the SPA replaces it
+    const focused = document.activeElement;
+    const held = ssr != null && container.contains(focused) && focused.matches("button.fav") ? heartKey(focused) : null;
     refresh(container);
     highlightFromHash(container); // only on the first paint and on hashchange, not on every repaint
+    if (held) {
+      // same band and date, never another row; without it (e.g. the featured show) the listing takes the focus
+      const same = [...container.querySelectorAll("button.fav")].find((b) => heartKey(b) === held);
+      if (!same) container.setAttribute("tabindex", "-1");
+      (same ?? container).focus({ preventScroll: true });
+    }
     container.setAttribute("aria-busy", "false");
     if (focus) {
       if (!container.hasAttribute("tabindex")) container.setAttribute("tabindex", "-1");

@@ -71,3 +71,5 @@ Nota (BOLO-173): portada y ficha de grupo ya salen del Worker (`worker/ssr.js`),
 **Criterio de salida por ruta**: contenido y enlaces visibles sin JS, paridad funcional (e2e y axe en verde), JS inicial medido por debajo de 30 KB gzip, Lighthouse sin superar los umbrales actuales y TTFB comprobado en el edge. Si la paridad no baja de 30 KB o el TTFB real empeora de forma apreciable, se para y se revisa esta decisión.
 
 Nota (BOLO-174): `/styles/:slug`, el armazón de `/favorites` y la 404 se pintan también en `worker/ssr.js`.
+
+Isla del ♡ (BOLO-176): el SSR deja huecos `[data-island="fav"]` que `web/src/islands.js` rellena antes (o sin) los datos; la SPA sigue sustituyendo `#listing` (conserva el foco del corazón). Pendiente: quitar esa sustitución (filtros, venta y reloj como islas).

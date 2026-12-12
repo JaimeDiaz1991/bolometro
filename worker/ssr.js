@@ -31,13 +31,16 @@ const statusOf = (c) => {
 export const ticketUrl = (c) =>
   statusOf(c) || c.ticket_check?.state === "broken" || c.ticket_check?.state === "mismatch" ? null : httpsUrl(c.ticket_url);
 
+// BOLO-176: empty slot that web/src/islands.js fills with the heart; without JS there is no button
+const favIsland = ({ slug, name }, source, className) => html`<div${className && html` class="${className}"`} data-island="fav" data-slug="${slug}" data-name="${name}" data-source="${source}"></div>`;
+
 function row(c, n, lang, linkBands) {
   const status = statusOf(c);
   const url = ticketUrl(c);
   const end = c.date_end && c.date_end !== c.date ? c.date_end : null;
   const time = c.time ?? (c.doors ? text(lang, "doors", { time: c.doors }) : null);
   return html`<li class="concert"><time class="date-block" datetime="${c.date}"><span class="row-no" aria-hidden="true">${text(lang, "rowNumber", { n: pad(n) })}</span><span class="date-day">${format(c.date, lang, { day: "numeric" })}</span> <span class="date-month">${format(c.date, lang, { month: "short" })}</span> <span class="date-weekday">${end ? `– ${format(end, lang, { day: "numeric", month: "short" })}` : format(c.date, lang, { weekday: "short" })}</span></time>
-<div class="details">${linkBands && c.band?.slug && html`<h3 class="band"><a href="${bandPath(c.band.slug, lang)}">${c.band.name}</a></h3>`}<span class="place"><strong>${c.city}</strong> · ${c.venue}</span>${time && html`<span class="time-info">${time}</span>`}${status && html`<span class="labels"><span class="status status-${status}">${text(lang, STATUS[status])}</span></span>`}${url && html`<a href="${url}" rel="noopener noreferrer">${text(lang, "tickets")}</a>`}</div></li>`;
+<div class="details">${linkBands && c.band?.slug && html`<h3 class="band"><a href="${bandPath(c.band.slug, lang)}">${c.band.name}</a></h3>`}<span class="place"><strong>${c.city}</strong> · ${c.venue}</span>${time && html`<span class="time-info">${time}</span>`}${status && html`<span class="labels"><span class="status status-${status}">${text(lang, STATUS[status])}</span></span>`}${url && html`<a href="${url}" rel="noopener noreferrer">${text(lang, "tickets")}</a>`}</div>${linkBands && c.band?.slug && c.band.name && favIsland(c.band, "concert", "row-fixed")}</li>`;
 }
 
 // Grouped by month; an ongoing festival goes into the current month
@@ -98,7 +101,7 @@ export function bandListing({ band, styles, concerts, lang, today }) {
   const { website, social, bio } = sanitizeProfile(band);
   const slugs = [band.styles?.primary, ...(band.styles?.secondary ?? [])].filter(Boolean);
   const links = [website, ...Object.values(social)].filter(Boolean);
-  return String(html`<section class="band-card"><div class="band-card-head"><h2>${band.name}</h2></div>${bio?.[lang] && html`<p class="band-bio">${bio[lang]}</p>`}${slugs.length > 0 && html`<p class="band-card-label">${text(lang, "bandCardStyles")}</p><ul class="band-card-styles">${slugs.map((s) => html`<li><a href="${localizePath(`/styles/${encodeURIComponent(s)}`, lang)}">${styleName(styles, s, lang)}</a></li>`)}</ul>`}${links.length > 0 && html`<ul class="band-links">${links.map((url) => html`<li><a href="${url}" rel="noopener noreferrer">${new URL(url).hostname}</a></li>`)}</ul>`}</section>${concerts.length ? list(concerts, lang, today, false) : html`<p class="empty">${text(lang, "noConcertsBand")}</p>`}`);
+  return String(html`<section class="band-card"><div class="band-card-head"><h2>${band.name}</h2>${favIsland(band, "band")}</div>${bio?.[lang] && html`<p class="band-bio">${bio[lang]}</p>`}${slugs.length > 0 && html`<p class="band-card-label">${text(lang, "bandCardStyles")}</p><ul class="band-card-styles">${slugs.map((s) => html`<li><a href="${localizePath(`/styles/${encodeURIComponent(s)}`, lang)}">${styleName(styles, s, lang)}</a></li>`)}</ul>`}${links.length > 0 && html`<ul class="band-links">${links.map((url) => html`<li><a href="${url}" rel="noopener noreferrer">${new URL(url).hostname}</a></li>`)}</ul>`}</section>${concerts.length ? list(concerts, lang, today, false) : html`<p class="empty">${text(lang, "noConcertsBand")}</p>`}`);
 }
 
 // Puts the content into index.html. Function replacements: the data may contain "$".

@@ -1,43 +1,39 @@
-# Plan BOLO-175: SSR 4, filtros como formulario GET sin JS
+# BOLO-176: SSR 5, islas de favoritos y calendario
 
 ## Objetivo
-Con JavaScript desactivado, filtrar los conciertos de `/` y `/en` con un formulario GET que filtra el Worker, sin cambiar el comportamiento con JS.
+Que el botón de favorito funcione sobre las filas pintadas por el Worker, antes (o aunque falle) la carga de datos, sin regresiones.
 
-## Alcance
-- Dentro: `estilo`, `ciudad`, `from`, `to`, `q`, `festivals=0` (los nombres de URL que ya usa la SPA).
-- Fuera: `fav` y `near` (dependen del navegador), `view=map`, formulario en `/styles` y `/bands`, filtrar el directorio de grupos y estilos de `#extras`.
+## Alcance y decisiones
+- Isla nueva solo para el ♡: el Worker deja un hueco vacío y el cliente lo rellena con `renderFavoriteButton` (misma lógica, textos y analítica). Sin JS no se ve ningún botón.
+- La SPA sigue sustituyendo `#listing` al llegar los datos. Quitar esa sustitución exige llevar filtros, venta y reloj a islas (paso 4 del ADR 0003): fuera.
+- Lista de `/favorites`: depende de localStorage, sigue pintada en cliente sobre el armazón actual. Sin cambios.
+- Calendario: se interpreta como el selector de fechas (BOLO-111). Ya lo monta el cliente y sin JS existe el formulario `from`/`to` (BOLO-175). Sin cambios de código, solo verificar que no hay regresión. Las acciones .ics/Google del menú ⋯ no se adelantan al HTML del servidor.
+- Sin CSS nuevo, sin dependencias, sin textos nuevos, sin tocar presupuestos.
 
 ## Pasos
-1. `worker/ssr.js`: `filterForm({ filters, cities, metro, styles, hasFestivals, lang })` con `html``.
-   - `<noscript><form method="get" action="/ o /en">`. Dentro de `<noscript>`, los usuarios con JS no lo ven: sin CLS, sin choque con la SPA y sin CSS nuevo.
-   - No usar la clase `.filters` (activa la barra sticky y `:root:has(form.filters)`). Sin `style` ni nada inline.
-   - Cada control con `<label>`: select `estilo`, select `ciudad`, `type="date"` `from` y `to`, `type="search"` `q` (maxlength como en `search.js`), checkbox `festivals` con `value="0"` y texto `filterNoFestivals` (solo si `hasFestivals`), botón enviar y enlace "Quitar filtros". Valores actuales preseleccionados.
-   - Reutilizar claves de `es.json`/`en.json`; añadir solo las que falten (p. ej. "Filtrar").
-   - `homeListing` recibe el formulario delante de la lista. Con 0 resultados y filtros, texto de vacío por filtros y el formulario sigue visible.
-   - Verificar: test en `tests-js/ssr.test.js` (escape, valores preseleccionados, ES/EN).
-2. `worker/index.js`, `homePage` y la ruta `/`: leer con `readFilters`, sanear con `filterOptions` + `sanitizeFilters` y filtrar con `repository.listConcerts({ from: today, style })` + `filterConcerts`.
-   - Pasar a `filterConcerts` solo `city`, `from`, `to`, `q`, `hideFestivals`.
-   - La API da `c.band = {slug, name}` y `date_end`; `filterConcerts` espera `artist`, `bandSlug` y `dateEnd`. Mapear antes de filtrar (mirar `web/src/view.js`), o `q` y los festivales de varios días fallan.
-   - Ciudades y estilos de los selects salen de la lista sin filtrar.
-   - GET envía campos vacíos (`?estilo=&ciudad=`): deben equivaler a sin filtro. Si llega solo `from` o solo `to`, completar el otro (`9999-12-31` / hoy); un rango inválido se ignora.
-   - Verificar: tests en el fichero de tests del SSR del Worker, uno por filtro y combinado.
-3. Caché (`cachedPage`): añadir a la clave `writeFilters` de los filtros ya saneados (`q` incluida solo como motivo para no cachear).
-   - Con `q`, no usar la caché (texto libre, claves sin límite).
-   - El HTML debe depender solo de los filtros saneados (parámetros desconocidos no cambian nada). El ETag sigue saliendo del cuerpo.
-   - Verificar: dos ciudades dan HTML distinto, `?utm=x` comparte clave con `/`, `?q=` no hace `put`.
-4. `e2e/ssr-no-js.spec.js`: test nuevo (abajo).
-5. Comprobar la SPA con las URL que genera el formulario (campos vacíos): sin aviso de "filtros no válidos". `cleanInvalidParams` en `render.js` parece tolerarlo.
-6. `npm run check`, `npm run test:e2e` y una línea en `CLAUDE.md`.
+1. `worker/ssr.js`: en `row()`, tras `.details`, añadir `<div class="row-fixed" data-island="fav" data-slug data-name data-source="concert"></div>` solo si hay grupo. En la ficha de grupo las filas pueden no traer `c.band` (`linkBands` false): `list`/`bandListing` deben usar el `band` de la página. Comprobar en `render.js` (línea ~190) cuándo pinta la SPA el corazón y seguir esa regla.
+2. `worker/ssr.js`: mismo hueco (`data-source="band"`) en `.band-card-head` de `bandListing`, como hace `renderBandCard`.
+3. Nuevo `web/src/islands.js`: `hydrateIslands(root)` añade el botón a cada `[data-island="fav"]` vacío (idempotente). Import estático: `favorite-button.js` ya está en el bundle inicial.
+4. `web/src/main.js`: `hydrateIslands(listing)` antes del primer `show()`.
+5. `web/src/app.js` (`loadAndRender`): si venía de SSR y el foco está en un `button.fav` dentro del contenedor, devolverlo tras repintar al primer botón con el mismo `data-slug`.
+6. Nota de una línea en `docs/adr/0003-ssr-worker-islas.md` y en `CLAUDE.md` (isla del ♡ hecha; sustitución de la SPA pendiente).
 
-## Tests que lo demuestran
-- e2e sin JS, ES y EN: ir a `/`, elegir ciudad en el select, enviar; la URL lleva `?ciudad=` y todas las filas son de esa ciudad. Repetir con estilo y con `q` sin resultados (texto vacío y formulario presente).
-- Vitest: filtros en servidor, escape de `?q="><script>`, clave de caché.
-- Siguen en verde `ssr-no-js`, `security`, `a11y`, `filter-bar` y `npm run size` (sin subir umbrales).
+## Tests
+- `tests-js/ssr.test.js`:
+  - el HTML lleva el hueco con slug y nombre escapados en portada, grupo y estilo (ES y EN), y ningún `<button class="fav">` del servidor;
+  - `hydrateIslands` pinta el botón, el clic guarda el favorito y llamarla dos veces no duplica;
+  - con fetch fallido, el corazón sigue funcionando;
+  - el foco se conserva al sustituir la SPA;
+  - el test de paridad actual sigue pasando.
+- `e2e/ssr-islands.spec.js` (nuevo): con `/api/concerts*` abortado, pulsar ♡ en una fila de `/`, ver `aria-pressed="true"` y que persiste al recargar; repetir en `/en/bands/:slug`.
+- `npm run check`, `npm run size` y `npm run test:e2e` (incluye `ssr-no-js`, favoritos, `date-filter` y axe). Algunos specs figuran como nunca ejecutados: si fallan, comprobar contra `main` antes de atribuirlo al cambio.
 
 ## Datos de internet
-No hacen falta.
+No hacen falta; no interviene el investigador.
 
 ## Riesgos y dudas
-- `index.html` tiene un `<noscript>` "Esta página necesita JavaScript": confirmar que la portada ya lo quita (`meta.noscript = ""` en `homePage`).
-- El formulario nativo sin estilos propios se verá sencillo. Si hace falta CSS, mínimo y dentro del presupuesto.
-- Sin JS, `/bands` y `/styles` siguen sin formulario. Si el ticket los exige, sería una ampliación con el mismo helper.
+- "Calendario" es ambiguo en el ticket; la interpretación de arriba conviene dejarla comentada en Jira.
+- Alcance mínimo: no se hidrata el HTML para quedarse; la SPA lo reemplaza. Si el ticket exige que no lo reemplace, es bastante más que talla M.
+- El corazón aparece al ejecutar el JS y puede reajustar líneas de la fila (CLS). Vigilar en Lighthouse; no se reserva hueco para no dejar espacio vacío sin JS ni gastar CSS.
+- En escritorio la fila SSR tiene 3 hijos en una rejilla de 4 columnas: revisar que el corazón no quede descolocado.
+- La caché de HTML se invalida por id de despliegue: el marcado nuevo entra al desplegar.

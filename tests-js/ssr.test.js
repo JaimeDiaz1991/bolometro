@@ -3,7 +3,9 @@ import { readFilters, sanitizeFilters } from "../web/src/filters.js";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handle } from "../worker/index.js";
-import { bandListing, homeListing, injectSsr, ticketUrl } from "../worker/ssr.js";
+import { bandListing, homeListing, injectSsr, styleListing, ticketUrl } from "../worker/ssr.js";
+import { hydrateIslands } from "../web/src/islands.js";
+import { favorites } from "../web/src/favorites.js";
 import { loadAndRender } from "../web/src/app.js";
 
 const PAGE = readFileSync("web/index.html", "utf8");
@@ -230,6 +232,67 @@ describe("client", () => {
     await new Promise((r) => setTimeout(r));
     expect(box.querySelector("#ssr")).not.toBeNull();
     expect(box.querySelectorAll(".stale")).toHaveLength(1);
+  });
+});
+
+describe("favorite islands (BOLO-176)", () => {
+  const evil = `A"<b>&`;
+  const shows = [concert({ band: { slug: "alfa", name: evil } })];
+  const styles = [{ slug: "rock", name: { es: "Rock", en: "Rock" } }];
+  const mount = (out) => {
+    document.body.innerHTML = `<div id="listing" data-ssr tabindex="-1">${out}</div>`;
+    return document.getElementById("listing");
+  };
+  beforeEach(() => {
+    localStorage.clear();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it.each(["es", "en"])("server HTML has escaped empty slots and no button (%s)", (lang) => {
+    const pages = [
+      [homeListing({ concerts: shows, lang, today }), "concert"],
+      [styleListing({ concerts: shows, lang, today }), "concert"],
+      [bandListing({ band: { slug: "alfa", name: evil }, styles, concerts: shows, lang, today }), "band"],
+    ];
+    for (const [out, source] of pages) {
+      const slots = dom(out).querySelectorAll('[data-island="fav"]');
+      expect(slots).toHaveLength(1); // band rows have no heart, as in the SPA
+      expect({ ...slots[0].dataset }).toEqual({ island: "fav", slug: "alfa", name: evil, source });
+      expect(slots[0].children).toHaveLength(0);
+      expect(dom(out).querySelector("button.fav")).toBeNull();
+    }
+  });
+
+  it("the heart saves the favorite, hydrates once and survives a failed load", async () => {
+    const box = mount(homeListing({ concerts: shows, lang: "es", today }));
+    hydrateIslands(box);
+    hydrateIslands(box);
+    expect(box.querySelectorAll("button.fav")).toHaveLength(1);
+    await loadAndRender(box, async () => { throw new Error("x"); }, { linkBands: true });
+    const button = box.querySelector("button.fav");
+    button.click();
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(favorites.list()).toContain("alfa");
+  });
+
+  it("keeps the focus on the heart when the SPA replaces the HTML", async () => {
+    const box = mount(homeListing({ concerts: shows, lang: "es", today }));
+    hydrateIslands(box);
+    const before = box.querySelector("button.fav");
+    before.focus();
+    await loadAndRender(box, async () => ({ today, sources: [], concerts: shows }), { linkBands: true });
+    expect(before.isConnected).toBe(false);
+    expect(document.activeElement.matches('button.fav[data-slug="alfa"]')).toBe(true);
+  });
+
+  it("keeps the focus on the same row of a band with several shows", async () => {
+    const two = [...shows, { ...shows[0], slug: "a-2", date: "2027-06-01" }];
+    const box = mount(homeListing({ concerts: two, lang: "es", today }));
+    hydrateIslands(box);
+    box.querySelectorAll("button.fav")[1].focus();
+    await loadAndRender(box, async () => ({ today, sources: [], concerts: two }), { linkBands: true });
+    const row = document.activeElement.closest("li.concert");
+    expect(row.querySelector("time.date-block").getAttribute("datetime")).toBe("2027-06-01");
   });
 });
 

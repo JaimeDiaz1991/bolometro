@@ -15,6 +15,7 @@ import { focusSearch, localizeLinks, markCurrentNav, paintCount, refreshSiteNav,
 import { placeNav, watchKeyboard } from "./bottom-nav.js";
 import { salesThisWeek } from "./ticket-strip.js";
 import { updateFavoriteButtons } from "./favorite-button.js";
+import { hydrateIslands } from "./islands.js";
 import { fetchConcerts } from "./api.js";
 import { suggestLanguage } from "./language-suggestion.js";
 
@@ -77,5 +78,6 @@ const show = (route, focus) => {
   return renderRoute({ listing, extras }, route, undefined, { focus });
 };
 startRouter((route) => show(route, true));
+hydrateIslands(listing); // BOLO-176: hearts on the server HTML, before (or without) the data
 show(parseRoute(location.pathname), false);
 whenActivated(suggestLanguage);
