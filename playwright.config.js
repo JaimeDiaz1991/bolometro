@@ -20,6 +20,8 @@ export default defineConfig({
     timezoneId: "Europe/Madrid",
     reducedMotion: "reduce",
     trace: "retain-on-failure",
+    // BOLO-179: the service worker bypasses page.route; only offline.spec.js allows it
+    serviceWorkers: "block",
   },
   projects: [
     project("desktop-light", { width: 1280, height: 800 }, "light"),

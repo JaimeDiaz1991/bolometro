@@ -15,7 +15,7 @@ export function buildCsp() {
     "connect-src 'self' https://challenges.cloudflare.com",
     "frame-src https://challenges.cloudflare.com",
     "manifest-src 'self'",
-    "worker-src 'none'",
+    "worker-src 'self'", // service worker (BOLO-179)
     "object-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",
