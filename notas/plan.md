@@ -1,56 +1,54 @@
-# Plan BOLO-173: SSR 2, portada y ficha de grupo
+# Plan BOLO-174: SSR 3 (/styles/:slug, /favorites, 404) con lang y hreflang
 
 ## Objetivo
-Que `/`, `/en`, `/bands/:slug` y `/en/bands/:slug` lleven los conciertos en el HTML del Worker, con caché en el edge, visibles sin JS y con el cliente actual encima.
+Que `/styles/:slug`, `/favorites` y la 404 (ES y `/en`) salgan del Worker con HTML completo en su idioma, sin romper la SPA.
 
-## Decisiones (solución mínima)
-- El cliente NO cambia de render: el Worker pinta una versión reducida en `#listing` y la SPA la sustituye entera al llegar los datos. Sin islas, sin CSS nuevo, sin i18next ni `view.js` en el Worker (idioma global mutable).
-- Es una desviación temporal del ADR 0003 ("la plantilla es el único render"), impuesta por el ticket. Un test de paridad vigila los dos caminos.
-- Fila: fecha, grupo (enlace a la ficha), sala, ciudad, hora o puertas, estado (cancelado, aplazado, agotado) y enlace de entradas. Sin precio, sello de venta, filtros ni favoritos (llegan con el JS).
-- `/styles`, fichas de concierto y `/entradas` no se tocan.
+## Alcance
+- Dentro: esas tres rutas. `/favorites` es solo un armazón (título y texto), sin datos de usuario y noindex.
+- Fuera: `/entradas`, `/conciertos`, festivales y estáticas; islas; nuevas cadenas, CSS o JS de cliente.
+- Hreflang: es/en/x-default solo en `/styles/:slug` conocido; ninguno en favoritos ni 404 (noindex). Ya lo hace `renderHead`.
 
 ## Pasos
-1. `npm ci && npm run build && npm run size`: anotar el JS inicial. El margen es de unos 100 B gzip (75083 medidos en el ADR, umbral 75200).
-2. `worker/html.js`: copiar `html` y `httpsUrl` de `spikes/ssr/templates.js`. Test de escape.
-3. `worker/ssr.js` (puro), textos desde `es.json`/`en.json`, fechas con `Intl` y `timeZone: "UTC"`:
-   - `homeListing({concerts, lang, today})` y `homeExtras({bands, styles, lang})` (enlaces a grupos y estilos).
-   - `bandListing({band, styles, concerts, lang, today})`: cabecera con nombre, estilos, bio y enlaces saneados (`sanitizeProfile`), y la lista o "sin conciertos".
-   - Marcado con las clases actuales: `li.month-group > h2.month-heading + ul > li.concert > .date-block + .details`. Un festival en curso va en el mes actual.
-   - El enlace de entradas va DENTRO de `.details`: `.row-actions` se oculta en móvil.
-   - Entradas solo si es https, no está cancelado, aplazado ni agotado (también `ticket_check.availability`) y `ticket_check` no es `broken`/`mismatch`. Revisar `view.js` para aplicar la misma regla.
-   - Sin `style=`, scripts ni `on*` (CSP). Se pintan todos los conciertos (sin el tope de 50).
-4. Inyección en `index.html` (en `worker/ssr.js`):
-   - `#listing`: contenido, `data-ssr` y `aria-busy="false"`. `#extras`: enlaces, solo en la portada.
-   - Vaciar el `<noscript>` "necesita JavaScript" solo en estas rutas.
-   - En EN, traducir en servidor los textos `data-i18n` visibles (`skipToContent`, `stripTag`, `heading`).
-   - Usar reemplazos con función (no cadena, por los `$` en los datos). Probar contra el `web/index.html` real.
-5. `worker/index.js`: `homePage` y la rama `bands` de `withMeta` usan lo anterior. Slug desconocido: igual que hoy (404 + noindex). Borrar `homeNoscript` y `bandNoscript` de `seo.js` y adaptar sus tests.
-6. Caché (patrón de `cachedConcerts`): solo GET/HEAD con 200.
-   - Clave: origen + ruta canónica (idioma y slug) + `dataVersion` + día de Madrid + `CF_VERSION_METADATA.id`. La query no entra (el HTML no depende de ella).
-   - Sin id de despliegue no se cachea: un HTML viejo apuntaría a assets con hash que ya no existen.
-   - Copia en el edge con `storedCacheControl(now)`. Al navegador se mantiene `public, max-age=0, must-revalidate` + ETag/304 (no usar el `max-age=300` de la API, por el mismo motivo).
-   - Se conserva `speculation-rules`; las cabeceras de seguridad ya se aplican en `handle`. Un fallo de la caché cuenta como MISS. No guardar 404 ni errores.
-7. `web/src/app.js` (`loadAndRender`), cambio mínimo:
-   - Leer y borrar `container.dataset.ssr` al entrar (se consume una vez, para que no afecte a otra ruta).
-   - Con SSR, no pintar el esqueleto.
-   - Si la primera carga falla, conservar el HTML y añadir solo `renderStaleNotice` con reintento.
-   - `aria-busy="true"` ya se pone de forma síncrona, así que `open()` de e2e no necesita cambios.
-8. `npm run check`, `npm run size` (dentro de 75200 B de JS y 15360 B de CSS, sin subir umbrales), `npm run test:e2e`.
-9. Actualizar `CLAUDE.md` (dos líneas) y la nota de migración en el ADR 0003.
+1. `worker/ssr.js`, `injectSsr`: acepta `heading` (sustituye el texto de `data-i18n="heading"`, después de la
+   traducción EN, escapado con `html`) y `marker: false` (no pone `data-ssr`). Sin marker en favoritos ni 404:
+   esas vistas no pasan por `loadAndRender`, el atributo quedaría y la carga siguiente no pintaría esqueleto.
+2. `worker/ssr.js`: `styleListing` = `list(..., linkBands=true)` o `noConcertsStyleOnly`; `styleExtras` =
+   estilo padre, subestilos, grupos del estilo (`bandsWithStyle` de `web/src/filters.js`, comprobar que se puede
+   importar en el Worker) y enlace `backHome`, con `localizePath`. Mismo orden que `paintExtras` de `app.js`.
+3. `worker/index.js`, `withMeta` (estilo conocido): `repository.listConcerts({ style, from: today })` + `sanitizeConcert`,
+   `meta.ssr` con marker, heading = nombre del estilo por idioma (igual que `head.js`), `meta.noscript = ""`.
+4. `worker/index.js`: pasar `styles` por `cachedPage` (hoy solo `bands` y portada).
+5. `/favorites`: `meta.ssr` sin marker: heading `favoritesHeading`, listing `<p class="empty">` con
+   `favoritesDescription` y enlace a la agenda. Conservar el `<noscript>` bilingüe (dice que hace falta JS).
+6. 404: función `notFoundMeta(lang)` (title `notFoundTitle`, noindex, sin alternates, url/canonical = portada del
+   idioma como hace `head.js`; ssr sin marker: heading `notFoundHeading`, `notFoundText` + `backHome`; noscript "").
+   Usarla en `withMeta` para slug desconocido o mal formado (también bandas, conciertos, festivales).
+7. Rutas desconocidas: envolver las dos salidas a `env.ASSETS.fetch(request)` (rama `/en` no SPA y la no-SPA).
+   Solo si GET/HEAD, `res.status === 404` y `content-type` text/html: `withHtml(..., notFoundMeta(lang), 404)`.
+   Todo lo demás (assets, 200, 304, redirecciones) pasa intacto. HEAD: pedir el asset con GET para tener cuerpo.
+8. Actualizar comentario de cabecera de `worker/index.js`, línea de CLAUDE.md y nota en ADR 0003.
 
 ## Tests que lo demuestran
-- `tests-js/ssr.test.js`: escape de datos hostiles, regla de entradas (matriz de estados), ES/EN, sin conciertos, festival en curso.
-- Paridad: para los mismos datos, grupo, fecha, sala, ciudad y URL de entradas del SSR coinciden con `renderList` (happy-dom).
-- Worker: las 4 rutas traen las filas; 404 de slug desconocido; HIT de caché; clave distinta por idioma, día y despliegue; sin id no se cachea; 304; HEAD.
-- Cliente: con `data-ssr` no hay esqueleto; si falla el fetch, el contenido sigue.
-- `e2e/ssr-no-js.spec.js` con `javaScriptEnabled: false`, en escritorio y móvil: conciertos y enlaces visibles en las 4 rutas (slug sacado de `/api/concerts`; axe no corre sin JS).
+- `tests-js/ssr.test.js` o `worker-seo.test.js`, cada caso en ES y EN:
+  - estilo: 200, `<html lang>`, 3 hreflang, canonical, h1, filas (incluye subestilos), extras, datos hostiles escapados;
+  - favoritos: 200, lang, noindex, sin hreflang, h1 y texto, sin `data-ssr` ni filas;
+  - 404 (slug desconocido y ruta inventada, `/en/otra`): status 404, lang, noindex, sin hreflang, texto traducido,
+    HEAD sin cuerpo; un asset 404 no HTML y un 200 pasan sin cambios;
+  - caché de estilos: hit, clave por ruta/día/despliegue; un 404 no se guarda.
+- Cliente: cargar el HTML SSR de estilo, `loadAndRender` lo sustituye; un fallo lo conserva con un solo aviso.
+- Revisar tests que asumen lo anterior: `worker-seo.test.js` ("404 with home metas") y `worker-security.test.js`
+  (el 404 HTML ahora se reescribe: cambia cache-control, se mantiene status 404).
+- `e2e/ssr-no-js.spec.js`: añadir estilo, `/favorites`, ruta inventada y sus `/en`.
+- `npm run check`, `python3 -m pytest -q`, `npm run test:e2e` (axe: un solo h1, sin ids duplicados).
 
 ## Datos de internet
 No hacen falta.
 
 ## Riesgos y dudas
-- Presupuesto JS: si el paso 7 no cabe, recortar bytes en el mismo archivo, no subir el umbral.
-- Salto visual al sustituir el HTML por la vista completa (barra, destacado, franja), y también con filtros en la URL (se ve todo un instante). Revisar CLS y LCP en el job `lighthouse` del PR.
-- Sin JS siguen visibles el selector de idioma y el sello invisible de cabecera, sin función; `?city=` y similares no filtran.
-- La Cache API no guarda en `*.workers.dev` (sin verificar): puede no haber HIT en producción.
-- Sale sin preview: la reversión es revertir el PR. El ADR proponía una variable en `wrangler.jsonc`; se omite por tamaño (decisión del orquestador si la quiere).
+- CSP: nada inline; usar solo la plantilla `html`. `dist/404.html` debe conservar `#listing` y `#extras` vacíos.
+- La SPA hace `extras.replaceChildren()` al empezar la ruta: en estilo los extras SSR desaparecen hasta cargar, y si
+  falla la API no vuelven (igual que en la portada desde BOLO-173). No se corrige aquí.
+- El SSR de estilo ignora la query (`?city=`...): parpadeo hasta que la SPA filtra, como en la portada.
+- El meta noindex del servidor sigue tras navegar en cliente desde favoritos/404: comportamiento ya existente.
+- Sin JS la nav y el selector de idioma siguen sin funcionar (fuera de alcance).
+- Caché de estilos en el edge y TTFB: sin verificar en producción.
