@@ -506,5 +506,13 @@
   "ticketsTitle": "Bolómetro · Tickets: sales and presales",
   "ticketsDescription": "Which tickets go on sale or are in presale this week, and which are running out.",
   "ticketsHeading": "Tickets",
-  "ticketsEmpty": "No upcoming sales."
+  "ticketsEmpty": "No upcoming sales.",
+  "feedSaleTitleRegistration": "Tickets: {{artist}}, {{city}} (presale registration)",
+  "feedSaleTitlePresale": "Tickets: {{artist}}, {{city}} (presale)",
+  "feedSaleTitleOnSale": "Tickets: {{artist}}, {{city}} (general sale)",
+  "feedSaleTitleBackOnSale": "Tickets: {{artist}}, {{city}} (back on sale)",
+  "salesSubscribeLabel": "Subscribe to the sales calendar",
+  "salesSubscribeGoogle": "Add to Google Calendar",
+  "salesSubscribeCity": "Calendar city",
+  "salesSubscribeAllCities": "All cities"
 }

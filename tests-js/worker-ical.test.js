@@ -73,3 +73,40 @@ describe("robots y /en", () => {
     expect(res.headers.get("content-type") ?? "").not.toMatch(/calendar/);
   });
 });
+
+describe("/ical/entradas.ics (BOLO-186)", () => {
+  const sale = { on_sale_at: "2026-12-20T10:00", source: "https://s.org", checked_on: "2026-12-01" };
+  const salesBands = [
+    { slug: "zeta", name: "Zeta", styles: { primary: "jazz" }, sources: [], concerts: [c("2027-01-10", "Malaga", { sale, ticket_url: null, ticket_note: "not_on_sale_yet" })] },
+    { slug: "alfa", name: "Alfa", styles: { primary: "jazz" }, sources: [], concerts: [c("2027-01-11", "Madrid", { sale, ticket_url: null, ticket_note: "not_on_sale_yet" })] },
+  ];
+  const repo = createRepository({ bands: salesBands, styles: [{ slug: "jazz", parent: null }] });
+  const sget = (path, init) => handle(new Request(BASE + path, init), { ASSETS: { fetch: vi.fn() } }, { now: NOW, repository: repo });
+  it("200, headers, ETag and 304", async () => {
+    const res = await sget("/ical/entradas.ics");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/calendar; charset=utf-8");
+    expect(res.headers.get("cache-control")).toContain("s-maxage=3600");
+    const text = await res.text();
+    expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+    expect(text).toContain("SUMMARY:Entradas: Zeta\\, Malaga (venta general)");
+    const again = await sget("/ical/entradas.ics", { headers: { "if-none-match": res.headers.get("etag") } });
+    expect(again.status).toBe(304);
+  });
+  it("filters by city and by g", async () => {
+    expect(((await (await sget("/ical/entradas.ics?city=Madrid")).text()).match(/BEGIN:VEVENT/g) ?? [])).toHaveLength(1);
+    expect(((await (await sget("/ical/entradas.ics?g=zeta")).text()).match(/BEGIN:VEVENT/g) ?? [])).toHaveLength(1);
+  });
+  it("invalid g is 400; HEAD has no body; POST is 405", async () => {
+    expect((await sget("/ical/entradas.ics?g=A%20B!")).status).toBe(400);
+    const head = await sget("/ical/entradas.ics", { method: "HEAD" });
+    expect(head.status).toBe(200);
+    expect(await head.text()).toBe("");
+    expect((await sget("/ical/entradas.ics", { method: "POST" })).status).toBe(405);
+  });
+  it("without sale data: valid empty calendar", async () => {
+    const text = await (await get("/ical/entradas.ics")).text();
+    expect(text).toContain("END:VCALENDAR");
+    expect(text).not.toContain("BEGIN:VEVENT");
+  });
+});

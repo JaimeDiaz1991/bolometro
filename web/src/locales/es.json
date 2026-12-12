@@ -506,5 +506,13 @@
   "ticketsTitle": "Bolómetro · Entradas: ventas y preventas",
   "ticketsDescription": "Qué entradas salen a la venta o están en preventa esta semana y cuáles se agotan.",
   "ticketsHeading": "Entradas",
-  "ticketsEmpty": "Sin ventas próximas."
+  "ticketsEmpty": "Sin ventas próximas.",
+  "feedSaleTitleRegistration": "Entradas: {{artist}}, {{city}} (inscripción preventa)",
+  "feedSaleTitlePresale": "Entradas: {{artist}}, {{city}} (preventa)",
+  "feedSaleTitleOnSale": "Entradas: {{artist}}, {{city}} (venta general)",
+  "feedSaleTitleBackOnSale": "Entradas: {{artist}}, {{city}} (vuelven a salir)",
+  "salesSubscribeLabel": "Suscribirme al calendario de ventas",
+  "salesSubscribeGoogle": "Añadir a Google Calendar",
+  "salesSubscribeCity": "Ciudad del calendario",
+  "salesSubscribeAllCities": "Todas las ciudades"
 }

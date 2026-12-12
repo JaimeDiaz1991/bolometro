@@ -359,12 +359,25 @@ async function icalFeed(request, url, repository, now) {
     bandList = found;
     name = "Bolometro";
     filename = "favorites.ics";
+  } else if (url.pathname === "/ical/entradas.ics") {
+    // Sales calendar (BOLO-186): only sale phases of upcoming concerts; ?city= (area ?? city) and ?g= (empty = all)
+    const { ids, error } = parseIds(url.searchParams.get("g"));
+    if (error) return err(400, error);
+    const today = todayInMadrid(now);
+    const wanted = ids?.length ? new Set(ids) : null;
+    const all = (await repository.listAllConcerts()).filter((c) => (c.date_end ?? c.date) >= today && (!wanted || wanted.has(c.band.slug)));
+    const list = filterConcerts(all, { city: url.searchParams.get("city") });
+    return icalResponse(request, buildFeed({ name: "Bolometro: sales calendar", now, salesOnly: true, concerts: list.map((c) => ({ band: c.band, slug: c.slug, concert: c })) }), "entradas.ics");
   } else {
     return err(404, "Not found");
   }
   const all = await repository.listAllConcerts();
   const slugs = new Set(bandList.map((b) => b.slug));
   const text = buildFeed({ name, now, concerts: all.filter((c) => slugs.has(c.band.slug)).map((c) => ({ band: c.band, slug: c.slug, concert: c })) });
+  return icalResponse(request, text, filename);
+}
+
+async function icalResponse(request, text, filename) {
   const etag = await etagOf(text);
   const headers = {
     "content-type": "text/calendar; charset=utf-8",

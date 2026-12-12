@@ -1,8 +1,7 @@
 // Subscribable iCalendar feed (BOLO-77). Pure and deterministic: same input = same text (the ETag does not change by itself).
 // Local Europe/Madrid times with a fixed VTIMEZONE (EU rules); no time => all-day event.
-import { epochDay } from "../web/src/shared/dates.ts";
+import { addDays, epochDay, madridToUtcMs } from "../web/src/shared/dates.ts";
 import { SITE_ORIGIN } from "../web/src/site.js";
-import { reminderEventLines } from "../web/src/ics.js";
 import es from "../web/src/locales/es.json";
 import { reminderMilestones } from "../web/src/reminders.js";
 
@@ -97,11 +96,55 @@ const ES = es;
 const t = (key, params) => ES[key].replace(/\{\{(\w+)\}\}/g, (_, k) => params[k] ?? "");
 const limitText = (n) => t("remindLimit", { count: n });
 
-/** Sale milestones (registration, presale, general sale) still in the future, and "tickets back" if history says so. */
-function reminderEvents({ band, concert: c, slug }, now, origin) {
+const utcStamp = (ms) => `${new Date(ms).toISOString().slice(0, 19).replace(/[-:]/g, "")}Z`;
+const TITLE_KEYS = { registration: "feedSaleTitleRegistration", presale: "feedSaleTitlePresale", on_sale: "feedSaleTitleOnSale" };
+
+/** Only https URLs of official channels: never resale or anything that is not https. */
+const officialUrl = (u) => (typeof u === "string" && u.startsWith("https://") ? u : null);
+
+/** Official channels (name + domain) for the description; sale.channels never holds resale (that is sale.resale). */
+function channelLines(c) {
+  const channels = Array.isArray(c.sale?.channels) ? c.sale.channels : [];
+  return channels.flatMap((ch) => {
+    const link = officialUrl(ch?.url);
+    if (!link || !ch.name) return [];
+    return [`${ch.name} (${new URL(link).hostname})`];
+  });
+}
+
+/**
+ * Sale phases (registration deadline, presale start, general sale) still in the future, and "tickets back" if history says so.
+ * Title "Entradas: Band, City (preventa)"; alarms: the day before at 20:00 Madrid (absolute, UTC) and 15 minutes before.
+ */
+function saleEvents({ band, concert: c, slug }, now, origin) {
   const city = c.city ?? "";
-  const lines = reminderMilestones(c, now, { artist: band.name, city, t }).flatMap((m) =>
-    reminderEventLines({ ...m, url: m.url ?? `${origin}/conciertos/${slug}` }, { uid: `${slug}-${m.id}@bolometro`, stamp: stampOf(c), limitText }));
+  const dead = c.status === "cancelled" || c.status === "postponed";
+  // saleState hides the sale of a cancelled concert: read it as if it were alive to be able to cancel its events
+  const source = dead ? { ...c, status: undefined } : c;
+  const page = `${origin}/conciertos/${slug}`;
+  const sequence = c.history?.length ?? 0;
+  const channels = channelLines(c);
+  const lines = reminderMilestones(source, now, { artist: band.name, city, t }).flatMap((m) => {
+    const [date, time] = m.at.split("T");
+    const start = parse(date, time);
+    const title = t(TITLE_KEYS[m.kind], { artist: band.name, city, name: m.name ?? "" });
+    const description = [];
+    if (m.name) description.push(m.name);
+    if (m.limit) description.push(limitText(m.limit));
+    if (channels.length) description.push(channels.join("\n"));
+    const eve = utcStamp(madridToUtcMs(addDays(date, -1), "20:00"));
+    return [
+      "BEGIN:VEVENT", `UID:${slug}-${m.id}@bolometro`, `DTSTAMP:${stampOf(c)}`, `SEQUENCE:${sequence}`,
+      `DTSTART;TZID=${TZ}:${localStamp(start)}`, `DTEND;TZID=${TZ}:${localStamp(new Date(start.getTime() + 15 * 60_000))}`,
+      `SUMMARY:${escapeText(title)}`,
+      ...(description.length ? [`DESCRIPTION:${escapeText(description.join("\n"))}`] : []),
+      `URL:${officialUrl(m.url) ?? page}`,
+      `STATUS:${dead ? "CANCELLED" : "CONFIRMED"}`,
+      "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escapeText(title)}`, `TRIGGER;VALUE=DATE-TIME:${eve}`, "END:VALARM",
+      "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escapeText(title)}`, "TRIGGER:-PT15M", "END:VALARM",
+      "END:VEVENT",
+    ];
+  });
   // "Tickets back" has no field of its own: only the history entry sold_out -> on_sale (30 days)
   for (const h of c.history ?? []) {
     if (h.change !== "status" || h.from !== "sold_out" || (h.to !== "on_sale" && h.to !== null)) continue;
@@ -110,16 +153,17 @@ function reminderEvents({ band, concert: c, slug }, now, origin) {
     lines.push(
       "BEGIN:VEVENT", `UID:${slug}-reabierta-${h.on}@bolometro`, `DTSTAMP:${stampOf(c)}`,
       `DTSTART;VALUE=DATE:${dayStamp(day)}`, `DTEND;VALUE=DATE:${dayStamp(new Date(day.getTime() + DAY))}`,
-      `SUMMARY:${escapeText(t("remindTitleBackOnSale", { artist: band.name, city }))}`, `URL:${origin}/conciertos/${slug}`, "END:VEVENT");
+      `SUMMARY:${escapeText(t("feedSaleTitleBackOnSale", { artist: band.name, city }))}`, `URL:${page}`, "END:VEVENT");
   }
   return lines;
 }
 
 /**
  * `concerts`: [{ band:{slug,name}, slug, concert }] (slug is the concert page slug, stable UID).
+ * `salesOnly`: only the sale phases (calendar of sales), no concert events.
  * Includes future concerts and those of the last KEEP_PAST_DAYS days.
  */
-export function buildFeed({ name, concerts, now = new Date(), origin = SITE_ORIGIN }) {
+export function buildFeed({ name, concerts, now = new Date(), origin = SITE_ORIGIN, salesOnly = false }) {
   const limit = new Date(now.getTime() - KEEP_PAST_DAYS * DAY).toISOString().slice(0, 10);
   const kept = concerts
     .filter((e) => (e.concert.date_end ?? e.concert.date) >= limit)
@@ -129,7 +173,7 @@ export function buildFeed({ name, concerts, now = new Date(), origin = SITE_ORIG
     `X-WR-CALNAME:${escapeText(name)}`, `X-WR-TIMEZONE:${TZ}`,
     "REFRESH-INTERVAL;VALUE=DURATION:PT12H", "X-PUBLISHED-TTL:PT12H",
     ...VTIMEZONE,
-    ...kept.flatMap((e) => [...vevent(e, origin), ...reminderEvents(e, now, origin)]),
+    ...kept.flatMap((e) => [...(salesOnly ? [] : vevent(e, origin)), ...saleEvents(e, now, origin)]),
     "END:VCALENDAR",
   ];
   return lines.map(fold).join("\r\n") + "\r\n";

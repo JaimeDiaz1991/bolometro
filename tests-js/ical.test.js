@@ -82,8 +82,8 @@ describe("sale milestones in the feed (BOLO-149)", () => {
     expect(out).toContain("UID:los-uno-vigo-sala-2027-03-01-inscripcion-1@bolometro");
     expect(out).toContain("UID:los-uno-vigo-sala-2027-03-01-preventa-1@bolometro");
     expect(out).toContain("UID:los-uno-vigo-sala-2027-03-01-venta@bolometro");
-    expect(out).toContain("TRIGGER:-PT2H");
-    expect(out).toContain("SUMMARY:Salen las entradas: Los Uno en Vigo");
+    expect(out).toContain("TRIGGER:-PT15M");
+    expect(out).toContain("SUMMARY:Entradas: Los Uno\\, Vigo (venta general)");
     expect(out).toBe(unfold(feed([entry({ sale })])));
   });
   it("no past milestones", () => {
@@ -96,5 +96,49 @@ describe("sale milestones in the feed (BOLO-149)", () => {
     expect(feed([entry()])).not.toContain("reabierta");
     const out = feed([entry({ history: [{ change: "status", from: "sold_out", to: null, on: "2026-12-04" }] })]);
     expect(out).toContain("-reabierta-2026-12-04@bolometro");
+  });
+});
+
+describe("sales calendar (BOLO-186)", () => {
+  const sale = { on_sale_at: "2026-12-20T10:00", limit_per_person: 4, presales: [{ name: "Fan", starts_at: "2026-12-15T10:00", registration_ends_at: "2026-12-10T23:00" }] };
+  const salesFeed = (entries, now = NOW) => buildFeed({ name: "Ventas", concerts: entries, now, origin: ORIGIN, salesOnly: true });
+  it("titles, two alarms and no concert event", () => {
+    const out = unfold(salesFeed([entry({ sale })]));
+    expect(out.match(/BEGIN:VEVENT/g)).toHaveLength(3);
+    expect(out).not.toContain("SUMMARY:Los Uno - Vigo");
+    expect(out).toContain("SUMMARY:Entradas: Los Uno\\, Vigo (preventa)");
+    expect(out).toContain("SUMMARY:Entradas: Los Uno\\, Vigo (venta general)");
+    expect(out.match(/BEGIN:VALARM/g)).toHaveLength(6);
+    expect(out).toContain("TRIGGER:-PT15M");
+    expect(out).toContain("DTSTART;TZID=Europe/Madrid:20261215T100000");
+  });
+  it("alarm at 20:00 of the day before in UTC (CET and CEST)", () => {
+    expect(unfold(salesFeed([entry({ sale })]))).toContain("TRIGGER;VALUE=DATE-TIME:20261214T190000Z");
+    const summer = { on_sale_at: "2027-06-10T10:00" };
+    const out = unfold(salesFeed([entry({ sale: summer, date: "2027-08-01" })]));
+    expect(out).toContain("TRIGGER;VALUE=DATE-TIME:20270609T180000Z");
+  });
+  it("stable UID, SEQUENCE from history and official URL only", () => {
+    const withChannels = { ...sale, channels: [{ kind: "ticketer", name: "Ticketera", url: "https://tick.example/a", note: null }], presales: [{ ...sale.presales[0], url: "http://insecure.example" }] };
+    const a = salesFeed([entry({ sale: withChannels, history: [{}] })]);
+    expect(a).toBe(salesFeed([entry({ sale: withChannels, history: [{}] })]));
+    const out = unfold(a);
+    expect(out).toContain("UID:los-uno-vigo-sala-2027-03-01-preventa-1@bolometro");
+    expect(out).toContain("SEQUENCE:1");
+    expect(out).not.toContain("insecure.example");
+    expect(out).toContain("URL:https://bolometro.example/conciertos/los-uno-vigo-sala-2027-03-01");
+    expect(out).toContain("Ticketera (tick.example)");
+    expect(out).toContain("Limit".length ? "4 por persona" : "");
+    for (const line of a.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
+  });
+  it("cancelled concert: phases with STATUS:CANCELLED", () => {
+    const out = salesFeed([entry({ sale, status: "cancelled" })]);
+    expect(out.match(/STATUS:CANCELLED/g).length).toBeGreaterThan(0);
+    expect(out).not.toContain("STATUS:CONFIRMED");
+  });
+  it("no sale data: valid empty calendar", () => {
+    const out = salesFeed([entry()]);
+    expect(out).toContain("BEGIN:VCALENDAR");
+    expect(out).not.toContain("BEGIN:VEVENT");
   });
 });

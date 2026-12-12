@@ -3,6 +3,7 @@ import { buildStrip, deadlineMs, SOON_DAYS, STRIP_HREF, URGENT_HOURS } from "./t
 import { primaryAction, saleState, saleTexts } from "./shared/sale-state.ts";
 import { keyInstants } from "./sale-clock.js";
 import { renderSaleAction } from "./sale-view.js";
+import { renderSalesSubscribe } from "./subscribe.js";
 import { currentLanguage, localHref, t } from "./i18n.js";
 
 function el(tag, attributes = {}, ...children) {
@@ -45,6 +46,8 @@ export function renderTicketStrip(concerts, { now = new Date(), favorites = new 
     if (seeAll) box.append(el("a", { class: "strip-all", href: localHref(STRIP_HREF), "data-link": "" }, t("stripSeeAll")));
     section.append(box);
   }
+  // BOLO-186: on the home page, subscription to the sales calendar (without selector; /entradas has it)
+  if (seeAll) section.append(renderSalesSubscribe());
   return section;
 }
 

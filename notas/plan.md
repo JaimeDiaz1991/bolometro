@@ -1,47 +1,35 @@
-# Plan BOLO-145: el monitor lee la fecha de venta, las «pocas entradas» y las que vuelven a salir
+# Plan BOLO-186: calendario de ventas suscribible
 
-Objetivo: que `src/ticket_monitor.py` extraiga y persista la disponibilidad real (incluido `limited`), proponga `sale.on_sale_at`, detecte «vuelven a salir», compruebe todos los canales y corra a diario en modo `--only-hot`.
+## Objetivo
+Servir `/ical/entradas.ics` (fases de venta de todos los conciertos futuros, filtros `?city=`/`?g=`) y verificar/completar que los feeds de favoritos y de grupo traen esas fases con el formato del ticket, con botón de suscripción en `/entradas` y en la franja.
 
-Estado previo: `web/src/shared/sale-state.ts` ya define `LIMITED_STALE_AFTER_DAYS = 3` y lee `check.availability`; `web/src/staleness.js` lo reexporta. `history` ya admite `change: "status"` (`from`/`to` texto 1-100). No hacen falta datos reales: todo con fixtures.
+## Estado actual (ya existe)
+- `worker/ical.js` `buildFeed` ya añade `reminderEvents` (fases de `reminderMilestones` -> `saleState.nextSteps`; UID `{slug}-{id}@bolometro`; VALARM; «vuelven a salir» desde `history`) en `/ical/bands/:slug.ics` y `/ical/favorites.ics`. Hay que ajustar, no rehacer.
+- Diferencias con el ticket: título (`remindTitle*` en es.json: «Preventa: X en Y», debe ser «Entradas: Grupo, Ciudad (preventa)»); alarmas `ALARMS` en `web/src/reminders.js` (`-P1D`, `-PT15M`; debe ser el día antes a las 20:00 y 15 min); sin SEQUENCE ni STATUS:CANCELLED en eventos de venta; URL puede ser de venta no oficial.
+- `web/src/shared/ical.js` solo tiene `bandFeedUrl`/`favoritesFeedUrl`; `web/src/subscribe.js` pinta webcal + copiar.
 
 ## Pasos
+1. Parte común en `worker/ical.js`: nueva `saleEvents(entry, now, origin)` que sustituye a `reminderEvents`. Sin tocar `reminders.js` (lo usa el botón «Avísame»; sus alarmas y títulos no cambian). Reutiliza `reminderMilestones` (solo vía `saleState`). Para el título añade claves nuevas en es.json (`feedSaleTitleRegistration|RegistrationEnd|Presale|OnSale|BackOnSale`: «Entradas: {{artist}}, {{city}} (preventa)», etc.). Inscripción a preventa y cierre de inscripción: comprobar si `nextSteps` de `saleState` da el cierre como paso; si no, derivarlo del campo que lea saleState (`registration_closes`/equivalente) sin leer `sale` en crudo fuera de `saleState`.
+2. Alarmas del feed: `TRIGGER;VALUE=DATE-TIME` no sirve (relativo a hora local fija). Calcular en UTC el día anterior a las 20:00 Madrid con `madridToUtcMs` y emitir `TRIGGER;VALUE=DATE-TIME:YYYYMMDDTHHMMSSZ`, más `-PT15M`. Si la fase es antes de las 20:00 el día anterior sigue valiendo (queda el día antes). Función local en `worker/ical.js`; no modifica `ics.js`.
+3. URL del evento: solo el canal oficial: `m.url` si es https y no de reventa ni afiliado (`unwrap_affiliate` ya limpia datos; filtrar además canal de tipo reventa en `sale.channels`); si no, la ficha `/conciertos/slug`. Descripción: canales oficiales (`sale.channels` oficiales: nombre + dominio) y «Máx. N por persona» (`limitText`).
+4. SEQUENCE y cancelación: `SEQUENCE` = nº de entradas de `history` + hash estable de `at` (p. ej. `epochMin(at) % 1000` no; mejor SEQUENCE = `history.length` y UID que incluye `id`). Si el concierto está `cancelled`/`postponed`, emitir sus fases con `STATUS:CANCELLED` durante `KEEP_PAST_DAYS`; las fases ya pasadas del concierto futuro simplemente desaparecen (no se cancelan, son pasado). Para cambio de fase, dejar `DTSTART` nuevo con mismo UID y SEQUENCE incrementado vía `history` (documentar la limitación en `data/README.md`).
+5. Nuevo feed en `worker/index.js` `icalFeed`: rama `url.pathname === "/ical/entradas.ics"`; filtra `listAllConcerts()` a futuros, por `?city=` (mismo criterio `area ?? city` que `/api/concerts`) y `?g=` (`parseIds`; vacío = todos; 400 si inválido). Genera con `buildFeed({ name: "Bolómetro: calendario de ventas", salesOnly: true })`: opción nueva que omite el VEVENT del concierto y solo emite `saleEvents`. Sin datos de venta: VCALENDAR válido y vacío. Misma cabecera ETag/304 y `ICAL_CACHE_CONTROL`. `/ical/` ya está en `Disallow`.
+6. Front sin subir CSS: en `web/src/shared/ical.js` añadir `salesFeedUrl({city, slugs, https})`. En `web/src/subscribe.js` añadir `renderSalesSubscribe({ city })`: reutiliza clases existentes `.subscribe`/`.subscribe-link`/`.subscribe-copy`; enlace `webcal://` («Suscribirme al calendario de ventas») y enlace Google `https://calendar.google.com/calendar/r?cid=<webcal url codificado>`; `<select>` de ciudad con las clases de filtro ya existentes (ciudades de las filas visibles, «Todas»). Textos nuevos `salesSubscribe*` en es.json y en.json. Montarlo en `web/src/tickets-view.js` y bajo la franja `ticket-strip-view.js` (portada). Sin `innerHTML`, sin estilos nuevos; si hiciera falta CSS, reutilizar tokens y comprobar `npm run size` (no tocar umbrales).
+7. Documentar en `data/README.md` y `docs/openapi.yaml` (`/ical/entradas.ics`) y en la línea de feeds de CLAUDE.md solo si el orquestador lo pide.
 
-1. `src/ticketing.py` extractor
-   - `AVAILABILITIES` añade `"limited"`. `_availability`: `LimitedAvailability` -> `limited` (comprable); `InStock/OnlineOnly/InStoreOnly` -> `on_sale`; `PreOrder/PreSale` -> `not_on_sale_yet`. Orden: si hay `limited` y `on_sale` en distintas ofertas gana `on_sale`.
-   - `TicketInfo.on_sale_at: Optional[str]` (`YYYY-MM-DDTHH:MM`, hora local de Madrid, como `sale.on_sale_at`): de `offers.validFrom` o `availabilityStarts`; solo con fecha valida; se descarta si ya paso o si cae despues del concierto (nada inventado).
-   - `LIMITED_STALE_AFTER_DAYS = 3` (comentario «mismo valor que web/src/staleness.js») y `effective_availability(check, today)`: `limited` con `checked_on` > 3 dias -> `on_sale`.
-   - `PERSISTED_STATUSES` no cambia (`limited`/`on_sale` no son `status`).
-2. `apply_verification` (`src/ticketing.py`)
-   - `ticket_check` pasa a `{state, availability, checked_on, source}` con `availability` = `info.availability` solo si es on_sale|limited|not_on_sale_yet|sold_out; si no, `None`. `broken`/`mismatch`: `availability: None`. Caso `unverifiable` y `url_ok None` (403): no se toca nada (ni availability).
-   - «Vuelven a salir»: si `status == sold_out` y `info.availability in (on_sale, limited)` (en canal oficial) se quita `status` y se antepone a `history` `{on: today, change: "status", from: "sold_out", to: "on_sale"}` (max 10, mas reciente primero, sin duplicar el mismo dia). Devuelve el hecho para el informe (campo auxiliar, p. ej. funcion `back_on_sale(before, after)`).
-   - `on_sale_at`: si `info.on_sale_at` y no hay `sale.on_sale_at` -> crea/rellena `sale` minimo (respetando validaciones de `src/concerts.py`: `source`/`checked_on` del `sale`); si hay uno distinto no se pisa (el informe lo da como `on_sale_mismatch`); si es igual, nada.
-3. `src/ticket_monitor.py`
-   - Canales: ademas de `ticket_url`, por cada `sale.channels[].url` https con `detect_provider` conocido se hace `fetcher` + `extract`. `sold_out` se persiste/considera solo si **todos** los comprobados dan `sold_out`; si alguno da `on_sale/limited` se usa ese. 403/None en un canal no cuenta como agotado. Cache `{url: (url_ok, html)}` por ejecucion: una peticion por URL y dia (misma URL en `ticket_url` y canal = una sola).
-   - `verify_concert` devuelve en el resultado `availability`, `on_sale_at_found`, `on_sale_mismatch` (`{band,date,found,existing}`), `back_on_sale` (bool). `build_report` anade `back_on_sale` y `on_sale_mismatch`; `render_text` los lista («Vuelven a salir», «on_sale_mismatch»).
-   - `--only-hot` + `--today`: `is_hot(concert, today)`: inscripcion/preventa/`on_sale_at` en las proximas 72 h (usa `sale.presales[]` y `sale.on_sale_at`), `ticket_check.availability == limited`, o `status == sold_out` con fecha en <=14 dias. Filtra en `run` antes de pedir nada. Un 403 no toca availability (ya cubierto, anadir test).
-   - Idempotencia diaria: si `ticket_check.checked_on == today` y `source` coincide, no se vuelve a pedir esa URL (una peticion por URL y dia).
-4. `src/concerts.py`: `TICKET_CHECK_AVAILABILITIES = ("on_sale","limited","not_on_sale_yet","sold_out")`; `TicketCheck.availability: Optional[str]` validado (null/ausente = None; valor invalido -> ValueError). Paridad en `worker/concerts.js`: `TICKET_CHECK_AVAILABILITIES` y `normalizeTicketCheck` devuelve `availability` (valor invalido -> `null`, no descarta el check). La API ya expone `ticket_check`; confirmar en `worker/concerts.js` que sale como `ticket_check.availability` (y `ticketCheck.availability` donde el front lo lea: `web/src/view.js`, revisar nombre) y actualizar `docs/openapi.yaml` (~l. 480: propiedad `availability` enum + null) y el test de paridad con openapi si existe.
-5. `web/src/staleness.js` / `sale-state.ts`: comprobar que `limited` con >3 dias se trata como `on_sale` (ya hay `within(checkedOn, today, LIMITED_STALE_AFTER_DAYS)`); solo corregir si falla la paridad.
-6. Workflow `.github/workflows/recomprobar-entradas.yml`: segundo `schedule` diario (`0 6 * * 2-7`... o `0 6 * * *` con el semanal ya incluido) y paso que ejecuta `--only-hot` cuando `github.event.schedule` es el diario (el lunes completo `--online --write`); mismo grupo de `concurrency`, mismo PR `bot/recomprobar-entradas`. Comentarios de cabecera actualizados.
-7. `data/README.md`: documentar `ticket_check.availability`, caducidad de `limited`, `--only-hot`, «Vuelven a salir», `on_sale_mismatch`. CLAUDE.md (entrada BOLO-85/145) una linea.
+## Tests
+- `tests-js/ical.test.js`: fixture con inscripción + preventa + venta general => 3 VEVENT de venta con 2 VALARM cada uno (alarma 20:00 del día anterior en UTC correcta en CET y CEST), título «Entradas: Grupo, Ciudad (preventa)», TZID, UID estable entre dos llamadas, URL oficial (reventa y afiliado excluidos), `STATUS:CANCELLED` en concierto cancelado, SEQUENCE; sin datos de venta => VCALENDAR válido sin VEVENT; líneas <=75 octetos.
+- `tests-js/worker-ical.test.js`: `/ical/entradas.ics` 200 con `text/calendar`, ETag y 304 con `If-None-Match`, `?city=` y `?g=` filtran, `?g=` inválido 400, HEAD, 405 en POST; favorites y bands incluyen eventos de venta.
+- `tests-js/ical-front.test.js`: `salesFeedUrl` (webcal/https, `g` recortado a 100), `renderSalesSubscribe` (enlaces webcal y Google `cid=`, cambio de ciudad actualiza hrefs, selector con etiqueta accesible).
+- e2e: nuevo `e2e/sales-subscribe.spec.js` móvil (375 px): el botón es visible en `/entradas`, 48 px de alto mínimo, sin desbordar, cambia el href al elegir ciudad (sin ejecutar si no hay navegador; indicarlo).
+- `npm test`, `npm run check`, `npm run size` y `python3 -m pytest -q` en verde (Python no cambia; el feed lee `data/*.json` ya validado).
 
-## Tests (sin red, fixtures nuevos en `tests/fixtures/ticketing/`)
+## Datos reales
+No hacen falta; fixtures sintéticos.
 
-- Fixtures: `woutick_limited.html` (LimitedAvailability), `woutick_preorder_validfrom.html` (PreOrder + `validFrom` futuro), `woutick_instock.html`, reutilizar `*_sold_out.html`.
-- `tests/test_ticketing_extractors.py`: limited, PreOrder+validFrom -> `not_on_sale_yet` + `on_sale_at`, InStock, SoldOut; validFrom pasado/posterior al concierto se ignora.
-- `tests/test_ticketing_apply.py`: `ticket_check.availability` persistido; broken/mismatch -> None; `sold_out` -> `on_sale` quita status y anade history; `on_sale_at` propuesto, no pisa uno distinto, igual no cambia.
-- `tests/test_ticketing_monitor.py`: informe «Vuelven a salir» y `on_sale_mismatch`; varios canales (agotado solo si todos; uno disponible -> no agotado; 403 en un canal no cuenta; una peticion por URL con fetcher falso que cuenta llamadas); `--only-hot` con `--today` (caso preventa en 72 h, limited, agotado a 14 dias entran; resto no).
-- `tests/test_ticketing_monitor_403.py`: 403 no cambia `availability`.
-- `tests/test_concerts.py` + `tests-js/concerts.test.js` + `tests-js/worker.test.js`: validacion/paridad de `availability`; API expone `ticket_check.availability`.
-- Paridad: test Python que lee `web/src/shared/sale-state.ts` (regex de `LIMITED_STALE_AFTER_DAYS = N`) y lo compara con `ticketing.LIMITED_STALE_AFTER_DAYS`; caso `limited` de 4 dias = `on_sale` en Python (`effective_availability`) y en `tests-js/sale-state.test.js` / `staleness`.
-- Verificacion final: `python3 -m pytest -q` y `npm test` (+ `npm run check`).
-
-## Riesgos / dudas
-
-- Formato de `validFrom`: viene con zona (UTC o +01:00); hay que convertir a hora de Madrid, no cortar el texto. Si no hay hora, no se propone (el campo exige `T HH:MM`).
-- Ticketeras que pintan el estado por cliente: `limited` no se detectara; es degradacion aceptable (no se inventa).
-- Varios canales aumentan peticiones: pausa existente de 2 s y cache por URL; el modo diario solo pide conciertos «hot».
-- `history.change` solo admite texto 1-100: usar `"status"` con `from: "sold_out"`, `to: "on_sale"`; confirmar que la ficha lo pinta bien (`web/src` historial).
-- El nombre exacto del campo que lee BOLO-144 (`sale`) ya esta en `sale-state.ts`; revisar si `ticketCheck` camelCase se usa en la API o solo `ticket_check` (el ticket dice `ticketCheck.availability`).
-- Cron diario vs. semanal solapados el lunes: la concurrencia serializa; el lunes el diario se omite (`if` por `github.event.schedule`).
-- Un PR del bot con CI que no se dispara con GITHUB_TOKEN (nota ya existente).
+## Riesgos y dudas
+- `reminders.js` no emite «cierre de inscripción» ni se sabe si `saleState.nextSteps` lo trae: confirmar en el paso 1 (si no, añadirlo en `sale-state.ts` con test, es la única fuente).
+- Alarma absoluta `TRIGGER;VALUE=DATE-TIME`: Google Calendar suscrito ignora los VALARM; Apple/Outlook los respetan. Sin verificar en clientes reales.
+- Cambio de fase con mismo UID depende de que el cliente refresque (12 h); SEQUENCE por `history` es una aproximación.
+- Presupuesto CSS gzip (~15,2 de 15,36 KB): el selector y el botón deben reutilizar clases; no subir umbrales.
+- Feed global sin `?g=` puede ser grande: limitar a próximos 12 meses y comprobar tamaño.

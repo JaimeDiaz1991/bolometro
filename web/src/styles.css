@@ -358,6 +358,7 @@ body.consent-open .toast { bottom: calc(var(--consent-h, 9rem) - 0.5rem); }
 /* Calendar subscription (BOLO-77) */
 .subscribe { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.75rem 0; }
 .subscribe-copy { min-height: var(--target); }
+.subscribe-link { display: inline-flex; align-items: center; min-height: var(--target); }
 .subscribe-note { flex-basis: 100%; margin: 0; font-size: 0.875rem; }
 
 /* Feedback forms (BOLO-79) */
