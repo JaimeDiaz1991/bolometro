@@ -43,6 +43,7 @@ export function restoreFrom(state) {
 export function saveScroll(focusId) {
   const state = { ...history.state, scrollY: window.scrollY };
   if (focusId) state.focusId = focusId;
+  else delete state.focusId; // never keep the row of an earlier save
   history.replaceState(state, "");
 }
 

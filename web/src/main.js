@@ -5,7 +5,7 @@ import { whenActivated } from "./prerender.js";
 import { refreshRoute, renderRoute } from "./app.js";
 import { applyStaticTranslations, initI18n, t } from "./i18n.js";
 import { mountLanguageSwitcher } from "./language-switcher.js";
-import { navigate, parseRoute, startRouter } from "./router.js";
+import { navigate, parseRoute, restoreFrom, startRouter } from "./router.js";
 import { initConsent, refreshConsent } from "./consent-banner.js";
 import { trackVisit } from "./analytics.js";
 import { startVitals } from "./vitals.js";
@@ -84,5 +84,7 @@ function restorePlace({ scrollY, focusId }) {
   (row?.querySelector("a.concert-link") ?? row)?.focus({ preventScroll: true });
 }
 startRouter((route, { restore } = {}) => show(route, true, restore));
-show(parseRoute(location.pathname), false);
+// Reload (F5): scrollRestoration is manual, so put the saved position back (no focus)
+const reloaded = restoreFrom(history.state);
+show(parseRoute(location.pathname), false, reloaded ? { scrollY: reloaded.scrollY, focusId: null } : undefined);
 whenActivated(suggestLanguage);
