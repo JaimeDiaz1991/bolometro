@@ -3,12 +3,12 @@ import { todayInMadrid, upcoming } from "./concerts.js";
 import { assignConcertSlugs } from "./concert-slug.js";
 import { rankRelated } from "./related.js";
 import { createCoordsLookup } from "./venues-coords.js";
-import { bands as indexBands, styles as indexStyles, coords as indexCoords, festivals as indexFestivals } from "./data-index.generated.js";
+import { bands as indexBands, styles as indexStyles, coords as indexCoords, festivals as indexFestivals, rumors as indexRumors } from "./data-index.generated.js";
 
 const summary = ({ slug, name, styles }) => ({ slug, name, styles });
 const byName = (a, b) => a.name.localeCompare(b.name, "es");
 
-export function createRepository({ bands: rawBands, styles, coords, festivals = [] }) {
+export function createRepository({ bands: rawBands, styles, coords, festivals = [], rumors = [] }) {
   // Every concert carries its stable slug (see concert-slug.js)
   const bands = rawBands.map((b) => ({ ...b, concerts: assignConcertSlugs(b) }));
   const coordsOf = createCoordsLookup(coords);
@@ -27,7 +27,7 @@ export function createRepository({ bands: rawBands, styles, coords, festivals = 
   // SHA-256 of the raw data, computed on first use (no crypto in global scope)
   let version;
   const hashData = async () => {
-    const text = JSON.stringify({ bands: rawBands, styles, coords, festivals });
+    const text = JSON.stringify({ bands: rawBands, styles, coords, festivals, rumors });
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
     return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
   };
@@ -62,6 +62,9 @@ export function createRepository({ bands: rawBands, styles, coords, festivals = 
     async listAllConcerts() {
       return bands.flatMap(withBand);
     },
+    async listRumors() {
+      return rumors;
+    },
     async listFestivals() {
       return festivals;
     },
@@ -84,4 +87,4 @@ export function createRepository({ bands: rawBands, styles, coords, festivals = 
   };
 }
 
-export const defaultRepository = createRepository({ bands: indexBands, styles: indexStyles, coords: indexCoords, festivals: indexFestivals });
+export const defaultRepository = createRepository({ bands: indexBands, styles: indexStyles, coords: indexCoords, festivals: indexFestivals, rumors: indexRumors });

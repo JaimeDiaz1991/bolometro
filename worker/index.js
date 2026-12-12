@@ -29,6 +29,7 @@
 // /api/concerts (BOLO-15) is also kept in the Cache API, keyed by filters, data hash, Madrid day and deployment;
 // its TTL never goes past Madrid midnight.
 import { sanitizeFestival } from "./festivals.js";
+import { listRumors } from "./rumors.js";
 import { sanitizeProfile } from "./band-profile.js";
 import { defaultRepository } from "./repository.js";
 import { buildCoverage, buildReport, emptyCounters, durableMetrics, MAX_BODY, validateEvent } from "./metrics.js";
@@ -514,7 +515,7 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
   const relatedMatch = pathname.match(/^\/api\/bands\/([^/]+)\/related$/);
   const concertMatch = pathname.match(/^\/api\/concerts\/([^/]+)$/);
   const festivalMatch = pathname.match(/^\/api\/festivals\/([^/]+)$/);
-  const known = ["/api/concerts", "/api/bands", "/api/styles", "/api/festivals"].includes(pathname) || festivalMatch || bandMatch || relatedMatch || concertMatch;
+  const known = ["/api/concerts", "/api/bands", "/api/styles", "/api/festivals", "/api/rumors"].includes(pathname) || festivalMatch || bandMatch || relatedMatch || concertMatch;
   if (!known) return notFound();
 
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -527,6 +528,11 @@ async function route(request, env, { now = new Date(), repository = defaultRepos
     const { ids, error } = parseIds(url.searchParams.get("ids"));
     if (error) return json({ error }, 400);
     return ids ? bandsByIds(request, ids, repository, today) : await ok(request, { bands: await repository.listBands() });
+  }
+  if (pathname === "/api/rumors") {
+    const all = url.searchParams.get("all");
+    if (all !== null && all !== "1" && all !== "0") return json({ error: "Invalid all" }, 400);
+    return await ok(request, { rumors: listRumors(await repository.listRumors(), today, all === "1") });
   }
   if (pathname === "/api/festivals") return await ok(request, { festivals: (await repository.listFestivals()).map(sanitizeFestival) });
   if (festivalMatch) {

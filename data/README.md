@@ -230,6 +230,19 @@ El `lineup` incluye todos los conciertos enlazados, tambien los pasados (intenci
 `npm run build:data` falla si un concierto referencia un festival inexistente o fuera de rango, o si un festival no valida.
 API: `GET /api/festivals`, `GET /api/festivals/:slug` (con `lineup`) y `/api/concerts?festivals=include|exclude|only` (por defecto `include`).
 
+## Rumores (BOLO-188)
+
+`data/rumors.json` (`{"rumors": [...]}`, vacio de momento; los ejemplos viven como fixtures en `tests/fixtures/rumors/`, no son datos reales).
+Cada rumor: `id` (kebab-case, unico), `kind` (`tour`, `album`, `concert`, `collab`, `festival`), `band` (slug si existe, si no nombre),
+`title` y `summary` (`{es, en}`, redactados por nosotros, 1-200 caracteres, sin `<`/`>`), `reliability` (`official_hint`, `media`, `rumor`),
+`status` (`rumor`, `confirmed`, `denied`), `sources[]` (`url` https, `outlet`, `published_on`), `first_seen`, `checked_on`,
+`expires_on` (opcional; por defecto `first_seen` + 60 dias), `confirmed_concert` (slug del concierto; obligatorio con `confirmed`, prohibido en otro caso) y `cities` opcional.
+Reglas (`src/rumors.py`, pytest): `official_hint` exige una fuente de un dominio oficial (web/redes del grupo, festival); `media` exige al menos una fuente no oficial;
+una sola fuente no oficial solo puede ser `rumor`; sin URL de afiliado ni parametros de seguimiento (`utm_*`, `affid`, `gclid`...).
+`expired` NO se guarda (se rechaza): se calcula (`effective_status`) cuando un `rumor` abierto pasa de `expires_on`.
+El Worker repite el formato en `worker/rumors.js` (sin la regla de dominios oficiales, que necesita los datos de los grupos).
+API: `GET /api/rumors` (solo activos: estado `rumor` no caducado) y `?all=1` (historico, con estado calculado).
+
 ## Hitos de venta en calendarios (BOLO-149)
 
 - `/ical/bands/:slug.ics` y `/ical/favorites.ics` emiten un evento de 15 minutos por hito futuro de `sale`
