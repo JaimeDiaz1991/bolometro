@@ -156,6 +156,8 @@ describe("sale calendar", () => {
   });
 
   it("each reminder button opens the sheet centered on its milestone", async () => {
+    // The click handler reads the real clock: pin it to NOW so no milestone expires.
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
     const list = renderSaleTimeline(concert, stateOf(concert, NOW), NOW);
     document.body.append(list);
     const buttons = list.querySelectorAll("button");
@@ -164,6 +166,7 @@ describe("sale calendar", () => {
     const boxes = [...document.querySelectorAll("dialog.remind-sheet input[type=checkbox]")];
     expect(boxes).toHaveLength(3);
     expect(boxes.map((b) => b.checked)).toEqual([false, false, true]);
+    vi.useRealTimers();
   });
 });
 

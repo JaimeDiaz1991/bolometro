@@ -108,6 +108,7 @@ Tú (la sesión principal) eres el ORQUESTADOR. Para cada ticket `BOLO-N`:
   (`run_worker_first` en `wrangler.jsonc`) y `head.js` pone título y metas por ruta. `npm run build` lo construye en `dist/`. Nada de `innerHTML` con datos ni `<script>` inline.
 - Buscador (BOLO-73): `web/src/search.js` (puro: `normalize`, `buildIndex`, `search`, `matchesQuery`, `readQuery`) y `web/src/search-box.js` (combobox ARIA sobre grupos, salas y ciudades, tolerante a tildes); `?q=` compartible en la agenda (filtro en `filters.js`); sin resultados enlaza a «Sugiere un grupo» (issues de GitHub, `ISSUES_URL`). Solo front, sin API nueva.
 - Cabecera (BOLO-66): marca `a.brand` enlazada a `/` fuera del `h1`, nav «Conciertos» + «Mis favoritos» con `aria-current="page"` (`web/src/site-nav.js`, `markCurrentNav`).
+- Perfil de Instagram (BOLO-203): `npm run rrss:perfil` (`scripts/rrss-perfil.mjs`, Chromium de Playwright) genera foto, destacadas y `perfil.json` en `rrss/perfil/` (ignorados por git; subida manual, ver su README). El test del dibujo se salta sin Chromium (CI).
 - `docs/plantilla-alta-grupo.md`: plantilla de ticket «Añadir grupo» (slug, estilos, 2 fuentes por concierto, homónimos)
 - ADR de arquitectura de render (BOLO-87, propuesto): docs/adr/0001-arquitectura-render.md
 - SSR con islas (BOLO-172, propuesto): `docs/adr/0003-ssr-worker-islas.md`; spike sin desplegar en `spikes/ssr/`, cifras con `node scripts/measure-ssr.mjs`.
