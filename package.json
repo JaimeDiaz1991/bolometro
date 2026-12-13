@@ -13,6 +13,7 @@
     "test": "vitest run",
     "prebuild": "npm run build:data && npm run build:tokens",
     "build": "vite build",
+    "rrss:perfil": "node scripts/rrss-perfil.mjs",
     "size": "node scripts/bundle-size.mjs --max-js 78400 --max-css 15360",
     "dev": "npm run build && wrangler dev",
     "precheck:worker": "npm run build:data",

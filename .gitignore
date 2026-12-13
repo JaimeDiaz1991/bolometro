@@ -30,3 +30,7 @@ test-results/
 web/src/tokens.generated.css
 # lighthouse ci
 .lighthouseci/
+
+# kit de perfil de Instagram (BOLO-203)
+rrss/perfil/*.png
+rrss/perfil/perfil.json
