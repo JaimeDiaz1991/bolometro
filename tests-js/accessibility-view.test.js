@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setLanguage } from "../web/src/i18n.js";
 import { paintAccessibility } from "../web/src/accessibility-view.js";
-import { ISSUES_URL, STATEMENT_DATE } from "../web/src/shared/accessibility.js";
+import { ISSUES_URL, MANUAL_REVIEW_URL, STATEMENT_DATE } from "../web/src/shared/accessibility.js";
 
 const es = JSON.parse(readFileSync("web/src/locales/es.json", "utf-8"));
 const en = JSON.parse(readFileSync("web/src/locales/en.json", "utf-8"));
@@ -32,7 +32,10 @@ describe("accessibility statement", () => {
     paintAccessibility(container);
     const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
     expect(hrefs).toContain(ISSUES_URL);
-    expect(ISSUES_URL).toMatch(/^https:\/\/github\.com\/.+\/issues\/new$/);
+    expect(ISSUES_URL).toBe("https://github.com/elbolometro/bolometro/issues/new");
+    // BOLO-202: the repo lives in the elbolometro organization
+    expect(hrefs).toContain(MANUAL_REVIEW_URL);
+    expect(MANUAL_REVIEW_URL).toBe("https://github.com/elbolometro/bolometro/blob/main/docs/accesibilidad-revision-manual.md");
     for (const href of hrefs) {
       expect(href).toMatch(/^https:\/\//);
       expect(href).not.toMatch(/^mailto:/);
