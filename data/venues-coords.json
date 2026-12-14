@@ -1,5 +1,5 @@
 {
-  "updated_on": "2026-12-05",
+  "updated_on": "2026-12-14",
   "cities": [
     {
       "city": "Barcelona",
@@ -102,6 +102,12 @@
       "lat": 41.6523,
       "lon": -4.7245,
       "source": "https://es.wikipedia.org/wiki/Valladolid"
+    },
+    {
+      "city": "Villamalea",
+      "lat": 39.3619,
+      "lon": -1.5398,
+      "source": "https://es.wikipedia.org/wiki/Villamalea"
     },
     {
       "city": "Villarrobledo (Albacete)",
