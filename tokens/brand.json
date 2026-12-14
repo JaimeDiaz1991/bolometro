@@ -1,0 +1,21 @@
+{
+  "brand": {
+    "$type": "color",
+    "ink": { "$value": "#16120f" },
+    "cream": { "$value": "#fff6e8" },
+    "white": { "$value": "#ffffff" },
+    "naranja": { "$value": "#ff5a1f" },
+    "rosa": { "$value": "#ff3d9a" },
+    "lima": { "$value": "#c6ff3d" },
+    "azul": { "$value": "#2a37ff" },
+    "morado": { "$value": "#8b5cf6" },
+    "amarillo": { "$value": "#ffd23f" },
+    "coral": { "$value": "#ff2e63" },
+    "lengua": { "$value": "#ff4f7b" },
+    "colorete": { "$value": "#ff8a8a" },
+    "cian": { "$value": "#7cf7ff" },
+    "madera": { "$value": "#a0662f" },
+    "mastil": { "$value": "#8a5a2b" },
+    "metal": { "$value": "#c9ccd6" }
+  }
+}

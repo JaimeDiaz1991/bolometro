@@ -28,6 +28,12 @@ describe("static assets", () => {
     for (const r of refs) expect(existsSync(join(PUBLIC, r)), r).toBe(true);
   });
 
+  it("favicons and social image have their sizes", () => {
+    expect(localRefs()).toContain("/favicon-16.png");
+    const sizes = { "favicon-16": [16, 16], "favicon-32": [32, 32], "apple-touch-icon": [180, 180], "og-image": [1200, 630] };
+    for (const [name, size] of Object.entries(sizes)) expect(pngSize(join(PUBLIC, `${name}.png`)), name).toEqual(size);
+  });
+
   it("manifest is valid", () => {
     for (const k of ["name", "short_name", "start_url", "display", "lang"]) expect(manifest[k], k).toBeTruthy();
     expect(manifest.display).toBe("standalone");

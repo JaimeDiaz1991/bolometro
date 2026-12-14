@@ -1,38 +1,47 @@
-// Genera los PNG de web/public a partir de web/public/favicon.svg.
-// Uso puntual (no forma parte del build): node scripts/generar-iconos.mjs
-// Usa `sharp`, que ya viene como dependencia transitiva de wrangler/miniflare.
+// Genera logo.svg, favicon.svg y los PNG de web/public desde scripts/marca/bolazo.mjs.
+// Uso puntual (no forma parte del build): npm run marca:iconos
 import { readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join } from "node:path";
+import { chromium } from "@playwright/test";
+import { COLORS, faviconSvg, logoSvg, ogSvg } from "./marca/bolazo.mjs";
 
-const require = createRequire(import.meta.url);
-const sharp = require("sharp");
 const PUBLIC = "web/public";
-const svg = readFileSync(join(PUBLIC, "favicon.svg"));
-const FONDO = "#faf7f2";
-const ACENTO = "#b93c0a";
+writeFileSync(join(PUBLIC, "logo.svg"), logoSvg());
+writeFileSync(join(PUBLIC, "favicon.svg"), faviconSvg());
 
-const png = (nombre, buffer) => writeFileSync(join(PUBLIC, nombre), buffer);
-const icono = (px) => sharp(svg, { density: Math.ceil((72 * px) / 100) * 2 }).resize(px, px);
+const font = readFileSync(join(PUBLIC, "fonts/anton-latin-400-normal.woff2"), "base64");
+const head = `data:image/svg+xml;base64,${Buffer.from(faviconSvg()).toString("base64")}`;
+const browser = await chromium.launch();
+const page = await browser.newPage({ deviceScaleFactor: 1 });
 
-png("favicon-32.png", await icono(32).png().toBuffer());
-png("icon-192.png", await icono(192).png().toBuffer());
-png("icon-512.png", await icono(512).png().toBuffer());
+async function png(file, width, height, body, transparent = false) {
+  await page.setViewportSize({ width, height });
+  await page.setContent(`<style>@font-face{font-family:Anton;src:url(data:font/woff2;base64,${font})}
+body{margin:0;width:${width}px;height:${height}px;display:grid;place-items:center}img,svg{display:block}</style>${body}`);
+  // Sin Anton el texto saldría con otra letra: mejor fallar.
+  await page.evaluate(async () => {
+    if ((await document.fonts.load("140px Anton")).length === 0) throw new Error("Anton did not load");
+    await Promise.all([...document.images].map((img) => img.decode()));
+  });
+  await page.screenshot({ path: join(PUBLIC, file), omitBackground: transparent });
+}
 
-// iOS no admite transparencia: fondo sólido bajo el icono
-png("apple-touch-icon.png", await icono(180).flatten({ background: ACENTO }).png().toBuffer());
+/** La cabeza a un tamaño relativo; con fondo para los iconos opacos. */
+async function icon(file, size, scale = 1, background) {
+  const side = Math.round(size * scale);
+  const img = `<img src="${head}" width="${side}" height="${side}" alt="">`;
+  const fill = background ? `<style>body{background:${background}}</style>` : "";
+  await png(file, size, size, fill + img, !background);
+}
 
-// Maskable: fondo a sangre y el icono al 70 % (dentro de la zona segura del 80 %)
-const interior = await icono(358).png().toBuffer();
-png("icon-maskable-512.png", await sharp({ create: { width: 512, height: 512, channels: 3, background: ACENTO } })
-  .composite([{ input: interior, gravity: "centre" }]).png().toBuffer());
-
-// Imagen social 1200x630: icono + nombre y subtítulo
-const logo = await icono(340).png().toBuffer();
-const texto = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="700" height="340">
-  <text x="0" y="170" font-family="Helvetica, Arial, sans-serif" font-size="110" font-weight="800" fill="${ACENTO}">Bolómetro</text>
-  <text x="4" y="250" font-family="Helvetica, Arial, sans-serif" font-size="40" fill="#14110f">Próximos conciertos de Itaca Band</text>
-</svg>`);
-png("og-image.png", await sharp({ create: { width: 1200, height: 630, channels: 3, background: FONDO } })
-  .composite([{ input: logo, left: 100, top: 145 }, { input: texto, left: 480, top: 145 }]).png().toBuffer());
+await icon("favicon-16.png", 16);
+await icon("favicon-32.png", 32);
+// iOS no admite transparencia
+await icon("apple-touch-icon.png", 180, 0.84, COLORS.naranja);
+await icon("icon-192.png", 192, 0.84, COLORS.naranja);
+await icon("icon-512.png", 512, 0.84, COLORS.naranja);
+// Maskable: fondo a sangre y la cabeza dentro del círculo seguro del 80 %
+await icon("icon-maskable-512.png", 512, 0.66, COLORS.naranja);
+await png("og-image.png", 1200, 630, ogSvg());
+await browser.close();
 console.log("Iconos generados en", PUBLIC);

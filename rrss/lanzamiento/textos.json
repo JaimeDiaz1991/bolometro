@@ -1,0 +1,37 @@
+{
+  "brand": "El Bolómetro",
+  "cover": {
+    "title": "Todos los bolos, siempre al día",
+    "kicker": "Agenda de conciertos"
+  },
+  "agenda": {
+    "kicker": "Qué es",
+    "title": "La agenda de conciertos en España",
+    "items": [
+      "Fechas",
+      "Salas",
+      "Entradas"
+    ],
+    "note": "Con enlace a la venta oficial cuando la hay"
+  },
+  "filters": {
+    "kicker": "Cómo funciona",
+    "title": "Filtra por ciudad, estilo y fecha"
+  },
+  "cities": {
+    "kicker": "Dónde",
+    "title": "Ciudades con más bolos",
+    "more": "y {n} más"
+  },
+  "bands": {
+    "kicker": "Quién",
+    "title": "Grupos y estilos",
+    "styles": "Estilos",
+    "more": "y {n} grupos más"
+  },
+  "end": {
+    "title": "Enlace en la bio",
+    "note": "Busca tu próximo concierto",
+    "ai": "Cuenta automatizada con IA"
+  }
+}

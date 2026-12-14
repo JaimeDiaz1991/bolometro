@@ -22,7 +22,7 @@ METADATA = {
 
 ROOT_KEYS = {"slug", "name", "styles", "updated_on", "sources", "concerts"}
 OPTIONAL_ROOT_KEYS = {"website", "social", "description"}
-CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price", "confirmed_by", "ticket_check", "notes", "area", "date_end", "date_confirmed", "ticket_note", "previous_venue", "history"}
+CONCERT_KEYS = {"date", "time", "doors", "city", "venue", "ticket_url", "source", "checked_on", "status", "price", "confirmed_by", "ticket_check", "notes", "area", "date_end", "date_confirmed", "ticket_note", "previous_venue", "history", "festival"}
 
 
 # --- Loading ---
@@ -559,7 +559,7 @@ def test_itaca_band_migrated():
     assert "artist" not in metadata
     assert metadata["styles"] == {"primary": "reggae", "secondary": ["ska", "cumbia"]}
     assert [c.date.isoformat() for c in concerts] == [
-        "2027-02-05", "2027-02-06", "2027-03-06", "2027-03-13", "2027-04-09",
+        "2027-01-16", "2027-02-05", "2027-02-06", "2027-03-06", "2027-03-13", "2027-04-09",
         "2027-04-17", "2027-04-29", "2027-11-05", "2027-12-10"]
 
 
