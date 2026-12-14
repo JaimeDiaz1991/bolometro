@@ -8,7 +8,7 @@ const HTML = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "w
 
 describe("index.html header", () => {
   it("has the wordmark as the only h1, with accessible text and a decorative stamp", () => {
-    expect(HTML).toMatch(/<h1 class="wordmark-h1"><span class="wordmark" aria-hidden="true">BOL<em>\u00d3<\/em>METRO<\/span>/);
+    expect(HTML).toMatch(/<h1 class="wordmark-h1"><img class="brand-mark"[^>]*><span class="wordmark" aria-hidden="true">BOL<em>\u00d3<\/em>METRO<\/span>/);
     expect(HTML).toContain('data-i18n="heading"');
     expect(HTML).toMatch(/<p class="stamp" id="stamp" aria-hidden="true"/);
     expect(HTML.match(/<h1\b/g)).toHaveLength(1);

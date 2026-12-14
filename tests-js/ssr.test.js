@@ -150,7 +150,7 @@ describe("style, favorites and 404 (BOLO-174)", () => {
     expect(d.querySelector("#extras h2").textContent).toBe(parent);
     expect([...d.querySelectorAll("#extras a")].map((a) => a.getAttribute("href"))).toEqual(
       ["/styles/rock", "/styles/doom", "/bands/beta", prefix || "/"].map((h, i) => (i < 3 ? prefix + h : h)));
-    expect(d.querySelector("img, [onerror]")).toBeNull();
+    expect(d.querySelector("img:not(.brand-mark), [onerror]")).toBeNull();
     expect(d.querySelector("noscript").textContent).toBe("");
   });
 

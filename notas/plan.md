@@ -1,55 +1,56 @@
-# Plan BOLO-206: carrusel de lanzamiento de Instagram
+# BOLO-209: Bolazo como logo e identidad
 
 ## Objetivo
-Generar sin coste 6 JPEG 1080x1350 (fondo FLUX.2 o de reserva + texto puesto por código) con pie y README, sin llamadas reales en esta ejecución.
+Generar Bolazo desde una fuente única del repo y usarlo en web, iconos, OG, kit de RRSS y `docs/marca.md`.
 
-## Estado encontrado
-- `plugins/` NO existe: no hay `CONTRATOS.md` ni plantillas BOLO-132 en el worktree. Se crea lo mínimo y se avisa en el resumen.
-- Reutilizable: `scripts/rrss-perfil.mjs` (lectura de tokens, Anton en base64, Playwright, test con `skipIf`), `scripts/generar-capturas.mjs` (web real desde `dist/` sin servidor, con `runnerImport` de `worker/index.js`), `scripts/color.mjs`.
-- Lenguaje: Node ESM (`.mjs`), solo `fetch`/`FormData` nativos y `@playwright/test`. Sin dependencias nuevas.
-
-## Archivos
-Genéricos (nada de Bolómetro: marca, textos y rutas entran por parámetro):
-- `plugins/rrss-autopiloto/CONTRATOS.md`: contrato de entrada (`prompts.json`, plantillas), salida (imagen + `.json`) y presupuesto. Media página.
-- `plugins/rrss-autopiloto/fondos.mjs`: cliente de Workers AI con transporte inyectable, `--dry-run`, presupuesto y CLI.
-- `plugins/rrss-autopiloto/componer.mjs`: HTML (fondo + plantilla) a JPEG 1080x1350 y comprobación de desbordes.
-
-Específicos:
-- `rrss/lanzamiento/brief.md`, `prompts.json`, `textos.json`, `pie.txt`, `README.md`.
-- `rrss/lanzamiento/plantillas.mjs`: las 6 diapositivas (HTML + CSS con variables de los tokens).
-- `scripts/rrss-lanzamiento.mjs`: lee tokens y `data/`, captura la web y llama a `componer`.
-- `package.json`: scripts `rrss:fondos` y `rrss:lanzamiento`. `.gitignore`: `rrss/lanzamiento/fondos/` y `rrss/lanzamiento/salida/`.
+## Decisiones
+- JS, no Python: `scripts/marca/bolazo.mjs`, puro (devuelve cadenas SVG). Se porta el `gen.py` de referencia sin rediseñarlo.
+- Colores en `tokens/brand.json` (DTCG, hex del ticket: crema, tinta, los 6 fondos y blanco). SIN sufijo `.tokens.json`:
+  así `loadTokens` no los mete en el CSS (quedan ~160 B de presupuesto) ni en `/design`.
+- PNG con el Chromium de Playwright, se commitean. Sin dependencias nuevas; no tocar umbrales ni presupuestos.
+- Solo mascota y "Bolómetro": ningún artista, también fuera de la imagen OG actual (nombra uno).
 
 ## Pasos
-1. `brief.md` (una página, 3 referencias en palabras) y `prompts.json`: 6 prompts en inglés con marcadores `{paper}`, `{ink}`, `{red}` (nunca literales), 4:5 y "no text, no letters, no logos, no recognizable people". Verificable: test.
-2. `fondos.mjs`: POST multipart a `/accounts/{id}/ai/run/{modelo}` con `prompt`, `width`, `height`, `seed`, `input_image_0..n`; respuesta `result.image` en base64. Guarda imagen y `.json` (prompt, modelo, semilla, neuronas, fecha).
-   - Referencias: logo y muestra de color rasterizados con Playwright, menores de 512x512.
-   - Pedir 1088x1360 y recortar con `object-fit: cover`.
-   - Modelos: `flux-2-klein-4b` (230 neuronas, por defecto) y `9b` (1450, con `--final`).
-   - Presupuesto: registro por día UTC en `fondos/neuronas.json`; se corta ANTES de la llamada que pasaría de 9.000. Se anota también si la llamada falla.
-   - El token solo sale de env y nunca aparece en logs, errores ni `.json`. `--dry-run` no llama a la red ni exige credenciales.
-3. `componer.mjs`: recibe el navegador, las diapositivas y la carpeta de salida; fuentes en base64; comprueba que se cargan; `screenshot` JPEG. Sin fondo FLUX usa uno de reserva (CSS: colores de tokens + grano), así hoy salen muestras completas. Falla si un bloque de texto desborda o se sale del margen seguro.
-4. `plantillas.mjs` + `textos.json`: (1) logo y "Todos los bolos, siempre al día"; (2) agenda en España con fechas, salas y entradas; (3) filtros ciudad/estilo/fecha con captura real en móvil dibujado; (4) ciudades en lista (no mapa); (5) grupos y estilos; (6) "Enlace en la bio" y aviso de IA.
-   - (4) y (5) leen `data/bands/*.json` y `data/styles.json`: conciertos futuros, ciudad por `area ?? city`, las N más frecuentes y "y X más". "Destacados" = más conciertos futuros, desempate alfabético.
-   - Autoajuste de cuerpo de letra o salto de línea para nombres largos. Solo logo propio.
-5. `scripts/rrss-lanzamiento.mjs`: paso 3 sobre `dist/` (exige `npm run build`) con el patrón de `generar-capturas.mjs`, sin `sharp`.
-6. `pie.txt` (aviso de IA, máx. 5 hashtags, alt de las 6) y `README.md`: generar, subir el carrusel, activar "Añadir etiqueta de IA" si el fondo es fotorrealista, borrar la publicación provisional del 13-12, y pasos manuales (token con Workers AI, `CLOUDFLARE_ACCOUNT_ID`, plan Free).
-7. Generar las muestras en `notas/capturas/lanzamiento/` (6 JPEG) y pasar `python3 -m pytest -q` y `npm run check`.
+1. `tokens/brand.json` + `scripts/marca/bolazo.mjs`: `char`, caras, brazos, manos, piernas, zapatillas, accesorios, escenas,
+   filtro pegatina (`feMorphology` 16u, sombra (14,16)). Exporta al menos `logoSvg()`, `faviconSvg()` (solo cabeza,
+   con contorno más grueso y menos detalle para 16 px), `perfilSvg()`, `sceneSvg(nombre)` y `ogSvg()`.
+   Verificar: test de colores (solo los de brand.json).
+2. Reescribir `scripts/generar-iconos.mjs` (Chromium en vez de sharp): escribe `web/public/logo.svg` y `favicon.svg`;
+   PNG `favicon-16` (nuevo), `favicon-32`, `apple-touch-icon` 180 (opaco), `icon-192`, `icon-512`,
+   `icon-maskable-512` (fondo a sangre, mascota dentro del 80 %) y `og-image.png` 1200x630.
+   Anton: `@font-face` en base64 en la página y esperar `document.fonts.load` (como en `rrss-perfil.mjs`); en los SVG usar
+   `font-family="Anton"` (no "A"). Script npm `marca:iconos`. Mirar los PNG (16, 32, 180, OG) con Read.
+3. `web/index.html`: `<link>` de `favicon-16.png`. Cabecera: `<img src="/logo.svg" alt="" width height>` junto al wordmark
+   dentro de `h1.wordmark-h1`, con nombre accesible sin cambios.
+4. CSS mínimo en `web/src/styles.css` (capa `components`, unidades `em`, sin literales px/rem). Antes, borrar las reglas
+   `.brand*` (líneas 43-50; confirmar con grep que nada las usa) para liberar presupuesto, y quitar sus líneas de
+   `tests-js/tokens-baseline.json`. Verificar: `npm run build && npm run size` (CSS <= 15360 B); revisar 375 px
+   (el nombre no se parte ni desborda).
+5. `scripts/rrss-lanzamiento.mjs`: su `logo()` parsea el `logo.svg` viejo y se rompería; usar el módulo de marca.
+6. `scripts/rrss-perfil.mjs`: `photoSvg` = `perfilSvg()` (gorro de pescador, púa, chicle), cabeza y accesorios dentro
+   del círculo de recorte. Destacadas = escena + palabra en Anton, todo dentro del círculo central de 800 px:
+   agenda=groupie, entradas=móvil/pase, rumores=de reojo, web=saludo; fondos planos de la paleta.
+7. `docs/marca.md`: nombre, personalidad y tono (tuteo, gamberro sin faltar), reglas de dibujo, paleta, usos
+   correctos/incorrectos, catálogo de escenas, cómo regenerar. Actualizar `rrss/perfil` README si describe el logo viejo.
+8. `npm test`, `npm run lint`, `npm run format:check`, `npm run size`.
 
-## Tests (vitest, sin red)
-- `tests-js/rrss-fondos.test.js`: dry-run no toca el transporte; con transporte falso, multipart y `.json` correctos; corta antes de 9.000 (también acumulando entre ejecuciones); error de API sin token en el mensaje.
-- `tests-js/rrss-lanzamiento.test.js`:
-  - Sin navegador: 6 prompts con la frase obligatoria y sin colores literales; plantillas sin literales de color (`tokens-no-hardcode` solo mira `web/src/*.css`); pie con IA, máx. 5 hashtags y 6 alt.
-  - Con Chromium (`skipIf`, como rrss-perfil): 6 JPEG de 1080x1350; sin desbordes con la ciudad y el grupo más largos de `data/` forzados en (4) y (5).
+## Tests que lo demuestran
+- `tests-js/marca.test.js` (nuevo): `logo.svg` y `favicon.svg` commiteados son iguales a la salida del módulo; colores
+  solo de `brand.json`; sin `<script>` ni referencias externas; cada escena genera un SVG.
+- `static-assets.test.js`: tamaños 16/32/180/512 y `favicon-16.png` referenciado y copiado a `dist/`.
+- `rrss-perfil.test.js`: cambiar la aserción de "4 colores" por "solo paleta de marca"; tamaños iguales.
+- `rrss-lanzamiento.test.js` sigue en verde (no meter hex literales en `plantillas.mjs`).
+- Cabecera: el HTML tiene el `img` decorativo (`alt=""`) y el `h1` conserva su texto.
 
 ## Datos de internet
-Ninguno: no hace falta `investigador`.
+Ninguno; no hace falta `investigador`.
 
-## Riesgos y dudas
-- Sin comprobar con la API real: formato multipart, límites de tamaño, nombres de modelos y coste en neuronas (tomados del ticket). Queda pendiente la primera ejecución real.
-- Los fondos IA pueden traer texto o colores fuera de paleta: revisión visual antes de publicar. "Colores solo de tokens" se garantiza en el código, no en los píxeles generados.
-- 6 fondos con 9b = 8.700 neuronas: casi sin margen para repetir el mismo día.
-- En CI no hay Chromium: los tests de desbordes solo corren en local.
-- La captura y las listas cambian con los datos y la fecha: regenerar justo antes de publicar.
-- El secreto en GitHub Actions y la automatización quedan fuera (no se toca `.github/`).
-- Aviso de BOLO-121 no localizado aquí: usar la mención de IA de `rrss/perfil/textos.json`.
+## Riesgos y dudas (opción conservadora)
+- El programador necesita `gen.py` literal del orquestador. Si "móvil/pase", "reojo" o "saludo" no existen en él,
+  se componen con sus mismas piezas, sin estilo nuevo.
+- `theme_color`, `background_color`, tema de la web e iconos de navegación no cambian (el ticket no lo pide).
+- Capturas del manifest (`web/public/screenshots/`): mostrarán la cabecera antigua. Regenerar con
+  `node scripts/generar-capturas.mjs` si va sin problemas; si no, anotarlo en el PR.
+- CI sin Chromium: los PNG commiteados se comprueban por medidas, no por contenido.
+- 16 px: legibilidad solo comprobable a ojo. Rasterizado en Safari/dispositivos reales, sin verificar.
+- `lighthouse` (no bloqueante): el SVG de cabecera debe ser ligero (objetivo < 10 KB).

@@ -13,6 +13,7 @@
     "test": "vitest run",
     "prebuild": "npm run build:data && npm run build:tokens",
     "build": "vite build",
+    "marca:iconos": "node scripts/generar-iconos.mjs",
     "rrss:perfil": "node scripts/rrss-perfil.mjs",
     "rrss:fondos": "node scripts/rrss-lanzamiento.mjs fondos",
     "rrss:lanzamiento": "npm run build && node scripts/rrss-lanzamiento.mjs",

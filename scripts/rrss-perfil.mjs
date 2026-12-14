@@ -1,8 +1,9 @@
 // Instagram profile kit (BOLO-203): 5 PNGs and perfil.json in rrss/perfil/ (git-ignored).
-// Colors from tokens/color.tokens.json (light mode) and the logo; drawn with Playwright's Chromium.
+// Bolazo (scripts/marca/bolazo.mjs) and the brand colors; drawn with Playwright's Chromium.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { COLORS, profileSvg, SCENES, scenePose } from "./marca/bolazo.mjs";
 import { SITE_ORIGIN } from "../web/src/site.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -17,51 +18,30 @@ export function buildProfile(origin = SITE_ORIGIN) {
   return { ...JSON.parse(read("rrss/perfil/textos.json")), link: `${origin}/?ref=instagram` };
 }
 
-function colors() {
-  const tokens = JSON.parse(read("tokens/color.tokens.json"));
-  const find = (node, name) => {
-    if (node === null || typeof node !== "object") return undefined;
-    if (node[name]?.$value) return node[name].$value;
-    for (const child of Object.values(node)) {
-      const found = find(child, name);
-      if (found) return found;
-    }
-    return undefined;
-  };
-  return Object.fromEntries(["paper", "ink", "red"].map((name) => [name, find(tokens, name)]));
-}
+// Cover word, scene of Bolazo and ink that reads on the scene background.
+const COVERS = {
+  agenda: ["groupie", COLORS.ink],
+  entradas: ["pase", COLORS.ink],
+  rumores: ["reojo", COLORS.cream],
+  web: ["saludo", COLORS.ink],
+};
 
-// The logo without its rounded background, tinted paper, on the logo's own red.
-// The viewBox centers the drawing (50,52) and keeps its corners within 80% of the crop circle.
-function photoSvg({ paper }) {
-  const logo = read("web/public/logo.svg");
-  const background = logo.match(/<rect[^>]*rx="22"[^>]*fill="([^"]+)"[^>]*\/>/);
-  const foreground = logo.match(/<circle[^>]*fill="([^"]+)"/);
-  if (!background || !foreground) throw new Error("web/public/logo.svg has changed: check photoSvg");
-  const drawing = logo
-    .slice(logo.indexOf(">") + 1, logo.lastIndexOf("</svg>"))
-    .replace(background[0], "")
-    .replaceAll(foreground[1], paper);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="-13.5 -11.5 127 127">
-<rect x="-13.5" y="-11.5" width="127" height="127" fill="${background[1]}"/>${drawing}</svg>`;
-}
-
-// The word fits the central 800 px circle Instagram uses as the highlight cover.
-function highlightSvg(word, background, { paper }) {
+// Scene and word fit the central 800 px circle Instagram uses as the highlight cover.
+function highlightSvg(word) {
+  const [scene, color] = COVERS[word];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
-<rect width="1080" height="1920" fill="${background}"/>
-<text x="540" y="960" dy="0.36em" text-anchor="middle" font-family="Anton" font-size="170" fill="${paper}">${word.toUpperCase()}</text></svg>`;
+<rect width="1080" height="1920" fill="${SCENES[scene].bg}"/>${scenePose(scene, "translate(540 780) scale(.6)")}
+<text x="540" y="1240" dy="0.36em" text-anchor="middle" font-family="Anton" font-size="130" fill="${color}">${word.toUpperCase()}</text></svg>`;
 }
 
 export function images() {
-  const palette = colors();
   return [
-    { file: "foto-perfil.png", width: 1080, height: 1080, svg: photoSvg(palette) },
-    ...HIGHLIGHTS.map((word, i) => ({
+    { file: "foto-perfil.png", width: 1080, height: 1080, svg: profileSvg() },
+    ...HIGHLIGHTS.map((word) => ({
       file: `destacada-${word}.png`,
       width: 1080,
       height: 1920,
-      svg: highlightSvg(word, i % 2 === 0 ? palette.ink : palette.red, palette),
+      svg: highlightSvg(word),
     })),
   ];
 }
