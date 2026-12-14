@@ -8,6 +8,7 @@ import { parseArgs } from "node:util";
 import { compose, findBackground, rasterize } from "../plugins/rrss-autopiloto/componer.mjs";
 import { DRAFT_MODEL, FINAL_MODEL, generateBackgrounds } from "../plugins/rrss-autopiloto/fondos.mjs";
 import { css, slides } from "../rrss/lanzamiento/plantillas.mjs";
+import { logoSvg } from "./marca/bolazo.mjs";
 import { oklchToRgb, parseOklch } from "./color.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -35,16 +36,6 @@ export function prompts() {
     ...slide,
     prompt: slide.prompt.replace(/\{(paper|ink|red)\}/g, (_, name) => toHex(colors[name])),
   }));
-}
-
-// The logo recolored with the tokens.
-function logo() {
-  const { paper, red } = palette();
-  const svg = read("web/public/logo.svg");
-  const background = svg.match(/<rect[^>]*rx="22"[^>]*fill="([^"]+)"/)?.[1];
-  const foreground = svg.match(/<circle[^>]*fill="([^"]+)"/)?.[1];
-  if (!background || !foreground) throw new Error("web/public/logo.svg has changed: check logo()");
-  return svg.replaceAll(background, red).replaceAll(foreground, paper);
 }
 
 // Cities and bands with most upcoming concerts (ties: alphabetical).
@@ -118,7 +109,7 @@ export async function generate(browser, { outDir = join(DIR, "salida"), data = c
     family, weight,
     path: join(root, "web/public/fonts", `${family.toLowerCase()}-latin-${weight}-normal.woff2`),
   });
-  const list = slides({ texts: json("rrss/lanzamiento/textos.json"), data, logo: logo(), shot });
+  const list = slides({ texts: json("rrss/lanzamiento/textos.json"), data, logo: logoSvg(), shot });
   return compose(browser, {
     slides: list.map((slide) => ({ ...slide, background: findBackground(backgrounds, slide.id) })),
     outDir,
@@ -139,7 +130,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (!dryRun) {
       const browser = await chromium.launch();
       const swatches = Object.values(palette()).map((c) => `<div style="background:${c};height:33.4vh"></div>`).join("");
-      references = [await rasterize(browser, logo()), await rasterize(browser, swatches)];
+      references = [await rasterize(browser, logoSvg()), await rasterize(browser, swatches)];
       await browser.close();
     }
     const plan = await generateBackgrounds({

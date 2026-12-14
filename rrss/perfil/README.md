@@ -9,7 +9,7 @@ La API de Instagram no permite cambiar el perfil: se genera aquí y se sube a ma
     npm run rrss:perfil
 
 Deja en esta carpeta `foto-perfil.png`, `destacada-{agenda,entradas,rumores,web}.png` y `perfil.json`.
-No se suben a git: salen siempre de `tokens/`, `web/public/logo.svg`, la fuente Anton, `textos.json` (aquí se editan los textos) y `scripts/rrss-perfil.mjs`
+No se suben a git: salen siempre de `tokens/`, `scripts/marca/bolazo.mjs` (Bolazo, ver `docs/marca.md`), la fuente Anton, `textos.json` (aquí se editan los textos) y `scripts/rrss-perfil.mjs`
 (Anton, licencia OFL en `web/public/fonts/LICENSES/`). Pasa los PNG al móvil (AirDrop, Drive…).
 
 ## Subir desde el móvil

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { chromium } from "@playwright/test";
 import { afterAll, describe, expect, it } from "vitest";
 import { buildProfile, generate, images, LIMITS } from "../scripts/rrss-perfil.mjs";
+import { COLORS } from "../scripts/marca/bolazo.mjs";
 import { SITE_ORIGIN } from "../web/src/site.js";
 
 // The CI tests job has no Chromium: only the real drawing is skipped there.
@@ -30,11 +31,11 @@ describe("Instagram profile kit", () => {
     expect(buildProfile("https://example.org").link).toBe("https://example.org/?ref=instagram");
   });
 
-  it("defines image sizes and uses only paper, ink, red and the logo", () => {
+  it("defines image sizes and uses only brand colors", () => {
     expect(Object.fromEntries(images().map((i) => [i.file, [i.width, i.height]]))).toEqual(SIZES);
     const used = images().flatMap((i) => i.svg.match(/(?:fill|stroke)="[^"]+"/g));
-    const values = new Set(used.map((a) => a.split('"')[1]).filter((v) => v !== "none"));
-    expect(values.size).toBe(4); // paper, ink, red and the logo red
+    const values = used.map((a) => a.split('"')[1]).filter((v) => v !== "none" && !v.startsWith("url("));
+    for (const value of values) expect(Object.values(COLORS)).toContain(value);
   });
 
   it.skipIf(!browser)("generates PNGs with exact sizes and perfil.json", async () => {

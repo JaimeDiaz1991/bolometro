@@ -20,6 +20,7 @@ h2{font-size:92px;line-height:1.12;text-wrap:balance}
 .big li{font-size:130px;line-height:1.2;border-bottom:8px solid var(--ink)}
 .rows li{font-size:64px;line-height:1.25;white-space:nowrap;overflow:hidden;border-bottom:4px solid var(--ink)}
 .logo{width:220px;height:220px}
+.logo svg{display:block;width:100%;height:100%}
 .push{margin-top:auto}
 .phone{align-self:center;width:390px;height:812px;padding:16px;border-radius:56px;background:var(--ink);box-shadow:16px 16px 0 var(--red)}
 .phone img,.phone div{display:block;width:100%;height:100%;border-radius:42px;background:var(--paper);object-fit:cover;object-position:top}`;
