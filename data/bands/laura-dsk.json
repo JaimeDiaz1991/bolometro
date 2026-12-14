@@ -1,0 +1,42 @@
+{
+  "slug": "laura-dsk",
+  "name": "Laura DSK",
+  "styles": {
+    "primary": "punk",
+    "secondary": []
+  },
+  "updated_on": "2026-12-14",
+  "sources": [
+    "https://www.instagram.com/elpuntazo_gorrinodesananton/p/De7dI2mxLWG/",
+    "https://www.instagram.com/elpuntazo_gorrinodesananton/p/Dfo49EcxyA3/",
+    "https://www.ticketvip.es/evento-entradas-festival-gorrino-villamalea-2027"
+  ],
+  "social": {
+    "instagram": "https://www.instagram.com/laura_dska/"
+  },
+  "concerts": [
+    {
+      "date": "2027-01-16",
+      "time": null,
+      "doors": "18:00",
+      "city": "Villamalea",
+      "area": "Albacete",
+      "venue": "Frontón Cubierto de Villamalea",
+      "festival": "gorrino-de-san-anton-2027",
+      "ticket_url": "https://www.ticketvip.es/evento-entradas-festival-gorrino-villamalea-2027",
+      "source": "https://www.instagram.com/elpuntazo_gorrinodesananton/p/De7dI2mxLWG/",
+      "checked_on": "2026-12-14",
+      "notes": "Inicio de conciertos a las 18:30; horario de cada grupo por confirmar. Taquilla: 30 €. Abono 2 días: 32 €.",
+      "price": {
+        "min": 25,
+        "max": 25,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "fees": 2.5,
+        "source": "https://www.ticketvip.es/evento-entradas-festival-gorrino-villamalea-2027",
+        "checked_on": "2026-12-14"
+      }
+    }
+  ]
+}
