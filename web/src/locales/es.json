@@ -349,7 +349,7 @@
   "festivalTitle": "Bolómetro · Cartel de {{festival}}",
   "festivalDescription": "Fechas, recinto, cartel y abono de {{festival}}.",
   "festivalPage": "Ver festival",
-  "festivalPageFor": "Ver el festival de {{city}}, {{date}}",
+  "festivalPageFor": "Ver festival de {{city}}, {{date}}",
   "festivalWebsite": "Web oficial",
   "festivalPass": "Abono",
   "festivalDayTickets": "Entradas de día",

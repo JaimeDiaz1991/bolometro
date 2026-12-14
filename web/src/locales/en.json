@@ -349,7 +349,7 @@
   "festivalTitle": "Bolómetro · Lineup of {{festival}}",
   "festivalDescription": "Dates, venue, lineup and pass of {{festival}}.",
   "festivalPage": "View festival",
-  "festivalPageFor": "View the festival in {{city}}, {{date}}",
+  "festivalPageFor": "View festival in {{city}}, {{date}}",
   "festivalWebsite": "Official website",
   "festivalPass": "Pass",
   "festivalDayTickets": "Day tickets",
