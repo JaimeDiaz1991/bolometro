@@ -1,0 +1,34 @@
+{
+  "slides": [
+    {
+      "id": "01-portada",
+      "seed": 2061,
+      "prompt": "Screen-printed gig poster background, flat inks limited to paper {paper}, ink {ink} and red {red}, heavy grain and slight misregistration. A concert stage with light beams seen from the back of the hall. Vertical 4:5 composition with calm empty areas. No text, no letters, no logos, no recognizable people."
+    },
+    {
+      "id": "02-agenda",
+      "seed": 2062,
+      "prompt": "Screen-printed gig poster background, flat inks limited to paper {paper}, ink {ink} and red {red}, heavy grain and slight misregistration. Abstract torn paper strips and halftone dots, like layered street posters with blank surfaces. Vertical 4:5 composition with calm empty areas. No text, no letters, no logos, no recognizable people."
+    },
+    {
+      "id": "03-filtros",
+      "seed": 2063,
+      "prompt": "Screen-printed gig poster background, flat inks limited to paper {paper}, ink {ink} and red {red}, heavy grain and slight misregistration. A stylized equalizer and level meter made of blocky bars along the bottom edge. Vertical 4:5 composition with calm empty areas. No text, no letters, no logos, no recognizable people."
+    },
+    {
+      "id": "04-ciudades",
+      "seed": 2064,
+      "prompt": "Screen-printed gig poster background, flat inks limited to paper {paper}, ink {ink} and red {red}, heavy grain and slight misregistration. A night skyline silhouette of generic rooftops under a large halftone sun. Vertical 4:5 composition with calm empty areas. No text, no letters, no logos, no recognizable people."
+    },
+    {
+      "id": "05-grupos",
+      "seed": 2065,
+      "prompt": "Screen-printed gig poster background, flat inks limited to paper {paper}, ink {ink} and red {red}, heavy grain and slight misregistration. Silhouettes of a drum kit, amplifiers and microphone stands on an empty stage. Vertical 4:5 composition with calm empty areas. No text, no letters, no logos, no recognizable people."
+    },
+    {
+      "id": "06-cierre",
+      "seed": 2066,
+      "prompt": "Screen-printed gig poster background, flat inks limited to paper {paper}, ink {ink} and red {red}, heavy grain and slight misregistration. A crowd seen from behind with raised hands facing bright stage lights. Vertical 4:5 composition with calm empty areas. No text, no letters, no logos, no recognizable people."
+    }
+  ]
+}

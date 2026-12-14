@@ -34,3 +34,5 @@ web/src/tokens.generated.css
 # kit de perfil de Instagram (BOLO-203)
 rrss/perfil/*.png
 rrss/perfil/perfil.json
+rrss/lanzamiento/fondos/
+rrss/lanzamiento/salida/
