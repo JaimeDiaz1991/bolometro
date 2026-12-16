@@ -1,4 +1,5 @@
 // Bolazo (BOLO-209): single source for the mascot and its committed files.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as brand from "../scripts/marca/bolazo.mjs";
@@ -13,6 +14,13 @@ const all = [
 const html = readFileSync("web/index.html", "utf8");
 
 describe("brand", () => {
+  it("preserves the original Bolazo portrait from BOLO-220", () => {
+    const portrait = readFileSync("marca/bolazo.jpg");
+    expect(createHash("sha256").update(portrait).digest("hex")).toBe(
+      "42076a4cf81953834fceea653f1ced1f4e0b81f18ba6c7b6ee5c40b77aa1f3ff",
+    );
+  });
+
   it("committed SVGs match the module (run npm run marca:iconos)", () => {
     expect(readFileSync("web/public/logo.svg", "utf8")).toBe(brand.logoSvg());
     expect(readFileSync("web/public/favicon.svg", "utf8")).toBe(brand.faviconSvg());
