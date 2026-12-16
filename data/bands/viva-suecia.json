@@ -33,11 +33,12 @@
         "door_min": null,
         "fees": null,
         "source": "https://feverup.com/m/531128",
-        "checked_on": "2026-12-07"
+        "checked_on": "2026-12-15"
       },
       "ticket_check": {
         "state": "ok",
-        "checked_on": "2026-12-07",
+        "availability": "on_sale",
+        "checked_on": "2026-12-15",
         "source": "https://feverup.com/m/531128"
       }
     }
