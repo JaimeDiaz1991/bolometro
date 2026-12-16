@@ -5,8 +5,19 @@ Bolazo es la mascota de Bolómetro: un bolo con cara, fan de primera fila, que s
 La web y el proyecto siguen llamándose «Bolómetro»; «Bolazo» es el personaje.
 Tono: de tú, directo y gamberro sin faltar. Se ríe con el público, nunca de un artista, una sala o una persona.
 
+## Fuentes oficiales de Bolómetro
+
+| Para qué | Archivo y uso |
+| --- | --- |
+| Retrato de Bolazo con sombrero azul y chicle | [JPG original de BOLO-220](../marca/bolazo.jpg) (1080 × 1080). Conserva el original aportado y trabaja sobre una copia para preparar recortes o cambiar el tamaño. |
+| Logo de la cabecera | [logo.svg](../web/public/logo.svg), generado por `logoSvg()`. Úsalo junto al nombre de Bolómetro. |
+| Icono de pestaña | [favicon.svg](../web/public/favicon.svg), generado por `faviconSvg()` para tamaños pequeños. |
+| Nuevas escenas y cambios en los logos | Edita el [generador de Bolazo](../scripts/marca/bolazo.mjs) y la [paleta](../tokens/brand.json) según corresponda. Sigue los pasos de [regeneración](#cómo-regenerar). |
+
+El retrato se conserva fuera de la web. El generador produce sus propias variantes y deja el JPG intacto.
+
 ## Reglas de dibujo
-- Todo sale de `scripts/marca/bolazo.mjs`: no se retocan los SVG ni los PNG a mano.
+- Regenera los SVG y PNG después de cada cambio. Evita retocar los archivos generados a mano.
 - Silueta de bolo crema `#fff6e8` con contorno tinta `#16120f` de 13 u (en el favicon, más grueso).
 - Siempre **dos rayas en el cuello**, del color de la variante.
 - Cara con actitud: párpado a media asta, de reojo, lengua fuera, gritos, corazones.
