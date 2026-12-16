@@ -6,7 +6,7 @@
 # What it does: Claude reads the diff, leaves inline comments and returns a structured verdict.
 # - APROBADO           -> the bot approves the PR (Actions must be allowed to approve PRs in the repo).
 # - CAMBIOS NECESARIOS -> requests changes and the "revision-claude" check fails.
-# It is INFORMATIVE: not a required check of the ruleset, so it does not block the dispatcher auto-merge.
+# Required on main. Skip early HTTP 429 errors only (ARQ-190).
 #
 # Security: `pull_request` event (never `pull_request_target`). It does not run on fork or Dependabot
 # PRs (they would not have the secret). Claude is read-only: it never runs PR code.
@@ -48,6 +48,7 @@ jobs:
           persist-credentials: false
 
       - name: Revisión
+        continue-on-error: true
         id: claude
         if: env.TIENE_TOKEN == 'true'
         uses: anthropics/claude-code-action@9f8ede8e419ef9c96137a6e6da7e943d25a08412 # v1.0.292
@@ -70,8 +71,31 @@ jobs:
             --allowedTools "Read,Glob,Grep,Bash(gh pr diff:*),Bash(gh pr view:*),mcp__github_inline_comment__create_inline_comment"
             --json-schema '{"type":"object","properties":{"veredicto":{"type":"string","enum":["APROBADO","CAMBIOS_NECESARIOS"]},"resumen":{"type":"string"}},"required":["veredicto","resumen"]}'
 
+      - name: Check for an early Claude quota error (ARQ-190)
+        id: quota
+        if: steps.claude.outcome == 'failure'
+        env:
+          REPORT: ${{ steps.claude.outputs.execution_file }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f "$REPORT" ]] && jq -e '
+            [.[] | select(.type == "result")] | last |
+            .is_error == true and .api_error_status == 429 and
+            .num_turns <= 1 and .total_cost_usd == 0 and
+            (.modelUsage | length) == 0 and
+            (.usage.output_tokens // 0) == 0
+          ' "$REPORT" >/dev/null; then
+            echo "limited=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::Claude returned HTTP 429 before generating tokens. Skipping automatic review."
+            echo "Claude review skipped (HTTP 429 before token generation)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::Claude review failed without a confirmed early HTTP 429."
+            exit 1
+          fi
+
       - name: Publicar veredicto
-        if: env.TIENE_TOKEN == 'true'
+        if: env.TIENE_TOKEN == 'true' && steps.quota.outputs.limited != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ github.event.pull_request.number }}
