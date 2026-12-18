@@ -16,7 +16,7 @@ for (const [path, notice] of [["/", "Sin conexión"], ["/en", "You are offline"]
     await context.setOffline(true);
     await page.reload();
     // The notice only appears with the copy served by the service worker: it proves the network is really cut
-    await expect(page.locator("#listing .stale")).toContainText(notice);
+    await expect(page.locator("#listing div.stale")).toContainText(notice);
     await expect(page.locator("li.concert").first()).toBeVisible();
 
     await page.goto("/bands/any-band");
@@ -37,6 +37,6 @@ test("style filter without network shows the whole saved agenda", async ({ page,
   });
   await context.setOffline(true);
   await page.goto("/?estilo=metal");
-  await expect(page.locator("#listing .stale")).toContainText("Sin conexión");
+  await expect(page.locator("#listing div.stale")).toContainText("Sin conexión");
   await expect(page.locator("li.concert").first()).toBeVisible();
 });
