@@ -1,0 +1,15 @@
+{
+  "project": "bolometro",
+  "enabled": true,
+  "weekdays": [
+    0,
+    2,
+    4
+  ],
+  "pillars": [
+    "Aventuras de Bolazo",
+    "Plan de fin de semana verificado",
+    "Trucos de agenda"
+  ],
+  "style": "Cartel 2D de colores planos. Bolazo es el bolo crema de la foto, con sombrero azul de cinta lima, pendiente lima, dos rayas negras al cuello, guantes blancos y contorno negro de pegatina con borde blanco. Conserva el sombrero y el pendiente en todos los planos. Plano medio frontal, móvil negro sin marca en su mano derecha a la izquierda de la imagen, pantalla hacia él. Deja libre el tercio superior. Sin letras, cifras, logotipos ni otros personajes."
+}
