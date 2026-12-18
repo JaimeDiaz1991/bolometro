@@ -1,9 +1,9 @@
 // BOLO-148 (B): tickets block of the concert page at 375 px (npm run test:e2e). Fake clock; fixtures with the real API
 // shape (band {name, slug}, valid dates with padStart, distinct dates and cities). The API response is intercepted;
-// the URL uses a real slug so the Worker serves the page.
-import { expect, test } from "@playwright/test";
+// the URL uses a slug of the fixture data so the Worker serves the page. The clock is the default one (FIXED_NOW).
+import { expect, test } from "./helpers/test.js";
 import { expectNoSeriousViolations } from "./helpers/axe.js";
-import { open, realTargets, seedStorage } from "./helpers/page.js";
+import { open, fixtureTargets, seedStorage } from "./helpers/page.js";
 
 const concert = (n, extra = {}) => ({
   slug: `grupo-${n}`, band: { name: `Grupo ${n}`, slug: `grupo-${n}` }, city: `Ciudad ${n}`, venue: `Sala ${n}`,
@@ -29,11 +29,10 @@ const FICHAS = {
 };
 
 let slug;
-test.beforeEach(async ({ page, request }) => {
-  slug = (await realTargets(request)).concert;
+test.beforeEach(async ({ page }) => {
+  slug = fixtureTargets().concert;
   await seedStorage(page);
-  // 09:00 in Madrid (08:00 UTC): one hour before the general sale of "venta"
-  await page.clock.install({ time: new Date("2026-12-10T08:00:00Z") });
+  // The default clock (FIXED_NOW, 09:00 in Madrid): one hour before the general sale of "venta"
   await page.setViewportSize({ width: 375, height: 800 });
 });
 

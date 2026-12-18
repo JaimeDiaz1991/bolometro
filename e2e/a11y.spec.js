@@ -1,7 +1,7 @@
 // axe (WCAG 2.2 AA) sobre las rutas clave. Falla con violaciones serious/critical.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./helpers/test.js";
 import { expectNoSeriousViolations } from "./helpers/axe.js";
-import { open, realTargets, seedStorage } from "./helpers/page.js";
+import { open, fixtureTargets, seedStorage } from "./helpers/page.js";
 
 const routes = (t) => [
   ["home", "/"],
@@ -13,8 +13,8 @@ const routes = (t) => [
 ];
 
 for (const [name, index] of [["home", 0], ["band", 1], ["style", 2], ["favorites", 3], ["concert", 4], ["accessibility", 5]]) {
-  test(`axe: ${name}`, async ({ page, request }, testInfo) => {
-    const targets = await realTargets(request);
+  test(`axe: ${name}`, async ({ page }, testInfo) => {
+    const targets = fixtureTargets();
     const [, path] = routes(targets)[index];
     await seedStorage(page, { favorites: [targets.band] });
     await open(page, path);

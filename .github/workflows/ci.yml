@@ -1,5 +1,6 @@
 # CI: Python and JS tests, front build and Worker bundling on every PR and push to main.
 # a11y: Playwright + axe e2e (WCAG 2.2 AA).
+# e2e-time-travel (BOLO-233, manual only): the same e2e under faketime +1/+30/+365 days; does not gate the deploy.
 # lighthouse (BOLO-97, only on pull_request): size budget + Lighthouse CI (LCP, CLS, TBT, JS/CSS size) against `wrangler dev --local`.
 # Deploy: the "deploy" job publishes to Cloudflare on every push to main if the tests and a11y pass.
 # The job is called "tests", as in agentes-lab, so the dispatcher treats it the same way.
@@ -71,6 +72,33 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  # BOLO-233: the e2e with the system date moved forward (libfaketime). Manual only; it does not gate the deploy.
+  # The e2e fix the date themselves (fixtures + fixed clock): the result must be the same as without faketime.
+  e2e-time-travel:
+    name: e2e-time-travel (+${{ matrix.days }}d)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        days: [1, 30, 365]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update && sudo apt-get install -y faketime
+      - run: npm run test:e2e:install
+      - run: faketime -f "+${{ matrix.days }}d" npm run test:e2e
+        env:
+          CI: "true"
+          FAKETIME_DONT_FAKE_MONOTONIC: "1"
 
   # Performance (BOLO-97): bundle size budget (gzip) and Lighthouse CI (mobile, Slow 4G, median of 3 runs). Budgets live in lighthouserc.json.
   lighthouse:

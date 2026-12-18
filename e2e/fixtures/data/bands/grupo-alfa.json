@@ -1,0 +1,100 @@
+{
+  "slug": "grupo-alfa",
+  "name": "Grupo Alfa",
+  "styles": {
+    "primary": "punk",
+    "secondary": []
+  },
+  "updated_on": "2026-12-08",
+  "sources": [
+    "https://fuente.example/grupo-alfa"
+  ],
+  "concerts": [
+    {
+      "date": "2026-12-10",
+      "time": "21:00",
+      "doors": "20:00",
+      "city": "Madrid",
+      "venue": "Sala Ejemplo Centro",
+      "ticket_url": "https://entradas.example/grupo-alfa-madrid-sala-ejemplo-centro-2026-12-10",
+      "source": "https://fuente.example/grupo-alfa-madrid-sala-ejemplo-centro-2026-12-10",
+      "checked_on": "2026-12-08",
+      "price": {
+        "min": 15,
+        "max": 20,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "fees": 1.5,
+        "source": "https://entradas.example/grupo-alfa-madrid-sala-ejemplo-centro-2026-12-10",
+        "checked_on": "2026-12-08"
+      }
+    },
+    {
+      "date": "2026-12-19",
+      "time": "21:00",
+      "doors": "20:00",
+      "city": "Valencia",
+      "venue": "Sala Ejemplo Turia",
+      "ticket_url": "https://entradas.example/grupo-alfa-valencia-sala-ejemplo-turia-2026-12-19",
+      "source": "https://fuente.example/grupo-alfa-valencia-sala-ejemplo-turia-2026-12-19",
+      "checked_on": "2026-12-08",
+      "price": {
+        "min": 15,
+        "max": 20,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "fees": 1.5,
+        "source": "https://entradas.example/grupo-alfa-valencia-sala-ejemplo-turia-2026-12-19",
+        "checked_on": "2026-12-08"
+      },
+      "sale": {
+        "on_sale_at": "2026-12-11T10:00",
+        "source": "https://fuente.example/venta-alfa",
+        "checked_on": "2026-12-08"
+      }
+    },
+    {
+      "date": "2027-01-15",
+      "time": "21:00",
+      "doors": "20:00",
+      "city": "Barcelona",
+      "area": "Barcelona",
+      "venue": "Sala Ejemplo Mar",
+      "ticket_url": "https://entradas.example/grupo-alfa-barcelona-sala-ejemplo-mar-2027-01-15",
+      "source": "https://fuente.example/grupo-alfa-barcelona-sala-ejemplo-mar-2027-01-15",
+      "checked_on": "2026-12-08",
+      "price": {
+        "min": 15,
+        "max": 20,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "fees": 1.5,
+        "source": "https://entradas.example/grupo-alfa-barcelona-sala-ejemplo-mar-2027-01-15",
+        "checked_on": "2026-12-08"
+      }
+    },
+    {
+      "date": "2027-06-12",
+      "time": "21:00",
+      "doors": "20:00",
+      "city": "Madrid",
+      "venue": "Sala Ejemplo Centro",
+      "ticket_url": "https://entradas.example/grupo-alfa-madrid-sala-ejemplo-centro-2027-06-12",
+      "source": "https://fuente.example/grupo-alfa-madrid-sala-ejemplo-centro-2027-06-12",
+      "checked_on": "2026-12-08",
+      "price": {
+        "min": 15,
+        "max": 20,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "fees": 1.5,
+        "source": "https://entradas.example/grupo-alfa-madrid-sala-ejemplo-centro-2027-06-12",
+        "checked_on": "2026-12-08"
+      }
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 // WCAG 2.5.8 (áreas táctiles de al menos 24x24 px), 2.4.11 (foco no oculto) y 1.4.10 (reflow a 320 px).
 // Axe ya lleva `target-size`; estos tests lo hacen explícito y cubren el reflow y el foco.
-import { test, expect } from "@playwright/test";
-import { open, realTargets, seedStorage } from "./helpers/page.js";
+import { test, expect } from "./helpers/test.js";
+import { open, fixtureTargets, seedStorage } from "./helpers/page.js";
 
 const MIN = 24;
 
@@ -29,8 +29,8 @@ async function smallTargets(page) {
   }, MIN);
 }
 
-test("áreas táctiles de 24x24 px o más", async ({ page, request }) => {
-  const targets = await realTargets(request);
+test("áreas táctiles de 24x24 px o más", async ({ page }) => {
+  const targets = fixtureTargets();
   await seedStorage(page, { favorites: [targets.band] });
   for (const path of ["/", `/bands/${targets.band}`, `/conciertos/${targets.concert}`, "/favorites", "/accesibilidad"]) {
     await open(page, path);
@@ -38,8 +38,8 @@ test("áreas táctiles de 24x24 px o más", async ({ page, request }) => {
   }
 });
 
-test("reflow a 320 px sin scroll horizontal", async ({ page, request }) => {
-  const targets = await realTargets(request);
+test("reflow a 320 px sin scroll horizontal", async ({ page }) => {
+  const targets = fixtureTargets();
   await seedStorage(page);
   await page.setViewportSize({ width: 320, height: 640 });
   for (const path of ["/", `/conciertos/${targets.concert}`, "/accesibilidad"]) {

@@ -1,5 +1,5 @@
 // HTML nativo (BOLO-93): menú «⋯» (popover) y diálogo de compartir con teclado real en Chromium.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./helpers/test.js";
 import { open, seedStorage } from "./helpers/page.js";
 
 test("menú «⋯»: Enter abre, Tab recorre las opciones, Esc cierra y el foco vuelve al botón", async ({ page }) => {

@@ -1,6 +1,6 @@
 // BOLO-148: the row of the agenda with the sale state (npm run test:e2e). Fake clock; fixtures with the real API shape
 // (band {name, slug}, valid dates with padStart, distinct dates and cities so the concerts do not collapse).
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./helpers/test.js";
 import { expectNoSeriousViolations } from "./helpers/axe.js";
 import { open, seedStorage } from "./helpers/page.js";
 
@@ -25,8 +25,7 @@ const STAMP_GAP_PX = 12;
 
 test.beforeEach(async ({ page }) => {
   await seedStorage(page);
-  // 09:00 in Madrid (08:00 UTC): one hour before the sale of concert 2
-  await page.clock.install({ time: new Date("2026-12-10T08:00:00Z") });
+  // The default clock (FIXED_NOW, 09:00 in Madrid): one hour before the sale of concert 2
   await page.route("**/api/concerts*", (route) =>
     route.fulfill({ json: { concerts: FIXTURE, updated_on: "2026-12-09", sources: [] } }));
   await page.setViewportSize({ width: 375, height: 800 });

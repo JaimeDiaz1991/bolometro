@@ -1,5 +1,5 @@
 // BOLO-113: layout across widths. Not part of `npm test`: `npm run test:e2e`.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./helpers/test.js";
 import { open, seedStorage } from "./helpers/page.js";
 
 const measure = (page) =>

@@ -252,8 +252,9 @@ export function renderStyleChips({ styles, styleName, filters, update }) {
       // Without `concerts` in the API nothing is disabled
       const n = Number.isInteger(concerts) ? concerts : undefined;
       const none = n === 0 && filters.style !== slug;
-      const node = chip(slug, n === undefined ? styleName(slug) : `${styleName(slug)} ${n}`,
-        none ? { "aria-label": `${styleName(slug)}, ${t("styleNoConcerts")}` } : {});
+      const text = n === undefined ? styleName(slug) : `${styleName(slug)} ${n}`;
+      // The name starts with the visible text (WCAG 2.5.3), then the reason
+      const node = chip(slug, text, none ? { "aria-label": `${text}, ${t("styleNoConcerts")}` } : {});
       node.disabled = none;
       return node;
     }));

@@ -1,7 +1,7 @@
 // BOLO-152: bottom nav on mobile (375x667). Not part of `npm test`: `npm run test:e2e`.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./helpers/test.js";
 import { expectNoSeriousViolations } from "./helpers/axe.js";
-import { open, realTargets, seedStorage } from "./helpers/page.js";
+import { open, fixtureTargets, seedStorage } from "./helpers/page.js";
 
 const nav = (page) => page.locator("body > nav.site-nav");
 
@@ -23,8 +23,8 @@ test.describe("bottom nav", () => {
     });
   }
 
-  test("a concert page marks nothing", async ({ page, request }) => {
-    const { concert } = await realTargets(request);
+  test("a concert page marks nothing", async ({ page }) => {
+    const { concert } = fixtureTargets();
     await open(page, `/conciertos/${concert}`);
     await expect(nav(page).locator("[aria-current]")).toHaveCount(0);
   });
