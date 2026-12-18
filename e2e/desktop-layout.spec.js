@@ -7,6 +7,13 @@ const measure = (page) =>
     const width = document.documentElement.clientWidth;
     const outside = [...document.querySelectorAll("#concerts .concert, #concerts .concert *, .site-header *, .filters > *")]
       .filter((node) => !node.closest("[popover], dialog, [role=listbox]"))
+      // Clipped by an ancestor (e.g. the stale provenance line with ellipsis, BOLO-116): the ancestor is measured itself
+      .filter((node) => {
+        for (let up = node.parentElement; up && up !== document.body; up = up.parentElement) {
+          if (["hidden", "clip"].includes(getComputedStyle(up).overflowX)) return false;
+        }
+        return true;
+      })
       .filter((node) => {
         const r = node.getBoundingClientRect();
         return r.width > 1 && (r.right > width + 1 || r.left < -1);
