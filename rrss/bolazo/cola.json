@@ -1,0 +1,43 @@
+{
+  "project": "bolometro",
+  "id": "cola-503",
+  "title": "He entrado. ¿A dónde?",
+  "caption": "Yo quería entrar al concierto. Entré en la cola. 🫠\n\nUna aventura de Bolazo inspirada en la venta del 16 de diciembre para el homenaje a Supersubmarina. Recreación humorística. El 0 % lo calculó mi autoestima.\n\n¿En qué puesto te tocó esperar? #Bolómetro #Bolazo",
+  "shots": [
+    {
+      "seconds": 4,
+      "overlay": "10:00 · A por entradas",
+      "prompt": "La pompa crece mientras Bolazo mira el móvil de reojo. Al tercer tic pulsa una sola vez. Mantén la pompa inflada.",
+      "sound": "Tres tics secos y un clic.",
+      "still": "Fondo amarillo. Mirada de reojo al móvil, ceja levantada y pequeña pompa de chicle rosa. Pulgar a punto de tocar la pantalla."
+    },
+    {
+      "seconds": 4,
+      "overlay": "503 · Servicio no disponible",
+      "prompt": "Un destello coral sale del móvil y la pompa estalla. Bolazo abre la boca de golpe y sacude el teléfono como un salero. Pausa incrédula.",
+      "sound": "Pitido grave y traqueteo.",
+      "still": "Fondo naranja. Pompa rosa inflada, mirada confiada, teléfono vertical, mano libre relajada."
+    },
+    {
+      "seconds": 4,
+      "overlay": "Enlace actualizado · ¡He entrado!",
+      "prompt": "Fondo lima. El móvil vibra, Bolazo toca la pantalla una vez, los ojos se vuelven corazones, salta con el puño libre en alto y aterriza.",
+      "sound": "Doble campana y comienzo de fanfarria propia.",
+      "still": "Fondo lima. Sin pompa. Cejas fruncidas, pulgar suspendido sobre el móvil. Puño libre a la altura de la cintura."
+    },
+    {
+      "seconds": 4,
+      "overlay": "Tu puesto en la cola · 50.000",
+      "prompt": "Fondo azul. Bolazo sigue con el puño arriba. Abre mucho la boca, baja el brazo muy despacio y acerca el móvil a los ojos. Sostén la reacción.",
+      "sound": "La fanfarria se corta en seco. Grillos.",
+      "still": "Fondo azul eléctrico. Posa victorioso, ojos de corazón y puño libre en alto, sin pompa."
+    },
+    {
+      "seconds": 4,
+      "overlay": "Mis posibilidades, según yo · 0 %",
+      "prompt": "Bolazo mira a cámara con media sonrisa resignada. Se encoge de hombros. Tras una pausa vuelve a mirar el teléfono e infla una pequeña pompa rosa para enlazar con el inicio.",
+      "sound": "Globo que se desinfla. Vuelve el tic inicial.",
+      "still": "Fondo rosa. Mirada abatida al móvil a la altura del pecho, hombros bajos, mano libre abierta. Sin pompa."
+    }
+  ]
+}
