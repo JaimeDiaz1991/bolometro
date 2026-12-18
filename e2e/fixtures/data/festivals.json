@@ -1,0 +1,24 @@
+{
+  "festivals": [
+    {
+      "slug": "festival-ejemplo-2027",
+      "name": "Festival Ejemplo",
+      "city": "Valencia",
+      "venue": "Recinto Ejemplo",
+      "start_date": "2027-01-22",
+      "end_date": "2027-01-23",
+      "website": "https://festival.example/",
+      "checked_on": "2026-12-08",
+      "sources": [
+        "https://festival.example/cartel"
+      ],
+      "pass": {
+        "url": "https://festival.example/abono",
+        "price": {
+          "amount": 40,
+          "currency": "EUR"
+        }
+      }
+    }
+  ]
+}

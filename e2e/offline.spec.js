@@ -1,6 +1,6 @@
 // BOLO-179: with the network cut, last agenda on / and /en, and the offline page elsewhere.
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./helpers/test.js";
 
 test.use({ serviceWorkers: "allow" });
 

@@ -1,0 +1,34 @@
+{
+  "slug": "grupo-epsilon",
+  "name": "Grupo Epsilon",
+  "styles": {
+    "primary": "metal",
+    "secondary": []
+  },
+  "updated_on": "2026-12-08",
+  "sources": [
+    "https://fuente.example/grupo-epsilon"
+  ],
+  "concerts": [
+    {
+      "date": "2026-11-20",
+      "time": "21:00",
+      "doors": "20:00",
+      "city": "Madrid",
+      "venue": "Sala Ejemplo Norte",
+      "ticket_url": "https://entradas.example/grupo-epsilon-madrid-sala-ejemplo-norte-2026-11-20",
+      "source": "https://fuente.example/grupo-epsilon-madrid-sala-ejemplo-norte-2026-11-20",
+      "checked_on": "2026-11-15",
+      "price": {
+        "min": 15,
+        "max": 20,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "fees": 1.5,
+        "source": "https://entradas.example/grupo-epsilon-madrid-sala-ejemplo-norte-2026-11-20",
+        "checked_on": "2026-11-15"
+      }
+    }
+  ]
+}

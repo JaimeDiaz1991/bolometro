@@ -1,11 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./helpers/test.js";
+import { fixtureTargets } from "./helpers/page.js";
 
 // BOLO-173: without JavaScript the concerts are already in the HTML
 test.use({ javaScriptEnabled: false });
 
-test("home and band page, ES and EN, show concerts without JS", async ({ page, request }) => {
-  const { concerts } = await (await request.get("/api/concerts")).json();
-  const { slug } = concerts[0].band;
+test("home and band page, ES and EN, show concerts without JS", async ({ page }) => {
+  const slug = fixtureTargets().band;
   for (const path of ["/", "/en", `/bands/${slug}`, `/en/bands/${slug}`]) {
     await page.goto(path);
     await expect(page.locator("#listing li.concert").first()).toBeVisible();
@@ -14,9 +14,8 @@ test("home and band page, ES and EN, show concerts without JS", async ({ page, r
 });
 
 // BOLO-174: style, favorites and 404
-test("style, favorites and 404, ES and EN, have content without JS", async ({ page, request }) => {
-  const { styles } = await (await request.get("/api/styles")).json();
-  const { slug } = styles.find((s) => s.concerts > 0);
+test("style, favorites and 404, ES and EN, have content without JS", async ({ page }) => {
+  const slug = fixtureTargets().style;
   for (const prefix of ["", "/en"]) {
     await page.goto(`${prefix}/styles/${slug}`);
     await expect(page.locator("#listing li.concert").first()).toBeVisible();
@@ -30,10 +29,7 @@ test("style, favorites and 404, ES and EN, have content without JS", async ({ pa
 
 // BOLO-175: GET filter form
 test("home filters work without JS, ES and EN", async ({ page, request }) => {
-  const { concerts } = await (await request.get("/api/concerts")).json();
-  const city = concerts[0].area ?? concerts[0].city;
-  const { styles } = await (await request.get("/api/styles")).json();
-  const style = styles.find((s) => s.concerts > 0).slug;
+  const { city, style } = fixtureTargets();
   for (const [path, apply] of [["/", "Filtrar"], ["/en", "Filter"]]) {
     const send = () => page.getByRole("button", { name: apply, exact: true }).click();
     const rows = page.locator("#listing li.concert");

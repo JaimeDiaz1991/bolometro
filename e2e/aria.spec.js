@@ -1,7 +1,7 @@
 // Instantáneas ARIA de los componentes con nombres accesibles. Solo escritorio claro: la estructura no cambia con el tema.
 // No existen ni el menú «⋯» ni un diálogo de compartir: compartir es un botón (Web Share API o copia del enlace con aviso en una región role=status).
-import { test, expect } from "@playwright/test";
-import { open, realTargets, seedStorage } from "./helpers/page.js";
+import { test, expect } from "./helpers/test.js";
+import { open, fixtureTargets, seedStorage } from "./helpers/page.js";
 
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-light", "estructura ARIA solo en desktop-light");
@@ -58,13 +58,14 @@ test("filtros: barra de búsqueda, chips y panel con controles etiquetados", asy
 });
 
 test("cabecera y pie: marca, navegación y enlace de accesibilidad", async ({ page }) => {
+  // El contador de Entradas sale del fixture: una venta abre el 11/12, dentro de la semana de FIXED_NOW
   await open(page, "/");
   await expect(page.locator("header")).toMatchAriaSnapshot(`
     - paragraph: /Agenda de conciertos.+/
     - navigation "Bolómetro":
       - link "Agenda":
         - /url: /
-      - link "Entradas":
+      - link "Entradas 1 venta esta semana":
         - /url: /entradas
       - link "Favoritos":
         - /url: /favorites
@@ -93,8 +94,8 @@ test("compartir: sin navigator.share abre un diálogo; el resultado se anuncia e
   await expect(page.locator("dialog[open] [role=status]")).toHaveText("Enlace copiado");
 });
 
-test("un solo h1 por ruta y el foco va al h1 al navegar por enlace", async ({ page, request }) => {
-  const targets = await realTargets(request);
+test("un solo h1 por ruta y el foco va al h1 al navegar por enlace", async ({ page }) => {
+  const targets = fixtureTargets();
   for (const path of ["/", `/bands/${targets.band}`, `/styles/${targets.style}`, "/favorites", `/conciertos/${targets.concert}`, "/accesibilidad"]) {
     await open(page, path);
     await expect(page.locator("h1"), path).toHaveCount(1);

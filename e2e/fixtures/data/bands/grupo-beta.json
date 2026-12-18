@@ -1,0 +1,86 @@
+{
+  "slug": "grupo-beta",
+  "name": "Grupo Beta",
+  "styles": {
+    "primary": "hardcore",
+    "secondary": []
+  },
+  "updated_on": "2026-12-08",
+  "sources": [
+    "https://fuente.example/grupo-beta"
+  ],
+  "concerts": [
+    {
+      "date": "2026-12-12",
+      "time": "21:00",
+      "doors": "20:00",
+      "city": "Barcelona",
+      "area": "Barcelona",
+      "venue": "Sala Ejemplo Mar",
+      "ticket_url": "https://entradas.example/grupo-beta-barcelona-sala-ejemplo-mar-2026-12-12",
+      "source": "https://fuente.example/grupo-beta-barcelona-sala-ejemplo-mar-2026-12-12",
+      "checked_on": "2026-12-08",
+      "price": {
+        "min": 15,
+        "max": 20,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "fees": 1.5,
+        "source": "https://entradas.example/grupo-beta-barcelona-sala-ejemplo-mar-2026-12-12",
+        "checked_on": "2026-12-08"
+      }
+    },
+    {
+      "date": "2027-01-09",
+      "time": "21:00",
+      "doors": "20:00",
+      "city": "Madrid",
+      "venue": "Sala Ejemplo Centro",
+      "ticket_url": "https://entradas.example/grupo-beta-madrid-sala-ejemplo-centro-2027-01-09",
+      "source": "https://fuente.example/grupo-beta-madrid-sala-ejemplo-centro-2027-01-09",
+      "checked_on": "2026-12-08",
+      "price": {
+        "min": 15,
+        "max": 20,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "fees": 1.5,
+        "source": "https://entradas.example/grupo-beta-madrid-sala-ejemplo-centro-2027-01-09",
+        "checked_on": "2026-12-08"
+      }
+    },
+    {
+      "date": "2027-02-05",
+      "time": "21:00",
+      "doors": "20:00",
+      "city": "Valencia",
+      "venue": "Sala Ejemplo Turia",
+      "ticket_url": null,
+      "source": "https://fuente.example/grupo-beta-valencia-sala-ejemplo-turia-2027-02-05",
+      "checked_on": "2026-12-08",
+      "ticket_note": "not_on_sale_yet"
+    },
+    {
+      "date": "2027-06-05",
+      "time": "21:00",
+      "doors": "20:00",
+      "city": "Valencia",
+      "venue": "Sala Ejemplo Turia",
+      "ticket_url": "https://entradas.example/grupo-beta-valencia-sala-ejemplo-turia-2027-06-05",
+      "source": "https://fuente.example/grupo-beta-valencia-sala-ejemplo-turia-2027-06-05",
+      "checked_on": "2026-12-08",
+      "price": {
+        "min": 15,
+        "max": 20,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "fees": 1.5,
+        "source": "https://entradas.example/grupo-beta-valencia-sala-ejemplo-turia-2027-06-05",
+        "checked_on": "2026-12-08"
+      }
+    }
+  ]
+}

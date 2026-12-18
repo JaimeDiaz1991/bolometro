@@ -49,6 +49,7 @@ import { SITE_ORIGIN } from "../web/src/site.js";
 import { OPEN_END } from "../web/src/date-range.js";
 import { filterConcerts as filterHome, filterOptions, hasFestivals, hasFilters, readFilters, sanitizeFilters, writeFilters } from "../web/src/filters.js";
 import { aggregateMeta, filterConcerts, isHttps, isValidDate, parseIds, sanitizeConcert, todayInMadrid } from "./concerts.js";
+import { fixedNow } from "./test-clock.js";
 
 // Every JSON response carries nosniff so the browser does not reinterpret the content
 const JSON_HEADERS = {
@@ -679,6 +680,8 @@ async function stylesWithCounts(repository, today) {
 
 export default {
   fetch(request, env) {
-    return handle(request, env);
+    // BOLO-233: only the local e2e fix the time; in production `options` stays empty
+    const now = fixedNow(env, request.url);
+    return handle(request, env, now ? { now } : {});
   },
 };

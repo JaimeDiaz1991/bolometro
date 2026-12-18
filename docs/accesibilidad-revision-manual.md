@@ -3,6 +3,9 @@
 Complementa los tests automáticos (`npm run test:e2e`: axe, áreas táctiles, reflow y foco). Cada punto indica
 rutas, pasos y resultado esperado. Rellena la fecha y el revisor (un alias, sin datos personales).
 
+Ojo (BOLO-233): los e2e corren con datos sintéticos (`e2e/fixtures/data`) y la fecha fija `E2E_NOW`; no ven los textos
+largos ni los casos raros de `data/`. La revisión manual se hace contra los datos reales (`npm run dev` o producción).
+
 Rutas a revisar: `/`, `/bands/<slug>`, `/styles/<slug>`, `/conciertos/<slug>`, `/favorites`, `/accesibilidad`.
 Estado de la declaración (`/accesibilidad`): conformidad parcial hasta cerrar esta lista.
 

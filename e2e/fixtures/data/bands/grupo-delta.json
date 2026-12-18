@@ -1,0 +1,99 @@
+{
+  "slug": "grupo-delta",
+  "name": "Grupo Delta",
+  "styles": {
+    "primary": "rock",
+    "secondary": [
+      "punk"
+    ]
+  },
+  "updated_on": "2026-12-08",
+  "sources": [
+    "https://fuente.example/grupo-delta"
+  ],
+  "concerts": [
+    {
+      "date": "2026-12-17",
+      "time": "21:00",
+      "doors": "20:00",
+      "city": "L'Hospitalet de Llobregat (Barcelona)",
+      "area": "Barcelona",
+      "venue": "Sala Ejemplo Llobregat",
+      "ticket_url": "https://entradas.example/grupo-delta-l-hospitalet-de-llobregat-barcelona-sala-ejemplo-llobregat-2026-12-17",
+      "source": "https://fuente.example/grupo-delta-l-hospitalet-de-llobregat-barcelona-sala-ejemplo-llobregat-2026-12-17",
+      "checked_on": "2026-12-08",
+      "price": {
+        "min": 15,
+        "max": 20,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "fees": 1.5,
+        "source": "https://entradas.example/grupo-delta-l-hospitalet-de-llobregat-barcelona-sala-ejemplo-llobregat-2026-12-17",
+        "checked_on": "2026-12-08"
+      },
+      "status": "sold_out"
+    },
+    {
+      "date": "2027-01-16",
+      "time": "21:00",
+      "doors": "20:00",
+      "city": "Valencia",
+      "venue": "Sala Ejemplo Turia",
+      "ticket_url": "https://entradas.example/grupo-delta-valencia-sala-ejemplo-turia-2027-01-16",
+      "source": "https://fuente.example/grupo-delta-valencia-sala-ejemplo-turia-2027-01-16",
+      "checked_on": "2026-12-08",
+      "price": {
+        "min": 15,
+        "max": 20,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "fees": 1.5,
+        "source": "https://entradas.example/grupo-delta-valencia-sala-ejemplo-turia-2027-01-16",
+        "checked_on": "2026-12-08"
+      }
+    },
+    {
+      "date": "2027-02-20",
+      "time": "21:00",
+      "doors": "20:00",
+      "city": "Madrid",
+      "venue": "Sala Ejemplo Centro",
+      "ticket_url": "https://entradas.example/grupo-delta-madrid-sala-ejemplo-centro-2027-02-20",
+      "source": "https://fuente.example/grupo-delta-madrid-sala-ejemplo-centro-2027-02-20",
+      "checked_on": "2026-12-08",
+      "price": {
+        "min": 15,
+        "max": 20,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "fees": 1.5,
+        "source": "https://entradas.example/grupo-delta-madrid-sala-ejemplo-centro-2027-02-20",
+        "checked_on": "2026-12-08"
+      }
+    },
+    {
+      "date": "2027-06-19",
+      "time": "21:00",
+      "doors": "20:00",
+      "city": "L'Hospitalet de Llobregat (Barcelona)",
+      "area": "Barcelona",
+      "venue": "Sala Ejemplo Llobregat",
+      "ticket_url": "https://entradas.example/grupo-delta-l-hospitalet-de-llobregat-barcelona-sala-ejemplo-llobregat-2027-06-19",
+      "source": "https://fuente.example/grupo-delta-l-hospitalet-de-llobregat-barcelona-sala-ejemplo-llobregat-2027-06-19",
+      "checked_on": "2026-12-08",
+      "price": {
+        "min": 15,
+        "max": 20,
+        "currency": "EUR",
+        "fees_included": false,
+        "door_min": null,
+        "fees": 1.5,
+        "source": "https://entradas.example/grupo-delta-l-hospitalet-de-llobregat-barcelona-sala-ejemplo-llobregat-2027-06-19",
+        "checked_on": "2026-12-08"
+      }
+    }
+  ]
+}

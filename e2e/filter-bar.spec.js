@@ -1,5 +1,5 @@
 // BOLO-110: sticky search bar and bottom sheet on a phone
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./helpers/test.js";
 
 test.use({ viewport: { width: 375, height: 740 }, hasTouch: true });
 

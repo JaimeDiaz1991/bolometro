@@ -226,7 +226,9 @@ describe("style select with counters", () => {
     renderList(container, view(), {}, { styles });
     expect(opts().map((o) => o.textContent)).toEqual([es.allStyles, "Punk 3", "Metal 0"]);
     expect(opts().map((o) => o.disabled)).toEqual([false, false, true]);
-    expect(opts()[2].getAttribute("aria-label")).toBe(`Metal, ${es.styleNoConcerts}`);
+    // WCAG 2.5.3 (BOLO-233, axe label-content-name-mismatch): the name starts with the visible text
+    expect(opts()[2].getAttribute("aria-label")).toBe(`Metal 0, ${es.styleNoConcerts}`);
+    expect(opts()[2].getAttribute("aria-label").startsWith(opts()[2].textContent)).toBe(true);
   });
 
   it("keeps the active style selectable even with 0", () => {

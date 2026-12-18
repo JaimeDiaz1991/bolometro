@@ -1,0 +1,30 @@
+{
+  "updated_on": "2026-12-08",
+  "cities": [
+    {
+      "city": "Barcelona",
+      "lat": 41.3874,
+      "lon": 2.1686,
+      "source": "https://es.wikipedia.org/wiki/Barcelona"
+    },
+    {
+      "city": "L'Hospitalet de Llobregat (Barcelona)",
+      "lat": 41.3596,
+      "lon": 2.1002,
+      "source": "https://es.wikipedia.org/wiki/L%27Hospitalet_de_Llobregat"
+    },
+    {
+      "city": "Madrid",
+      "lat": 40.4168,
+      "lon": -3.7038,
+      "source": "https://es.wikipedia.org/wiki/Madrid"
+    },
+    {
+      "city": "Valencia",
+      "lat": 39.4699,
+      "lon": -0.3763,
+      "source": "https://es.wikipedia.org/wiki/Valencia"
+    }
+  ],
+  "venues": []
+}

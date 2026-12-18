@@ -1,0 +1,36 @@
+{
+  "updated_on": "2026-12-08",
+  "styles": [
+    {
+      "slug": "rock",
+      "name": {
+        "es": "Rock",
+        "en": "Rock"
+      }
+    },
+    {
+      "slug": "punk",
+      "name": {
+        "es": "Punk",
+        "en": "Punk"
+      },
+      "parent": "rock"
+    },
+    {
+      "slug": "hardcore",
+      "name": {
+        "es": "Hardcore",
+        "en": "Hardcore"
+      },
+      "parent": "punk"
+    },
+    {
+      "slug": "metal",
+      "name": {
+        "es": "Metal",
+        "en": "Metal"
+      },
+      "parent": "rock"
+    }
+  ]
+}
