@@ -1,15 +1,16 @@
 // Sale milestones the user can put in their own calendar (BOLO-149). Pure: no DOM, no storage.
 // The steps come from saleState (single source of truth about tickets); only the future ones are offered.
 import { madridToUtcMs } from "./shared/dates.ts";
+import { EVE_20 } from "./ics.js";
 import { saleState } from "./shared/sale-state.ts";
 
 const KINDS = { registration: "registration", presale: "presale", general_sale: "on_sale" };
 const PREFIX = { registration: "inscripcion", presale: "preventa", on_sale: "venta" };
-/** Reminders (ISO 8601 durations before the start): a day before and a last one close to the moment. */
+/** Reminders: the day before at 20:00 (Madrid) and 15 minutes before. */
 export const ALARMS = {
-  registration: ["-P1D", "-PT2H"],
-  presale: ["-P1D", "-PT15M"],
-  on_sale: ["-P1D", "-PT15M"],
+  registration: [EVE_20, "-PT15M"],
+  presale: [EVE_20, "-PT15M"],
+  on_sale: [EVE_20, "-PT15M"],
 };
 
 /** Title of a milestone. `t(key, params)` gives the localized template (the front uses i18next, the feeds a fixed table). */

@@ -14,7 +14,7 @@
 //        secondary + 1 if both play the same city within 90 days (future concerts); ties: shared styles, name, slug
 //   /api/concerts/:slug one concert (any date) with band:{slug,name}; 404 if unknown (BOLO-89)
 //   /api/styles         list of styles
-//   /ical/bands/:slug.ics and /ical/favorites.ics?g=a,b: iCalendar feeds (BOLO-77), text/calendar, ETag/304, not indexed.
+//   /ical/bands/:slug.ics, /ical/favorites.ics?g=a,b and /ical/entradas.ics?city=&g=: iCalendar feeds (BOLO-77, 186), text/calendar, ETag/304, not indexed.
 // Pages: /bands/:slug and /styles/:slug come with their own title/description/canonical/og:* injected into index.html
 //        (unknown slug or route: 404 + noindex with the text of the URL's language, BOLO-56/174); /sitemap.xml and /robots.txt are generated here.
 //        POST /api/events (anonymous favorites events, 204/400/413) and GET /api/metrics (aggregated counters); /metrics is the panel page (noindex).
@@ -39,7 +39,7 @@ import { dateText, buildRobots, buildSitemap, concertNoscript, pageMeta, renderH
 import { localizePath, stripLangPrefix } from "../web/src/shared/paths.ts";
 import { SPECULATION_RULES } from "./speculation-rules.js";
 import { CACHE_CONTROL, ICAL_CACHE_CONTROL, concertsCacheControl, storedCacheControl } from "./cache-control.js";
-import { buildFeed } from "./ical.js";
+import { buildFeed, buildSalesFeed } from "./ical.js";
 import { bandListing, homeExtras, homeListing, injectSsr, messageListing, styleExtras, styleListing, uiText } from "./ssr.js";
 import { buildMusicEvent, jsonLdScript } from "./jsonld.js";
 import { deliverFeedback, validateFeedback, verifyTurnstile } from "./feedback.js";
@@ -341,6 +341,7 @@ async function icalFeed(request, url, repository, now) {
   if (request.method !== "GET" && request.method !== "HEAD") return err(405, "Method not allowed", { allow: "GET, HEAD" });
   const bandMatch = url.pathname.match(/^\/ical\/bands\/([^/]+)\.ics$/);
   let bandList;
+  let sales = false;
   let name;
   let filename;
   if (bandMatch) {
@@ -364,12 +365,24 @@ async function icalFeed(request, url, repository, now) {
     bandList = found;
     name = "Bolometro";
     filename = "favorites.ics";
+  } else if (url.pathname === "/ical/entradas.ics") {
+    // BOLO-186: only the sale phases of every concert; ?city= (area ?? city, as /api/concerts) and ?g= narrow it down
+    const { ids, error } = parseIds(url.searchParams.get("g"));
+    if (error) return err(400, error);
+    if (ids) bandList = (await repository.getBands(ids)).found;
+    sales = true;
+    name = "Bol\u00f3metro: entradas";
+    filename = "entradas.ics";
   } else {
     return err(404, "Not found");
   }
-  const all = await repository.listAllConcerts();
-  const slugs = new Set(bandList.map((b) => b.slug));
-  const text = buildFeed({ name, now, concerts: all.filter((c) => slugs.has(c.band.slug)).map((c) => ({ band: c.band, slug: c.slug, concert: c })) });
+  let all = await repository.listAllConcerts();
+  if (bandList) {
+    const slugs = new Set(bandList.map((b) => b.slug));
+    all = all.filter((c) => slugs.has(c.band.slug));
+  }
+  if (sales && url.searchParams.get("city")) all = filterConcerts(all, { city: url.searchParams.get("city") });
+  const text = (sales ? buildSalesFeed : buildFeed)({ name, now, concerts: all.map((c) => ({ band: c.band, slug: c.slug, concert: c })) });
   const etag = await etagOf(text);
   const headers = {
     "content-type": "text/calendar; charset=utf-8",

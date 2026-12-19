@@ -82,8 +82,8 @@ describe("sale milestones in the feed (BOLO-149)", () => {
     expect(out).toContain("UID:los-uno-vigo-sala-2027-03-01-inscripcion-1@bolometro");
     expect(out).toContain("UID:los-uno-vigo-sala-2027-03-01-preventa-1@bolometro");
     expect(out).toContain("UID:los-uno-vigo-sala-2027-03-01-venta@bolometro");
-    expect(out).toContain("TRIGGER:-PT2H");
-    expect(out).toContain("SUMMARY:Salen las entradas: Los Uno en Vigo");
+    expect(out).toContain("TRIGGER:-PT15M");
+    expect(out).toContain("SUMMARY:Entradas: Los Uno\\, Vigo (venta general)");
     expect(out).toBe(unfold(feed([entry({ sale })])));
   });
   it("no past milestones", () => {

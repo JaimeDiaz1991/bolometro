@@ -1,6 +1,8 @@
 // Calendar export (RFC 5545 .ics + Google link). Pure functions, no DOM, no libraries.
 // All times are local to Europe/Madrid: the VTIMEZONE block lets calendars apply the DST rules themselves.
 
+import { epochDay, madridToUtcMs } from "./shared/dates.ts";
+
 const TIMEZONE = "Europe/Madrid";
 /** The data has no end time, so every timed event lasts this many hours. */
 export const DEFAULT_DURATION_HOURS = 2;
@@ -172,8 +174,18 @@ function reminderTiming(at) {
 function reminderDescription(m, limitText) {
   const lines = [];
   if (m.url) lines.push(m.url);
+  // Official channels (feeds only: the worker already filtered them to https)
+  for (const ch of m.channels ?? []) lines.push(ch);
   if (m.limit && limitText) lines.push(limitText(m.limit));
   return lines.join("\n");
+}
+
+/** "EVE20" = the day before at 20:00 Madrid time, as an absolute UTC trigger (a relative one cannot say 20:00); the rest are durations. */
+export const EVE_20 = "EVE20";
+function alarmTrigger(trigger, at) {
+  if (trigger !== EVE_20) return `TRIGGER:${trigger}`;
+  const day = new Date((epochDay(at.slice(0, 10)) - 1) * 86_400_000).toISOString().slice(0, 10);
+  return `TRIGGER;VALUE=DATE-TIME:${new Date(madridToUtcMs(day, "20:00")).toISOString().replace(/[-:]|\.\d{3}/g, "")}`;
 }
 
 /** Unfolded lines of the VEVENT of a milestone (with its VALARMs). `uid` is stable: {slug}-{id}@bolometro. */
@@ -187,11 +199,14 @@ export function reminderEventLines(m, { uid, stamp, limitText } = {}) {
     `DTEND;TZID=${TIMEZONE}:${when.end}`,
     `SUMMARY:${escapeText(m.title)}`,
   ];
+  // Feeds: a change in the concert bumps SEQUENCE; a cancelled concert keeps its phases as CANCELLED
+  if (m.sequence !== undefined) lines.push(`SEQUENCE:${m.sequence}`);
+  if (m.cancelled) lines.push("STATUS:CANCELLED");
   const text = reminderDescription(m, limitText);
   if (text) lines.push(`DESCRIPTION:${escapeText(text)}`);
   if (m.url) lines.push(`URL:${m.url}`);
   for (const trigger of m.alarms ?? []) {
-    lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escapeText(m.title)}`, `TRIGGER:${trigger}`, "END:VALARM");
+    lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escapeText(m.title)}`, alarmTrigger(trigger, m.at), "END:VALARM");
   }
   lines.push("END:VEVENT");
   return lines;
