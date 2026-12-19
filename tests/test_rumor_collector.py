@@ -95,6 +95,48 @@ def test_confirmed_by_radar_links_the_concert():
     validate_rumors({"rumors": rumors}, {})
 
 
+def _confirmed_case():
+    concert = SimpleNamespace(date=dt.date(2027, 3, 1), city="Madrid", venue="Sala Ejemplo", area=None)
+    bands = {"grupo-ejemplo": ({"name": "Grupo Ejemplo"}, [concert])}
+
+    def add(rumors, outlet, url, cities, day=TODAY):
+        cls = rc.sanitize_classification({"relevant": True, "kind": "tour", "band": "Grupo Ejemplo", "title_es": "t",
+                                          "title_en": "t", "summary_es": "s", "summary_en": "s", "cities": cities})
+        return rc.merge(rumors, rc.Item("a", outlet, False, url, "t", "", TODAY), cls, bands, {}, day)
+    return add
+
+
+def test_confirmed_news_is_not_added_again_on_the_next_days():
+    add, rumors = _confirmed_case(), []
+    assert add(rumors, "Medio A", "https://medio-a.example/x", ["Madrid"]) == "added"
+    assert rumors[0]["status"] == "confirmed"
+    for days in (1, 2, 3):  # the feed keeps serving the same article
+        assert add(rumors, "Medio A", "https://medio-a.example/x", ["Madrid"], TODAY + dt.timedelta(days=days)) is None
+    assert add(rumors, "Medio B", "https://medio-b.example/y", ["Madrid"]) is None  # same concert, other outlet
+    assert len(rumors) == 1
+
+
+def test_new_city_after_a_confirmed_concert_is_a_new_rumor():
+    add, rumors = _confirmed_case(), []
+    add(rumors, "Medio A", "https://medio-a.example/x", ["Madrid"])
+    assert add(rumors, "Medio A", "https://medio-a.example/z", ["Bilbao"]) == "added"
+    assert [r["status"] for r in rumors] == ["confirmed", "rumor"]
+
+
+def test_denied_article_does_not_come_back():
+    add, rumors = _confirmed_case(), []
+    add(rumors, "Medio A", "https://medio-a.example/z", ["Bilbao"])
+    rumors[0]["status"] = "denied"
+    assert add(rumors, "Medio A", "https://medio-a.example/z", ["Bilbao"]) is None
+
+
+def test_known_articles_are_not_sent_to_claude_again(env):
+    used = {s["url"] for r in go(env)["rumors"] for s in r["sources"]}
+    asked = []
+    go(env, classifier=lambda i: asked.append(i.url) or answer(i))
+    assert used and not used & set(asked)
+
+
 def test_open_rumor_gets_confirmed_when_radar_has_the_concert():
     concert = SimpleNamespace(date=dt.date(2027, 3, 1), city="Bilbao", venue="BEC", area=None)
     bands = {"grupo-ejemplo": ({"name": "Grupo Ejemplo"}, [concert])}

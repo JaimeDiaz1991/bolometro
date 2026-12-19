@@ -238,16 +238,26 @@ def hosts_for(band, slug, official_hosts, extra):
     return set(official_hosts.get(band, ())) | set(official_hosts.get(slug, ())) | set(extra)
 
 
+def is_known(rumors, item):
+    """True if the article is already a source of any rumor, whatever its status: feeds keep serving it for days."""
+    return any(s["url"] == item.url for r in rumors for s in r["sources"])
+
+
 def merge(rumors, item, cls, bands, official_hosts, today, extra=()):
     """Adds `item` classified as `cls` to the list of rumor dicts. Returns 'added', 'source-added' or None (already known)."""
     slug, known = resolve_band(cls["band"], bands)
     source = {"url": item.url, "outlet": item.outlet, "published_on": item.published_on.isoformat()}
     hosts = hosts_for(cls["band"], slug, official_hosts, extra) | ({_host(item.url)} if item.official else set())
+    if is_known(rumors, item):
+        return None
+    confirmed = find_confirmed(slug, cls["cities"], bands, today) if known else None
     for r in rumors:
-        if r["status"] != "rumor" or r["band"] != slug or r["kind"] != cls["kind"]:
+        if r["band"] != slug or r["kind"] != cls["kind"]:
             continue
-        if any(s["url"] == item.url for s in r["sources"]):
-            return None
+        if r["status"] == "confirmed" and confirmed and r.get("confirmed_concert") == confirmed:
+            return None  # another outlet about a concert already announced
+        if r["status"] != "rumor":
+            continue
         if any(s["outlet"] == item.outlet for s in r["sources"]) and not item.official:
             return None  # same outlet again is not a second opinion
         r["sources"].append(source)
@@ -268,7 +278,6 @@ def merge(rumors, item, cls, bands, official_hosts, today, extra=()):
     while rumor["id"] in ids:
         rumor["id"] = f"{base}-{n}"
         n += 1
-    confirmed = find_confirmed(slug, cls["cities"], bands, today) if known else None
     if confirmed:
         rumor["status"], rumor["confirmed_concert"] = "confirmed", confirmed
     rumors.append(rumor)
@@ -343,6 +352,8 @@ def run(today, config=None, rumors_path=RUMORS_FILE, archive_path=ARCHIVE_FILE, 
     for item in items:
         if classifier is None or report["calls"] >= limit:
             break
+        if is_known(rumors, item):
+            continue  # no paid call for an article already used
         report["calls"] += 1
         cls = sanitize_classification(classifier(item))
         if not cls:
