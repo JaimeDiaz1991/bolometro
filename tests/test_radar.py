@@ -188,10 +188,21 @@ def test_sale_update_escrito_es_valido_y_anota_fuente(tmp_path):
     proposals, _ = radar.evaluate([anuncio], radar.load_data(data), TODAY)
     radar.write_proposals({"today": TODAY.isoformat(), "proposals": proposals}, data)
 
-    _, concerts = load_band(path)  # las mismas reglas que aplica el build
+    _, concerts = load_band(path)  # same rules as the build
     sale = concerts[0].sale
-    assert sale.on_sale_at == "2027-01-12T10:00" and len(sale.presales) == 1  # un null no cuenta como dato
-    assert sale.limit_per_person == 4 and sale.source == "https://example.com/a"  # lo que había se conserva
+    assert sale.on_sale_at == "2027-01-12T10:00" and len(sale.presales) == 1  # null is not data
+    assert sale.limit_per_person == 4 and sale.source == "https://example.com/a"  # existing values are kept
     written = json.loads(path.read_text(encoding="utf-8"))
     assert written["updated_on"] == "2026-12-11"
     assert written["sources"] == ["https://example.com/a", "https://www.movistararena.es/evento/x"]
+
+
+def test_grupo_nuevo_con_dos_fechas_conserva_las_dos(tmp_path):
+    mk = lambda date: radar.Announcement("Zeta", date, "Sala", "Madrid", None, "2026-12-20T10:00", [], [],
+                                         ["https://a.example/x", "https://venue.example/y"], True)
+    proposals, _ = radar.evaluate([mk("2027-06-01"), mk("2027-06-02")], {}, TODAY, ["venue.example"])
+    report = {"today": TODAY.isoformat(), "proposals": proposals}
+    radar.write_proposals(report, tmp_path)
+    radar.write_proposals(report, tmp_path)  # applying twice does not duplicate concerts
+    _, concerts = load_band(tmp_path / "zeta.json")
+    assert [c.date.isoformat() for c in concerts] == ["2027-06-01", "2027-06-02"]

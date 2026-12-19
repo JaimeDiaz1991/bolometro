@@ -297,15 +297,14 @@ def write_proposals(report, data_dir):
         if re.search(r"http://", json.dumps(p)):
             continue  # never write non-https URLs
         path = Path(data_dir) / f"{p['slug']}.json"
-        if p["kind"] == "new_band":
-            if path.exists():
-                continue
+        if p["kind"] == "new_band" and not path.exists():
             record = {"slug": p["slug"], "name": p["name"], "styles": {"primary": "pop", "secondary": []},
                       "updated_on": report["today"], "sources": p["sources"], "concerts": [p["concert"]]}
         else:
             record = json.loads(path.read_text(encoding="utf-8"))
-            if p["kind"] == "new_concert":
-                record["concerts"].append(p["concert"])
+            if p["kind"] != "sale_update":  # a new band's second date finds the file already written
+                if p["concert"]["date"] not in {c.get("date") for c in record["concerts"]}:
+                    record["concerts"].append(p["concert"])
             else:
                 for c in record["concerts"]:
                     if c.get("date") == p["date"]:
