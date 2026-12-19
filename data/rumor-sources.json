@@ -1,0 +1,13 @@
+{
+  "max_claude_calls": 20,
+  "model": "claude-haiku-5-5",
+  "max_items_per_feed": 30,
+  "max_age_days": 3,
+  "keywords": ["gira", "nuevo disco", "nuevo álbum", "anuncia", "colaboración", "sorpresa", "vuelve", "regreso", "fechas", "concierto", "festival"],
+  "feeds": [
+    {"id": "mondo-sonoro", "name": "Mondo Sonoro", "url": "https://www.mondosonoro.com/feed/", "official": false},
+    {"id": "jenesaispop", "name": "Jenesaispop", "url": "https://jenesaispop.com/feed/", "official": false},
+    {"id": "rolling-stone-es", "name": "Rolling Stone España", "url": "https://rollingstone.es/feed/", "official": false},
+    {"id": "europa-press-cultura", "name": "Europa Press Cultura", "url": "https://www.europapress.es/rss/rss.aspx?ch=00130", "official": false}
+  ]
+}

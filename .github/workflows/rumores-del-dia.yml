@@ -1,0 +1,62 @@
+# Daily rumor collector (BOLO-189): reads public RSS feeds (data/rumor-sources.json), asks Claude to classify the
+# candidates and proposes changes to data/rumors.json in ONE bot PR "Rumores del dia" (branch bot/rumores-del-dia).
+# Never pushes to main and never merges: a human reviews. Cost bound: max_claude_calls in data/rumor-sources.json.
+# Needs the repo secret ANTHROPIC_API_KEY (only given to the collector step) and the setting
+# Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+# Without the secret the collector makes 0 calls and only archives expired rumors.
+name: Rumores del dia
+
+on:
+  schedule:
+    - cron: "15 6 * * *" # every day, 06:15 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: rumores-del-dia
+  cancel-in-progress: false
+
+jobs:
+  rumores:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: mkdir -p notas
+      - name: Recolector de rumores
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python3 -m src.rumor_collector --report notas/rumores.md
+      - name: Tests antes de proponer cambios
+        run: python3 -m pip install pytest && python3 -m pytest -q
+      - name: Abrir o actualizar PR de rumores
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if git diff --quiet data/; then
+            echo "Sin cambios en data/"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+          git fetch "$remote" bot/rumores-del-dia:refs/remotes/origin/bot/rumores-del-dia || true
+          git checkout -B bot/rumores-del-dia
+          git add data/
+          git commit -m "Rumores del dia"
+          git push --force-with-lease=bot/rumores-del-dia "$remote" bot/rumores-del-dia
+          open="$(gh pr list --head bot/rumores-del-dia --base main --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$open" ]; then
+            gh pr edit "$open" --body-file notas/rumores.md
+          else
+            gh pr create --base main --head bot/rumores-del-dia --title "Rumores del dia" --body-file notas/rumores.md
+          fi
