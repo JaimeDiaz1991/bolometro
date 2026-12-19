@@ -1,6 +1,6 @@
 // Title and <meta> tags per route and language. The context is kept to repaint when the language changes.
 import { currentLanguage, localHref, t } from "./i18n.js";
-import { ACCESSIBILITY_PATH, concertPath, DESIGN_PATH, localizePath, PRIVACY_PATH, SUGGEST_PATH } from "./shared/paths.ts";
+import { ACCESSIBILITY_PATH, concertPath, DESIGN_PATH, localizePath, PRIVACY_PATH, RUMORS_PATH, SUGGEST_PATH } from "./shared/paths.ts";
 import { SITE_ORIGIN } from "./site.js";
 let context = { route: { name: "home" }, name: "" };
 
@@ -13,7 +13,7 @@ export const pathOf = (route) =>
   route.name === "band" ? `/bands/${encodeURIComponent(route.slug)}` : route.name === "style" ? `/styles/${encodeURIComponent(route.slug)}`
     : route.name === "festival" ? `/festivals/${encodeURIComponent(route.slug)}`
     : route.name === "concert" ? concertPath(route.slug)
-    : route.name === "favorites" ? "/favorites" : route.name === "tickets" ? "/entradas" : route.name === "metrics" ? "/metrics" : route.name === "accessibility" ? ACCESSIBILITY_PATH : route.name === "privacy" ? PRIVACY_PATH : route.name === "suggest" ? SUGGEST_PATH : route.name === "design" ? DESIGN_PATH : "/";
+    : route.name === "favorites" ? "/favorites" : route.name === "tickets" ? "/entradas" : route.name === "rumors" ? RUMORS_PATH : route.name === "metrics" ? "/metrics" : route.name === "accessibility" ? ACCESSIBILITY_PATH : route.name === "privacy" ? PRIVACY_PATH : route.name === "suggest" ? SUGGEST_PATH : route.name === "design" ? DESIGN_PATH : "/";
 
 /** hreflang of indexable pages: es, en and x-default (the Spanish version). Same order as the Worker. */
 export const alternatesOf = (route) => [
@@ -29,6 +29,7 @@ function texts({ route, name }) {
   if (route.name === "concert") return { title: t("concertTitle", { name }), heading: name, description: t("concertDescription", { name }) };
   if (route.name === "favorites") return { title: t("favoritesTitle"), heading: t("favoritesHeading"), description: t("favoritesDescription") };
   if (route.name === "tickets") return { title: t("ticketsTitle"), heading: t("ticketsHeading"), description: t("ticketsDescription") };
+  if (route.name === "rumors") return { title: t("rumorsTitle"), heading: t("rumorsHeading"), description: t("rumorsDescription") };
   if (route.name === "metrics") return { title: t("metricsTitle"), heading: t("metricsHeading"), description: t("metricsDescription") };
   if (route.name === "accessibility") return { title: t("accessibilityTitle"), heading: t("accessibilityHeading"), description: t("accessibilityDescription") };
   if (route.name === "privacy") return { title: t("privacyTitle"), heading: t("privacyHeading"), description: t("privacyDescription") };
