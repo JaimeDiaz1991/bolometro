@@ -1,0 +1,10 @@
+{"_embedded": {"events": [{
+  "name": "Banda Sintetica - Gira 2027",
+  "url": "https://www.ticketmaster.es/event/banda-sintetica/2002",
+  "dates": {"start": {"localDate": "2027-05-14", "dateTime": "2027-05-14T18:30:00Z"}},
+  "sales": {"public": {"startDateTime": "2026-12-18T09:00:00Z"},
+            "presales": [{"name": "Preventa Club", "startDateTime": "2026-12-16T09:00:00Z",
+                          "endDateTime": "2026-12-17T21:00:00Z", "url": "https://www.ticketmaster.es/preventa/club"}]},
+  "_embedded": {"venues": [{"name": "Sala Sintetica", "city": {"name": "Valencia"}}],
+                "attractions": [{"name": "Banda Sintetica"}]}
+}]}}
