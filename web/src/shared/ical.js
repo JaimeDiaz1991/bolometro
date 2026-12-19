@@ -16,3 +16,13 @@ export function favoritesFeedUrl(slugs, { https = false } = {}) {
   if (!slugs?.length) return null;
   return withScheme(`/ical/favorites.ics?g=${slugs.slice(0, MAX_FEED_SLUGS).map(encodeURIComponent).join(",")}`, https);
 }
+
+/** Sale calendar (BOLO-186): every sale phase of every upcoming concert. `city` (area or city) is optional. */
+export function salesFeedUrl({ city = "", https = false } = {}) {
+  return withScheme(`/ical/entradas.ics${city ? `?city=${encodeURIComponent(city)}` : ""}`, https);
+}
+
+/** Google Calendar "add by URL" link: `cid` takes the webcal:// address, percent-encoded. */
+export function googleCalendarSubscribeUrl(webcal) {
+  return `https://calendar.google.com/calendar/u/0/r?cid=${encodeURIComponent(webcal)}`;
+}

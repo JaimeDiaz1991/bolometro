@@ -34,6 +34,7 @@ const OG_LOCALE = { es: "es_ES", en: "en_GB" };
 const EN_KEYS = {
   favorites: ["favoritesTitle", "favoritesDescription"],
   tickets: ["ticketsTitle", "ticketsDescription"],
+  rumors: ["rumorsTitle", "rumorsDescription"],
   accessibility: ["accessibilityTitle", "accessibilityDescription"],
   privacy: ["privacyTitle", "privacyDescription"],
   suggest: ["suggestTitle", "suggestDescription"],
@@ -42,7 +43,7 @@ const EN_KEYS = {
   home: ["pageTitle", "metaDescription"],
 };
 // Path (unprefixed) of each route without slug
-const FIXED_PATHS = { favorites: "/favorites", tickets: "/entradas", accessibility: "/accesibilidad", privacy: "/privacidad", metrics: "/metrics", suggest: "/sugerir", design: "/design", home: "/" };
+const FIXED_PATHS = { favorites: "/favorites", tickets: "/entradas", rumors: "/rumores", accessibility: "/accesibilidad", privacy: "/privacidad", metrics: "/metrics", suggest: "/sugerir", design: "/design", home: "/" };
 const NOINDEX_ROUTES = ["favorites", "metrics", "suggest", "design"];
 
 /** hreflang alternates of an unprefixed path: es, en and x-default (the Spanish version). */
@@ -75,6 +76,7 @@ export function pageMeta({ route, name, slug = "", city = "", date = "", lang = 
     return { ...base, title: `Bol\u00f3metro \u00b7 ${name} en ${city} (${date})`, description: `Fecha, sala y entradas del concierto de ${name} en ${city} el ${date}.` };
   }
   if (route === "tickets") return { ...base, title: "Bol\u00f3metro \u00b7 Entradas: ventas y preventas", description: "Qu\u00e9 entradas salen a la venta o est\u00e1n en preventa esta semana y cu\u00e1les se agotan." };
+  if (route === "rumors") return { ...base, title: "Bol\u00f3metro \u00b7 Rumores de conciertos, giras y discos", description: "Lo que se rumorea sobre giras, discos, conciertos y festivales, con su fuente y su nivel de fiabilidad. No son fechas confirmadas." };
   if (route === "favorites") return { ...base, title: "Bol\u00f3metro \u00b7 Mis favoritos", description: "Tus grupos favoritos y sus pr\u00f3ximos conciertos." };
   if (route === "accessibility") {
     return { ...base, title: "Bol\u00f3metro \u00b7 Declaraci\u00f3n de accesibilidad", description: "Estado de accesibilidad de Bol\u00f3metro seg\u00fan WCAG 2.2 AA, limitaciones conocidas y c\u00f3mo informar de un problema." };
@@ -141,6 +143,7 @@ export function buildSitemap({ bands, styles, concerts = [], festivals = [] }) {
   const urls = [
     ...entry("/", dates.at(-1)),
     ...entry("/entradas"),
+    ...entry("/rumores"),
     ...entry("/accesibilidad"),
     ...entry("/privacidad"),
     ...bands.flatMap((b) => entry(`/bands/${encodeURIComponent(b.slug)}`, b.updated_on)),

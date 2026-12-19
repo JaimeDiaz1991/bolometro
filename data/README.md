@@ -243,13 +243,34 @@ una sola fuente no oficial solo puede ser `rumor`; sin URL de afiliado ni parame
 El Worker repite el formato en `worker/rumors.js` (sin la regla de dominios oficiales, que necesita los datos de los grupos).
 API: `GET /api/rumors` (solo activos: estado `rumor` no caducado) y `?all=1` (historico, con estado calculado).
 
+### Recolector diario (BOLO-189)
+
+`python3 -m src.rumor_collector` (workflow `rumores-del-dia.yml`, diario 06:15 UTC) lee los RSS de `data/rumor-sources.json`
+(`feeds[]` con `id`, `name`, `url` https, `official`; `keywords`; `max_claude_calls` = tope de llamadas a Claude por ejecucion; `max_age_days`),
+respeta `robots.txt`, filtra por palabras clave y pide a Claude (secreto `ANTHROPIC_API_KEY`; sin el, 0 llamadas) `kind`, grupo y un resumen propio ES/EN.
+El texto de las noticias es dato, no instrucciones; la respuesta se revalida y la `reliability` NO la decide Claude sino las reglas de R1
+(fuente oficial = `official_hint`; una sola nota de medio = `rumor`; dos medios distintos = `media`). Deduplica por grupo + tipo (anade fuente),
+marca `confirmed` con `confirmed_concert` si `data/bands/` ya tiene un concierto futuro del grupo (en las ciudades citadas), y mueve los `rumor`
+caducados a `data/rumors-archive.json`. Abre o actualiza un unico PR `bot/rumores-del-dia` («Rumores del día»); nunca hace push a `main`.
+Los feeds de `rumor-sources.json` no estan verificados en vivo; un feed caido o prohibido por robots se omite y se cuenta en el informe.
+No hay feeds oficiales de festivales/promotoras aun (anadir con `"official": true`: su host cuenta como oficial).
+
 ## Hitos de venta en calendarios (BOLO-149)
 
 - `/ical/bands/:slug.ics` y `/ical/favorites.ics` emiten un evento de 15 minutos por hito futuro de `sale`
   (fin de inscripcion, inicio de preventa, venta general), con UID `{slug}-inscripcion-N`, `{slug}-preventa-N` y `{slug}-venta`
-  (`@bolometro`) y alarmas: inscripcion `-P1D` y `-PT2H`; preventa y venta `-P1D` y `-PT15M`. Los hitos pasados no se emiten.
+  (`@bolometro`) y dos alarmas por evento (BOLO-186): el dia antes a las 20:00 de Madrid (`TRIGGER;VALUE=DATE-TIME` en UTC) y `-PT15M`. Los hitos pasados no se emiten.
 - «Vuelven a salir entradas» no es un campo: solo se emite `{slug}-reabierta-{dia}` si `history` tiene `status` de `sold_out` a `on_sale`/null (30 dias).
 - Un `.ics` descargado desde la hoja «Avisame» no se actualiza si cambia la fecha de venta; la suscripcion si. Sin verificar en clientes reales.
+
+## Calendario de ventas (BOLO-186)
+
+- `/ical/entradas.ics[?city=&g=]` solo trae las fases de venta futuras de todos los conciertos (`saleState`/`sale`), con titulo «Entradas: Grupo, Ciudad (preventa)»;
+  `city` agrupa por `area ?? city` y `g` limita a grupos (400 si es invalido). Sin datos de venta es un calendario valido y vacio. Tambien las llevan los feeds de grupo y favoritos.
+- La descripcion lleva la URL de la fase, los canales oficiales de `sale.channels` (solo https y sin afiliados; nunca reventa) y el limite por persona.
+- `SEQUENCE` = numero de entradas de `history` del concierto; un concierto cancelado o aplazado conserva sus fases futuras como `STATUS:CANCELLED`.
+  Una fase que desaparece sin cancelar el concierto no se cancela (el feed no guarda estado): el cliente la conserva hasta su refresco.
+- Boton «Suscribirme al calendario de ventas» (webcal + Google `cid=`, selector de ciudad) en la franja de venta (portada y `/entradas`). Alarmas y Google Calendar sin verificar en clientes reales.
 
 ## Radar de anuncios y ventas (BOLO-183)
 

@@ -3,7 +3,7 @@
 import { localHref, t } from "./i18n.js";
 import { stripLangPrefix } from "./shared/paths.ts";
 
-const CURRENT_HREF = { home: "/", tickets: "/entradas", favorites: "/favorites", accessibility: "/accesibilidad", privacy: "/privacidad" };
+const CURRENT_HREF = { home: "/", tickets: "/entradas", rumors: "/rumores", favorites: "/favorites", accessibility: "/accesibilidad", privacy: "/privacidad" };
 
 /** Rewrites the internal links of `root` with the current language prefix (BOLO-72). */
 export function localizeLinks(root) {

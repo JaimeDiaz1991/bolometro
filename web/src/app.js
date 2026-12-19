@@ -279,6 +279,7 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
   if (route.name === "privacy") return renderPrivacyRoute();
   if (route.name === "suggest") return renderSuggestRoute();
   if (route.name === "tickets") return renderTicketsRoute();
+  if (route.name === "rumors") return renderRumorsRoute();
   if (route.name === "design") return renderDesignRoute();
 
   // Concert page: one concert by slug plus a link to its band
@@ -397,6 +398,33 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
     finish();
   }
 
+  // /rumores (BOLO-190): active rumors with filters and a folded history
+  async function renderRumorsRoute() {
+    listing.setAttribute("aria-busy", "true");
+    redraws.set(listing, () => renderLoading(listing));
+    refresh(listing);
+    const view = import("./rumors-view.js");
+    view.catch(() => {});
+    try {
+      const [data, bands] = await Promise.all([api.fetchRumors(), api.fetchBands().catch(() => null)]);
+      const { paintRumors } = await view;
+      if (superseded()) return;
+      const bandNames = new Map((bands?.bands ?? []).map((b) => [b.slug, b.name]));
+      const filters = { kind: "", reliability: "" }; // kept across repaints (language change)
+      const paint = (c) => paintRumors(c, data.rumors, { bandNames, filters });
+      redraws.set(listing, () => paint(listing));
+    } catch (error) {
+      if (superseded()) return;
+      console.error(error);
+      redraws.set(listing, () => renderError(listing, () => renderRoute({ listing, extras }, route, api, { focus: true }), error?.kind));
+    }
+    headNames.set(listing, { route });
+    refresh(listing);
+    applyRouteHead(listing, route);
+    listing.setAttribute("aria-busy", "false");
+    finish();
+  }
+
   async function renderSuggestRoute() {
     const { paintSuggest } = await import("./feedback-form.js");
     if (superseded()) return;
@@ -497,6 +525,20 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
     finish();
   }
 
+  // the rumors block (BOLO-190): secondary, its failure never hides the band
+  const rumorsOf = async (slug) => {
+    try {
+      const mine = (await api.fetchRumors()).rumors.filter((r) => r.band === slug && r.status === "rumor");
+      return mine.length ? { mine, view: await import("./rumors-view.js") } : null; // the module loads only when there is something to show
+    } catch { return null; }
+  };
+  const withRumors = (card, rumors) => {
+    const block = rumors?.view.renderBandRumors(rumors.mine, route.slug);
+    if (!block) return card;
+    const frag = document.createDocumentFragment();
+    frag.append(card, block);
+    return frag;
+  };
   let missing = false;
   const names = { route };
   let extrasData = {};
@@ -508,7 +550,7 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
         names.es = names.en = data.name;
         extrasData = { related: data.related ?? [], styles: styles?.styles ?? [] };
         // Secondary: without the styles list the card shows slugs
-        bandCard = { band: data, styles: styles?.styles ?? null };
+        bandCard = { band: data, styles: styles?.styles ?? null, rumors: await rumorsOf(route.slug) };
         return data;
       }
       if (route.name === "style") {
@@ -558,7 +600,7 @@ export async function renderRoute({ listing, extras }, route, api = defaultApi, 
     };
   }
   if (route.name === "band") {
-    loadOptions.header = () => renderBandCard(bandCard.band, bandCard.styles);
+    loadOptions.header = () => withRumors(renderBandCard(bandCard.band, bandCard.styles), bandCard.rumors);
     loadOptions.emptyKey = "noConcertsBand";
   }
   if (route.name === "style") loadOptions.emptyKey = "noConcertsStyleOnly";

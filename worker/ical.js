@@ -97,11 +97,25 @@ const ES = es;
 const t = (key, params) => ES[key].replace(/\{\{(\w+)\}\}/g, (_, k) => params[k] ?? "");
 const limitText = (n) => t("remindLimit", { count: n });
 
-/** Sale milestones (registration, presale, general sale) still in the future, and "tickets back" if history says so. */
+/** Official https channels of the sale ("Name: url"); never resale or affiliate links (the data is already cleaned, this is a second filter). */
+function officialChannels(c) {
+  const list = Array.isArray(c.sale?.channels) ? c.sale.channels : [];
+  return list.flatMap((ch) => {
+    if (typeof ch?.url !== "string" || !ch.url.startsWith("https://") || /[?&](utm_|aff|ref=)/i.test(ch.url)) return [];
+    return [`${ch.name ? `${ch.name}: ` : ""}${ch.url}`];
+  });
+}
+
+/** Sale phases (registration, presale, general sale) still in the future, and "tickets back" if history says so. A cancelled concert keeps them as CANCELLED. */
 function reminderEvents({ band, concert: c, slug }, now, origin) {
   const city = c.city ?? "";
-  const lines = reminderMilestones(c, now, { artist: band.name, city, t }).flatMap((m) =>
-    reminderEventLines({ ...m, url: m.url ?? `${origin}/conciertos/${slug}` }, { uid: `${slug}-${m.id}@bolometro`, stamp: stampOf(c), limitText }));
+  const cancelled = c.status === "cancelled" || c.status === "postponed";
+  // saleState ignores the sale of a cancelled concert: it is read as if it were not, to be able to cancel the events already published
+  const source = cancelled ? { ...c, status: undefined } : c;
+  const channels = cancelled ? [] : officialChannels(c);
+  const lines = reminderMilestones(source, now, { artist: band.name, city, t }).flatMap((m) =>
+    reminderEventLines({ ...m, channels, cancelled, sequence: c.history?.length ?? 0, url: m.url ?? `${origin}/conciertos/${slug}` },
+      { uid: `${slug}-${m.id}@bolometro`, stamp: stampOf(c), limitText }));
   // "Tickets back" has no field of its own: only the history entry sold_out -> on_sale (30 days)
   for (const h of c.history ?? []) {
     if (h.change !== "status" || h.from !== "sold_out" || (h.to !== "on_sale" && h.to !== null)) continue;
@@ -120,16 +134,28 @@ function reminderEvents({ band, concert: c, slug }, now, origin) {
  * Includes future concerts and those of the last KEEP_PAST_DAYS days.
  */
 export function buildFeed({ name, concerts, now = new Date(), origin = SITE_ORIGIN }) {
+  return wrap(name, keep(concerts, now).flatMap((e) => [...vevent(e, origin), ...reminderEvents(e, now, origin)]));
+}
+
+/** Only the sale phases (BOLO-186): a feed with no sale data is valid and empty. */
+export function buildSalesFeed({ name, concerts, now = new Date(), origin = SITE_ORIGIN }) {
+  return wrap(name, keep(concerts, now).flatMap((e) => reminderEvents(e, now, origin)));
+}
+
+function keep(concerts, now) {
   const limit = new Date(now.getTime() - KEEP_PAST_DAYS * DAY).toISOString().slice(0, 10);
-  const kept = concerts
+  return concerts
     .filter((e) => (e.concert.date_end ?? e.concert.date) >= limit)
     .sort((a, b) => a.concert.date.localeCompare(b.concert.date) || a.slug.localeCompare(b.slug));
+}
+
+function wrap(name, events) {
   const lines = [
     "BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:${PRODID}`, "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
     `X-WR-CALNAME:${escapeText(name)}`, `X-WR-TIMEZONE:${TZ}`,
     "REFRESH-INTERVAL;VALUE=DURATION:PT12H", "X-PUBLISHED-TTL:PT12H",
     ...VTIMEZONE,
-    ...kept.flatMap((e) => [...vevent(e, origin), ...reminderEvents(e, now, origin)]),
+    ...events,
     "END:VCALENDAR",
   ];
   return lines.map(fold).join("\r\n") + "\r\n";
