@@ -119,3 +119,26 @@ def test_daily_hot_run_has_its_own_cron_and_the_weekly_one_stays_full():
     assert "--online --only-hot --write --report" in c
     assert "python3 -m src.ticket_monitor --online --write --report" in c
     assert f"github.event.schedule == '{crons[1]}'" in c
+
+
+RUMORS_WORKFLOW = WORKFLOW.parent / "rumores-del-dia.yml"
+
+
+def rumors_code():
+    return "\n".join(l for l in RUMORS_WORKFLOW.read_text(encoding="utf-8").splitlines() if not l.strip().startswith("#"))
+
+
+def test_rumors_workflow_is_daily_and_proposes_by_pr_only():
+    c = rumors_code()
+    assert "cron:" in c and "workflow_dispatch:" in c
+    assert "python3 -m src.rumor_collector" in c
+    assert "gh pr create" in c and "gh pr edit" in c and "bot/rumores-del-dia" in c
+    for line in (l for l in c.splitlines() if "git push" in l):
+        assert "bot/rumores-del-dia" in line and "main" not in line
+    assert "gh pr merge" not in c
+
+
+def test_rumors_workflow_gives_the_api_key_only_to_the_collector():
+    c = rumors_code()
+    assert c.count("ANTHROPIC_API_KEY") == 2  # env name + secret reference, in one step
+    assert c.index("ANTHROPIC_API_KEY") < c.index("rumor_collector") < c.index("pytest")

@@ -30,7 +30,14 @@ def test_fixtures_valid():
 
 
 def test_real_data_valid():
-    assert load_rumors(DEFAULT_RUMORS_FILE) == []
+    from src.concerts import load_bands
+    from src.festivals import load_festivals
+    from src.rumors import _host, official_hosts_of
+    hosts = official_hosts_of(load_bands(), load_festivals())
+    feeds = json.loads((DEFAULT_RUMORS_FILE.parent / "rumor-sources.json").read_text(encoding="utf-8"))["feeds"]
+    extra = {_host(f["url"]) for f in feeds if f.get("official")}
+    rumors = load_rumors(DEFAULT_RUMORS_FILE, {k: v | extra for k, v in hosts.items()})
+    assert isinstance(rumors, list)
 
 
 def test_rejects_no_source():
