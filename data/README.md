@@ -271,3 +271,15 @@ No hay feeds oficiales de festivales/promotoras aun (anadir con `"official": tru
 - `SEQUENCE` = numero de entradas de `history` del concierto; un concierto cancelado o aplazado conserva sus fases futuras como `STATUS:CANCELLED`.
   Una fase que desaparece sin cancelar el concierto no se cancela (el feed no guarda estado): el cliente la conserva hasta su refresco.
 - Boton «Suscribirme al calendario de ventas» (webcal + Google `cid=`, selector de ciudad) en la franja de venta (portada y `/entradas`). Alarmas y Google Calendar sin verificar en clientes reales.
+
+## Radar de anuncios y ventas (BOLO-183)
+
+`python3 -m src.radar [--offline DIR] [--today FECHA] [--out JSON] [--md MD] [--write]` busca grupos aún no dados de alta
+(API Discovery de Ticketmaster, `countryCode=ES`, música, con `TICKETMASTER_API_KEY` opcional, y páginas oficiales con JSON-LD) y propone
+`new_band`/`new_concert` (con `ticket_note: not_on_sale_yet`, `sale.on_sale_at`, `presales` y `channels`, horas en Madrid) o `sale_update`
+(solo rellena lo que falta, nunca sobrescribe). Exige 2 fuentes de hosts distintos: Ticketmaster cuenta como 1 y la otra debe ser
+oficial (`OFFICIAL_HOSTS` en `src/radar.py` o `data/radar-sources.json`: `{"official_hosts": [], "pages": []}`, opcional).
+Rechaza `single_source`, `past_date`, `non_https`, `duplicate`, `no_sale_info` e `invalid`. Prioridad `high` con venta en <= 14 días.
+Sin `--write` no toca `data/`. Un `sale_update` se acepta con una sola fuente porque el concierto ya está confirmado en `data/`.
+El lector de páginas (`src/source_reader.py`) es reutilizable (BOLO-189); el texto web es dato, nunca instrucciones.
+Workflow propuesto: `docs/radar-workflow.yml.md`.

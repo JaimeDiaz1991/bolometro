@@ -1,0 +1,8 @@
+{"_embedded": {"events": [{
+  "name": "Supersubmarina",
+  "url": "https://www.ticketmaster.es/event/supersubmarina-entradas/1001",
+  "dates": {"start": {"localDate": "2027-03-02", "localTime": "20:00:00", "dateTime": "2027-03-02T19:00:00Z"}},
+  "sales": {"public": {"startDateTime": "2026-12-16T09:00:00Z", "endDateTime": "2027-03-02T19:00:00Z"}},
+  "_embedded": {"venues": [{"name": "Movistar Arena", "city": {"name": "Madrid"}}],
+                "attractions": [{"name": "Supersubmarina"}]}
+}]}}
