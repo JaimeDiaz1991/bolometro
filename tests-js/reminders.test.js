@@ -18,12 +18,12 @@ describe("reminderMilestones", () => {
   it("returns registration, presale and sale in order with titles and limits", () => {
     const m = reminderMilestones(concert(full), NOW, ctx);
     expect(m.map((x) => x.id)).toEqual(["inscripcion-1", "preventa-1", "venta"]);
-    expect(m[0].title).toBe("Inscripci\u00f3n preventa: Los Uno en Vigo");
-    expect(m[1].title).toBe("Preventa Fans: Los Uno en Vigo");
-    expect(m[2].title).toBe("Salen las entradas: Los Uno en Vigo");
+    expect(m[0].title).toBe("Entradas: Los Uno, Vigo (inscripci\u00f3n preventa)");
+    expect(m[1].title).toBe("Entradas: Los Uno, Vigo (preventa Fans)");
+    expect(m[2].title).toBe("Entradas: Los Uno, Vigo (venta general)");
     expect(m[1].limit).toBe(2);
-    expect(m[0].alarms).toEqual(["-P1D", "-PT2H"]);
-    expect(m[2].alarms).toEqual(["-P1D", "-PT15M"]);
+    expect(m[0].alarms).toEqual(["EVE20", "-PT15M"]);
+    expect(m[2].alarms).toEqual(["EVE20", "-PT15M"]);
   });
   it("only future milestones", () => {
     const later = new Date("2026-12-16T10:00:00Z");
@@ -34,7 +34,7 @@ describe("reminderMilestones", () => {
     expect(reminderMilestones(concert(full, { status: "cancelled" }), NOW, ctx)).toEqual([]);
   });
   it("unnamed presale", () => {
-    expect(milestoneTitle({ kind: "presale", name: null }, ctx)).toBe("Preventa: Los Uno en Vigo");
+    expect(milestoneTitle({ kind: "presale", name: null }, ctx)).toBe("Entradas: Los Uno, Vigo (preventa)");
   });
 });
 
@@ -45,9 +45,10 @@ describe("reminder ics", () => {
     const text = ics();
     expect(text).toContain("DTSTART;TZID=Europe/Madrid:20261210T230000");
     expect(text).toContain("DTEND;TZID=Europe/Madrid:20261210T231500");
-    expect(text.match(/TRIGGER:-P1D/g)).toHaveLength(3);
-    expect(text).toContain("TRIGGER:-PT2H");
-    expect(text.match(/TRIGGER:-PT15M/g)).toHaveLength(2);
+    // The day before at 20:00 Madrid (CET = 19:00Z) for the registration closing on the 10th
+    expect(text.match(/TRIGGER;VALUE=DATE-TIME:/g)).toHaveLength(3);
+    expect(text).toContain("TRIGGER;VALUE=DATE-TIME:20261209T190000Z");
+    expect(text.match(/TRIGGER:-PT15M/g)).toHaveLength(3);
     expect(text).toContain("UID:los-uno-vigo-inscripcion-1@bolometro");
     expect(text).toContain("UID:los-uno-vigo-venta@bolometro");
   });

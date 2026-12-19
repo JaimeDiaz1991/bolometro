@@ -112,6 +112,17 @@ paths:
         "400": { description: Missing, empty or invalid `g`, or more than 100 slugs }
         "404": { description: None of the slugs exists }
         "405": { description: Method not allowed }
+  /ical/entradas.ics:
+    get:
+      summary: iCalendar feed of the sale phases of every upcoming concert (BOLO-186)
+      parameters:
+        - { name: city, in: query, required: false, description: "City or metropolitan area (as /api/concerts)", schema: { type: string } }
+        - { name: g, in: query, required: false, description: "Band slugs separated by commas (max 100)", schema: { type: string } }
+      responses:
+        "200": { description: The calendar (empty but valid without sale data), content: { text/calendar: { schema: { type: string } } } }
+        "304": { description: Not modified }
+        "400": { description: Invalid `g` }
+        "405": { description: Method not allowed }
   /api/concerts/{slug}:
     get:
       summary: One concert by slug (any date, past ones included) with band {slug,name} (BOLO-89)
