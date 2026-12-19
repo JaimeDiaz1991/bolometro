@@ -4,6 +4,7 @@ import shutil
 from pathlib import Path
 
 from src import radar, radar_ticketmaster as tm
+from src.concerts import load_band
 
 FX = Path(__file__).parent / "fixtures" / "radar"
 TODAY = dt.date(2026, 12, 11)
@@ -153,3 +154,44 @@ def test_fallo_de_ticketmaster_no_rompe(tmp_path):
     out = tmp_path / "r.json"
     radar.main(["--today", "2026-12-11", "--data", str(FX / "data_min"), "--out", str(out)], environ={"TICKETMASTER_API_KEY": "SECRETA"}, opener=boom)
     assert "SECRETA" not in out.read_text() and "failed" in out.read_text()
+
+
+def _anuncio_existente(on_sale_at=None, presales=()):
+    return radar.Announcement("Grupo Existente", "2027-04-10", "Sala Uno", "Madrid", None, on_sale_at, list(presales),
+                              [], ["https://www.movistararena.es/evento/x"])
+
+
+def _preventa(starts_at, ends_at=None):
+    return {"name": "Fans", "starts_at": starts_at, "ends_at": ends_at, "url": "https://www.movistararena.es/p"}
+
+
+def test_sale_update_incoherente_se_rechaza():
+    casos = {
+        "venta posterior al concierto": _anuncio_existente("2027-04-11T10:00"),
+        "preventa que acaba antes de empezar": _anuncio_existente(presales=[_preventa("2027-01-10T10:00", "2027-01-09T10:00")]),
+        "preventa posterior al concierto": _anuncio_existente(presales=[_preventa("2027-04-12T10:00")]),
+    }
+    for caso, anuncio in casos.items():
+        proposals, rejected = radar.evaluate([anuncio], bands(), TODAY)
+        assert proposals == [] and [r["reason"] for r in rejected] == ["invalid"], caso
+
+
+def test_sale_update_escrito_es_valido_y_anota_fuente(tmp_path):
+    data = tmp_path / "bands"
+    shutil.copytree(FX / "data_min", data)
+    path = data / "grupo-existente.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["concerts"][0]["sale"] = {"source": "https://example.com/a", "checked_on": "2026-12-01", "on_sale_at": None,
+                                     "limit_per_person": 4}
+    path.write_text(json.dumps(record), encoding="utf-8")
+    anuncio = _anuncio_existente("2027-01-12T10:00", [_preventa("2027-01-10T10:00", "2027-01-11T10:00")])
+    proposals, _ = radar.evaluate([anuncio], radar.load_data(data), TODAY)
+    radar.write_proposals({"today": TODAY.isoformat(), "proposals": proposals}, data)
+
+    _, concerts = load_band(path)  # las mismas reglas que aplica el build
+    sale = concerts[0].sale
+    assert sale.on_sale_at == "2027-01-12T10:00" and len(sale.presales) == 1  # un null no cuenta como dato
+    assert sale.limit_per_person == 4 and sale.source == "https://example.com/a"  # lo que había se conserva
+    written = json.loads(path.read_text(encoding="utf-8"))
+    assert written["updated_on"] == "2026-12-11"
+    assert written["sources"] == ["https://example.com/a", "https://www.movistararena.es/evento/x"]

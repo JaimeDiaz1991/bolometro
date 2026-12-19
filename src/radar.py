@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 
 from src import radar_ticketmaster as tm
 from src import source_reader
-from src.concerts import DATA_DIR, SLUG_PATTERN, _concert_from_dict
+from src.concerts import DATA_DIR, SLUG_PATTERN, _concert_from_dict, _optional_sale
 from src.source_reader import sanitize
 from src.ticketing import _madrid_datetime, detect_provider, unwrap_affiliate
 
@@ -164,6 +164,13 @@ def _sale_record(a, today):
     return sale
 
 
+def _merged_sale(existing, missing, sources, today):
+    """The sale as --write leaves it: what data/ already has always wins."""
+    sale = dict(existing or {"source": sources[0], "checked_on": today})
+    sale.update({k: v for k, v in missing.items() if not sale.get(k)})
+    return sale
+
+
 def _is_tm(url):
     return _in_hosts(host(url), MADRID_TM_HOSTS)
 
@@ -216,6 +223,12 @@ def evaluate(announcements, bands, today, official_hosts=()):
                 continue
             if not has_official and norm(a.city) != norm(existing.get("city")):
                 reject("single_source", "city does not match")
+                continue
+            try:  # same rules as data/: --write must never leave an invalid band file
+                _optional_sale({"sale": _merged_sale(sale, missing, a.sources, today.isoformat())},
+                               dt.date.fromisoformat(a.date), existing.get("time"), 1)
+            except ValueError as error:
+                reject("invalid", str(error))
                 continue
             proposals.append({
                 "kind": "sale_update", "slug": slug, "date": a.date, "sale": missing, "sources": a.sources,
@@ -296,9 +309,10 @@ def write_proposals(report, data_dir):
             else:
                 for c in record["concerts"]:
                     if c.get("date") == p["date"]:
-                        sale = c.setdefault("sale", {"source": p["sources"][0], "checked_on": report["today"]})
-                        for k, v in p["sale"].items():
-                            sale.setdefault(k, v)
+                        c["sale"] = _merged_sale(c.get("sale"), p["sale"], p["sources"], report["today"])
+            record["updated_on"] = report["today"]
+            known = record.setdefault("sources", [])
+            known += [s for s in p["sources"] if s not in known]
         path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
