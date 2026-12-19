@@ -18,5 +18,6 @@ test("filtros por tipo y fiabilidad, historico plegado, sin scroll lateral a 375
 test("la ficha del grupo muestra «Se rumorea» sin tapar sus conciertos", async ({ page }) => {
   await page.goto(`/bands/${FIXTURE_TARGETS.band}`);
   await expect(page.getByRole("heading", { name: "Se rumorea" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Se rumorea" })).toBeVisible();
   await expect(page.locator("li.concert").first()).toBeVisible();
 });

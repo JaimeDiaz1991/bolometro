@@ -107,10 +107,13 @@ export function paintRumors(container, rumors, { bandNames = new Map(), filters 
 export function renderBandRumors(rumors, slug) {
   const mine = splitRumors(rumors.filter((r) => r.band === slug)).active;
   if (!mine.length) return null;
-  const section = node("section", { class: "band-rumors", id: "se-rumorea", ariaLabelledby: "se-rumorea-h" },
+  const all = link("/rumores", t("rumorAllLink"));
+  all.className = "rumor-all";
+  const section = node("section", { class: "band-rumors", id: "se-rumorea" },
     node("h2", { id: "se-rumorea-h", textContent: t("rumorBandHeading") }),
     node("p", { textContent: t("rumorBandNote") }),
     list(mine, new Map()),
-    link("/rumores", t("rumorAllLink")));
+    all);
+  section.setAttribute("aria-labelledby", "se-rumorea-h"); // no reflected DOM property for it
   return section;
 }

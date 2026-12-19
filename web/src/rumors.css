@@ -9,5 +9,5 @@
   .rumor-rumor, .rumor-denied, .rumor-expired { color: var(--text-muted); border-style: dashed; }
   .rumor-legend dt { margin-top: var(--space-xs); }
   .rumor-dates, .rumor-meta { color: var(--text-muted); }
-  .rumor-concert { display: inline-block; min-height: var(--target); }
+  .rumor-concert, .rumor-all { display: inline-flex; align-items: center; min-height: var(--target); }
 }
