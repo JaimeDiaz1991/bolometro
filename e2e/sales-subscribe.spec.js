@@ -1,4 +1,4 @@
-// BOLO-186: suscripcion al calendario de ventas (npm run test:e2e; sin ejecutar aun).
+// BOLO-186: suscripcion al calendario de ventas.
 import { expect, test } from "./helpers/test.js";
 
 const concert = (slug, city, day) => ({
