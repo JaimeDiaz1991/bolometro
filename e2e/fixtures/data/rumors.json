@@ -1,0 +1,14 @@
+{"rumors": [
+  {"id": "alfa-gira", "kind": "tour", "band": "grupo-alfa", "title": {"es": "Posible gira en 2027", "en": "Possible 2027 tour"},
+   "summary": {"es": "Sintético para e2e.", "en": "Synthetic for e2e."}, "reliability": "media", "status": "rumor",
+   "sources": [{"url": "https://medio-a.example/gira", "outlet": "Medio A", "published_on": "2026-12-01"}, {"url": "https://medio-b.example/gira", "outlet": "Medio B", "published_on": "2026-12-02"}],
+   "first_seen": "2026-12-02", "checked_on": "2026-12-08"},
+  {"id": "alfa-disco", "kind": "album", "band": "grupo-alfa", "title": {"es": "Disco nuevo", "en": "New album"},
+   "summary": {"es": "Sintético para e2e.", "en": "Synthetic for e2e."}, "reliability": "rumor", "status": "rumor",
+   "sources": [{"url": "https://foro.example/disco", "outlet": "Foro", "published_on": "2026-12-05"}],
+   "first_seen": "2026-12-05", "checked_on": "2026-12-08"},
+  {"id": "beta-viejo", "kind": "concert", "band": "grupo-beta", "title": {"es": "Concierto desmentido", "en": "Denied concert"},
+   "summary": {"es": "Sintético para e2e.", "en": "Synthetic for e2e."}, "reliability": "rumor", "status": "denied",
+   "sources": [{"url": "https://foro.example/beta", "outlet": "Foro", "published_on": "2026-11-01"}],
+   "first_seen": "2026-11-01", "checked_on": "2026-12-01"}
+]}

@@ -1,0 +1,13 @@
+/* Rumors (BOLO-190) */
+@layer components {
+  .rumor-list { list-style: none; padding: 0; display: grid; gap: var(--space-s); }
+  .rumor { border: 1px solid var(--border); padding: var(--space-s); }
+  .rumor-chips { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-block: var(--space-xs); }
+  .rumor-stamp { display: inline-block; padding: 0 var(--space-xs); border: var(--focus-width) solid currentcolor; font-weight: 700; text-transform: uppercase; }
+  .rumor-official_hint, .rumor-confirmed { color: var(--ink); background: var(--tint-blues); border-color: var(--ink); }
+  .rumor-media { color: var(--ink); border-color: var(--ink); }
+  .rumor-rumor, .rumor-denied, .rumor-expired { color: var(--text-muted); border-style: dashed; }
+  .rumor-legend dt { margin-top: var(--space-xs); }
+  .rumor-dates, .rumor-meta { color: var(--text-muted); }
+  .rumor-concert { display: inline-block; min-height: var(--target); }
+}
